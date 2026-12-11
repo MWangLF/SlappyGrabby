@@ -80,9 +80,9 @@ public sealed partial class Plugin {
         SelfActor() is { } me && me.Address == actor ? (config.BjSucks, config.BjGags, config.BjVolume, config.BjSuckSound, config.BjGagSound, config.BjGagVolume) : RemoteFor(actor)?.Bj ?? (false, false, 0f, 0, 0, 0f);
 
     // (the mouth's sounds to pick from - the first: picked by each stroke, as fast as it comes and the voice's sort)
-    internal static readonly string[] BjSuckNames = { "Match the stroke", "Succ", "Wet Suck", "Suck", "Male Gag Suck #1", "Male Gag Suck #2" };
+    internal static readonly string[] BjSuckNames = { "跟随节奏", "吸吮", "湿润吸吮", "吮吸", "男性含吮 1", "男性含吮 2" };
     private static readonly string[] BjSuckFamilies = { "", "suck_succ", "suck_wet", "suck_plain", "suck_male_1", "suck_male_2" };
-    internal static readonly string[] BjGagNames = { "Match the stroke", "Small Gag", "Fast Gag", "Medium Gag", "Slow Gag", "Fast Glucks", "Male Gag Suck #1", "Male Gag Suck #2" };
+    internal static readonly string[] BjGagNames = { "跟随节奏", "轻微干呕", "快速干呕", "中等干呕", "缓慢干呕", "快速吞咽声", "男性含吮 1", "男性含吮 2" };
     private static readonly string[] BjGagFamilies = { "", "gag_small", "gag_fast", "gag_medium", "gag_slow", "gag_gluck", "suck_male_1", "suck_male_2" };
 
     // (the sounds from a mouth: one at a time from each, a breath between)

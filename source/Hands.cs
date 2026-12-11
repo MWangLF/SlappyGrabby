@@ -503,7 +503,7 @@ public sealed partial class Plugin {
         if(pressed) upDownMirror = !upDownMirror;
         // (the note: not with the game's UI hidden, nor if you've ticked it away)
         if(!upDownMirror || config.HideMirrorNote || GameGui.GameUiHidden) return;
-        var text = $"Group grab: up / down mirrored ({ComboLabel(config.UpDownMirrorKey)} to switch back)";
+        var text = $"双手抓取：上下镜像（按 {ComboLabel(config.UpDownMirrorKey)} 切回）";
         var at = ImGuiHelpers.MainViewport.Pos + new Vector2(20, 80) * UiScale;
         ImGui.GetForegroundDrawList().AddText(at, ImGui.GetColorU32(new Vector4(0.6f, 0.85f, 1f, 1f)), text);
     }
@@ -546,38 +546,38 @@ public sealed partial class Plugin {
 
     private void DrawLockNote() {
         if(!handLock || config.HideLockNote || GameGui.GameUiHidden || Client.IsGPosing) return;   // (GPose: its window shows it)
-        var text = $"Hands locked ({ComboLabel(config.HandLockKey)} to let go)";
+        var text = $"双手已锁定（按 {ComboLabel(config.HandLockKey)} 松开）";
         var at = ImGuiHelpers.MainViewport.Pos + new Vector2(20, 60) * UiScale;
         ImGui.GetForegroundDrawList().AddText(at, ImGui.GetColorU32(new Vector4(1f, 0.6f, 0.85f, 1f)), text);
     }
 
     internal static string KeyLabel(VirtualKey key) {
         switch(key) {
-            case 0: return "not set";
+            case 0: return "未设置";
             case VirtualKey.MENU: return "Alt";
             case VirtualKey.CONTROL: return "Ctrl";
             case VirtualKey.SHIFT: return "Shift";
-            case VirtualKey.SPACE: return "Space";
-            case VirtualKey.RETURN: return "Enter";
-            case VirtualKey.BACK: return "Backspace";
+            case VirtualKey.SPACE: return "空格";
+            case VirtualKey.RETURN: return "回车";
+            case VirtualKey.BACK: return "退格";
             case VirtualKey.TAB: return "Tab";
             case VirtualKey.ESCAPE: return "Esc";
-            case VirtualKey.CAPITAL: return "Caps Lock";
-            case VirtualKey.PRIOR: return "Page Up";
-            case VirtualKey.NEXT: return "Page Down";
+            case VirtualKey.CAPITAL: return "大写锁定";
+            case VirtualKey.PRIOR: return "向上翻页";
+            case VirtualKey.NEXT: return "向下翻页";
             case VirtualKey.END: return "End";
             case VirtualKey.HOME: return "Home";
             case VirtualKey.INSERT: return "Insert";
             case VirtualKey.DELETE: return "Delete";
-            case VirtualKey.LEFT: return "Left";
-            case VirtualKey.RIGHT: return "Right";
-            case VirtualKey.UP: return "Up";
-            case VirtualKey.DOWN: return "Down";
-            case VirtualKey.XBUTTON1: return "Mouse 4";
-            case VirtualKey.XBUTTON2: return "Mouse 5";
-            case VirtualKey.MBUTTON: return "Middle Click";
-            case VirtualKey.LBUTTON: return "Left Click";
-            case VirtualKey.RBUTTON: return "Right Click";
+            case VirtualKey.LEFT: return "左方向键";
+            case VirtualKey.RIGHT: return "右方向键";
+            case VirtualKey.UP: return "上方向键";
+            case VirtualKey.DOWN: return "下方向键";
+            case VirtualKey.XBUTTON1: return "鼠标 4";
+            case VirtualKey.XBUTTON2: return "鼠标 5";
+            case VirtualKey.MBUTTON: return "鼠标中键";
+            case VirtualKey.LBUTTON: return "鼠标左键";
+            case VirtualKey.RBUTTON: return "鼠标右键";
             case VirtualKey.MULTIPLY: return "Numpad *";
             case VirtualKey.ADD: return "Numpad +";
             case VirtualKey.SUBTRACT: return "Numpad -";

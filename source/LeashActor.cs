@@ -32,13 +32,13 @@ public sealed partial class Plugin {
     // in [Hanzo] Rings and Nails - on the Dawntrail character shader); each skin its own Penumbra collection
     internal const string LeashSkinClassic = "classic";
     internal static readonly (string Id, string Name, Vector3 Swatch)[] LeashSkins = {
-        ("steel", "Steel", new(0.62f, 0.63f, 0.66f)),
-        ("silver", "Silver", new(0.95f, 0.95f, 0.97f)),
-        ("gold", "Gold", new(0.878f, 0.482f, 0.103f)),
-        ("rosegold", "Rose gold", new(0.90f, 0.50f, 0.40f)),
-        ("copper", "Copper", new(0.85f, 0.42f, 0.25f)),
-        ("black", "Black", new(0.10f, 0.10f, 0.11f)),
-        (LeashSkinClassic, "Default", new(0.30f, 0.30f, 0.32f)),
+        ("steel", "钢", new(0.62f, 0.63f, 0.66f)),
+        ("silver", "银", new(0.95f, 0.95f, 0.97f)),
+        ("gold", "金", new(0.878f, 0.482f, 0.103f)),
+        ("rosegold", "玫瑰金", new(0.90f, 0.50f, 0.40f)),
+        ("copper", "铜", new(0.85f, 0.42f, 0.25f)),
+        ("black", "黑", new(0.10f, 0.10f, 0.11f)),
+        (LeashSkinClassic, "默认", new(0.30f, 0.30f, 0.32f)),
     };
     private const string LeashMaterialPath = "chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl";
     private const string LeashModelPath = "chara/monster/m8146/obj/body/b0001/model/m8146b0001.mdl";
@@ -46,14 +46,14 @@ public sealed partial class Plugin {
     // ---- types: the leash's model (each its own .mdl on the same skeleton - LeashFiles/m8146b0001_<type>.mdl)
     internal const string LeashTypeChain = "chain";
     internal static readonly (string Id, string Name)[] LeashTypes = {
-        (LeashTypeChain, "Chain"),
-        ("thin", "Thin chain"),
-        ("leather", "Leather"),
-        ("retract", "Retractable"),
-        ("nipple", "Nipple chain"),
-        ("plug", "Plug"),
-        ("cuffs", "Handcuffs"),
-        ("cockring", "Penis ring"),
+        (LeashTypeChain, "铁链"),
+        ("thin", "细链"),
+        ("leather", "皮革"),
+        ("retract", "伸缩绳"),
+        ("nipple", "乳链"),
+        ("plug", "肛塞"),
+        ("cuffs", "手铐"),
+        ("cockring", "阴茎环"),
     };
 
     internal static string LeashTypeName(string key) {

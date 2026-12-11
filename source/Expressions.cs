@@ -185,22 +185,22 @@ public sealed partial class Plugin {
             var small = new Vector2(h * 1.4f, h);
             var gap = ImGui.GetStyle().ItemSpacing.X;
             if(ImGui.Button("<##expback", small)) StepFace(-1);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The face before.");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("上一个表情。");
             ImGui.SameLine();
             var middle = ImGui.GetContentRegionAvail().X - small.X * 2 - gap * 2;
-            var held = myFace != 0 && faceIndex != null && faceIndex.TryGetValue(myFace, out var at) ? $"{list[at].Name}  ({at + 1}/{list.Count})" : $"Faces ({list.Count})";
+            var held = myFace != 0 && faceIndex != null && faceIndex.TryGetValue(myFace, out var at) ? $"{list[at].Name}  ({at + 1}/{list.Count})" : $"表情姿势（{list.Count}）";
             if(ImGui.Button(held + "##expnow", new Vector2(middle, h))) {
                 if(myFace == 0) StepFace(faceAt < 0 ? 1 : 0); else myFacePlays++;
             }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(myFace == 0 ? "Your face poses - click to start." : "Held while chosen. Click: again from the start.");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(myFace == 0 ? "你的表情姿势——点击开始。" : "选中期间保持。点击：从头再来一次。");
             ImGui.SameLine();
             if(ImGui.Button(">##expnext", small)) StepFace(1);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The next face.");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("下一个表情。");
             ImGui.SameLine();
             ImGui.BeginDisabled(myFace == 0);
             if(ImGui.Button("x##expoff", small)) StopFace();
             ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Let go - your own face back.");
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("放手——恢复你自己的表情。");
         }
         ImGui.End();
         ImGui.PopStyleVar(3);

@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 
 /// <summary>Ways of carrying someone: each solved twice - the carrier the same size as the carried one, and 1.3x.</summary>
 internal static class CarryData {
-    internal static readonly string[] Names = { "bridal carry", "piggyback", "lifted in front, legs round the waist", "over the shoulder", "right under arm", "by the legs, down the back", "dragged by the leg", "on the shoulders", "left under arm" };
+    internal static readonly string[] Names = { "新娘抱", "背驮", "正面抱起，双腿环腰", "扛在肩上", "夹在右腋下", "抓着双腿，挂在背后", "拖着一只腿", "坐在肩上", "夹在左腋下" };
 
     /// <summary>The body joints the poses turn (each: its turn against its parent, as a change from the rest pose, in model axes).</summary>
     internal static readonly string[] Bones = { "n_hara", "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kubi", "j_kao", "j_sako_l", "j_ude_a_l", "j_ude_b_l", "j_te_l", "j_asi_a_l", "j_asi_b_l", "j_asi_c_l", "j_asi_d_l", "j_sako_r", "j_ude_a_r", "j_ude_b_r", "j_te_r", "j_asi_a_r", "j_asi_b_r", "j_asi_c_r", "j_asi_d_r" };

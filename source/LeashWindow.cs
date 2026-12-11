@@ -17,28 +17,28 @@ public sealed partial class Plugin {
 
     // the handle colours to pick from (null: the skin's own leather)
     private static readonly (string Name, Vector3? Colour)[] HandleColors = {
-        ("Brown", null),   // (the default: the skin's own leather - brown)
-        ("Black", new Vector3(0.06f, 0.06f, 0.07f)),
-        ("Tan", new Vector3(0.66f, 0.47f, 0.30f)),
-        ("Red", new Vector3(0.62f, 0.06f, 0.08f)),
-        ("Pink", new Vector3(0.95f, 0.45f, 0.70f)),
-        ("Purple", new Vector3(0.42f, 0.16f, 0.62f)),
-        ("Blue", new Vector3(0.12f, 0.24f, 0.62f)),
-        ("White", new Vector3(0.92f, 0.92f, 0.90f)),
+        ("棕色", null),   // (the default: the skin's own leather - brown)
+        ("黑色", new Vector3(0.06f, 0.06f, 0.07f)),
+        ("浅褐色", new Vector3(0.66f, 0.47f, 0.30f)),
+        ("红色", new Vector3(0.62f, 0.06f, 0.08f)),
+        ("粉色", new Vector3(0.95f, 0.45f, 0.70f)),
+        ("紫色", new Vector3(0.42f, 0.16f, 0.62f)),
+        ("蓝色", new Vector3(0.12f, 0.24f, 0.62f)),
+        ("白色", new Vector3(0.92f, 0.92f, 0.90f)),
     };
 
     // The leash picker: /slappy leash - which leash to take out (its look); picked: out it comes.
     private sealed class LeashPickWindow : ZoomWindow {
         private Vector3? customDraft;   // (the any-colour picker being dragged about: its colour, not taken yet)
 
-        public LeashPickWindow(Plugin plugin) : base(plugin, "Which leash?###GrabbySlappyLeashPick",
+        public LeashPickWindow(Plugin plugin) : base(plugin, "选哪条牵引绳？###GrabbySlappyLeashPick",
             ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
 
         protected override void DrawBody() {
             var scale = UiScale;
             // the kind of leash
-            ImGui.TextUnformatted("Type");
+            ImGui.TextUnformatted("类型");
             var typeColumn = 0;
             foreach(var (typeId, typeName) in LeashTypes) {
                 if(typeColumn++ % 3 != 0) ImGui.SameLine();
@@ -49,7 +49,7 @@ public sealed partial class Plugin {
             }
             // the metal: a round swatch each (its name on hover) - picked (out it comes with Equip)
             ImGui.Spacing();
-            ImGui.TextUnformatted("Metal");
+            ImGui.TextUnformatted("金属");
             var metalRound = 22 * scale;
             var metalColumn = 0;
             foreach(var (id, name, swatch) in LeashSkins) {
@@ -72,7 +72,7 @@ public sealed partial class Plugin {
             }
             // the handle's colour: the skin's own, a few to pick, or any
             ImGui.Spacing();
-            ImGui.TextUnformatted("Handle/Leather");
+            ImGui.TextUnformatted("握柄 / 皮革");
             var handle = plugin.config.LeashHandleColor;
             var round = 22 * scale;
             for(var i = 0; i < HandleColors.Length; i++) {
@@ -112,7 +112,7 @@ public sealed partial class Plugin {
                     }
                 }
                 draw.AddCircle(centre, round / 2 - 1 * scale, isCustom ? ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.3f, 1f)) : 0x60FFFFFF, 0, isCustom ? 2 * scale : 1 * scale);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Any colour");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("任意颜色");
                 if(ImGui.BeginPopup("##handlecustompick")) {
                     // (dragged about: only a draft - the leash takes the colour once the mouse lets go; every little change
                     // remade its look, and fast ones lost it)
@@ -131,7 +131,7 @@ public sealed partial class Plugin {
             var equipWidth = 90 * scale;
             ImGui.SetCursorPosX(MathF.Max(ImGui.GetWindowContentRegionMax().X - equipWidth, ImGui.GetCursorPosX()));
             // (out: Unequip puts it away - the window stays till it's clipped on someone)
-            if(ImGui.Button(plugin.leashCarry ? "Unequip" : "Equip", new Vector2(equipWidth, 0))) plugin.ToggleLeash(plugin.leashCarry ? null : plugin.config.LeashSkin);
+            if(ImGui.Button(plugin.leashCarry ? "取下" : "装备", new Vector2(equipWidth, 0))) plugin.ToggleLeash(plugin.leashCarry ? null : plugin.config.LeashSkin);
             // the one in your hands as picked here, as it's changed
             if(plugin.leashCarry && plugin.leashCarrySkin != plugin.PickedLook()) plugin.leashCarrySkin = plugin.PickedLook();
         }
@@ -165,7 +165,7 @@ public sealed partial class Plugin {
     private void TakeLeashOff(LeashLine line, bool quiet = false) {
         if(!leashLines.Remove(line)) return;
         RenumberLeashes();
-        if(!quiet) Say($"[Slappy & Grabby] {NameOf(line.Actor)} is off your leash.");
+        if(!quiet) Say($"[Slappy & Grabby] {NameOf(line.Actor)} 已从你的牵引绳上脱离。");
         // the clip unclipped off them (a plug: popped out) - and a chain's rattle in your hands
         var type = TypePart(line.Skin);
         var at = ObjectAlive(line.Actor) ? ActorAt(line.Actor) + Vector3.UnitY * (type == "plug" ? 0.9f : 1.4f) : (Vector3?)null;
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
         private LeashLine? dragging;
         private readonly Dictionary<(int Side, int Slot), (Vector2 Min, Vector2 Max)> spots = new();
 
-        public LeashWindow(Plugin plugin) : base(plugin, "Leashes###GrabbySlappyLeashes", ImGuiWindowFlags.AlwaysAutoResize) {
+        public LeashWindow(Plugin plugin) : base(plugin, "牵引绳###GrabbySlappyLeashes", ImGuiWindowFlags.AlwaysAutoResize) {
         }
 
         public override void PreDraw() {
@@ -198,8 +198,8 @@ public sealed partial class Plugin {
             var actors = plugin.DpsPoseActors();
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
             if(poseSkin.Length == 0) poseSkin = plugin.PickedLook();
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "GPose");
-            if(actors.Count < 2) ImGui.TextDisabled("Two characters are needed in GPose.");
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "集体动作");
+            if(actors.Count < 2) ImGui.TextDisabled("集体动作中需要两个角色。");
             else {
                 void Pick(string label, ref nint picked) {
                     var known = picked != 0 && NameOfActor(picked) != "...";
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
                     var look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
                     ImGui.PopFont();
                     if(!known) ImGui.EndDisabled();
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Target them in GPose.");
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("在集体动作中选中对方。");
                     if(look && known) plugin.DpsPoseTarget(picked);
                     ImGui.SameLine();
                     ImGui.SetNextItemWidth(190 * scale);
@@ -216,46 +216,46 @@ public sealed partial class Plugin {
                     foreach(var (address, name) in actors) if(ImGui.Selectable($"{name}##{address}", address == picked)) picked = address;
                     ImGui.EndCombo();
                 }
-                Pick("Leasher##poseleash", ref poseHolder);
-                Pick("Leashed##poseleash", ref poseLeashed);
-                if(ImGui.RadioButton("Left hand##poseleash", poseSide == 0)) poseSide = 0;
+                Pick("牵绳方##poseleash", ref poseHolder);
+                Pick("被牵方##poseleash", ref poseLeashed);
+                if(ImGui.RadioButton("左手##poseleash", poseSide == 0)) poseSide = 0;
                 ImGui.SameLine();
-                if(ImGui.RadioButton("Right hand##poseleash", poseSide == 1)) poseSide = 1;
+                if(ImGui.RadioButton("右手##poseleash", poseSide == 1)) poseSide = 1;
                 ImGui.SetNextItemWidth(190 * scale);
-                if(ImGui.BeginCombo("Type##poseleash", LeashTypeName(poseSkin))) {
+                if(ImGui.BeginCombo("类型##poseleash", LeashTypeName(poseSkin))) {
                     foreach(var (typeId, typeName) in LeashTypes)
                         if(ImGui.Selectable(typeName, typeId == TypePart(poseSkin))) poseSkin = KnownSkin(LookKey(typeId, SkinPart(poseSkin), HandlePart(poseSkin)));
                     ImGui.EndCombo();
                 }
                 ImGui.SetNextItemWidth(190 * scale);
-                if(ImGui.BeginCombo("Look##poseleash", LeashSkinName(poseSkin))) {
+                if(ImGui.BeginCombo("外观##poseleash", LeashSkinName(poseSkin))) {
                     foreach(var (skinId, skinName, _) in LeashSkins)
                         if(ImGui.Selectable(skinName, skinId == SkinPart(poseSkin))) poseSkin = KnownSkin(LookKey(TypePart(poseSkin), skinId, HandlePart(poseSkin)));
                     ImGui.EndCombo();
                 }
                 var ok = poseHolder != 0 && poseLeashed != 0 && poseHolder != poseLeashed && NameOfActor(poseHolder) != "..." && NameOfActor(poseLeashed) != "...";
                 if(!ok) ImGui.BeginDisabled();
-                if(ImGui.Button("+ Add Leash##poseleash", new Vector2(140 * scale, 0))) plugin.PoseLeashAdd(poseHolder, poseLeashed, poseSide, poseSkin);
+                if(ImGui.Button("+ 添加牵引绳##poseleash", new Vector2(140 * scale, 0))) plugin.PoseLeashAdd(poseHolder, poseLeashed, poseSide, poseSkin);
                 if(!ok) ImGui.EndDisabled();
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("A leash from the leasher's hand to the leashed one. Between the same two again: that one changed to this.");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("从牵绳方的手连到被牵方的牵引绳。对同两个人再次添加：把原来那条改成这一条。");
             }
             ImGui.Spacing();
             // (the same as outside GPose: every leash there)
             if(plugin.poseLeashes.Count > 0) {
                 var length = Math.Max((int)MathF.Round(plugin.poseLeashes[0].Line.Length * 100), 10);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Chain Length", ref length, 10, 100, "%d%%"))
+                if(ImGui.SliderInt("链条长度", ref length, 10, 100, "%d%%"))
                     foreach(var (_, line) in plugin.poseLeashes) line.Length = Math.Clamp(length / 100f, 0.1f, 1f);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How much of the chain hangs between them - the rest is taken up into the hand.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("两人之间垂下的链条比例——剩下的部分收进手里。");
             }
             {
                 var size = (int)MathF.Round(Math.Clamp(config.LeashChainScale, 0.5f, 2f) * 100);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Chain Scale", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
+                if(ImGui.SliderInt("链条尺寸", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
                 if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
                 var off = (int)MathF.Round(config.LeashClearance * 100);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Keeps off the body", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
+                if(ImGui.SliderInt("与身体的距离", ref off, 0, 50, "%d 厘米")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
                 if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
             }
             // the leashes there: the hand each is in (a click swaps it), and an x to take it off
@@ -265,20 +265,20 @@ public sealed partial class Plugin {
                 var (holder, line) = plugin.poseLeashes[i];
                 if(ImGui.SmallButton($"x##poseleashx{i}")) remove = i;
                 ImGui.SameLine();
-                if(ImGui.SmallButton($"{(line.Side == 0 ? "Left" : "Right")}##poseleashside{i}")) { line.Side = 1 - line.Side; changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("The hand it's in - click for the other.");
+                if(ImGui.SmallButton($"{(line.Side == 0 ? "左手" : "右手")}##poseleashside{i}")) { line.Side = 1 - line.Side; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("在哪只手上——点击可换成另一只。");
                 ImGui.SameLine();
                 ImGui.TextUnformatted($"{NameOfActor(holder)}  ->  {NameOfActor(line.Actor)}  ({LeashTypeName(line.Skin)}{(line.Length < 0.995f ? $", {line.Length * 100:0}%" : string.Empty)})");
                 if(line.SpotRest != null) {
                     ImGui.SameLine();
-                    if(ImGui.SmallButton($"Clip back##poseleashclip{i}")) { line.SpotRest = null; line.SpotOut = 0; }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("The clip's on a spot you picked - this puts it back where it goes.");
+                    if(ImGui.SmallButton($"扣回原位##poseleashclip{i}")) { line.SpotRest = null; line.SpotOut = 0; }
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("扣子在你手动选的位置上——点击可放回它本该在的位置。");
                 }
             }
             if(remove >= 0) { plugin.poseLeashes.RemoveAt(remove); changed = true; }
             if(changed) plugin.PoseLeashesChanged();
             if(plugin.poseLeashes.Count > 0)
-                ImGui.TextDisabled("Ctrl + click / drag on the leashed one: where it's clipped on.\nCtrl + the mouse wheel: the clip out of their skin / in closer.");
+                ImGui.TextDisabled("Ctrl + 在被牵方身上点击 / 拖动：调整扣上的位置。\nCtrl + 滚轮：让扣子离开皮肤 / 更贴近。");
         }
 
         protected override void DrawBody() {
@@ -286,12 +286,12 @@ public sealed partial class Plugin {
             var config = plugin.config;
             var scale = UiScale;
             // the mode: pulled along behind you, walked in front, or free (/slappy cpose)
-            if(ImGui.RadioButton("Pulled behind", config.LeashMode == 0) && config.LeashMode != 0) { config.LeashMode = 0; plugin.Save(); }
+            if(ImGui.RadioButton("拉到身后", config.LeashMode == 0) && config.LeashMode != 0) { config.LeashMode = 0; plugin.Save(); }
             ImGui.SameLine();
-            if(ImGui.RadioButton("Walked in front", config.LeashMode == 1) && config.LeashMode != 1) { config.LeashMode = 1; plugin.Save(); }
+            if(ImGui.RadioButton("走在身前", config.LeashMode == 1) && config.LeashMode != 1) { config.LeashMode = 1; plugin.Save(); }
             ImGui.SameLine();
-            if(ImGui.RadioButton("Free Mode", config.LeashMode == 2) && config.LeashMode != 2) { config.LeashMode = 2; plugin.Save(); }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Nobody's walked along, pulled or slowed down - you both move as you like.");
+            if(ImGui.RadioButton("自由模式", config.LeashMode == 2) && config.LeashMode != 2) { config.LeashMode = 2; plugin.Save(); }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("不带着走、不拉扯、不减速——双方都按自己的节奏移动。");
             // free mode: the chain's length - the rest of it taken up into your hand (every leash; one alone: the mouse
             // wheel over it)
             // (every mode: walking them, they walk that much closer too - no shorter than 30% there, or they'd be in you)
@@ -300,53 +300,53 @@ public sealed partial class Plugin {
                 var least = free ? 10 : 30;
                 var length = Math.Max((int)MathF.Round(plugin.leashLines[0].Length * 100), least);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Chain Length", ref length, least, 100, "%d%%"))
+                if(ImGui.SliderInt("链条长度", ref length, least, 100, "%d%%"))
                     foreach(var line in plugin.leashLines) {
                         line.Length = Math.Clamp(length / 100f, least / 100f, 1f);
                         if(!free) line.Relocating = true;   // (they walk over to where that puts them)
                     }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip(free
-                    ? "How much of the chain hangs between you - the rest is taken up into your hand.\nOne leash alone: the mouse wheel over them below."
-                    : "How much of the chain hangs between you - the rest is taken up into your hand - and they walk that much closer.\nOne leash alone: the mouse wheel over them below.");
+                    ? "两人之间垂下的链条比例——其余部分收进你手里。\n只有一条牵引绳时：把鼠标悬停在下方列表里那条名字上，用滚轮调整。"
+                    : "两人之间垂下的链条比例——其余部分收进你手里——对方也会相应地走近些。\n只有一条牵引绳时：把鼠标悬停在下方列表里那条名字上，用滚轮调整。");
             }
             // the chain's size: bigger / smaller links - on top of the size it has (yours - the others see your leashes so too)
             {
                 var size = (int)MathF.Round(Math.Clamp(config.LeashChainScale, 0.5f, 2f) * 100);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Chain Scale", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
+                if(ImGui.SliderInt("链条尺寸", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
                 if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("The chain's links bigger or smaller, on top of the size they already have (the handle stays as it is).\nBigger links make the same chain longer.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("链条的环更大或更小，在原有尺寸之上缩放（握柄保持不变）。\n环更大时同一条链看起来更长。");
             }
             // how far the chain keeps off the leashed one's body (yours - the others see your leashes so too)
             {
                 var off = (int)MathF.Round(config.LeashClearance * 100);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Keeps off the body", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
+                if(ImGui.SliderInt("与身体的距离", ref off, 0, 50, "%d 厘米")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
                 if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far the chain keeps away from their chest and belly, so it doesn't hang into them.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("链条与对方胸部、腹部保持多远，避免垂进身体里。");
             }
             // how far from you they walk (every spot nearer / further); let go of it: they walk to the new spots
             // (not in free mode: nobody's walked anywhere there)
             if(config.LeashMode != 2) {
                 ImGui.SetNextItemWidth(150 * scale);
                 var percent = (int)MathF.Round(config.LeashDistanceScale * 100);
-                if(ImGui.SliderInt("How far from you", ref percent, 40, 100, "%d%%")) config.LeashDistanceScale = percent / 100f;
+                if(ImGui.SliderInt("与你的距离", ref percent, 40, 100, "%d%%")) config.LeashDistanceScale = percent / 100f;
                 if(ImGui.IsItemDeactivatedAfterEdit()) {
                     plugin.Save();
                     foreach(var line in plugin.leashLines) line.Relocating = true;
                 }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("All their spots nearer to you (100%: as set up).");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("对方身上所有挂点都更靠近你（100%：保持原设置）。");
             }
-            if(ImGui.Checkbox("Yank on click", ref config.LeashYankOnClick)) plugin.Save();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A click on someone on your leash - or on their name here - yanks it.\nOff: clicking them is a grab or slap as ever (right-click their name here: Yank).");
+            if(ImGui.Checkbox("点击即猛拉", ref config.LeashYankOnClick)) plugin.Save();
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("点击牵引绳上的人——或点击这里的名字——就会猛拉一下。\n关闭：点击他们仍是抓取或拍打（在这里右键名字可猛拉）。");
             ImGui.Spacing();
             spots.Clear();
             var width = 150 * scale;
             var height = 26 * scale;
             LeashLine? takeOff = null;
             if(ImGui.BeginTable("##leashhands", 2, ImGuiTableFlags.SizingFixedFit)) {
-                ImGui.TableSetupColumn("Left hand", ImGuiTableColumnFlags.WidthFixed, width);
-                ImGui.TableSetupColumn("Right hand", ImGuiTableColumnFlags.WidthFixed, width);
+                ImGui.TableSetupColumn("左手", ImGuiTableColumnFlags.WidthFixed, width);
+                ImGui.TableSetupColumn("右手", ImGuiTableColumnFlags.WidthFixed, width);
                 ImGui.TableHeadersRow();
                 for(var slot = 0; slot < LeashesPerHand; slot++) {
                     ImGui.TableNextRow();
@@ -355,7 +355,7 @@ public sealed partial class Plugin {
                         LeashLine? line = null;
                         foreach(var l in plugin.leashLines) if(l.Side == side && l.Slot == slot) line = l;
                         var name = line != null ? plugin.NameOf(line.Actor) + (line.Length < 0.995f ? $"  {line.Length * 100:0}%" : string.Empty) +
-                            (plugin.LeashAcceptedBy(line.Actor) ? string.Empty : "  (asking)") : "-";
+                            (plugin.LeashAcceptedBy(line.Actor) ? string.Empty : "（询问中）") : "-";
                         var label = $"{slot + 1}.  {(line == dragging && line != null ? "..." : name)}##spot{side}{slot}";
                         if(line == null) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
                         // (someone there: their name, and a red x beside it to unleash them)
@@ -373,36 +373,36 @@ public sealed partial class Plugin {
                             // (a click - not a drag: a yank)
                             if(clicked && dragging == null && config.LeashYankOnClick) plugin.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
                             if(ImGui.IsItemHovered() && dragging == null)
-                                ImGui.SetTooltip((config.LeashYankOnClick ? "Click: a yank. " : string.Empty) + "Mouse wheel: their leash shorter / longer. Drag onto another spot to move them there (onto someone: you swap them).\nRight-click: unclip.");
+                                ImGui.SetTooltip((config.LeashYankOnClick ? "点击：猛拉。" : string.Empty) + "滚轮：缩短 / 放长他们的牵引绳。拖到另一个挂点上可把他们移到那里（拖到别人身上：两人互换位置）。\n右键：解开。");
                             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup($"##leashmenu{side}{slot}");
                             if(ImGui.BeginPopup($"##leashmenu{side}{slot}")) {
                                 ImGui.TextDisabled(name);
                                 var length = (int)MathF.Round(line.Length * 100);
                                 ImGui.SetNextItemWidth(120 * scale);
-                                if(ImGui.SliderInt("Leash##len", ref length, 30, 100, "%d%%")) { line.Length = length / 100f; line.Relocating = true; }
-                                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far out their spot is (also: Ctrl + the mouse wheel over them).");
-                                if(ImGui.Selectable("Yank")) plugin.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
-                                if(line.SpotRest != null && ImGui.Selectable("Clip back where it goes")) { line.SpotRest = null; line.SpotOut = 0; }
-                                if(line.SpotRest != null && ImGui.IsItemHovered()) ImGui.SetTooltip("The clip's on a spot you picked (Ctrl + click on them). This puts it back.");
-                                if(ImGui.BeginMenu($"Leash: {LeashSkinName(line.Skin)}")) {
+                                if(ImGui.SliderInt("牵引绳##len", ref length, 30, 100, "%d%%")) { line.Length = length / 100f; line.Relocating = true; }
+                                if(ImGui.IsItemHovered()) ImGui.SetTooltip("他们的挂点伸出多远（也可对着他们按 Ctrl + 滚轮）。");
+                                if(ImGui.Selectable("猛拉")) plugin.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
+                                if(line.SpotRest != null && ImGui.Selectable("扣回原位")) { line.SpotRest = null; line.SpotOut = 0; }
+                                if(line.SpotRest != null && ImGui.IsItemHovered()) ImGui.SetTooltip("扣子在你手动选的位置上（Ctrl + 点击对方）。点击可放回原位。");
+                                if(ImGui.BeginMenu($"牵引绳：{LeashSkinName(line.Skin)}")) {
                                     foreach(var (skinId, skinName, _) in LeashSkins)
                                         if(ImGui.MenuItem(skinName, string.Empty, skinId == SkinPart(line.Skin)))
                                             line.Skin = KnownSkin(LookKey(TypePart(line.Skin), skinId, HandlePart(line.Skin)));
                                     ImGui.EndMenu();
                                 }
-                                if(ImGui.BeginMenu($"Type: {LeashTypeName(line.Skin)}")) {
+                                if(ImGui.BeginMenu($"类型：{LeashTypeName(line.Skin)}")) {
                                     foreach(var (typeId, typeName) in LeashTypes)
                                         if(ImGui.MenuItem(typeName, string.Empty, typeId == TypePart(line.Skin)))
                                             line.Skin = KnownSkin(LookKey(typeId, SkinPart(line.Skin), HandlePart(line.Skin)));
                                     ImGui.EndMenu();
                                 }
-                                if(ImGui.BeginMenu("Handle/Leather")) {
+                                if(ImGui.BeginMenu("握柄 / 皮革")) {
                                     foreach(var (handleName, handleColour) in HandleColors)
                                         if(ImGui.MenuItem(handleName, string.Empty, SameColour(HandlePart(line.Skin), handleColour)))
                                             line.Skin = KnownSkin(LookKey(TypePart(line.Skin), SkinPart(line.Skin), handleColour));
                                     ImGui.EndMenu();
                                 }
-                                if(ImGui.Selectable("Unclip")) takeOff = line;
+                                if(ImGui.Selectable("解开")) takeOff = line;
                                 ImGui.EndPopup();
                             }
                             ImGui.SameLine(0, 3 * scale);
@@ -411,7 +411,7 @@ public sealed partial class Plugin {
                             ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.25f, 0.25f, 1f));
                             if(ImGui.Button($"x##off{side}{slot}", new Vector2(height, height))) takeOff = line;
                             ImGui.PopStyleColor(3);
-                            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Unleash {plugin.NameOf(line.Actor)}");
+                            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"松开 {plugin.NameOf(line.Actor)} 的牵引绳");
                         }
                     }
                 }
@@ -425,10 +425,10 @@ public sealed partial class Plugin {
                 var addWidth = 140 * scale;
                 ImGui.SetCursorPosX(MathF.Max((ImGui.GetWindowContentRegionMax().X - addWidth) / 2, ImGui.GetCursorPosX()));
                 ImGui.BeginDisabled(full || plugin.leashCarry);
-                if(ImGui.Button("+ Add Leash", new Vector2(addWidth, 0))) plugin.LeashCommand(null);
+                if(ImGui.Button("+ 添加牵引绳", new Vector2(addWidth, 0))) plugin.LeashCommand(null);
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                    ImGui.SetTooltip(full ? "Six leashes is all your hands can hold." : plugin.leashCarry ? "You've one out already - clip it on someone." : "Take another leash out (to clip on someone).");
+                    ImGui.SetTooltip(full ? "两只手最多只能拿六条牵引绳。" : plugin.leashCarry ? "你已经拿出来一条了——把它扣到别人身上吧。" : "再拿一条牵引绳出来（用来扣在别人身上）。");
             }
             // dragging: the name under the mouse, the spot it'd go to lit up; let go - moved
             if(dragging != null) {

@@ -1,17 +1,92 @@
-# Slappy & Grabby
+# Slappy & Grabby（中文版）
 
-A Dalamud plugin. 18+ only.
+一款 Dalamud 插件。仅限 18+ 用户。
 
-## Install
+> 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
+> 当前版本 **0.1.1035**，与上游版本号保持一致。
+> 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
+> 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
+> 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
 
-In game: `/xlsettings` → **Experimental** → **Custom Plugin Repositories**, add
+## 安装
+
+游戏内输入：`/xlsettings` → **Experimental（实验性功能）** → **Custom Plugin Repositories（自定义插件仓库）**，添加
 
 ```
-https://raw.githubusercontent.com/CandyAppleUwU/SlappyGrabby/main/repo.json
+https://raw.githubusercontent.com/MWangLF/SlappyGrabby/main/repo.json
 ```
 
-save, then find **Slappy & Grabby** in `/xlplugins`.
+保存后刷新仓库，在 `/xlplugins` 里找到 **Slappy & Grabby（中文版）** 安装或更新。
 
-Settings: `/slappy`
+> 内部名称仍为 `GrabbySlappy`，会替换/升级你已装的原版插件——两个版本无法并存。
 
-Source code: [`source/`](source) (GPL-3.0).
+## 使用
+
+设置窗口：`/slappy`。齿轮按钮里是详细设置：通用（含关闭聊天提示）、按键、授权（默认授权）、抓取、脱衣、
+DPS（含预设 / 晃动 / 音效 / 叫声 / 卡点位置 / 布娃娃）、行走、音效。
+
+- **服务器信息栏**：在「通用」里开启后，右上角显示附近配对玩家数（未连接时显示 ×）。
+- **按键条件**：可限定插件按键只在某些职业、某些界面布局（HUD 1–4）、未拔武器时生效。
+- **按键**：分「手部 / 身体 / 同行」三组，左右手、滑动手掌、俯身下蹲、亲吻、目标唇吻、抱起、牵引绳都可单独设键。
+- **授权**：牵手、牵引绳、抱起、亲吻、脱衣、DPS、触碰，可对所有人设默认值，也可对单个配对单独设。
+- 玩法：抓取与拍打、晃动、撞击声、叫声、布娃娃（`/slappy dangle`）、卡点位置（插入时先卡在入口、再挤入）、亲吻、拥抱、牵手、抱起、牵引绳、打斗、手机。
+
+常用命令（命令名保持英文，部位与材质参数也可以直接输入中文）：
+
+| 命令 | 作用 |
+| --- | --- |
+| `/slappy` | 打开设置窗口（主界面） |
+| `/slappy settings`（或 `config`） | 打开设置（通用页） |
+| `/slappy on`（或 `off` / `toggle`） | 整个插件开或关（等同主窗口上的开关） |
+| `/slappy intro`（或 `introduction`） | 重新打开首次引导 |
+| `/slappy kiss` | 开关"亲吻模式"；开启后按住双手抓取键（默认 Ctrl）并用鼠标左键按住身旁的人即可亲吻 |
+| `/slappy kiss target` | 与目标唇吻几秒（会先征求对方同意） |
+| `/slappy hug`（或 `hug target`） | 张开双臂抱住身旁的目标；再次输入：松开 |
+| `/slappy dangle` | 打开"布娃娃"窗口：让手臂 / 腿 / 躯干 / 髋部受重力松垂，可调力度 |
+| `/slappy gpose` | 打开集体动作窗口：选角色、松手、导出姿势 |
+| `/slappy leash [材质]` | 手里拿一条牵引绳；不带参数时打开选择窗。材质：`steel`、`silver`、`gold`、`rosegold`、`copper`、`black`、`classic`（钢/银/金/玫瑰金/铜/黑/默认） |
+| `/slappy leashes` | 打开"谁被拴着"面板 |
+| `/slappy yank` | 猛拉牵引绳（对着目标，或牵引绳上的第一个人） |
+| `/slappy unleash` | 从配对玩家的牵引绳上脱离（30 秒内不会再被拴上） |
+| `/slappy hold`（或 `handhold`） | 与目标牵手；再次输入：松手 |
+| `/slappy carry` | 抱起目标（配对玩家或 NPC，最多 4 个）；对着已抱的人再用：放下 |
+| `/slappy carries` | 打开"你抱着谁"面板 |
+| `/slappy cpose` | 换姿势：牵引绳姿势、牵手姿势、抱姿的下一种 |
+| `/slappy phone` | 手机（自拍 / 后置 / 看自己拿着） |
+| `/slappy redress`（或 `dress`） | 把脱衣键脱掉的东西穿回 |
+| `/slappy dress target`（或 `redress target`） | 请求目标（配对玩家）重新穿好 |
+| `/slappy top [部位]` | DPS：你的插入目标的；部位为 `pussy` / `butthole` / `mouth` / `lhand` / `rhand`（或 `阴部` / `后庭` / `口部` / `左手` / `右手`） |
+| `/slappy bot [部位]`（或 `bottom`） | DPS：目标的插入你的 |
+| `/slappy <部位>` | 只写部位名，等同于 `/slappy top <部位>` |
+| `/slappy dps` | 打开 DPS 设置（集体动作中还可指定谁攻谁受） |
+| `/slappy dps stop` | 停止进行中的 DPS |
+| `/slappy dps log [秒数]` | 把 DPS 过程录下来（默认 3 秒），结果进剪贴板与日志文件 |
+| `/slappy fight` | 邀请目标（配对玩家）打一场 |
+| `/slappy fight leave`（或 `fight stop`） | 退出打斗 |
+| `/slappy animsync`（或 `sync` / `animationsync`） | 让 DPS 中所有人的动画同步（需要 SimpleHeels 才能对齐） |
+| `/slappy stop`（或 `letgo` / `let go` / `letgoall`） | 松开一切：手、牵引绳、与任何人的同行，并从别人的牵引绳上脱离 |
+| `/slappy debug` | 开关调试日志（反馈 bug 用） |
+
+命令别名（完全等价）：`/grabby`、`/slappygrabby`、`/slappyandgrabby`、`/slappy&grabby`。
+
+## 关于翻译
+
+- 已翻译：主窗口、设置窗（通用 / 按键 / 授权 / 抓取 / 脱衣 / DPS / 行走 / 音效）、牵引绳窗、同步与配对授权、
+  抱起窗、布娃娃窗、手机、表情手势、打斗、各类同意弹窗、HUD 提示、聊天提示，以及插件列表中的名称与说明。
+- 职业名取自客户端语言（中文客户端显示"骑士 / 白魔法师"等）。
+- 保持英文：代码注释、`Log.*` 日志、开发者专用窗口与命令、命令参数名。
+
+## 源码与构建
+
+源码在 [`source/`](source)，GPL-3.0。构建需要 .NET 10 SDK 与本机 Dalamud 开发库：
+
+```
+set DALAMUD_HOME=%APPDATA%\XIVLauncherCN\addon\Hooks\dev
+dotnet build source\GrabbySlappy.csproj -c Release
+```
+
+`source/Sounds/`、`source/LeashFiles/` 是音效与模型资源，构建时嵌入 DLL，仓库可独立构建。
+
+## 致谢
+
+原作者 CandyApple 与上游项目 [SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby)。

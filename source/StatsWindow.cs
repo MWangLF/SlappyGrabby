@@ -12,23 +12,23 @@ public sealed partial class Plugin {
 
     private sealed class StatsWindow : ZoomWindow {
 
-        public StatsWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - Stats###GrabbySlappyStats", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+        public StatsWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - 统计###GrabbySlappyStats", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
 
         protected override void DrawBody() {
             var config = plugin.config;
             var s = T.Scale;
             var rows = new (FontAwesomeIcon Icon, string What, Vector4 Colour, int Given, string GivenLabel, int Taken, string TakenLabel)[] {
-                (FontAwesomeIcon.HandPaper, "Slaps", T.Coral, config.StatSlapsGiven, "given", config.StatSlapsTaken, "taken"),
-                (FontAwesomeIcon.HandHoldingHeart, "Hands held", T.Coral, config.StatHandsHeld, "times", -1, string.Empty),
-                (FontAwesomeIcon.Link, "Leashes", T.Teal, config.StatLeashesClipped, "clipped on", config.StatTimesLeashed, "times leashed"),
-                (FontAwesomeIcon.Heart, "Kisses", T.Teal, config.StatKissesGiven, "given", config.StatKissesTaken, "received"),
-                (FontAwesomeIcon.Fire, "Impacts", T.Amber, config.StatImpactsGiven, "given", config.StatImpactsTaken, "taken"),
-                (FontAwesomeIcon.Kiss, "Sucks", T.Amber, config.StatSucksGiven, "given", config.StatSucksTaken, "taken"),
-                (FontAwesomeIcon.Tshirt, "Undressed", T.Coral, config.StatUndressed, "times", -1, string.Empty),
-                (FontAwesomeIcon.FistRaised, "Fights", T.Teal, config.StatKills, "kills", config.StatDeaths, "deaths"),
-                (FontAwesomeIcon.Users, "Hugs", T.Coral, config.StatHugsGiven, "given", config.StatHugsTaken, "received"),
-                (FontAwesomeIcon.HandRock, "Strokes", T.Amber, config.StatStrokesGiven, "given", config.StatStrokesTaken, "received"),
+                (FontAwesomeIcon.HandPaper, "拍打", T.Coral, config.StatSlapsGiven, "发出", config.StatSlapsTaken, "受到"),
+                (FontAwesomeIcon.HandHoldingHeart, "牵手", T.Coral, config.StatHandsHeld, "次数", -1, string.Empty),
+                (FontAwesomeIcon.Link, "牵引绳", T.Teal, config.StatLeashesClipped, "拴上", config.StatTimesLeashed, "被拴次数"),
+                (FontAwesomeIcon.Heart, "亲吻", T.Teal, config.StatKissesGiven, "发出", config.StatKissesTaken, "收到"),
+                (FontAwesomeIcon.Fire, "撞击", T.Amber, config.StatImpactsGiven, "发出", config.StatImpactsTaken, "受到"),
+                (FontAwesomeIcon.Kiss, "吮吸", T.Amber, config.StatSucksGiven, "发出", config.StatSucksTaken, "受到"),
+                (FontAwesomeIcon.Tshirt, "被脱衣", T.Coral, config.StatUndressed, "次数", -1, string.Empty),
+                (FontAwesomeIcon.FistRaised, "打斗", T.Teal, config.StatKills, "击败", config.StatDeaths, "倒地"),
+                (FontAwesomeIcon.Users, "拥抱", T.Coral, config.StatHugsGiven, "发出", config.StatHugsTaken, "收到"),
+                (FontAwesomeIcon.HandRock, "撸动", T.Amber, config.StatStrokesGiven, "发出", config.StatStrokesTaken, "收到"),
             };
             var width = 380 * s;
             var height = 58 * s;
@@ -53,7 +53,7 @@ public sealed partial class Plugin {
                 ImGui.Dummy(new Vector2(width, height));
                 ImGui.Dummy(new Vector2(1, 2 * s));
             }
-            ImGui.TextColored(T.Muted, "Counted on your own game only - never sent anywhere.");
+            ImGui.TextColored(T.Muted, "仅在本机统计，不会发送到任何地方。");
         }
     }
 }

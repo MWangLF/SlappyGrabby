@@ -47,7 +47,7 @@ public sealed partial class Plugin {
     private sealed class DpsConfigWindow : Window {
         private readonly Plugin plugin;
 
-        public DpsConfigWindow(Plugin plugin) : base("Configure Holes###GrabbySlappyDpsConfig", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        public DpsConfigWindow(Plugin plugin) : base("部位设置###GrabbySlappyDpsConfig", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(420, 120);
             SizeCondition = ImGuiCond.FirstUseEver;

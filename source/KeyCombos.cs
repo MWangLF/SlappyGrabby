@@ -82,7 +82,7 @@ public sealed partial class Plugin {
     }
 
     internal static string ComboLabel(int combo) {
-        if(combo == 0) return "Not set";
+        if(combo == 0) return "未设置";
         var (mods, key) = SplitCombo(combo);
         var parts = new List<string>();
         if((mods & ComboCtrl) != 0) parts.Add("Ctrl");

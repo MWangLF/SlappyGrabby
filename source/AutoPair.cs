@@ -150,14 +150,14 @@ public sealed partial class Plugin {
     /// <summary>(Settings, under "Connect to sync":) the toggle, and which sync plugins were found.</summary>
     private bool DrawAutoPairToggle() {
         var changed = false;
-        if(ImGui.Checkbox("Auto-pair with sync plugin pairs around you", ref config.AutoPair)) { changed = true; SayAutoOff(); }
+        if(ImGui.Checkbox("自动与周围同步插件中的配对建立配对", ref config.AutoPair)) { changed = true; SayAutoOff(); }
         if(ImGui.IsItemHovered())
-            ImGui.SetTooltip("People around you that Lightless, Snowcloak or PlayerSync syncs you with (a pair or a syncshell)\n" +
-                "are paired here too, while you're near each other - if they have this on as well.\n" +
-                "Not added to your pairs list. Hand holding and leashes still ask first.");
+            ImGui.SetTooltip("周围在 Lightless、Snowcloak 或 PlayerSync 中与你同步的人（配对或同步圈）\n" +
+                "彼此靠近时也会在这里自动配成一对——前提是对方也开启了它。\n" +
+                "不会加入你的配对列表；牵手和牵引绳仍会先征求同意。");
         if(!config.AutoPair) return changed;
         ImGui.SameLine();
-        ImGui.TextDisabled(autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "(no sync plugin found)");
+        ImGui.TextDisabled(autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "（未找到同步插件）");
         return changed;
     }
 
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
         foreach(var uid in autoPairUids) {
             if(!AutoOnly(uid) || !syncPeers.TryGetValue(uid, out var peer) || peer.Ident.Length == 0 || !seen.Add(peer.Ident)) continue;
             var at = byIdent.TryGetValue(peer.Ident, out var a) ? a : 0;
-            var name = autoNearby.TryGetValue(peer.Ident, out var near) ? near.Name : at != 0 ? NameOf(at) : AutoPrefFor(peer.Ident)?.Name ?? "someone nearby";
+            var name = autoNearby.TryGetValue(peer.Ident, out var near) ? near.Name : at != 0 ? NameOf(at) : AutoPrefFor(peer.Ident)?.Name ?? "附近的某人";
             var pref = AutoPrefFor(peer.Ident);
             rows.Add((peer.Ident, name, at, 0, pref != null && AutoPrefSet(pref)));
         }
@@ -215,11 +215,11 @@ public sealed partial class Plugin {
         var plain = rows.FindAll(r => !r.Set);
         var set = rows.FindAll(r => r.Set);
         ImGui.Spacing();
-        if(ImGui.CollapsingHeader($"Auto-Pairs ({plain.Count(r => r.Status == 0)})###autopairs")) {
-            if(plain.Count == 0) ImGui.TextDisabled("Nobody synced with you around who has auto-pair on.");
+        if(ImGui.CollapsingHeader($"自动配对（{plain.Count(r => r.Status == 0)}）###autopairs")) {
+            if(plain.Count == 0) ImGui.TextDisabled("周围没有已与你同步且开启了自动配对的人。");
             else changed |= DrawAutoTable("##autopairs", plain, false);
         }
-        if(set.Count > 0 && ImGui.CollapsingHeader($"Configured Auto-Pairs ({set.Count(r => r.Status == 0)}/{set.Count})###autoconfigured"))
+        if(set.Count > 0 && ImGui.CollapsingHeader($"已配置的自动配对（{set.Count(r => r.Status == 0)}/{set.Count}）###autoconfigured"))
             changed |= DrawAutoTable("##autoconfigured", set, true);
         return changed;
     }
@@ -233,8 +233,8 @@ public sealed partial class Plugin {
         if(!ImGui.BeginTable(id, 3, flags, new Vector2(PairsTableWidth(400 * UiScale), scroll ? rowHeight * shown : 0))) return changed;
         // (the name: whatever's left - the buttons always in view, narrow window or not)
         var buttonsWidth = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X * 2;
-        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableSetupColumn("名字", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("状态", ImGuiTableColumnFlags.WidthFixed);
         ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, buttonsWidth);
         string? reset = null;
         foreach(var (ident, name, address, status, configured) in rows) {
@@ -246,12 +246,12 @@ public sealed partial class Plugin {
             // their name: click - they're your target
             if(ImGui.Selectable(name, false, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight())) && address != 0)
                 foreach(var obj in Objects) if(obj.Address == address) { Targets.Target = obj; break; }
-            if(ImGui.IsItemHovered() && address != 0) ImGui.SetTooltip("Target them");
+            if(ImGui.IsItemHovered() && address != 0) ImGui.SetTooltip("选中对方");
             ImGui.TableNextColumn();
             ImGui.AlignTextToFramePadding();
-            if(paused) ImGui.TextColored(new Vector4(1f, 0.75f, 0.35f, 1f), "Paused");
-            else if(status == 2) ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), "Offline");
-            else ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), "Online");
+            if(paused) ImGui.TextColored(new Vector4(1f, 0.75f, 0.35f, 1f), "已暂停");
+            else if(status == 2) ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), "离线");
+            else ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), "在线");
             ImGui.TableNextColumn();
             // (the buttons over at the right: settings, pause / resume - and, configured ones, back to your defaults)
             var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + ImGui.GetStyle().ItemSpacing.X
@@ -261,15 +261,15 @@ public sealed partial class Plugin {
             if(IconButton("settings", FontAwesomeIcon.Cog)) ImGui.OpenPopup("##autosettings");
             if(ImGui.BeginPopup("##autosettings")) {
                 var pref = AutoPrefMake(ident, name);
-                if(ImGui.Checkbox("Hands", ref pref.HandsOk)) changed = true; ConsentTip("Hands");
-                if(ImGui.Checkbox("Leash", ref pref.LeashOk)) changed = true; ConsentTip("Leash");
-                if(ImGui.Checkbox("Carry", ref pref.CarryOk)) changed = true; ConsentTip("Carry");
-                if(ImGui.Checkbox("Kiss", ref pref.KissOk)) changed = true; ConsentTip("Kiss");
-                if(ImGui.Checkbox("Undress", ref pref.UndressOk)) changed = true; ConsentTip("Undress");
+                if(ImGui.Checkbox("牵手", ref pref.HandsOk)) changed = true; ConsentTip("Hands");
+                if(ImGui.Checkbox("牵引绳", ref pref.LeashOk)) changed = true; ConsentTip("Leash");
+                if(ImGui.Checkbox("抱起", ref pref.CarryOk)) changed = true; ConsentTip("Carry");
+                if(ImGui.Checkbox("亲吻", ref pref.KissOk)) changed = true; ConsentTip("Kiss");
+                if(ImGui.Checkbox("脱衣", ref pref.UndressOk)) changed = true; ConsentTip("Undress");
                 if(ImGui.Checkbox("DPS", ref pref.DpsOk)) changed = true; ConsentTip("DPS");
-                if(ImGui.Checkbox("Touch", ref pref.TouchOk)) changed = true; ConsentTip("Touch");
+                if(ImGui.Checkbox("触碰", ref pref.TouchOk)) changed = true; ConsentTip("Touch");
                 ImGui.Separator();
-                if(ImGui.Button("Reset to defaults##autoreset")) {
+                if(ImGui.Button("恢复默认##autoreset")) {
                     pref.HandsOk = config.DefHandsOk; pref.LeashOk = config.DefLeashOk; pref.CarryOk = config.DefCarryOk; pref.KissOk = config.DefKissOk;
                     pref.UndressOk = config.DefUndressOk; pref.DpsOk = config.DefDpsOk; pref.TouchOk = config.DefTouchOk;
                     changed = true;
@@ -286,11 +286,11 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 if(IconButton("reset", FontAwesomeIcon.Trash, new Vector4(1f, 0.35f, 0.35f, 1f))) ImGui.OpenPopup("##autoreset");
                 if(ImGui.BeginPopup("##autoreset")) {
-                    ImGui.TextUnformatted($"Put {name} back to your default consent settings?");
+                    ImGui.TextUnformatted($"要把 {name} 恢复成你的默认授权设置吗？");
                     ImGui.Spacing();
-                    if(ImGui.Button("Reset##yes", new Vector2(90 * UiScale, 0))) { reset = ident; ImGui.CloseCurrentPopup(); }
+                    if(ImGui.Button("恢复##yes", new Vector2(90 * UiScale, 0))) { reset = ident; ImGui.CloseCurrentPopup(); }
                     ImGui.SameLine();
-                    if(ImGui.Button("Cancel##no", new Vector2(90 * UiScale, 0))) ImGui.CloseCurrentPopup();
+                    if(ImGui.Button("取消##no", new Vector2(90 * UiScale, 0))) ImGui.CloseCurrentPopup();
                     ImGui.EndPopup();
                 }
             }

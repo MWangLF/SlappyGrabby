@@ -123,7 +123,7 @@ public sealed partial class Plugin {
             unsafe { walkHook = Interop.HookFromSignature<RmiWalkDelegate>(RmiWalkSignature, WalkDetour); }
             walkHook.Enable();
         } catch(Exception ex) {
-            walkProblem = "Couldn't find the game's movement input (a game update may have moved it) - walking with a pair is off.";
+            walkProblem = "找不到游戏的移动输入（可能被游戏更新移动了）——与配对玩家同行已关闭。";
             Log.Error(ex, "Movement input hook failed.");
         }
     }
@@ -283,7 +283,7 @@ public sealed partial class Plugin {
             if(!steerSaid) { steerSaid = true; Log.Warning($"[walk] steering: {distance:0.0} m to go, left {*sumLeft:0.00} forward {*sumForward:0.00} (legacy {LegacyMovement()})"); }
         } catch(Exception ex) {
             Log.Error(ex, "Walking with a pair failed - off till reloaded.");
-            walkProblem = "Walking with a pair failed and was switched off - reload the plugin to try again. See /xllog.";
+            walkProblem = "与配对玩家同行出错，已自动关闭——重新加载插件再试一次。详情见 /xllog。";
             walkTarget = null;
             leashedByPair = false;
             walkHook?.Disable();

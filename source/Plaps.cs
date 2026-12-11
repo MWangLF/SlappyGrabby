@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // their set, their loudness, or none if their tick's off (a pair's sent; anyone else's: yours).
 public sealed partial class Plugin {
     // (the sticky set is the default now; the old default kept as Silky, put last so everyone's picks and a pair's sent number stay the same)
-    internal static readonly string[] PlapNames = { "Default Plaps", "Thick Plaps", "Hard Plaps", "Sloppy Plaps", "Sexy Plaps", "Hyper Plaps", "Knot Plap", "Silky Plaps" };
+    internal static readonly string[] PlapNames = { "默认撞击声", "厚实撞击声", "用力撞击声", "湿滑撞击声", "撩人撞击声", "高速撞击声", "顿挫撞击声", "丝滑撞击声" };
     private static readonly string[] PlapFamilies = { "plap_sticky", "plap_thick", "plap_hard", "plap_sloppy", "plap_sexy", "plap_hyper", "plap_knot", "plap_default" };
     private readonly Dictionary<string, int> plapTakes = new();
     private int plapLast = -1;

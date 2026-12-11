@@ -454,7 +454,7 @@ public sealed partial class Plugin {
                 // (on your leash: they slipped off it)
                 foreach(var line in leashLines.ToList())
                     if(RemoteFor(line.Actor) == remote) {
-                        Say($"[Slappy & Grabby] {NameOf(line.Actor)} let go of everything - off your leash.");
+                        Say($"[Slappy & Grabby] {NameOf(line.Actor)} 松开了一切——已从你的牵引绳上脱离。");
                         TakeLeashOff(line, quiet: true);
                     }
                 Log.Warning($"[let go] pair {remote.Uid} let go of everything - your hands on them let go");

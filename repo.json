@@ -1,11 +1,11 @@
 [
   {
-    "Author": "CandyApple",
-    "Name": "Slappy & Grabby",
+    "Author": "CandyApple（中文翻译：MWangLF）",
+    "Name": "Slappy & Grabby（中文版）",
     "InternalName": "GrabbySlappy",
     "IconUrl": "https://raw.githubusercontent.com/CandyAppleUwU/SlappyGrabby/main/images/icon.png",
     "AssemblyVersion": "0.1.1035",
-    "Description": "18+ only.\n\nHold your grab key (Alt) and click a character's body: a quick click slaps, holding grabs and pulls - your character reaches out with a hand, and it all jiggles back when you let go.\n\n- Group grab (Ctrl): both cheeks or both breasts at once.\n- Hand lock (L): your hands keep holding after you let go of the mouse.\n- Up / down mirror (.): group grabs move one side up, the other down.\n- Hold someone's hand and walk off: they walk with you, NPCs included.\n- Leashes (/slappy leash): leashes, chains, retractables, handcuffs and more - on NPCs, your own minion, or pairs who accept.\n\nSync: pair with friends using sync codes and you see each other's grabs and leashes. Holding hands, you really walk together - whoever moves last leads. Pairs are asked first before hand holding or being leashed, unless you chose to always allow them.\n\nSettings: /slappy",
+    "Description": "仅限 18+。\n\n按住抓取键（Alt）并点击角色的身体：轻点是拍打，按住是抓住并拉扯——你的角色会伸手过去，松手时一切都会弹回。\n\n- 双手抓取（Ctrl）：同时抓两瓣臀部或两胸。\n- 手部锁定（L）：松开鼠标后手仍然抓着。\n- 上/下镜像（.）：双手抓取时一侧向上、另一侧向下。\n- 牵着某人走开：对方会跟着你走，NPC 也一样。\n- 牵引绳（/slappy leash）：铁链、锁链、伸缩绳、手铐等——可拴在 NPC、自己的宠物，或允许的配对玩家身上。\n- 抱起（/slappy carry）、牵手（/slappy hold）、手机（/slappy phone）、亲吻与表情手势。\n- 晃动、撞击声与叫声、布娃娃（/slappy dangle）、卡点位置（插入时先卡在入口、再挤入）。\n\n授权：牵手、牵引绳、抱起、亲吻、脱衣、DPS、触碰都会先征求对方同意——也可以给某人“始终允许”，或在设置里为所有人设定默认授权。\n\n同步：用同步码与好友配对，就能看到彼此的抓取和牵引绳；牵手时是真正一起走，最后移动的一方带着对方。\n\n设置：/slappy",
     "ApplicableVersion": "any",
     "Tags": [
       "physics",
@@ -21,15 +21,15 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "Punchline": "Grab, slap, hold hands and leash characters - with your own hands, synced with your pairs (18+)",
+    "Punchline": "用你自己的手抓、拍打、牵手和拴牵引绳——与配对玩家同步（18+）",
     "AcceptsFeedback": true,
-    "RepoUrl": "https://github.com/CandyAppleUwU/SlappyGrabby",
+    "RepoUrl": "https://github.com/MWangLF/SlappyGrabby",
     "TestingAssemblyVersion": "0.1.1035",
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
-    "DownloadLinkTesting": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
-    "LastUpdate": 1797003448,
-    "DownloadCount": 25843
+    "DownloadLinkInstall": "https://github.com/MWangLF/SlappyGrabby/releases/download/latest/latest.zip",
+    "DownloadLinkTesting": "https://github.com/MWangLF/SlappyGrabby/releases/download/latest/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/MWangLF/SlappyGrabby/releases/download/latest/latest.zip",
+    "LastUpdate": 1796919785,
+    "DownloadCount": 0
   }
 ]

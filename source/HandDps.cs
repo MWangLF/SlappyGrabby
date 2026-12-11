@@ -301,8 +301,8 @@ public sealed partial class Plugin {
         return HandStrokeGrip(phase, two ? MathF.Min(lowest + handWidth, 0.9f) : lowest, amount);
     }
 
-    private static readonly string[] HandThumbWays = { "The tip", "The base" };
-    private static readonly string[] HandStrokeFroms = { "The side", "The top", "Underneath" };
+    private static readonly string[] HandThumbWays = { "龟头端", "根部" };
+    private static readonly string[] HandStrokeFroms = { "侧面", "上面", "下面" };
 
     /// <summary>(The DPS window) your hand's strokes: how fast, how much of the shaft.</summary>
     internal bool HandDpsSettings(Settings config, float scale) {
@@ -312,27 +312,27 @@ public sealed partial class Plugin {
             // (green while that hand of yours is stroking)
             var inUse = false;
             foreach(var key in handDps.Keys) if(key.Side == side) inUse = true;
-            if(!optionsWindow.DpsSection(side, (side == 0 ? "Left hand" : "Right hand") + "##handdpshead" + side, inUse, new Vector4(0.18f, 0.55f, 0.25f, 1f))) continue;
+            if(!optionsWindow.DpsSection(side, (side == 0 ? "左手" : "右手") + "##handdpshead" + side, inUse, new Vector4(0.18f, 0.55f, 0.25f, 1f))) continue;
             ImGui.PushID(side == 0 ? "lefthand" : "righthand");
             var width = MathF.Min(200 * scale, ImGui.CalcItemWidth());   // (no wider than the pane it's in leaves room for the words)
             ImGui.SetNextItemWidth(width);
-            changed |= ImGui.SliderFloat("Speed", ref set.Speed, 10f, 240f, "%.0f a minute");
+            changed |= ImGui.SliderFloat("速度", ref set.Speed, 10f, 240f, "%.0f 次/分");
             var amount = set.Amount * 100f;
             ImGui.SetNextItemWidth(width);
-            if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%% of it")) { set.Amount = amount / 100f; changed = true; }
+            if(ImGui.SliderFloat("幅度", ref amount, 10f, 100f, "%.0f%%")) { set.Amount = amount / 100f; changed = true; }
             ImGui.SetNextItemWidth(width);
-            changed |= ImGui.Combo("Grip from", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
+            changed |= ImGui.Combo("握持起点", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
             ImGui.SetNextItemWidth(width);
-            changed |= ImGui.Combo("Thumb toward", ref set.Thumb, HandThumbWays, HandThumbWays.Length);
+            changed |= ImGui.Combo("拇指朝向", ref set.Thumb, HandThumbWays, HandThumbWays.Length);
             var left = set.Left * 100f;
             ImGui.SetNextItemWidth(width);
-            if(ImGui.SliderFloat("Left / right", ref left, -10f, 10f, "%.1f cm")) { set.Left = left / 100f; changed = true; }
+            if(ImGui.SliderFloat("左 / 右", ref left, -10f, 10f, "%.1f 厘米")) { set.Left = left / 100f; changed = true; }
             var up = set.Up * 100f;
             ImGui.SetNextItemWidth(width);
-            if(ImGui.SliderFloat("Up / down", ref up, -10f, 10f, "%.1f cm")) { set.Up = up / 100f; changed = true; }
+            if(ImGui.SliderFloat("上 / 下", ref up, -10f, 10f, "%.1f 厘米")) { set.Up = up / 100f; changed = true; }
             var thick = set.Thick * 100f;
             ImGui.SetNextItemWidth(width);
-            if(ImGui.SliderFloat("Thickness", ref thick, -2f, 4f, "%+.1f cm")) { set.Thick = thick / 100f; changed = true; }
+            if(ImGui.SliderFloat("粗细", ref thick, -2f, 4f, "%+.1f 厘米")) { set.Thick = thick / 100f; changed = true; }
             ImGui.PopID();
         }
         return changed;

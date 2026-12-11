@@ -19,7 +19,7 @@ public sealed partial class Plugin {
         "j_kusu_a", "j_kusu_b", "iv_kusu_c", "j_ko_a", "j_ko_b", "iv_ko_c",
     };
     internal static readonly string[] SignKeys = { "heart", "ily", "peace", "ok", "middle", "l", "crossed", "fist" };
-    internal static readonly string[] SignLabels = { "Heart", "Horns", "Peace", "OK", "Middle", "L", "Crossed", "Flex" };
+    internal static readonly string[] SignLabels = { "爱心", "恶魔角", "剪刀手", "OK", "竖中指", "L", "交叉", "秀肌肉" };
     private const int FlexSign = 8;   // (1-based: the last - the fist by the head)
 
     private static readonly Dictionary<string, float[]> BuiltInSignShapes = new() {
@@ -378,7 +378,7 @@ public sealed partial class Plugin {
                 if(on) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(case4.X * 0.8f, case4.Y * 0.8f, case4.Z * 0.8f, 1));
                 if(ImGui.Button(SignLabels[i] + "##sign" + i, size)) mySign = on ? 0 : i + 1;
                 if(on) ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(on ? "Click again to drop it." : $"Make the sign with your {(config.PhoneRightHand ? "left" : "right")} hand.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(on ? "再次点击可放下。" : $"用你的{(config.PhoneRightHand ? "左" : "右")}手打这个手势。");
             }
         }
         ImGui.End();

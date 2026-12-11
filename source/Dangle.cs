@@ -517,16 +517,16 @@ public sealed partial class Plugin {
     /// <summary>The loose parts, each ticked or not with how limp - in their window, and in the DPS one. Changed: true.</summary>
     internal bool DrawDangleParts(float column = 90f) {
         var changed = false;
-        changed |= Part("Head", LooseHead);
-        changed |= Part("Torso", LooseTorso);
-        changed |= Part("Hips", LooseHips);
-        changed |= Part("Arms", LooseArms);
-        changed |= Part("Hands", LooseHands);
-        changed |= Part("Fingers", LooseFingers);
-        changed |= Part("Legs", LooseLegs);
-        changed |= Part("Feet", LooseFeet);
-        changed |= Part("Tail", LooseTail);
-        if(!SelfLalafell) changed |= Part("Penis", LoosePenis);
+        changed |= Part("头部", LooseHead);
+        changed |= Part("躯干", LooseTorso);
+        changed |= Part("髋部", LooseHips);
+        changed |= Part("手臂", LooseArms);
+        changed |= Part("手", LooseHands);
+        changed |= Part("手指", LooseFingers);
+        changed |= Part("腿部", LooseLegs);
+        changed |= Part("脚", LooseFeet);
+        changed |= Part("尾巴", LooseTail);
+        if(!SelfLalafell) changed |= Part("阴茎", LoosePenis);
         return changed;
 
         bool Part(string label, int bit) {
@@ -552,14 +552,14 @@ public sealed partial class Plugin {
 
     private sealed class DangleWindow : ZoomWindow {
 
-        public DangleWindow(Plugin plugin) : base(plugin, "Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+        public DangleWindow(Plugin plugin) : base(plugin, "布娃娃###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
 
         protected override void DrawBody() {
             var changed = plugin.DrawDangleParts();
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("Enable for NPCs (Cutscenes too)##danglenpcs", ref plugin.config.DangleNpcs);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
+            changed |= ImGui.Checkbox("给 NPC 也启用（含过场动画）##danglenpcs", ref plugin.config.DangleNpcs);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("让镜头附近的 NPC 也有同样的松垂肢体——过场动画里则是其中所有人。仅在你的屏幕上。");
             if(changed) plugin.Save();
         }
     }

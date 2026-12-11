@@ -164,14 +164,14 @@ public sealed partial class Plugin {
         foreach(var who in asked) {
             try {
                 var json = PoseJson(who);
-                if(json == null) { exportSaid = "Couldn't read their skeleton."; continue; }
+                if(json == null) { exportSaid = "读不到对方的骨骼。"; continue; }
                 System.IO.Directory.CreateDirectory(PosesFolder);
                 var file = System.IO.Path.Combine(PosesFolder, $"pose_{DateTime.Now:yyyyMMdd_HHmmss}.pose");
                 System.IO.File.WriteAllText(file, json);
-                exportSaid = $"Saved {System.IO.Path.GetFileName(file)}";
+                exportSaid = "已保存 " + System.IO.Path.GetFileName(file);
                 Log.Information($"[gpose] pose saved: {file}");
             } catch(Exception ex) {
-                exportSaid = $"Couldn't save it ({ex.GetType().Name}).";
+                exportSaid = "保存失败（" + ex.GetType().Name + "）。";
                 Log.Warning($"[gpose] pose export failed: {ex}");
             }
         }
@@ -223,11 +223,11 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawBody() {
-            if(!Client.IsGPosing) { ImGui.TextDisabled("Only in GPose."); return; }
+            if(!Client.IsGPosing) { ImGui.TextDisabled("仅在集体动作中可用。"); return; }
             // which actor: picked here, they're your GPose target (who grabs and kisses)
             var current = Targets.GPoseTarget is ICharacter t && t.ObjectIndex >= 200 ? t : null;
             ImGui.SetNextItemWidth(240 * UiScale);
-            if(ImGui.BeginCombo("Actor##gposeactor", current != null ? plugin.NameOf(current.Address) : "-")) {
+            if(ImGui.BeginCombo("角色##gposeactor", current != null ? plugin.NameOf(current.Address) : "-")) {
                 foreach(var obj in Objects) {
                     if(obj.ObjectIndex < 200 || obj is not ICharacter) continue;
                     var label = $"{plugin.NameOf(obj.Address)}##gposeactor{obj.ObjectIndex}";
@@ -238,7 +238,7 @@ public sealed partial class Plugin {
                 ImGui.EndCombo();
             }
             if(!ImGui.BeginTabBar("##gposetabs")) return;
-            if(ImGui.BeginTabItem("Grab & Kiss")) { GrabKiss(); ImGui.EndTabItem(); }
+            if(ImGui.BeginTabItem("抓取与亲吻")) { GrabKiss(); ImGui.EndTabItem(); }
             if(ImGui.BeginTabItem("DPS")) {
                 // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
                 if(plugin.optionsWindow.Dps(plugin.config)) plugin.Save();   // (who gives / receives at its end)
@@ -250,26 +250,26 @@ public sealed partial class Plugin {
         private void GrabKiss() {
             var me = SelfActor();
             var locked = plugin.handLock;
-            if(ImGui.Checkbox("Hand lock##gposelock", ref locked)) {
+            if(ImGui.Checkbox("手部锁定##gposelock", ref locked)) {
                 if(locked) plugin.handLock = true; else plugin.UnlockGrabs();
             }
             if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
             // letting go: each hand, the kiss, or all of it
             var hands = plugin.hands;
-            if(ImGui.Button("Let go: left hand##gposeletl") && hands[0] != null) hands[0]!.Releasing = true;
+            if(ImGui.Button("松开：左手##gposeletl") && hands[0] != null) hands[0]!.Releasing = true;
             ImGui.SameLine();
-            if(ImGui.Button("Right hand##gposeletr") && hands[1] != null) hands[1]!.Releasing = true;
+            if(ImGui.Button("右手##gposeletr") && hands[1] != null) hands[1]!.Releasing = true;
             ImGui.SameLine();
-            if(ImGui.Button("Kiss##gposeletk")) { plugin.kissMine = null; plugin.kissLocked = false; }
+            if(ImGui.Button("亲吻##gposeletk")) { plugin.kissMine = null; plugin.kissLocked = false; }
             ImGui.SameLine();
-            if(ImGui.Button("All##gposeleta")) {
+            if(ImGui.Button("全部##gposeleta")) {
                 foreach(var h in hands) if(h != null) h.Releasing = true;
                 plugin.kissMine = null; plugin.kissLocked = false;
             }
             ImGui.Separator();
-            ImGui.TextUnformatted(me != null ? $"Grabbing and kissing as: {plugin.NameOf(me.Address)}" : "Target someone in GPose.");
+            ImGui.TextUnformatted(me != null ? "以 " + plugin.NameOf(me.Address) + " 的身份抓取和亲吻" : "在集体动作中选中一个人。");
             if(me != null) {
-                if(ImGui.Button("Export pose##gposeexportme")) plugin.exportAsked.Add(me.Address);
+                if(ImGui.Button("导出姿势##gposeexportme")) plugin.exportAsked.Add(me.Address);
             }
             // everyone else with grabs kept
             var others = plugin.gposeHands.Keys.Where(a => me == null || a != me.Address).ToList();
@@ -279,15 +279,15 @@ public sealed partial class Plugin {
                     if(!plugin.ObjectAlive(who)) continue;
                     ImGui.TextUnformatted(plugin.NameOf(who));
                     ImGui.SameLine();
-                    if(ImGui.SmallButton($"Export pose##gposeexport{who}")) plugin.exportAsked.Add(who);
+                    if(ImGui.SmallButton($"导出姿势##gposeexport{who}")) plugin.exportAsked.Add(who);
                     ImGui.SameLine();
-                    if(ImGui.SmallButton($"Let go##gposeletgo{who}") && plugin.gposeHands.TryGetValue(who, out var set))
+                    if(ImGui.SmallButton($"松开##gposeletgo{who}") && plugin.gposeHands.TryGetValue(who, out var set))
                         foreach(var h in set) if(h != null) h.Releasing = true;
                 }
             }
             ImGui.Separator();
             if(plugin.exportSaid.Length > 0) ImGui.TextDisabled(plugin.exportSaid);
-            if(ImGui.SmallButton("Open the poses folder##gposefolder")) {
+            if(ImGui.SmallButton("打开姿势文件夹##gposefolder")) {
                 try {
                     System.IO.Directory.CreateDirectory(plugin.PosesFolder);
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = plugin.PosesFolder, UseShellExecute = true });

@@ -5,6 +5,14 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
+		<DalamudApiLevel>15</DalamudApiLevel>
+		<ApplicableVersion>any</ApplicableVersion>
+		<RepoUrl>https://github.com/MWangLF/SlappyGrabby</RepoUrl>
+		<Description>仅限 18+。抓取、拍打、牵手、抱起、牵引绳、手机，以及晃动、撞击声、叫声、布娃娃与卡点位置（插入时先卡在入口、再挤入）——与配对玩家同步。设置：/slappy</Description>
+		<Punchline>用你自己的手抓、拍打、牵手和拴牵引绳——与配对玩家同步（18+）</Punchline>
+		<AssemblyVersion>0.1.1035</AssemblyVersion>
+		<Author>CandyApple（中文翻译：MWangLF）</Author>
+		<Name>Slappy &amp; Grabby（中文版）</Name>
 		<Version>0.1.1035</Version>
 		<VersionComponents>3</VersionComponents>
 

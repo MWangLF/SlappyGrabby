@@ -140,7 +140,7 @@ public sealed partial class Plugin {
             changed |= ImGui.SliderFloat(label, ref value, min, max, format);
         }
         ImGui.Spacing();
-        ImGui.TextDisabled("Reverb");
+        ImGui.TextDisabled("混响");
         Slide("Amount##sfx", ref config.SfxReverb, 0f, 1.5f, "%.2f");
         Slide("Room size##sfx", ref config.SfxRoom, 0f, 1f, "%.2f");
         Slide("Damping (duller tail)##sfx", ref config.SfxDamp, 0f, 1f, "%.2f");
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         Slide("Pre-delay (ms)##sfx", ref config.SfxPreDelayMs, 0f, 100f, "%.0f");
         Slide("More reverb far off (x)##sfx", ref config.SfxFarReverb, 0f, 3f, "%.2f");
         ImGui.Spacing();
-        ImGui.TextDisabled("Distance and placement");
+        ImGui.TextDisabled("距离与方位");
         Slide("Muffled far off##sfx", ref config.SfxMuffle, 0f, 1f, "%.2f");
         Slide("Far-off highs cut at (Hz)##sfx", ref config.SfxFarCutoff, 500f, 18000f, "%.0f");
         Slide("Left / right pan##sfx", ref config.SfxPan, 0f, 1f, "%.2f");

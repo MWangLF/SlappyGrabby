@@ -42,7 +42,7 @@ public sealed partial class Plugin {
         cammyToggledAt = DateTime.UtcNow;
         try {
             Commands.ProcessCommand("/cammy freecam");
-            Say("[Slappy & Grabby] free cam off while holding hands");
+            Say("[Slappy & Grabby] 牵手时已关闭自由视角");
             Log.Warning("[cammy] holding hands: Cammy's free cam switched off");
         } catch(Exception ex) { Log.Warning(ex, "Couldn't switch Cammy's free cam off."); }
     }

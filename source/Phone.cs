@@ -89,15 +89,15 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(view.Pos + view.Size * 0.5f, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
         ImGui.SetNextWindowSize(new Vector2(340 * scale, 0), ImGuiCond.Always);
         var open = true;
-        if(ImGui.Begin("Phone - heads up###SlappyPhoneNotice", ref open, ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)) {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.2f, 1f), "This is VERY unfinished!");
-            ImGui.TextWrapped("The phone is in here early so you can mess around with it. Expect bugs, a weird camera and things changing a lot.");
+        if(ImGui.Begin("手机 - 请注意###SlappyPhoneNotice", ref open, ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)) {
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.2f, 1f), "这个功能还非常不完整！");
+            ImGui.TextWrapped("手机功能很早就放进来了，好让你先玩玩看。请预期会有 bug、奇怪的镜头，以及频繁的改动。");
             ImGui.Spacing();
             var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - 60 * scale;
             var off = config.PhoneNoticeOff;
-            if(ImGui.Checkbox("Don't show this again", ref off)) { config.PhoneNoticeOff = off; Save(); }
+            if(ImGui.Checkbox("不再显示", ref off)) { config.PhoneNoticeOff = off; Save(); }
             ImGui.SameLine(right);
-            if(ImGui.Button("Got it", new Vector2(60 * scale, 0))) open = false;
+            if(ImGui.Button("知道了", new Vector2(60 * scale, 0))) open = false;
         }
         ImGui.End();
         if(!open) phoneNoticeOpen = false;
@@ -1038,7 +1038,7 @@ public sealed partial class Plugin {
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 14 * scale);
         if(ImGui.Begin("##slappyphone", flags)) {
             var swatch = ImGui.GetContentRegionAvail().Y;
-            var tick = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("Grid").X;
+            var tick = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("网格").X;
             var width = (buttons.X - ImGui.GetStyle().WindowPadding.X * 2 - ImGui.GetStyle().ItemSpacing.X * 7 - swatch * 3 - tick) / 4;
             var size = new Vector2(width, swatch);
             // the handle: drag it to move the bars (double-click: back to where they start)
@@ -1055,14 +1055,14 @@ public sealed partial class Plugin {
                 Save();
             }
             if(ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { phoneBarDrag = null; config.PhoneBarAt = null; Save(); }
-            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) ImGui.SetTooltip("Drag to move the phone's bars. Double-click: back to the bottom middle.");
+            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) ImGui.SetTooltip("拖动可移动手机的条。双击：回到下方中间。");
             ImGui.SameLine();
             // the case's colour (put on once you let go of the picker - each colour's a new phone made)
             var colour = phoneCaseDraft ?? config.PhoneCaseColor ?? new Vector3(1f, 0.74545455f, 0.9884299f);
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, swatch / 2);
             if(ImGui.ColorButton("##phonecase", new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(swatch, swatch))) ImGui.OpenPopup("##phonecasepick");
             ImGui.PopStyleVar();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The case's colour");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("手机壳颜色");
             if(ImGui.BeginPopup("##phonecasepick")) {
                 if(ImGui.ColorPicker3("##phonecasecolour", ref colour, ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoSmallPreview)) phoneCaseDraft = colour;
                 ImGui.EndPopup();
@@ -1077,7 +1077,7 @@ public sealed partial class Plugin {
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, swatch / 2);
             if(ImGui.Button((config.PhoneRightHand ? "R" : "L") + "##phonehand", new Vector2(swatch, swatch))) { config.PhoneRightHand = !config.PhoneRightHand; Save(); }
             ImGui.PopStyleVar();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Held in your {(config.PhoneRightHand ? "right" : "left")} hand - click to swap (everything mirrored). In Selfie, a right click anywhere swaps it too.");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"握在你的{(config.PhoneRightHand ? "右" : "左")}手中——点击可换手（整体镜像）。自拍时，在任意处右键也能换手。");
             ImGui.SameLine();
             void Mode(string label, int mode) {
                 var on = phoneCam == mode;
@@ -1086,19 +1086,19 @@ public sealed partial class Plugin {
                 if(on) ImGui.PopStyleColor();
                 ImGui.SameLine();
             }
-            Mode("Selfie", 0);
-            Mode("Back", 1);
-            Mode("Me", 2);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The camera back to normal - see yourself holding the phone.");
-            if(ImGui.Button("Close", size)) PutPhoneAway();
+            Mode("自拍", 0);
+            Mode("后置", 1);
+            Mode("自己", 2);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("镜头恢复正常——看自己拿着手机的样子。");
+            if(ImGui.Button("关闭", size)) PutPhoneAway();
             // the grid (and the black round the shot) - on / off, remembered
             ImGui.SameLine();
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Max(0, (swatch - ImGui.GetFrameHeight()) / 2));
             var grid = config.PhoneGrid;
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 3 * scale);
-            if(ImGui.Checkbox("Grid##phonegrid", ref grid)) { config.PhoneGrid = grid; Save(); }
+            if(ImGui.Checkbox("网格##phonegrid", ref grid)) { config.PhoneGrid = grid; Save(); }
             ImGui.PopStyleVar();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Selfie / Back: the shot's grid (thirds), black outside it.");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("自拍 / 后置：取景网格（三分法），网格外为黑色。");
         }
         ImGui.End();
         ImGui.PopStyleVar(2);
