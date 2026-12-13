@@ -36,9 +36,9 @@
     "Author": "CandyApple（中文翻译与UI重做：MWangLF）",
     "Name": "Slappy & Grabby（中文版 · UI重做版）",
     "InternalName": "GrabbySlappyUI",
-    "IconUrl": "https://raw.githubusercontent.com/CandyAppleUwU/SlappyGrabby/main/images/icon.png",
-    "AssemblyVersion": "0.1.1190",
-    "Description": "【UI 重做版 · ui-purple 分支】仅限 18+。\n\n本版本在原版中文版基础上完全重做了界面与交互（功能零删减）：\n- 圆角黑紫深色主题（可在 设置 → 通用 中随时切换回跟随 Dalamud 主题色）。\n- 彻底移除强制固定比例与位图字体缩放，窗口可自由独立调节宽高、字体原生清晰不模糊。\n- 主界面重构为固定顶部栏（含一键「全部停止」）+ 互动 / DPS / 同步三标签页 + 自适应网格卡片。\n\n注意：请与原版「Slappy & Grabby（中文版）」二选一安装，不要同时启用。\n\n设置：/slappy",
+    "IconUrl": "https://raw.githubusercontent.com/MWangLF/SlappyGrabby/refs/heads/ui-purple/images/peach-cat.png",
+    "AssemblyVersion": "0.1.1191",
+    "Description": "【UI 重做版 · ui-purple 分支】仅限 18+。点击左上角小猫切换白桃粉与雾紫主题。主窗口可收起为迷你工具条，设置页右下角可打开使用引导。与原版共享配置与同步码，请二选一启用。输入 /slappy 打开。",
     "ApplicableVersion": "any",
     "Tags": [
       "physics",
@@ -55,15 +55,15 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "Punchline": "UI 重做版（圆角黑紫配色、自由缩放不模糊）——与原版二选一安装（18+）",
+    "Punchline": "白桃粉与雾紫双主题、迷你工具条、分类设置（18+）",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/MWangLF/SlappyGrabby/tree/ui-purple",
-    "TestingAssemblyVersion": "0.1.1190",
+    "TestingAssemblyVersion": "0.1.1191",
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip",
     "DownloadLinkTesting": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip",
     "DownloadLinkUpdate": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip",
-    "LastUpdate": 1797182442,
-    "DownloadCount": 0
+    "LastUpdate": 1797201439,
+    "DownloadCount": 4
   }
 ]

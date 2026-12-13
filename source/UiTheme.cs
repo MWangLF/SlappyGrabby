@@ -7,109 +7,94 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace GrabbySlappy;
 
-/// <summary>
-/// Rounded dark-purple theme and shared card/header widgets inspired by XcpCam.
-/// When <c>darkPurple</c> is false, clean rounded geometry still applies while leaving Dalamud's own colors intact.
-/// </summary>
-internal static class UiTheme {
+// Scoped palette shared by all plugin windows. PurpleTheme remains the on-disk key.
+internal static partial class UiTheme {
     public static float Scale => ImGuiHelpers.GlobalScale;
-    public static float CardRounding => 10f * Scale;
+    public static float CardRounding => 15f * Scale;
     public static bool CurrentDark { get; private set; } = true;
     public static float CurrentRightPad { get; private set; }
-
-    /// <summary>Available width inside the current window or <see cref="CardScope"/>.</summary>
     public static float InnerAvailWidth => MathF.Max(20f, ImGui.GetContentRegionAvail().X - CurrentRightPad);
 
     private static Vector4 Rgba(byte r, byte g, byte b, byte a = 255)
         => new(r / 255f, g / 255f, b / 255f, a / 255f);
 
-    // ---- Dark obsidian-violet surfaces (XcpCam-inspired) ----
-    public static readonly Vector4 WindowBg = Rgba(22, 21, 28, 248);
-    public static readonly Vector4 FloatingBg = Rgba(20, 19, 26, 238);
-    public static readonly Vector4 ChildBg = Rgba(28, 27, 36, 255);
-    public static readonly Vector4 CardBg = Rgba(33, 31, 42, 255);
-    public static readonly Vector4 CardBgHover = Rgba(42, 39, 54, 255);
-    public static readonly Vector4 TileBg = Rgba(46, 44, 58, 255);
-    public static readonly Vector4 TileHover = Rgba(64, 59, 86, 255);
-    public static readonly Vector4 PopupBg = Rgba(26, 25, 34, 252);
-    public static readonly Vector4 Border = Rgba(66, 60, 88, 220);
-    public static readonly Vector4 BorderActive = Rgba(124, 102, 240, 215);
-    public static readonly Vector4 Separator = Rgba(68, 62, 90, 190);
-    public static readonly Vector4 TitleBg = Rgba(18, 17, 24, 255);
-    public static readonly Vector4 TitleBgActive = Rgba(30, 25, 48, 255);
-    public static readonly Vector4 FrameBg = Rgba(43, 41, 54, 255);
-    public static readonly Vector4 FrameBgHovered = Rgba(56, 52, 74, 255);
-    public static readonly Vector4 FrameBgActive = Rgba(68, 60, 98, 255);
-    public static readonly Vector4 Button = Rgba(48, 45, 62, 255);
-    public static readonly Vector4 ButtonHovered = Rgba(68, 62, 96, 255);
-    public static readonly Vector4 Header = Rgba(48, 44, 68, 255);
-    public static readonly Vector4 HeaderHovered = Rgba(74, 64, 128, 255);
-    public static readonly Vector4 Tab = Rgba(36, 34, 48, 255);
-    public static readonly Vector4 TabHovered = Rgba(88, 70, 192, 255);
-    public static readonly Vector4 TabUnfocused = Rgba(30, 28, 40, 255);
-    public static readonly Vector4 TabUnfocusedActive = Rgba(72, 56, 158, 255);
-    public static readonly Vector4 ScrollbarBg = Rgba(18, 17, 24, 180);
-    public static readonly Vector4 ScrollbarGrab = Rgba(66, 62, 84, 255);
-    public static readonly Vector4 ScrollbarGrabHovered = Rgba(92, 84, 124, 255);
-    public static readonly Vector4 TableHeaderBg = Rgba(36, 34, 48, 255);
-    public static readonly Vector4 TableBorderStrong = Rgba(64, 58, 86, 220);
-    public static readonly Vector4 TableBorderLight = Rgba(48, 44, 64, 150);
-    public static readonly Vector4 TableRowAlt = Rgba(255, 255, 255, 10);
+    private static Vector4 Colour(int rgb) => Rgba((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    private static Vector4 Pair(int light, int dark) => Colour(CurrentDark ? dark : light);
 
-    // ---- Typography ----
-    public static readonly Vector4 Text = Rgba(244, 243, 250);
-    public static readonly Vector4 TextSoft = Rgba(224, 220, 238);
-    public static readonly Vector4 TextMuted = Rgba(150, 146, 172);
+    public static Vector4 WindowBg => Pair(0xFFFCFA, 0x201F2C);
+    public static Vector4 FloatingBg => WindowBg with { W = 0.97f };
+    public static Vector4 ChildBg => WindowBg;
+    public static Vector4 CardBg => Pair(0xFFFFFF, 0x2B2A3C);
+    public static Vector4 CardBgHover => Pair(0xFFF5F6, 0x353349);
+    public static Vector4 TileBg => Pair(0xF7F1F1, 0x353348);
+    public static Vector4 TileHover => Pair(0xF9E3E9, 0x49435F);
+    public static Vector4 PopupBg => CardBg;
+    public static Vector4 Border => Pair(0xECDFDF, 0x423F55);
+    public static Vector4 BorderActive => Pair(0xDF8097, 0xA58EE4);
+    public static Vector4 Separator => Border;
+    public static Vector4 TitleBg => TileBg;
+    public static Vector4 TitleBgActive => AccentSoft;
+    public static Vector4 FrameBg => TileBg;
+    public static Vector4 FrameBgHovered => TileHover;
+    public static Vector4 FrameBgActive => AccentSoft;
+    public static Vector4 Button => TileBg;
+    public static Vector4 ButtonHovered => TileHover;
+    public static Vector4 Header => TileBg;
+    public static Vector4 HeaderHovered => TileHover;
+    public static Vector4 Tab => TileBg;
+    public static Vector4 TabHovered => TileHover;
+    public static Vector4 TabUnfocused => WindowBg;
+    public static Vector4 TabUnfocusedActive => AccentSoft;
+    public static Vector4 ScrollbarBg => WindowBg;
+    public static Vector4 ScrollbarGrab => Pair(0xDACCD0, 0x54506B);
+    public static Vector4 ScrollbarGrabHovered => BorderActive;
+    public static Vector4 TableHeaderBg => TileBg;
+    public static Vector4 TableBorderStrong => Border;
+    public static Vector4 TableBorderLight => Border;
+    public static Vector4 TableRowAlt => Text with { W = 0.035f };
 
-    // ---- Electric violet brand & harmonized section palette ----
-    public static readonly Vector4 Accent = Rgba(104, 78, 232);
-    public static readonly Vector4 AccentHover = Rgba(126, 102, 248);
-    public static readonly Vector4 AccentActive = Rgba(84, 61, 206);
-    public static readonly Vector4 AccentSoft = Rgba(104, 78, 232, 110);
-    public static readonly Vector4 CheckMark = Rgba(168, 148, 255);
+    public static Vector4 Text => Pair(0x3D3039, 0xF9F7FF);
+    public static Vector4 TextSoft => Pair(0x594652, 0xEAE6F8);
+    public static Vector4 TextMuted => Pair(0x786770, 0xBBB7D1);
+    public static Vector4 Accent => Pair(0xD34D70, 0xC1AFFE);
+    public static Vector4 OnAccent => Pair(0xFFFFFF, 0x2C214B);
+    public static Vector4 AccentHover => Pair(0xBE385F, 0xD3C6FF);
+    public static Vector4 AccentSoft => Pair(0xFCE7EB, 0x42365F);
+    public static Vector4 CheckMark => Violet;
+    public static Vector4 Violet => Pair(0xB3395B, 0xCEBEFF);
+    public static Vector4 VioletLit => Accent;
+    public static Vector4 Iris => Pair(0x805379, 0xADC6FF);
+    public static Vector4 IrisLit => Pair(0x976082, 0xABC3FF);
+    public static Vector4 Orchid => Pair(0x943C78, 0xE4B5FF);
+    public static Vector4 OrchidLit => Pair(0xB04985, 0xD2A8F5);
+    public static Vector4 Rose => Pair(0xB73C65, 0xFFB3CF);
+    public static Vector4 RoseLit => Pair(0xC54A70, 0xF5ACCE);
+    public static Vector4 Ice => Pair(0x50659A, 0xAFC6FF);
+    public static Vector4 Success => Pair(0x177962, 0x8EE1C7);
+    public static Vector4 Warning => Pair(0x9D5A14, 0xF6C981);
+    public static Vector4 Danger => Pair(0xB82E48, 0xFFB2BC);
+    public static Vector4 DangerHover => Pair(0xA7223B, 0xFF93A1);
+    public static Vector4 DangerActive => Pair(0x95142C, 0xFF8499);
+    public static Vector4 DangerSoft => Pair(0xFFE6E8, 0x4C2E40);
+    public static Vector4 CardBgFor(bool dark) => CardBg;
+    public static Vector4 TileBgFor(bool dark) => TileBg;
+    public static Vector4 TileHoverFor(bool dark) => TileHover;
+    public static Vector4 BorderFor(bool dark) => Border;
+    public static Vector4 BorderActiveFor(bool dark) => BorderActive;
+    public static uint SectionLineU32(bool dark) => ImGui.GetColorU32(Separator);
 
-    public static readonly Vector4 Violet = Rgba(166, 144, 255);
-    public static readonly Vector4 VioletLit = Rgba(104, 78, 232);
-    public static readonly Vector4 Iris = Rgba(130, 168, 255);
-    public static readonly Vector4 IrisLit = Rgba(76, 108, 210);
-    public static readonly Vector4 Orchid = Rgba(214, 128, 255);
-    public static readonly Vector4 OrchidLit = Rgba(142, 74, 214);
-    public static readonly Vector4 Rose = Rgba(234, 116, 204);
-    public static readonly Vector4 RoseLit = Rgba(178, 66, 156);
-    public static readonly Vector4 Ice = Rgba(148, 180, 255);
-
-    // ---- Semantic status & safety colors ----
-    public static readonly Vector4 Success = Rgba(98, 216, 138);
-    public static readonly Vector4 Warning = Rgba(245, 184, 72);
-    public static readonly Vector4 Danger = Rgba(214, 58, 74);
-    public static readonly Vector4 DangerHover = Rgba(236, 78, 92);
-    public static readonly Vector4 DangerActive = Rgba(176, 40, 56);
-
-    private static Vector4 ThemeCol(ImGuiCol which) => ImGui.ColorConvertU32ToFloat4(ImGui.GetColorU32(which));
-
-    public static Vector4 CardBgFor(bool dark) => dark ? CardBg : ThemeCol(ImGuiCol.FrameBg);
-    public static Vector4 CardBgHoverFor(bool dark) => dark ? CardBgHover : ThemeCol(ImGuiCol.FrameBgHovered);
-    public static Vector4 TileBgFor(bool dark) => dark ? TileBg : ThemeCol(ImGuiCol.Button);
-    public static Vector4 TileHoverFor(bool dark) => dark ? TileHover : ThemeCol(ImGuiCol.ButtonHovered);
-    public static Vector4 BorderFor(bool dark) => dark ? Border : ThemeCol(ImGuiCol.Border);
-    public static Vector4 BorderActiveFor(bool dark) => dark ? BorderActive : ThemeCol(ImGuiCol.ButtonActive);
-
-    public static uint SectionLineU32(bool dark)
-        => dark ? ImGui.ColorConvertFloat4ToU32(Separator) : ImGui.GetColorU32(ImGuiCol.Separator);
-
-    /// <summary>Pushes rounded window geometry and (when enabled) the black-purple palette. Dispose in PostDraw() or at scope end.</summary>
-    public static IDisposable PushWindow(bool darkPurple, bool floating = false) {
+    public static IDisposable PushWindow(bool darkPurple, bool floating = false, bool panel = false) {
         float s = Scale;
         int vars = 0, cols = 0;
 
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, (floating ? 9f : 10f) * s); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, (panel ? 24f : floating ? 14f : 16f) * s); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, 8f * s); vars++;
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 6f * s); vars++;
-        ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, 8f * s); vars++;
-        ImGui.PushStyleVar(ImGuiStyleVar.TabRounding, 6f * s); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 9f * s); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, 13f * s); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.TabRounding, 9f * s); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, 6f * s); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, 6f * s); vars++;
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, floating ? new Vector2(8f * s, 6f * s) : new Vector2(10f * s, 8f * s)); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, (panel ? new Vector2(22, 14) : floating ? new Vector2(8, 6) : new Vector2(12, 10)) * s); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(7f * s, 4f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(6f * s, 5f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(5f * s, 4f * s)); vars++;
@@ -119,14 +104,13 @@ internal static class UiTheme {
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0f); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.PopupBorderSize, 1f); vars++;
 
-        if(darkPurple) cols = PushDarkPurpleColors(floating);
-
         var prevDark = CurrentDark;
         CurrentDark = darkPurple;
+        cols = PushColors(floating);
         return new Scope(vars, cols, prevDark);
     }
 
-    private static int PushDarkPurpleColors(bool floating) {
+    private static int PushColors(bool floating) {
         int n = 0;
         void C(ImGuiCol col, Vector4 value) { ImGui.PushStyleColor(col, value); n++; }
 
@@ -153,19 +137,19 @@ internal static class UiTheme {
         C(ImGuiCol.SliderGrabActive, AccentHover);
         C(ImGuiCol.Button, Button);
         C(ImGuiCol.ButtonHovered, ButtonHovered);
-        C(ImGuiCol.ButtonActive, Accent);
+        C(ImGuiCol.ButtonActive, AccentSoft);
         C(ImGuiCol.Header, Header);
         C(ImGuiCol.HeaderHovered, HeaderHovered);
-        C(ImGuiCol.HeaderActive, Accent);
+        C(ImGuiCol.HeaderActive, AccentSoft);
         C(ImGuiCol.Separator, Separator);
         C(ImGuiCol.SeparatorHovered, Accent);
         C(ImGuiCol.SeparatorActive, AccentHover);
-        C(ImGuiCol.ResizeGrip, Rgba(104, 78, 232, 70));
-        C(ImGuiCol.ResizeGripHovered, Rgba(126, 102, 248, 180));
+        C(ImGuiCol.ResizeGrip, Accent with { W = 0.07f });
+        C(ImGuiCol.ResizeGripHovered, Accent with { W = 0.7f });
         C(ImGuiCol.ResizeGripActive, AccentHover);
         C(ImGuiCol.Tab, Tab);
         C(ImGuiCol.TabHovered, TabHovered);
-        C(ImGuiCol.TabActive, Accent);
+        C(ImGuiCol.TabActive, AccentSoft);
         C(ImGuiCol.TabUnfocused, TabUnfocused);
         C(ImGuiCol.TabUnfocusedActive, TabUnfocusedActive);
         C(ImGuiCol.TableHeaderBg, TableHeaderBg);
@@ -173,7 +157,7 @@ internal static class UiTheme {
         C(ImGuiCol.TableBorderLight, TableBorderLight);
         C(ImGuiCol.TableRowBg, Vector4.Zero);
         C(ImGuiCol.TableRowBgAlt, TableRowAlt);
-        C(ImGuiCol.TextSelectedBg, AccentSoft);
+        C(ImGuiCol.TextSelectedBg, Accent with { W = 0.3f });
         return n;
     }
 
@@ -183,14 +167,14 @@ internal static class UiTheme {
         var start = ImGui.GetCursorScreenPos();
         float availW = InnerAvailWidth;
         float lineH = ImGui.GetTextLineHeight();
-        var col = accent ?? (dark ? Violet : ThemeCol(ImGuiCol.Text));
+        var col = accent ?? Violet;
 
         if(icon is { } ic) {
             using(ImRaii.PushFont(UiBuilder.IconFont))
                 ImGui.TextColored(col, ic.ToIconString());
             ImGui.SameLine(0, 6f * Scale);
         }
-        ImGui.TextColored(dark ? Text : ThemeCol(ImGuiCol.Text), title);
+        ImGui.TextColored(Text, title);
         float textEndX = ImGui.GetItemRectMax().X;
         float lineStartX = textEndX + 8f * Scale;
         float lineEndX = start.X + availW;
@@ -203,40 +187,11 @@ internal static class UiTheme {
 
     /// <summary>Two-option rounded pill segmented toggle (e.g., Naked layer | Underwear layer).</summary>
     public static bool SegmentedTwo(string id, string left, string right, ref bool rightSelected, bool dark) {
-        bool changed = false;
-        float s = Scale;
-        var dl = ImGui.GetWindowDrawList();
-        float h = ImGui.GetFrameHeight() + 4f * s;
-        float segW = MathF.Max(MathF.Max(ImGui.CalcTextSize(left).X, ImGui.CalcTextSize(right).X) + 28f * s, 86f * s);
-        float totalW = segW * 2f + 4f * s;
-        var at = ImGui.GetCursorScreenPos();
-        float radius = h * 0.5f;
-
-        dl.AddRectFilled(at, at + new Vector2(totalW, h), ImGui.GetColorU32(dark ? ChildBg : ThemeCol(ImGuiCol.FrameBg)), radius);
-        dl.AddRect(at, at + new Vector2(totalW, h), ImGui.GetColorU32(BorderFor(dark)), radius, ImDrawFlags.None, 1f);
-
-        for(int i = 0; i < 2; i++) {
-            bool picked = (i == 1) == rightSelected;
-            var segAt = at + new Vector2(2f * s + i * segW, 2f * s);
-            var segSize = new Vector2(segW, h - 4f * s);
-            ImGui.SetCursorScreenPos(segAt);
-            if(ImGui.InvisibleButton($"##{id}_{i}", segSize) && !picked) {
-                rightSelected = i == 1;
-                changed = true;
-            }
-            bool hovered = ImGui.IsItemHovered();
-            if(picked) dl.AddRectFilled(segAt, segAt + segSize, ImGui.GetColorU32(dark ? Accent : ThemeCol(ImGuiCol.ButtonActive)), segSize.Y * 0.5f);
-            else if(hovered) dl.AddRectFilled(segAt, segAt + segSize, ImGui.GetColorU32(TileHoverFor(dark)), segSize.Y * 0.5f);
-
-            string word = i == 0 ? left : right;
-            var textSize = ImGui.CalcTextSize(word);
-            var textCol = picked ? Text : (hovered ? TextSoft : TextMuted);
-            dl.AddText(segAt + (segSize - textSize) * 0.5f, ImGui.GetColorU32(dark ? textCol : ThemeCol(picked ? ImGuiCol.Text : ImGuiCol.TextDisabled)), word);
-        }
-
-        ImGui.SetCursorScreenPos(at);
-        ImGui.Dummy(new Vector2(totalW, h));
-        return changed;
+        var index = rightSelected ? 1 : 0;
+        var width = MathF.Min(InnerAvailWidth, MathF.Max(190f * Scale, MathF.Max(ImGui.CalcTextSize(left).X, ImGui.CalcTextSize(right).X) * 2 + 52f * Scale));
+        if(!Segments(id, [left, right], ref index, width)) return false;
+        rightSelected = index == 1;
+        return true;
     }
 
     /// <summary>
@@ -281,7 +236,8 @@ internal static class UiTheme {
             ImGui.EndGroup();
             var max = new Vector2(_min.X + _width, ImGui.GetItemRectMax().Y);
             _dl.ChannelsSetCurrent(0);
-            float rounding = 8f * Scale;
+            float rounding = CardRounding;
+            Shadow(_min, max - _min, rounding);
             _dl.AddRectFilled(_min, max, ImGui.GetColorU32(CardBgFor(_dark)), rounding);
             _dl.AddRect(_min, max, ImGui.GetColorU32(BorderFor(_dark)), rounding, ImDrawFlags.None, 1f);
             _dl.ChannelsMerge();

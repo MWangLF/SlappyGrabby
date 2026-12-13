@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 public sealed class Settings : IPluginConfiguration {
     public int Version { get; set; } = 35;
     public bool Enabled = true;
-    public bool PurpleTheme = true;             // rounded black-purple UI theme (XcpCam-inspired)
+    public bool PurpleTheme = true;             // true: violet, false: peach (keep the existing shared setting)
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
     public int GroupKey = (int)VirtualKey.CONTROL; // hold this instead to grab / slap both cheeks or both breasts at once
@@ -1134,7 +1134,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             NoteCombos();
             KeepDevWindowsClosed();
             // (the settings window closed while it waited for a key: not waiting any more - or no key of ours works)
-            if(CapturingKey != 0 && !settingsWindow.IsOpen) CapturingKey = 0;
+            if(CapturingKey != 0 && !settingsWindow.CaptureVisible) CapturingKey = 0;
             MoreArmExamples = config.MoreArmExamples;
         });
         Step("server info bar", UpdateServerInfoBar);

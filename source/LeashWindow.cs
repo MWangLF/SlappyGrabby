@@ -407,9 +407,9 @@ public sealed partial class Plugin {
                                 ImGui.EndPopup();
                             }
                             ImGui.SameLine(0, 3 * scale);
-                            ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.Danger);
-                            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.DangerHover);
-                            ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiTheme.DangerActive);
+                            ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.DangerSoft);
+                            ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.Danger);
+                            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.AccentSoft);
                             if(ImGui.Button($"x##off{side}{slot}", new Vector2(height, height))) takeOff = line;
                             ImGui.PopStyleColor(3);
                             if(ImGui.IsItemHovered()) ImGui.SetTooltip($"松开 {plugin.NameOf(line.Actor)} 的牵引绳");

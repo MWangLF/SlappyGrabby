@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> 当前版本 **0.1.1190**，与上游版本号保持一致。
+> UI 重做版 **0.1.1191**，基于上游 **0.1.1190**。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -21,6 +21,8 @@ https://raw.githubusercontent.com/MWangLF/SlappyGrabby/main/repo.json
 > 原版中文版内部名称仍为 `GrabbySlappy`，会直接替换/升级你已装的英文原版；UI 重做版内部名称为 `GrabbySlappyUI`。
 
 ## 使用
+
+UI 重做版中，点击左上角的小猫可切换白桃粉（睁眼）和雾紫（闭眼）。主窗口右上角的「−」可收起为迷你工具条，点击工具条右侧的展开按钮即可恢复。打开齿轮设置后，右下角的「使用引导」可重新打开新手教程。
 
 设置窗口：`/slappy`。齿轮按钮里是详细设置：通用（含关闭聊天提示）、按键、授权（默认授权）、抓取、脱衣（含局部脱衣）、
 DPS（含预设 / 晃动 / 音效 / 叫声 / 卡点位置 / 高潮 / 射精 / 柱体 / 布娃娃）、行走、音效、玩具（Intiface Central / Buttplug）。

@@ -347,9 +347,9 @@ public sealed partial class Plugin {
                     if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]}\n点击：换成下一种抱姿（等同于选中对方后 /slappy cpose）。");
                     if(clicked) plugin.CarryNext(one);
                     ImGui.SameLine(0, 3 * scale);
-                    ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.Danger);
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.DangerHover);
-                    ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiTheme.DangerActive);
+                    ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.DangerSoft);
+                    ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.Danger);
+                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.AccentSoft);
                     if(ImGui.Button($"x##down{slot}", new Vector2(height, height))) down = one;
                     ImGui.PopStyleColor(3);
                     if(ImGui.IsItemHovered()) ImGui.SetTooltip($"放下 {one.Name}");

@@ -9,12 +9,12 @@
 		<DalamudApiLevel>15</DalamudApiLevel>
 		<ApplicableVersion>any</ApplicableVersion>
 		<RepoUrl>https://github.com/MWangLF/SlappyGrabby/tree/ui-purple</RepoUrl>
-		<Description>【UI 重做版 · ui-purple 分支】仅限 18+。在原版中文版基础上重做黑紫圆角主题、自由缩放布局与交互体验（与原版共享配置与同步码，功能零删减）。设置：/slappy</Description>
-		<Punchline>UI 重做版（圆角黑紫配色、自由缩放不模糊）——与原版二选一安装（18+）</Punchline>
-		<AssemblyVersion>0.1.1190</AssemblyVersion>
+		<Description>【UI 重做版 · ui-purple 分支】仅限 18+。点击左上角小猫切换白桃粉与雾紫主题。主窗口可收起为迷你工具条，设置页右下角可打开使用引导。与原版共享配置与同步码，请二选一启用。输入 /slappy 打开。</Description>
+		<Punchline>白桃粉与雾紫双主题、迷你工具条、分类设置（18+）</Punchline>
+		<AssemblyVersion>0.1.1191</AssemblyVersion>
 		<Author>CandyApple（中文翻译与UI重做：MWangLF）</Author>
 		<Name>Slappy &amp; Grabby（中文版 · UI重做版）</Name>
-		<Version>0.1.1190</Version>
+		<Version>0.1.1191</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>

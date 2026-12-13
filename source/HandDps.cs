@@ -540,14 +540,13 @@ public sealed partial class Plugin {
         // (one dropdown for both hands: Left | Right picked at its top - the ones stroking lit green)
         var used = new bool[2];
         foreach(var key in handDps.Keys) if(key.Side is 0 or 1) used[key.Side] = true;
-        var green = UiTheme.CurrentDark ? UiTheme.IrisLit : new Vector4(0.18f, 0.55f, 0.25f, 1f);
-        if(!optionsWindow.DpsSection(0, "手部##handdpshead", used[0] || used[1], green)) return false;
+        if(!optionsWindow.DpsSection(0, "手部##handdpshead", used[0] || used[1], UiTheme.Success)) return false;
         for(var pick = 0; pick < 2; pick++) {
             if(pick == 1) ImGui.SameLine(0, 4 * scale);
-            var on = handsPicked == pick;
-            var colour = used[pick] ? green : on ? (UiTheme.CurrentDark ? UiTheme.Accent : new Vector4(0.75f, 0.25f, 0.55f, 0.85f)) : UiTheme.TileBgFor(UiTheme.CurrentDark);
-            ImGui.PushStyleColor(ImGuiCol.Button, on || used[pick] ? colour : colour);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.CurrentDark && !on && !used[pick] ? UiTheme.TileHoverFor(true) : colour * new Vector4(1.15f, 1.15f, 1.15f, 1f));
+            var colour = used[pick] ? Vector4.Lerp(UiTheme.CardBg, UiTheme.Success, 0.28f)
+                : handsPicked == pick ? UiTheme.AccentSoft : UiTheme.TileBg;
+            ImGui.PushStyleColor(ImGuiCol.Button, colour);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.TileHover);
             if(ImGui.Button(pick == 0 ? "左手##handspick" : "右手##handspick", new Vector2(72 * scale, 0))) handsPicked = pick;
             ImGui.PopStyleColor(2);
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
@@ -55,10 +56,28 @@ public sealed partial class Plugin {
     private bool DrawKeyConditions(float scale) {
         var changed = false;
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("快捷键适用职业");
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(230 * scale);
-        if(ImGui.BeginCombo("##keyjobs", KeyJobsLabel(), ImGuiComboFlags.HeightLarge)) {
+        ImGui.TextUnformatted("按键生效条件");
+        using var card = UiTheme.Card("keyConditions", config.PurpleTheme, 14);
+        var width = UiTheme.InnerAvailWidth;
+        var gap = 12 * scale;
+        var labelW = ImGui.CalcTextSize("适用职业").X;
+        var extraW = ImGui.CalcTextSize("额外条件").X + 32 * scale;
+        var jobsMin = ImGui.CalcTextSize("全部职业").X + 52 * scale;
+        var hudMin = ImGui.CalcTextSize("全部").X + 52 * scale;
+        var single = width >= 2 * labelW + jobsMin + hudMin + extraW + 4 * gap;
+        var inlineExtra = single || width >= labelW + hudMin + extraW + 2 * gap;
+        var inlineJobs = width >= labelW + gap + jobsMin;
+        var inlineHuds = width >= labelW + gap + hudMin;
+        var spare = width - 2 * labelW - jobsMin - hudMin - extraW - 4 * gap;
+        var jobsW = single ? jobsMin + spare * 0.5f : width - (inlineJobs ? labelW + gap : 0);
+        var hudW = single ? hudMin + spare * 0.25f : width - (inlineHuds ? labelW + gap : 0) - (inlineExtra ? extraW + gap : 0);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(8 * scale, MathF.Max(3 * scale, (32 * scale - ImGui.GetTextLineHeight()) / 2)));
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("适用职业");
+        if(inlineJobs) ImGui.SameLine(0, gap);
+        ImGui.SetNextItemWidth(jobsW);
+        var jobs = config.KeybindJobs.Count == 0 ? "全部职业" : KeyJobsLabel();
+        if(ImGui.BeginCombo("##keyjobs", jobs, ImGuiComboFlags.HeightLarge)) {
             ImGui.SetNextItemWidth(-1);
             ImGui.InputTextWithHint("##keyjobfind", "搜索...", ref keyJobFind, 32);
             if(ImGui.Selectable("全部", config.KeybindJobs.Count == 0, ImGuiSelectableFlags.DontClosePopups) && config.KeybindJobs.Count > 0) { config.KeybindJobs.Clear(); changed = true; }
@@ -71,17 +90,37 @@ public sealed partial class Plugin {
             }
             ImGui.EndCombo();
         }
-        if(ImGui.Button("额外条件")) ImGui.OpenPopup("##keyconditions");
-        if(ImGui.BeginPopup("##keyconditions")) {
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("仅在以下界面布局中生效：");
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip(jobs);
+
+        if(single) ImGui.SameLine(0, gap + spare * 0.25f);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("界面布局");
+        if(inlineHuds) ImGui.SameLine(0, gap);
+        var mask = config.KeybindHuds & 15;
+        var layouts = string.Empty;
+        for(var i = 0; i < 4; i++)
+            if((mask & (1 << i)) != 0) layouts += (layouts.Length == 0 ? "" : ", ") + (i + 1);
+        ImGui.SetNextItemWidth(hudW);
+        if(ImGui.BeginCombo("##keyhuds", mask is 0 or 15 ? "全部" : layouts)) {
+            if(ImGui.Selectable("全部", mask == 0, ImGuiSelectableFlags.DontClosePopups) && mask != 0) {
+                config.KeybindHuds &= ~15;
+                changed = true;
+            }
             for(var i = 0; i < 4; i++) {
-                ImGui.SameLine();
                 var on = (config.KeybindHuds & (1 << i)) != 0;
                 if(!ImGui.Checkbox($"{i + 1}##keyhud{i}", ref on)) continue;
                 config.KeybindHuds = on ? config.KeybindHuds | (1 << i) : config.KeybindHuds & ~(1 << i);
                 changed = true;
             }
+            ImGui.EndCombo();
+        }
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip(mask == 0 ? "未勾选时适用于全部界面布局。" : $"仅在以下界面布局中生效：{layouts}");
+        ImGui.PopStyleVar();
+
+        if(inlineExtra) ImGui.SameLine(0, gap);
+        if(UiTheme.SoftButton("keyExtra", "额外条件", width: inlineExtra ? extraW : width)) ImGui.OpenPopup("##keyconditions");
+        if(ImGui.IsItemHovered() && config.KeybindNoWeapon) ImGui.SetTooltip("拔出武器时一律不生效");
+        if(ImGui.BeginPopup("##keyconditions")) {
             changed |= ImGui.Checkbox("拔出武器时一律不生效", ref config.KeybindNoWeapon);
             ImGui.EndPopup();
         }

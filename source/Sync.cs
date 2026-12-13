@@ -370,48 +370,11 @@ public sealed partial class Plugin {
 
     internal float layoutLeft, layoutWidth;
 
-    /// <summary>How wide a pairs table can be from where it starts: to the card's inner right edge (the window's rows end at
-    /// layoutLeft + layoutWidth; the card keeps its padding inside that) - and never past what the window has left.</summary>
-    private float PairsTableWidth(float natural) => MathF.Max(ImGui.GetContentRegionAvail().X, 50f);
-
     private float IconButtonWidth(FontAwesomeIcon icon) {
         ImGui.PushFont(UiBuilder.IconFont);
         var width = ImGui.CalcTextSize(icon.ToIconString()).X;
         ImGui.PopFont();
         return width + ImGui.GetStyle().FramePadding.X * 2;
-    }
-
-    /// <summary>The pairs table at its natural width (code, note, status, the three buttons with a gap before the bin).</summary>
-    private float PairsNaturalWidth() {
-        var style = ImGui.GetStyle();
-        var scale = UiScale;
-        var status = MathF.Max(ImGui.CalcTextSize("离线").X, ImGui.CalcTextSize("已暂停").X);
-        var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + style.ItemSpacing.X + 12 * scale + 12 * scale;
-        var scrollbar = config.SyncPairs.Count > 15 ? style.ScrollbarSize : 0;
-        return ImGui.CalcTextSize("XXXXX-XXXXX").X + 150 * scale + status + buttons + style.CellPadding.X * 8 + scrollbar;
-    }
-
-    /// <summary>(The settings window's width:) the sync section's widest row at its natural size.</summary>
-    internal float SyncLayoutWidth() {
-        var style = ImGui.GetStyle();
-        var scale = UiScale;
-        var width = ImGui.GetFrameHeight() + style.ItemInnerSpacing.X + ImGui.CalcTextSize("连接同步").X;
-        if(!config.SyncEnabled) return width;
-        var auto = ImGui.GetFrameHeight() + style.ItemInnerSpacing.X + ImGui.CalcTextSize("自动与周围同步插件中的配对建立配对").X;
-        if(config.AutoPair) auto += style.ItemSpacing.X + ImGui.CalcTextSize(autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "（未找到同步插件）").X;
-        width = MathF.Max(width, auto);
-        width = MathF.Max(width, 140 * scale + style.ItemSpacing.X + ImGui.CalcTextSize("添加配对").X + style.FramePadding.X * 2);
-        if(config.SyncPairs.Count > 0) width = MathF.Max(width, PairsNaturalWidth());
-        return width;
-    }
-
-    /// <summary>The pairs' table: past 15 of them, 15 rows high with a scroll bar (not on down off the screen).</summary>
-    private bool PairsTable(int count) {
-        const int shown = 15;
-        var scroll = count > shown;
-        var rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2;
-        var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit | (scroll ? ImGuiTableFlags.ScrollY : ImGuiTableFlags.None);
-        return ImGui.BeginTable("##pairs", 4, flags, new Vector2(PairsTableWidth(PairsNaturalWidth()), scroll ? rowHeight * shown : 0));
     }
 
     /// <summary>A small button with an icon (FontAwesome) on it - tinted, if a colour's given.</summary>
@@ -513,39 +476,109 @@ public sealed partial class Plugin {
         return changed;
     }
 
-    /// <summary>(Settings:) connecting, your code, your pairs.</summary>
+    private string pairSearch = string.Empty, pairNoteDraft = string.Empty;
+    private string expandedPair = string.Empty;
+    private bool addingPair, directOpen = true, nearbyOpen, configuredOpen;
+    private DateTime codeCopiedUntil;
+
+    // The settings window keeps this switch next to Stop All, outside the scrolling list.
+    private bool DrawSyncAutoSwitch() {
+        ImGui.TextColored(UiTheme.TextMuted, "自动配对");
+        ImGui.SameLine(0, 10 * UiScale);
+        var changed = UiTheme.Switch("syncAuto", ref config.AutoPair);
+        if(changed) SayAutoOff();
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip("双方都开启后，附近通过 Lightless、Snowcloak 或 PlayerSync 同步的玩家会自动配对。\n不会加入直接配对列表。离开附近或关闭此开关后，自动配对结束。");
+        return changed;
+    }
+
+    private static bool SyncIcon(string id, FontAwesomeIcon icon, string tip, Vector4 color) {
+        var at = ImGui.GetCursorScreenPos();
+        var size = new Vector2(32 * UiScale);
+        var clicked = ImGui.InvisibleButton("##" + id, size);
+        var draw = ImGui.GetWindowDrawList();
+        if(ImGui.IsItemHovered()) {
+            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(UiTheme.AccentSoft), 9 * UiScale);
+            ImGui.SetTooltip(tip);
+        }
+        SettingsWindow.IconText(draw, at + size / 2, icon, color, 0.94f);
+        return clicked;
+    }
+
     private bool DrawSyncSettings() {
-        var changed = false;
-        if(ImGui.Checkbox("连接同步", ref config.SyncEnabled)) {
-            if(!config.SyncEnabled) StopSync();
-            changed = true;
-        }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("连接到 Slappy & Grabby 服务器，这样与你配对的玩家能看到你的抓取、牵引绳和手机——你也能看到他们的。\n关闭：只有你自己能看到你做的动作。");
-        if(config.SyncEnabled) changed |= DrawAutoPairToggle();
-        if(walkProblem.Length > 0) ImGui.TextColored(UiTheme.DangerHover, walkProblem);
-        if(!config.SyncEnabled) {
-            ImGui.TextDisabled("未连接。");
-            return changed;
-        }
-        var status = SyncStatus;
-        var good = status == "已连接";
-        ImGui.TextColored(good ? UiTheme.Success : UiTheme.Warning, status);
-        if(syncProblem.Length > 0) ImGui.TextColored(UiTheme.DangerHover, syncProblem);
-
-        ImGui.TextUnformatted("你的同步码：");
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("这个角色的同步码——你的每个角色各有自己的同步码和配对。");
-        ImGui.SameLine();
+        var s = UiScale;
+        var width = UiTheme.InnerAvailWidth;
+        var left = ImGui.GetCursorPosX();
+        var status = config.SyncEnabled ? SyncStatus : "未连接";
+        var statusLabel = ImGui.CalcTextSize(status).X + 49 * s <= width ? status : "同步";
+        var statusWidth = ImGui.CalcTextSize(statusLabel).X + 49 * s;
+        var code = syncUid.Length > 0 ? FormatUid(syncUid) : "连接后显示";
+        var codeWidth = ImGui.CalcTextSize(code).X + (syncUid.Length > 0 ? 36 * s : 0);
+        var labelWidth = ImGui.CalcTextSize("我的同步码").X + 12 * s;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(UiTheme.TextMuted, "我的同步码");
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip("每个角色都有自己的同步码和配对列表。");
+        if(labelWidth + codeWidth <= width) ImGui.SameLine(0, 12 * s);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(syncUid.Length > 0 ? UiTheme.Text : UiTheme.TextMuted, code);
         if(syncUid.Length > 0) {
-            ImGui.TextColored(UiTheme.Violet, FormatUid(syncUid));
-            ImGui.SameLine();
-            if(ImGui.SmallButton("复制##synccode")) ImGui.SetClipboardText(FormatUid(syncUid));
-        } else ImGui.TextDisabled("（连接后显示）");
+            ImGui.SameLine(0, 4 * s);
+            var copied = DateTime.UtcNow < codeCopiedUntil;
+            if(SyncIcon("copy", copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy, copied ? "已复制" : "复制同步码", copied ? UiTheme.Success : UiTheme.Accent)) {
+                ImGui.SetClipboardText(code);
+                codeCopiedUntil = DateTime.UtcNow.AddSeconds(1.5);
+            }
+        }
+        if(labelWidth + codeWidth + statusWidth + 8 * s <= width) ImGui.SameLine();
+        ImGui.SetCursorPosX(left + MathF.Max(0, width - statusWidth));
+        ImGui.TextColored(!config.SyncEnabled ? UiTheme.TextMuted : status == "已连接" ? UiTheme.Success : UiTheme.Warning, statusLabel);
+        ImGui.SameLine(0, 10 * s);
+        var changed = UiTheme.Switch("syncEnabled", ref config.SyncEnabled);
+        if(changed && !config.SyncEnabled) StopSync();
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip("连接同步后，你和配对玩家可以看到彼此的互动。关闭后只有自己能看到。\n" + status);
+        if(walkProblem.Length > 0) ImGui.TextColored(UiTheme.Danger, walkProblem);
+        if(!config.SyncEnabled) return changed;
+        if(statusLabel != status) ImGui.TextWrapped(status);
+        if(syncProblem.Length > 0) {
+            ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.Danger);
+            ImGui.PushTextWrapPos(0);
+            ImGui.TextUnformatted(syncProblem);
+            ImGui.PopTextWrapPos();
+            ImGui.PopStyleColor();
+        }
+        ImGui.Spacing();
+        var buttonWidth = MathF.Max(125 * s, ImGui.CalcTextSize("添加配对").X + 52 * s);
+        var inline = width >= buttonWidth + 150 * s;
+        var fieldWidth = inline ? width - buttonWidth - 10 * s : width;
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(30 * s, 9 * s));
+        var start = ImGui.GetCursorScreenPos();
+        ImGui.SetNextItemWidth(fieldWidth);
+        ImGui.InputTextWithHint("##pairsearch", fieldWidth > 235 * s ? "搜索名字、备注或同步码" : "搜索配对", ref pairSearch, 60);
+        var height = ImGui.GetFrameHeight();
+        ImGui.PopStyleVar();
+        SettingsWindow.IconText(ImGui.GetWindowDrawList(), start + new Vector2(15 * s, height / 2), FontAwesomeIcon.Search, UiTheme.TextMuted, 0.9f);
+        if(inline) ImGui.SameLine(0, 10 * s);
+        if(UiTheme.RaisedButton("toggleAdd", addingPair ? "收起" : "添加配对", new Vector2(inline ? buttonWidth : width, height),
+            UiTheme.Accent, UiTheme.OnAccent, 13 * s, addingPair ? UiTheme.Glyph.Minus : UiTheme.Glyph.Plus)) {
+            addingPair = !addingPair;
+            addPairProblem = string.Empty;
+        }
+        if(addingPair) changed |= DrawAddPair();
+        ImGui.Spacing();
+        changed |= DrawSyncRoster();
+        return changed;
+    }
 
-        ImGui.SetNextItemWidth(140 * UiScale);
+    private bool DrawAddPair() {
+        var changed = false;
+        using var card = UiTheme.Card("addPair", UiTheme.CurrentDark);
+        ImGui.TextColored(UiTheme.TextMuted, "双方互相添加同步码后即可配对。");
+        var width = UiTheme.InnerAvailWidth;
+        var buttonWidth = ImGui.CalcTextSize("确认添加").X + 24 * UiScale;
+        var inline = width > buttonWidth + 150 * UiScale;
+        ImGui.SetNextItemWidth(inline ? width - buttonWidth - ImGui.GetStyle().ItemSpacing.X : width);
         var enter = ImGui.InputTextWithHint("##addpair", "XXXXX-XXXXX", ref addPairText, 16, ImGuiInputTextFlags.EnterReturnsTrue);
-        ImGui.SameLine();
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("好友的同步码。双方都要添加对方的码——只有双方都添加后才会配对。");
-        if(ImGui.Button("添加配对") || enter) {
+        if(inline) ImGui.SameLine();
+        if(UiTheme.SoftButton("submit", "确认添加", width: inline ? buttonWidth : width) || enter) {
             var uid = CleanUid(addPairText);
             if(uid.Length == 0) addPairProblem = "这不是同步码（10 位字母 / 数字）。";
             else if(uid == syncUid) addPairProblem = "这是你自己的同步码。";
@@ -554,132 +587,260 @@ public sealed partial class Plugin {
             else {
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
-                addPairText = addPairProblem = string.Empty;
+                addPairText = addPairProblem = pairSearch = string.Empty;
+                addingPair = false;
+                directOpen = true;
                 changed = true;
                 SendPairs();
             }
         }
-        if(addPairProblem.Length > 0) ImGui.TextColored(UiTheme.DangerHover, addPairProblem);
-
-        // a search: only the pairs that match, whichever list they're in - the drop-downs out of the way meanwhile
-        ImGui.Spacing();
-        ImGui.SetNextItemWidth(-1);
-        ImGui.InputTextWithHint("##pairsearch", "搜索配对（名字、备注或代码）", ref pairSearch, 60);
-        var find = pairSearch.Trim();
-        if(find.Length > 0) {
-            bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
-            var direct = config.SyncPairs.Where(p => Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid))).ToList();
-            var auto = config.AutoPair ? AutoRows().FindAll(r => Match(r.Name)) : new();
-            if(direct.Count == 0 && auto.Count == 0) ImGui.TextDisabled("没有匹配的配对。");
-            if(direct.Count > 0) changed |= DirectPairsTable(direct);
-            if(auto.Count > 0) changed |= DrawAutoTable("##autofound", auto, false);
-            return changed;
-        }
-        // your pairs (added by code) - a drop-down, open to start with
-        var pairsOpen = ImGui.CollapsingHeader($"直接配对（{config.SyncPairs.Count}）###directpairs", ImGuiTreeNodeFlags.DefaultOpen);
-        if(!pairsOpen) {
-        } else if(config.SyncPairs.Count == 0) {
-            ImGui.TextDisabled("还没有配对。");
-        } else changed |= DirectPairsTable(config.SyncPairs);
-        changed |= DrawAutoPairs();
+        if(addPairProblem.Length > 0) ImGui.TextColored(UiTheme.Danger, addPairProblem);
         return changed;
     }
 
-    private string pairSearch = string.Empty;
+    private static bool SyncGroup(string title, string count, ref bool open, bool searching) {
+        if(searching) {
+            ImGui.TextUnformatted($"{title}   {count}");
+            return true;
+        }
+        ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.AccentSoft);
+        if(ImGui.Button($"{title}   {count}###{title}")) open = !open;
+        ImGui.PopStyleColor(2);
+        ImGui.SameLine(0, 0);
+        if(SyncIcon(title, open ? FontAwesomeIcon.CaretDown : FontAwesomeIcon.CaretRight, open ? "收起" : "展开", UiTheme.TextMuted)) open = !open;
+        return open;
+    }
 
-    /// <summary>The direct pairs' buttons' width: settings, pause - and the bin a gap away.</summary>
-    private float PairButtonsWidth() =>
-        IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X * 2 + 12 * UiScale;
-
-    /// <summary>The direct pairs given, as a table: code, note, status, the buttons.</summary>
-    private bool DirectPairsTable(List<SyncPair> pairs) {
+    private bool DrawSyncRoster() {
+        var find = pairSearch.Trim();
+        var searching = find.Length > 0;
+        bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
+        var direct = searching ? config.SyncPairs.FindAll(p => Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid))) : config.SyncPairs;
         var changed = false;
-        if(!PairsTable(pairs.Count)) return false;
-            ImGui.TableSetupColumn("同步码", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("备注", ImGuiTableColumnFlags.WidthStretch);   // (the note: whatever's left - narrow windows keep the buttons)
-            ImGui.TableSetupColumn("状态", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, PairButtonsWidth());   // (the buttons - the trash can at the far right)
+        if((!searching || direct.Count > 0) && SyncGroup("直接配对", direct.Count.ToString(), ref directOpen, searching)) {
+            if(direct.Count == 0) ImGui.TextDisabled("还没有配对。点击“添加配对”输入好友的同步码。");
             SyncPair? remove = null;
-            foreach(var pair in pairs) {
-                ImGui.PushID(pair.Uid);
-                ImGui.TableNextRow();
-                ImGui.TableNextColumn();
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(FormatUid(pair.Uid));
-                ImGui.TableNextColumn();
-                ImGui.SetNextItemWidth(-1);
-                if(ImGui.InputTextWithHint("##note", "名字 / 备注", ref pair.Note, 40)) changed = true;
-                ImGui.TableNextColumn();
-                ImGui.AlignTextToFramePadding();
-                syncPeers.TryGetValue(pair.Uid, out var peer);
-                if(pair.Paused) {
-                    ImGui.TextColored(UiTheme.Warning, "已暂停");
-                } else if(peer is { Online: true }) {
-                    ImGui.TextColored(UiTheme.Success, "在线");
-                } else {
-                    ImGui.TextDisabled("离线");
-                }
-                ImGui.TableNextColumn();
-                // this pair's settings: a gear - its drop-down has the whitelist ticks
-                if(IconButton("settings", Dalamud.Interface.FontAwesomeIcon.Cog)) ImGui.OpenPopup("##pairsettings");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("这个配对的设置");
-                if(ImGui.BeginPopup("##pairsettings")) {
-                    if(ImGui.Checkbox("牵手", ref pair.HandsOk)) { changed = true; if(!pair.HandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow; } ConsentTip("Hands");
-                    if(ImGui.Checkbox("牵引绳", ref pair.LeashOk)) changed = true; ConsentTip("Leash");
-                    if(ImGui.Checkbox("抱起", ref pair.CarryOk)) changed = true; ConsentTip("Carry");
-                    if(ImGui.Checkbox("亲吻", ref pair.KissOk)) changed = true; ConsentTip("Kiss");
-                    if(ImGui.Checkbox("脱衣", ref pair.UndressOk)) changed = true; ConsentTip("Undress");
-                    if(ImGui.Checkbox("DPS", ref pair.DpsOk)) changed = true; ConsentTip("DPS");
-                    if(ImGui.Checkbox("触碰", ref pair.TouchOk)) changed = true; ConsentTip("Touch");
-                    ImGui.Separator();
-                    if(ImGui.Button("恢复默认##pairreset")) {
-                        if(pair.HandsOk && !config.DefHandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow;
-                        pair.HandsOk = config.DefHandsOk; pair.LeashOk = config.DefLeashOk; pair.CarryOk = config.DefCarryOk; pair.KissOk = config.DefKissOk;
-                        pair.UndressOk = config.DefUndressOk; pair.DpsOk = config.DefDpsOk; pair.TouchOk = config.DefTouchOk;
-                        changed = true;
-                    }
-                    ImGui.EndPopup();
-                }
-                ImGui.SameLine();
-                if(IconButton("pause", pair.Paused ? Dalamud.Interface.FontAwesomeIcon.Play : Dalamud.Interface.FontAwesomeIcon.Pause)) {
+            foreach(var pair in direct) {
+                using var card = UiTheme.Card(pair.Uid, UiTheme.CurrentDark, 12);
+                var name = string.IsNullOrWhiteSpace(pair.Note) ? FormatUid(pair.Uid) : pair.Note.Trim();
+                var online = syncPeers.TryGetValue(pair.Uid, out var peer) && peer.Online;
+                if(DrawPairHeader(pair.Uid, name, pair.Paused ? 1 : online ? 0 : 2, true)) {
                     pair.Paused = !pair.Paused;
-                    changed = true;
                     if(pair.Paused) {
                         autoPairUids.Remove(pair.Uid);
                         DropRemote(pair.Uid);
-                        if(syncPeers.TryGetValue(pair.Uid, out var paused)) paused.Online = false;
-                    } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
+                        if(peer != null) peer.Online = false;
+                    } else ForgetPeer(pair.Uid);
                     SendPairs();
+                    changed = true;
                 }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(pair.Paused ? "恢复：重新配对——你们又能看到彼此了。" : "暂停：暂时不配对（对方看不到你的，你也看不到对方的）——但不会删除对方。");
-                ImGui.SameLine();
-                // (the trash can over at the right edge - a gap between it and the rest)
-                ImGui.PushFont(UiBuilder.IconFont);
-                var trashWidth = ImGui.CalcTextSize(FontAwesomeIcon.Trash.ToIconString()).X + ImGui.GetStyle().FramePadding.X * 2;
-                ImGui.PopFont();
-                var trashFrom = ImGui.GetCursorPosX();
-                ImGui.SetCursorPosX(MathF.Max(trashFrom + 12 * UiScale, trashFrom + ImGui.GetContentRegionAvail().X - trashWidth));
-                if(IconButton("remove", Dalamud.Interface.FontAwesomeIcon.Trash, UiTheme.Danger)) ImGui.OpenPopup("##removepair");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("删除这个配对");
-                if(ImGui.BeginPopup("##removepair")) {
-                    ImGui.TextUnformatted($"要把 {(pair.Note.Length > 0 ? pair.Note : FormatUid(pair.Uid))} 从配对中删除吗？");
-                    ImGui.TextDisabled("之后需要重新互相添加同步码。");
-                    ImGui.Spacing();
-                    if(ImGui.Button("删除##yes", new Vector2(90 * UiScale, 0))) { remove = pair; ImGui.CloseCurrentPopup(); }
-                    ImGui.SameLine();
-                    if(ImGui.Button("取消##no", new Vector2(90 * UiScale, 0))) ImGui.CloseCurrentPopup();
-                    ImGui.EndPopup();
+                changed |= DrawPairMenu(pair, ref remove);
+                if(expandedPair == pair.Uid) {
+                    var held = pair.HandsOk;
+                    changed |= DrawPairPermissions(name, ref pair.HandsOk, ref pair.CarryOk, ref pair.KissOk, ref pair.LeashOk,
+                        ref pair.TouchOk, ref pair.UndressOk, ref pair.DpsOk);
+                    if(held && !pair.HandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow;
                 }
-                ImGui.PopID();
             }
-            ImGui.EndTable();
             if(remove != null) {
+                if(expandedPair == remove.Uid) expandedPair = string.Empty;
                 config.SyncPairs.Remove(remove);
                 autoPairUids.Remove(remove.Uid);
                 ForgetPeer(remove.Uid);
-                changed = true;
                 SendPairs();
+                changed = true;
             }
+        }
+        if(!config.AutoPair) {
+            if(searching && direct.Count == 0) ImGui.TextDisabled("没有匹配的配对。");
+            return changed;
+        }
+        var rows = AutoRows();
+        if(searching) {
+            rows.RemoveAll(r => !Match(r.Name));
+            if(direct.Count == 0 && rows.Count == 0) ImGui.TextDisabled("没有匹配的配对。");
+        }
+        ImGui.Spacing();
+        if(!searching) ImGui.TextDisabled(autoFound.Count > 0 ? string.Join(" / ", autoFound.Distinct()) : "未找到同步插件");
+        // Snapshot both groups before accepting input. An open editor stays in place while permissions change.
+        var edited = expandedPair;
+        var wasConfigured = expandedConfigured;
+        foreach(var configured in new[] { false, true }) {
+            var group = rows.FindAll(r => (edited == r.Ident ? wasConfigured : r.Set) == configured);
+            if(group.Count == 0 && (searching || configured)) continue;
+            var online = group.Count(r => r.Status == 0);
+            ref var open = ref (configured ? ref configuredOpen : ref nearbyOpen);
+            if(!SyncGroup(configured ? "已配置的自动配对" : "自动配对", $"{online}/{group.Count}", ref open, searching)) continue;
+            if(group.Count == 0) ImGui.TextDisabled("附近没有开启自动配对的同步玩家。");
+            foreach(var row in group) {
+                using var card = UiTheme.Card(row.Ident, UiTheme.CurrentDark, 12);
+                var paused = row.Status == 1;
+                if(DrawPairHeader(row.Ident, row.Name, row.Status, row.Set, row.Address, configured)) {
+                    AutoPrefMake(row.Ident, row.Name).Paused = !paused;
+                    if(!paused) {
+                        foreach(var uid in autoPairUids)
+                            if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == row.Ident) ForgetPeer(uid);
+                    }
+                    autoAskedAt = default;
+                    changed = true;
+                }
+                if(row.Set) {
+                    ImGui.SameLine(0, 4 * UiScale);
+                    if(SyncIcon("forget", FontAwesomeIcon.Redo, "清除个人设置并取消暂停", UiTheme.TextMuted)) ImGui.OpenPopup("forgetAuto");
+                    if(ConfirmPairAction("forgetAuto", row.Name, "清除个人设置并取消暂停？", "清除")) {
+                        config.AutoPairPrefs.RemoveAll(p => p.Ident == row.Ident);
+                        if(expandedPair == row.Ident) expandedPair = string.Empty;
+                        autoAskedAt = default;
+                        changed = true;
+                    }
+                }
+                if(expandedPair == row.Ident) {
+                    var pref = AutoPrefMake(row.Ident, row.Name);
+                    changed |= DrawPairPermissions(row.Name, ref pref.HandsOk, ref pref.CarryOk, ref pref.KissOk, ref pref.LeashOk,
+                        ref pref.TouchOk, ref pref.UndressOk, ref pref.DpsOk);
+                }
+            }
+        }
+        return changed;
+    }
+
+    private bool expandedConfigured;
+
+    // Returns only pause/resume. The caller owns the last action and the actual pairing state.
+    private bool DrawPairHeader(string key, string name, int status, bool hasMore, nint address = 0, bool configured = false) {
+        var s = UiScale;
+        var width = UiTheme.InnerAvailWidth;
+        var left = ImGui.GetCursorPosX();
+        var pos = ImGui.GetCursorScreenPos();
+        var actionWidth = ImGui.CalcTextSize("授权").X + 42 * s;
+        var buttons = actionWidth + (hasMore ? 72 : 36) * s;
+        var label = status == 1 ? "已暂停" : status == 2 ? "离线" : "在线";
+        var color = status == 1 ? UiTheme.Warning : status == 2 ? UiTheme.TextMuted : UiTheme.Success;
+        var labelSize = ImGui.CalcTextSize(label);
+        var nameSize = ImGui.CalcTextSize(name);
+        var inline = width >= buttons + labelSize.X + 155 * s;
+        var height = 32 * s;
+        var identityWidth = inline ? width - buttons - 8 * s : width;
+        var nameWidth = MathF.Max(1, identityWidth - labelSize.X - 68 * s);
+        var center = pos + new Vector2(16 * s);
+        var draw = ImGui.GetWindowDrawList();
+        if(address != 0) {
+            if(ImGui.InvisibleButton("##target", new Vector2(identityWidth, height)))
+                foreach(var obj in Objects) if(obj.Address == address) { Targets.Target = obj; break; }
+        } else ImGui.Dummy(new Vector2(identityWidth, height));
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip(address != 0 ? $"{name}\n点击选中对方" : key.Length == 10 ? $"{name}\n{FormatUid(key)}" : name);
+        if(ImGui.IsItemVisible()) {
+            draw.AddCircleFilled(center, 16 * s, ImGui.GetColorU32(UiTheme.AccentSoft));
+            var first = name.Length == 0 ? "?" : System.Globalization.StringInfo.GetNextTextElement(name);
+            draw.AddText(center - ImGui.CalcTextSize(first) / 2, ImGui.GetColorU32(UiTheme.Accent), first);
+            var textAt = pos + new Vector2(42 * s, (height - nameSize.Y) / 2);
+            draw.PushClipRect(textAt, textAt + new Vector2(nameWidth, nameSize.Y), true);
+            draw.AddText(textAt, ImGui.GetColorU32(UiTheme.Text), name);
+            draw.PopClipRect();
+            var dot = new Vector2(textAt.X + MathF.Min(nameWidth, nameSize.X) + 14 * s, center.Y);
+            draw.AddCircleFilled(dot, 3 * s, ImGui.GetColorU32(color));
+            draw.AddText(dot + new Vector2(9 * s, -labelSize.Y / 2), ImGui.GetColorU32(color), label);
+        }
+        if(inline) ImGui.SameLine();
+        ImGui.SetCursorPosX(left + MathF.Max(0, width - buttons));
+        if(UiTheme.SoftButton("permissions", "授权", FontAwesomeIcon.ShieldAlt, actionWidth, height)) {
+            expandedPair = expandedPair == key ? string.Empty : key;
+            expandedConfigured = configured;
+        }
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip(expandedPair == key ? "收起个人授权" : "编辑个人授权");
+        ImGui.SameLine(0, 4 * s);
+        return SyncIcon("pause", status == 1 ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
+            status == 1 ? "恢复配对" : "暂停配对，保留个人设置", UiTheme.TextMuted);
+    }
+
+    private bool DrawPairMenu(SyncPair pair, ref SyncPair? remove) {
+        var changed = false;
+        ImGui.SameLine(0, 4 * UiScale);
+        if(SyncIcon("more", FontAwesomeIcon.EllipsisH, "同步码、备注和删除", UiTheme.TextMuted)) {
+            pairNoteDraft = pair.Note;
+            ImGui.OpenPopup("pairMenu");
+        }
+        var deleting = false;
+        if(ImGui.BeginPopup("pairMenu")) {
+            ImGui.TextUnformatted(FormatUid(pair.Uid));
+            ImGui.SameLine();
+            if(SyncIcon("copyPeer", FontAwesomeIcon.Copy, "复制对方的同步码", UiTheme.Accent)) ImGui.SetClipboardText(FormatUid(pair.Uid));
+            ImGui.SetNextItemWidth(210 * UiScale);
+            var enter = ImGui.InputTextWithHint("##note", "名字 / 备注", ref pairNoteDraft, 40, ImGuiInputTextFlags.EnterReturnsTrue);
+            if(UiTheme.SoftButton("saveNote", "保存备注", width: 210 * UiScale) || enter) {
+                pair.Note = pairNoteDraft;
+                changed = true;
+                ImGui.CloseCurrentPopup();
+            }
+            ImGui.Separator();
+            if(UiTheme.SoftButton("remove", "删除配对", FontAwesomeIcon.Trash, 210 * UiScale, danger: true)) {
+                deleting = true;
+                ImGui.CloseCurrentPopup();
+            }
+            ImGui.EndPopup();
+        }
+        if(deleting) ImGui.OpenPopup("removePair");
+        var who = string.IsNullOrWhiteSpace(pair.Note) ? FormatUid(pair.Uid) : $"{pair.Note}   {FormatUid(pair.Uid)}";
+        if(ConfirmPairAction("removePair", who, "删除配对后，需要重新互相添加同步码。", "删除")) remove = pair;
+        return changed;
+    }
+
+    private static bool ConfirmPairAction(string id, string name, string message, string action) {
+        if(!ImGui.BeginPopup(id)) return false;
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 240 * UiScale);
+        ImGui.TextUnformatted(name);
+        ImGui.TextUnformatted(message);
+        ImGui.PopTextWrapPos();
+        ImGui.Spacing();
+        if(UiTheme.SoftButton("cancel", "取消", width: 108 * UiScale)) ImGui.CloseCurrentPopup();
+        ImGui.SameLine();
+        var confirmed = UiTheme.SoftButton("confirm", action, width: 108 * UiScale, danger: true);
+        if(confirmed) ImGui.CloseCurrentPopup();
+        ImGui.EndPopup();
+        return confirmed;
+    }
+
+    private bool DrawPairPermissions(string name, ref bool hands, ref bool carry, ref bool kiss, ref bool leash,
+        ref bool touch, ref bool undress, ref bool dps) {
+        var s = UiScale;
+        var width = UiTheme.InnerAvailWidth;
+        var left = ImGui.GetCursorPosX();
+        var pos = ImGui.GetCursorScreenPos() + new Vector2(0, 5 * s);
+        ImGui.GetWindowDrawList().AddLine(pos, pos + new Vector2(width, 0), ImGui.GetColorU32(UiTheme.Border));
+        ImGui.Dummy(new Vector2(0, 8 * s));
+        var resetWidth = ImGui.CalcTextSize("恢复默认").X + 18 * s;
+        var title = $"允许{name}直接进行的互动";
+        if(ImGui.CalcTextSize(title).X + resetWidth + 8 * s > width) title = "允许的互动";
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(UiTheme.TextMuted, title);
+        if(ImGui.CalcTextSize(title).X + resetWidth + 8 * s <= width) ImGui.SameLine();
+        ImGui.SetCursorPosX(left + MathF.Max(0, width - resetWidth));
+        if(UiTheme.SoftButton("defaults", "恢复默认", width: resetWidth, height: 28 * s)) ImGui.OpenPopup("resetPermissions");
+        var changed = ConfirmPairAction("resetPermissions", name, "将此人的七项授权恢复为你的默认设置？", "恢复");
+        if(changed) {
+            hands = config.DefHandsOk; carry = config.DefCarryOk; kiss = config.DefKissOk; leash = config.DefLeashOk;
+            touch = config.DefTouchOk; undress = config.DefUndressOk; dps = config.DefDpsOk;
+        }
+        var cellWidth = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("牵引绳").X + 10 * s;
+        var columns = Math.Clamp((int)(width / cellWidth), 1, 4);
+        var index = 0;
+        void Permission(string label, string tip, ref bool value) {
+            var column = index++ % columns;
+            if(column != 0) {
+                ImGui.SameLine();
+                ImGui.SetCursorPosX(left + column * width / columns);
+            }
+            if(ImGui.Checkbox(label, ref value)) changed = true;
+            ConsentTip(tip);
+        }
+        Permission("牵手", "Hands", ref hands);
+        Permission("抱起", "Carry", ref carry);
+        Permission("亲吻", "Kiss", ref kiss);
+        Permission("牵引绳", "Leash", ref leash);
+        Permission("触碰", "Touch", ref touch);
+        Permission("脱衣", "Undress", ref undress);
+        Permission("DPS", "DPS", ref dps);
         return changed;
     }
 

@@ -1,10 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Text.Json;
-using Dalamud.Interface;
-using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 
@@ -161,20 +158,6 @@ public sealed partial class Plugin {
         autoAskedAt = default;
     }
 
-    /// <summary>(Settings, under "Connect to sync":) the toggle, and which sync plugins were found.</summary>
-    private bool DrawAutoPairToggle() {
-        var changed = false;
-        if(ImGui.Checkbox("自动与周围同步插件中的配对建立配对", ref config.AutoPair)) { changed = true; SayAutoOff(); }
-        if(ImGui.IsItemHovered())
-            ImGui.SetTooltip("周围在 Lightless、Snowcloak 或 PlayerSync 中与你同步的人（配对或同步圈）\n" +
-                "彼此靠近时也会在这里自动配成一对——前提是对方也开启了它。\n" +
-                "不会加入你的配对列表；牵手和牵引绳仍会先征求同意。");
-        if(!config.AutoPair) return changed;
-        ImGui.SameLine();
-        ImGui.TextDisabled(autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "（未找到同步插件）");
-        return changed;
-    }
-
     private AutoPairPref? AutoPrefFor(string ident) => ident.Length == 0 ? null : config.AutoPairPrefs.FirstOrDefault(p => p.Ident == ident);
 
     private AutoPairPref AutoPrefMake(string ident, string name) {
@@ -213,114 +196,10 @@ public sealed partial class Plugin {
             if(seen.Contains(pref.Ident) || !(pref.Paused || AutoPrefSet(pref))) continue;
             seen.Add(pref.Ident);
             var near = autoNearby.TryGetValue(pref.Ident, out var n) ? n : (Address: (nint)0, Name: string.Empty);
-            rows.Add((pref.Ident, near.Name.Length > 0 ? near.Name : pref.Name.Length > 0 ? pref.Name : "someone", near.Address, pref.Paused ? 1 : 2, AutoPrefSet(pref)));
+            rows.Add((pref.Ident, near.Name.Length > 0 ? near.Name : pref.Name.Length > 0 ? pref.Name : "附近的某人", near.Address, pref.Paused ? 1 : 2, AutoPrefSet(pref)));
         }
         // (online first, then paused, then offline - each by name)
         rows.Sort((x, y) => x.Item4 != y.Item4 ? x.Item4.CompareTo(y.Item4) : string.Compare(x.Item2, y.Item2, StringComparison.OrdinalIgnoreCase));
         return rows;
-    }
-
-    /// <summary>(Settings, under the pairs:) "Auto-Pairs" - the ones you've set nothing for; and "Configured Auto-Pairs" -
-    /// the ones you have, online or not, each with a button that puts them back to your defaults.</summary>
-    private bool DrawAutoPairs() {
-        var changed = false;
-        if(!config.AutoPair) return changed;
-        var rows = AutoRows();
-        var plain = rows.FindAll(r => !r.Set);
-        var set = rows.FindAll(r => r.Set);
-        ImGui.Spacing();
-        if(ImGui.CollapsingHeader($"自动配对（{plain.Count(r => r.Status == 0)}）###autopairs")) {
-            if(plain.Count == 0) ImGui.TextDisabled("周围没有已与你同步且开启了自动配对的人。");
-            else changed |= DrawAutoTable("##autopairs", plain, false);
-        }
-        if(set.Count > 0 && ImGui.CollapsingHeader($"已配置的自动配对（{set.Count(r => r.Status == 0)}/{set.Count}）###autoconfigured"))
-            changed |= DrawAutoTable("##autoconfigured", set, true);
-        return changed;
-    }
-
-    private bool DrawAutoTable(string id, List<(string Ident, string Name, nint Address, int Status, bool Set)> rows, bool resettable) {
-        var changed = false;
-        const int shown = 8;
-        var scroll = rows.Count > shown;
-        var rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2;
-        var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit | (scroll ? ImGuiTableFlags.ScrollY : ImGuiTableFlags.None);
-        if(!ImGui.BeginTable(id, 3, flags, new Vector2(PairsTableWidth(400 * UiScale), scroll ? rowHeight * shown : 0))) return changed;
-        // (the name: whatever's left - the buttons always in view, narrow window or not)
-        var buttonsWidth = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X * 2;
-        ImGui.TableSetupColumn("名字", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("状态", ImGuiTableColumnFlags.WidthFixed);
-        ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, buttonsWidth);
-        string? reset = null;
-        foreach(var (ident, name, address, status, configured) in rows) {
-            var paused = status == 1;
-            var canReset = resettable || configured;   // (a configured one: its reset too - in a search's list as well)
-            ImGui.PushID(ident);
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            // their name: click - they're your target
-            if(ImGui.Selectable(name, false, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight())) && address != 0)
-                foreach(var obj in Objects) if(obj.Address == address) { Targets.Target = obj; break; }
-            if(ImGui.IsItemHovered() && address != 0) ImGui.SetTooltip("选中对方");
-            ImGui.TableNextColumn();
-            ImGui.AlignTextToFramePadding();
-            if(paused) ImGui.TextColored(UiTheme.Warning, "已暂停");
-            else if(status == 2) ImGui.TextColored(UiTheme.TextMuted, "离线");
-            else ImGui.TextColored(UiTheme.Success, "在线");
-            ImGui.TableNextColumn();
-            // (the buttons over at the right: settings, pause / resume - and, configured ones, back to your defaults)
-            var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + ImGui.GetStyle().ItemSpacing.X
-                          + (canReset ? IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X : 0f);
-            var from = ImGui.GetCursorPosX();
-            ImGui.SetCursorPosX(MathF.Max(from, from + ImGui.GetContentRegionAvail().X - buttons));
-            if(IconButton("settings", FontAwesomeIcon.Cog)) ImGui.OpenPopup("##autosettings");
-            if(ImGui.BeginPopup("##autosettings")) {
-                var pref = AutoPrefMake(ident, name);
-                if(ImGui.Checkbox("牵手", ref pref.HandsOk)) changed = true; ConsentTip("Hands");
-                if(ImGui.Checkbox("牵引绳", ref pref.LeashOk)) changed = true; ConsentTip("Leash");
-                if(ImGui.Checkbox("抱起", ref pref.CarryOk)) changed = true; ConsentTip("Carry");
-                if(ImGui.Checkbox("亲吻", ref pref.KissOk)) changed = true; ConsentTip("Kiss");
-                if(ImGui.Checkbox("脱衣", ref pref.UndressOk)) changed = true; ConsentTip("Undress");
-                if(ImGui.Checkbox("DPS", ref pref.DpsOk)) changed = true; ConsentTip("DPS");
-                if(ImGui.Checkbox("触碰", ref pref.TouchOk)) changed = true; ConsentTip("Touch");
-                ImGui.Separator();
-                if(ImGui.Button("恢复默认##autoreset")) {
-                    pref.HandsOk = config.DefHandsOk; pref.LeashOk = config.DefLeashOk; pref.CarryOk = config.DefCarryOk; pref.KissOk = config.DefKissOk;
-                    pref.UndressOk = config.DefUndressOk; pref.DpsOk = config.DefDpsOk; pref.TouchOk = config.DefTouchOk;
-                    changed = true;
-                }
-                ImGui.EndPopup();
-            }
-            ImGui.SameLine();
-            if(IconButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause)) {
-                AutoPrefMake(ident, name).Paused = !paused;
-                if(!paused) {
-                    foreach(var uid in autoPairUids)
-                        if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == ident) ForgetPeer(uid);
-                }
-                changed = true;
-                autoAskedAt = default;   // (the server told straight away)
-            }
-            if(canReset) {
-                ImGui.SameLine();
-                if(IconButton("reset", FontAwesomeIcon.Trash, UiTheme.Danger)) ImGui.OpenPopup("##autoreset");
-                if(ImGui.BeginPopup("##autoreset")) {
-                    ImGui.TextUnformatted($"要把 {name} 恢复成你的默认授权设置吗？");
-                    ImGui.Spacing();
-                    if(ImGui.Button("恢复##yes", new Vector2(90 * UiScale, 0))) { reset = ident; ImGui.CloseCurrentPopup(); }
-                    ImGui.SameLine();
-                    if(ImGui.Button("取消##no", new Vector2(90 * UiScale, 0))) ImGui.CloseCurrentPopup();
-                    ImGui.EndPopup();
-                }
-            }
-            ImGui.PopID();
-        }
-        ImGui.EndTable();
-        // (back to the defaults: their own settings forgotten - and not paused any more)
-        if(reset != null) {
-            config.AutoPairPrefs.RemoveAll(p => p.Ident == reset);
-            autoAskedAt = default;
-            changed = true;
-        }
-        return changed;
     }
 }

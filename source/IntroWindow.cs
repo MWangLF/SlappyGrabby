@@ -204,7 +204,7 @@ public sealed partial class Plugin {
             ImGui.Dummy(new Vector2(1, 34 * s));
             var size = ImGui.CalcTextSize("Discord") + new Vector2(16 * s, 0);
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (width - size.X) / 2);
-            if(T.Pill("Discord", T.White, T.DiscordBlue, 32 * s)) Dalamud.Utility.Util.OpenLink(T.DiscordInvite);
+            if(T.Pill("Discord", Vector4.One, T.DiscordBlue, 32 * s)) Dalamud.Utility.Util.OpenLink(T.DiscordInvite);
             // (and the Ko-Fi, under it)
             ImGui.Dummy(new Vector2(1, 22 * s));
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
@@ -218,7 +218,7 @@ public sealed partial class Plugin {
             ImGui.Dummy(new Vector2(1, 8 * s));
             var kofi = ImGui.CalcTextSize("Ko-Fi") + new Vector2(16 * s, 0);
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (width - kofi.X) / 2);
-            if(T.Pill("Ko-Fi", T.White, T.KofiOrange, 32 * s)) Dalamud.Utility.Util.OpenLink(T.KofiLink);
+            if(T.Pill("Ko-Fi", Vector4.One, T.KofiOrange, 32 * s)) Dalamud.Utility.Util.OpenLink(T.KofiLink);
 
             void Centred(string text, Vector4 colour) {
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0, (width - ImGui.CalcTextSize(text).X) / 2));

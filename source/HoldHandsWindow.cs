@@ -339,7 +339,7 @@ public sealed partial class Plugin {
                     else ImGui.TextDisabled(" ");
                     var label = $"{(who != 0 ? plugin.NameOf(who) : "-")}##holdslot{side}";
                     if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.ChildBg);
-                    if(dragFrom == side) ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.Accent);
+                    if(dragFrom == side) ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.AccentSoft);
                     var clicked = ImGui.Button(label, new Vector2(who != 0 ? width - height - 3 * scale : width, height));
                     if(dragFrom == side) ImGui.PopStyleColor();
                     if(who == 0) ImGui.PopStyleColor();
@@ -360,8 +360,8 @@ public sealed partial class Plugin {
                     if(clicked && dragFrom < 0) plugin.NextHoldPose(who);
                     if(ImGui.BeginPopupContextItem($"##holdposes{side}")) { PosesMenu(self.Address, who, people); ImGui.EndPopup(); }
                     ImGui.SameLine(0, 3 * scale);
-                    ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.Danger);
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.DangerHover);
+                    ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.DangerSoft);
+                    ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.Danger);
                     if(ImGui.Button($"x##holdgo{side}", new Vector2(height, height))) {
                         if(plugin.hands[side] is { Releasing: false } h && h.Actor == who) h.Releasing = true;
                         else plugin.ReleaseHandsOn(who);
