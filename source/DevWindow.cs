@@ -38,6 +38,7 @@ public sealed partial class Plugin {
 
     private sealed class DevWindow : Window {
         private readonly Plugin plugin;
+        private IDisposable? themeScope;
         private string yankFind = "landing";
 
         public DevWindow(Plugin plugin) : base("Slappy & Grabby - Dev###GrabbySlappyDev") {
@@ -46,6 +47,8 @@ public sealed partial class Plugin {
             SizeCondition = ImGuiCond.FirstUseEver;
         }
 
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
         public override bool DrawConditions() => plugin.IsDev();
 
         public override void Draw() {

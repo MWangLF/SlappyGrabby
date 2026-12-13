@@ -89,8 +89,9 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(view.Pos + view.Size * 0.5f, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
         ImGui.SetNextWindowSize(new Vector2(340 * scale, 0), ImGuiCond.Always);
         var open = true;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(ImGui.Begin("手机 - 请注意###SlappyPhoneNotice", ref open, ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)) {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.2f, 1f), "这个功能还非常不完整！");
+            ImGui.TextColored(UiTheme.Warning, "这个功能还非常不完整！");
             ImGui.TextWrapped("手机功能很早就放进来了，好让你先玩玩看。请预期会有 bug、奇怪的镜头，以及频繁的改动。");
             ImGui.Spacing();
             var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - 60 * scale;
@@ -1146,6 +1147,7 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowBgAlpha(0.35f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
                     ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 22 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 14 * scale);
         if(ImGui.Begin("##slappyphone", flags)) {

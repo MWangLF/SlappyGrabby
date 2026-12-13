@@ -507,8 +507,9 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##dpsprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
+        ImGui.TextColored(UiTheme.Violet, name);
         ImGui.SameLine(0, 4);
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
         // (a hand on a pussy: fingering - you, or them)
@@ -1103,7 +1104,7 @@ public sealed partial class Plugin {
         var text = dpsLog.ToString();
         dpsLog = null;
         try {
-            var path = System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "dps_log.txt");
+            var path = System.IO.Path.Combine(SharedConfigDir, "dps_log.txt");
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
             System.IO.File.WriteAllText(path, text);
             ImGui.SetClipboardText(text.Length > 400_000 ? text[..400_000] : text);

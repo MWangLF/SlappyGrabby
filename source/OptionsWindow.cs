@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
@@ -102,6 +103,7 @@ public sealed partial class Plugin {
 
     private sealed class OptionsWindow : Window {
         private readonly Plugin plugin;
+        private IDisposable? themeScope;
         private string itemFind = string.Empty, dyeFind = string.Empty;
         private const int MostShown = 250;
 
@@ -113,6 +115,9 @@ public sealed partial class Plugin {
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new System.Numerics.Vector2(360, 240), MaximumSize = new System.Numerics.Vector2(4000, 4000) };
         }
+
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         private static float Scale => UiScale;
 
@@ -130,23 +135,32 @@ public sealed partial class Plugin {
         /// <summary>The General tab: on or off, where, and the plugin's chat lines.</summary>
         private static bool General(Settings config) {
             var changed = false;
+            var dark = config.PurpleTheme;
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("开启", ref config.Enabled);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("抓取、拍打、牵手，以及配对玩家的手放在你身上。\n关闭：整个插件停止——一切松开，同步断开。\n战斗中与 PvP 中永不生效。");
-            ImGui.SameLine(0, 16 * Scale);
-            ImGui.BeginDisabled(!config.Enabled);
-            changed |= ImGui.Checkbox("集体动作中", ref config.InGpose);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("在集体动作中也可以抓取和拍打。");
-            ImGui.SameLine(0, 16 * Scale);
-            changed |= ImGui.Checkbox("副本中", ref config.InDuty);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("在副本中也可以抓取和拍打（战斗中不行）。\n在副本或 PvP 中无法被牵着走或拴着走。");
-            ImGui.EndDisabled();
+            using(UiTheme.Card("opt_general_core", dark)) {
+                UiTheme.SectionHeader("基础开关", dark, FontAwesomeIcon.PowerOff);
+                changed |= ImGui.Checkbox("开启", ref config.Enabled);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("抓取、拍打、牵手，以及配对玩家的手放在你身上。\n关闭：整个插件停止——一切松开，同步断开。\n战斗中与 PvP 中永不生效。");
+                ImGui.SameLine(0, 16 * Scale);
+                ImGui.BeginDisabled(!config.Enabled);
+                changed |= ImGui.Checkbox("集体动作中", ref config.InGpose);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("在集体动作中也可以抓取和拍打。");
+                ImGui.SameLine(0, 16 * Scale);
+                changed |= ImGui.Checkbox("副本中", ref config.InDuty);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("在副本中也可以抓取和拍打（战斗中不行）。\n在副本或 PvP 中无法被牵着走或拴着走。");
+                ImGui.EndDisabled();
+            }
             ImGui.Spacing();
-            if(ImGui.Checkbox("关闭 Slappy 聊天提示", ref config.ChatMuted)) { ChatQuiet = config.ChatMuted; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("插件在聊天框里输出的内容——某条命令做了什么、谁在请求等等。\n命令列表（输入未知的 /slappy ...）仍会显示。");
-            changed |= ImGui.Checkbox("在服务器信息栏显示", ref config.ServerInfoBar);
-            changed |= ImGui.Checkbox("动态插入系统（18+）", ref config.DpsOn);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("关闭：完全没有 DPS——没人的会进入你，你的也不会进入任何人，你也看不到配对的。");
+            using(UiTheme.Card("opt_general_ui", dark)) {
+                UiTheme.SectionHeader("界面与系统", dark, FontAwesomeIcon.SlidersH);
+                changed |= ImGui.Checkbox("黑紫圆角主题", ref config.PurpleTheme);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("启用暗黑黑紫圆角配色；关闭则跟随 Dalamud 默认配色。");
+                if(ImGui.Checkbox("关闭 Slappy 聊天提示", ref config.ChatMuted)) { ChatQuiet = config.ChatMuted; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("插件在聊天框里输出的内容——某条命令做了什么、谁在请求等等。\n命令列表（输入未知的 /slappy ...）仍会显示。");
+                changed |= ImGui.Checkbox("在服务器信息栏显示", ref config.ServerInfoBar);
+                changed |= ImGui.Checkbox("动态插入系统（18+）", ref config.DpsOn);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("关闭：完全没有 DPS——没人的会进入你，你的也不会进入任何人，你也看不到配对的。");
+            }
             return changed;
         }
 
@@ -185,7 +199,9 @@ public sealed partial class Plugin {
         // ---------------------------------------------------------------- consent
 
         private static bool Consent(Settings config) {
-            ImGui.TextUnformatted("所有人的默认授权设置");
+            ImGui.Spacing();
+            using var _ = UiTheme.Card("opt_consent", config.PurpleTheme);
+            UiTheme.SectionHeader("所有人的默认授权设置", config.PurpleTheme, FontAwesomeIcon.ShieldAlt);
             ImGui.TextDisabled("勾选：无需询问即允许。用于你还没有单独设置过的人。");
             ImGui.Spacing();
             var changed = ImGui.Checkbox("牵手##defconsent", ref config.DefHandsOk); ConsentTip("Hands"); changed |= AutoDeny(config.DefHandsOk, "hands", ref config.AutoDenyHands);
@@ -208,9 +224,12 @@ public sealed partial class Plugin {
         // ---------------------------------------------------------------- grabbing
 
         private static bool Grab(Settings config) {
+            ImGui.Spacing();
+            using var _ = UiTheme.Card("opt_grab", config.PurpleTheme);
+            UiTheme.SectionHeader("抓取行为", config.PurpleTheme, FontAwesomeIcon.HandPaper);
             var changed = ImGui.Checkbox("弯腰跪下以便够到##grabcrouch", ref config.GrabCrouchOn);
             ImGui.SameLine();
-            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "（实验性）");
+            ImGui.TextColored(UiTheme.Warning, "（实验性）");
             ImGui.TextDisabled("抓取位置太低或太远、手臂够不到时：身体会向前迈步、弯腰\n或跪下来够到那里。");
             changed |= ImGui.Checkbox("弯腰跪下亲吻##kisscrouch", ref config.KissCrouch);
             changed |= ImGui.Checkbox("走过去抓够不到的人##grabapproach", ref config.GrabApproach);
@@ -467,20 +486,29 @@ public sealed partial class Plugin {
         internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null, bool isNew = false) {
             if(index is >= 0 and < 15) dpsSectionLit[index] = lit;
             if(dpsDetail >= 0) return index == dpsDetail;
-            var colour = litColour ?? new Vector4(0.75f, 0.25f, 0.55f, 0.85f);
+            var colour = litColour ?? (UiTheme.CurrentDark ? UiTheme.RoseLit : new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
             if(lit) {
                 ImGui.PushStyleColor(ImGuiCol.Header, colour);
                 ImGui.PushStyleColor(ImGuiCol.HeaderHovered, colour * new Vector4(1.12f, 1.12f, 1.12f, 1f));
             }
             var open = ImGui.CollapsingHeader(label);
             if(lit) ImGui.PopStyleColor(2);
-            // (new: a yellow "NEW!" at the bar's far right)
+            // (new: rounded accent pill at the bar's far right)
             if(isNew) {
                 const string tag = "新!";
                 var min = ImGui.GetItemRectMin();
                 var max = ImGui.GetItemRectMax();
                 var size = ImGui.CalcTextSize(tag);
-                ImGui.GetWindowDrawList().AddText(new Vector2(max.X - size.X - ImGui.GetStyle().FramePadding.X * 2, min.Y + (max.Y - min.Y - size.Y) / 2), 0xFF33DDFF, tag);
+                var padX = 6f * Scale;
+                var padY = 1.5f * Scale;
+                var pillW = size.X + padX * 2f;
+                var pillH = MathF.Min(max.Y - min.Y - 2f * Scale, size.Y + padY * 2f);
+                var pillMin = new Vector2(max.X - pillW - 6f * Scale, min.Y + (max.Y - min.Y - pillH) * 0.5f);
+                var draw = ImGui.GetWindowDrawList();
+                var badgeBg = UiTheme.CurrentDark ? new Vector4(UiTheme.Orchid.X, UiTheme.Orchid.Y, UiTheme.Orchid.Z, 0.22f) : new Vector4(1f, 0.85f, 0.2f, 0.18f);
+                var badgeText = UiTheme.CurrentDark ? UiTheme.Orchid : new Vector4(1f, 0.87f, 0.2f, 1f);
+                draw.AddRectFilled(pillMin, pillMin + new Vector2(pillW, pillH), ImGui.GetColorU32(badgeBg), pillH * 0.5f);
+                draw.AddText(new Vector2(pillMin.X + padX, pillMin.Y + (pillH - size.Y) * 0.5f), ImGui.GetColorU32(badgeText), tag);
             }
             return open;
         }
@@ -850,10 +878,13 @@ public sealed partial class Plugin {
 
         // ---- walking: how you follow a pair
         private static bool Walking(Settings config) {
+            ImGui.Spacing();
+            using var _ = UiTheme.Card("opt_walking", config.PurpleTheme);
+            UiTheme.SectionHeader("跟随行走", config.PurpleTheme, FontAwesomeIcon.Walking);
             var changed = ImGui.Checkbox("延迟随机跟随", ref config.DelayedFollowing);
             var hovered = ImGui.IsItemHovered();
             ImGui.SameLine();
-            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "（实验性）");
+            ImGui.TextColored(UiTheme.Warning, "（实验性）");
             hovered |= ImGui.IsItemHovered();
             if(hovered) ImGui.SetTooltip("牵着配对玩家走时，你会比对方慢半拍起步、转向和停下\n（延迟量见下方设置，每次略有不同）——走同样的路线，站在同样的位置。\n只影响你自己角色的跟随方式，对方不必开启。");
             ImGui.BeginDisabled(!config.DelayedFollowing);
@@ -869,6 +900,8 @@ public sealed partial class Plugin {
         internal static bool Sound(Settings config) {
             var changed = false;
             ImGui.Spacing();
+            using var _ = UiTheme.Card("opt_sound", config.PurpleTheme);
+            UiTheme.SectionHeader("音效与音量", config.PurpleTheme, FontAwesomeIcon.VolumeUp);
             changed |= ImGui.Checkbox("牵引绳 / 链子音效##snd", ref config.SoundLeash);
             changed |= ImGui.Checkbox("拍打音效##snd", ref config.SoundSlaps);
             changed |= ImGui.Checkbox("亲吻音效##snd", ref config.SoundKiss);
@@ -899,23 +932,16 @@ public sealed partial class Plugin {
 
         private bool Undress(Settings config) {
             var changed = false;
+            var dark = config.PurpleTheme;
             plugin.LoadWearables();
             ImGui.Spacing();
+            // the two layers: a rounded segmented toggle
+            UiTheme.SegmentedTwo("undresslayer", "裸体层", "内衣层", ref underwearShown, dark);
+            ImGui.Spacing();
+            using var _ = UiTheme.Card("opt_undress_slots", dark);
+            UiTheme.SectionHeader(underwearShown ? "内衣层装备替换" : "裸体层装备替换", dark, FontAwesomeIcon.Tshirt);
             changed |= ImGui.Checkbox("允许局部脱衣", ref config.PartialUndress);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("当你的 Mod 提供了对应部件选项时，只脱下手所在位置的局部衣物。");
-            ImGui.Spacing();
-            // the two layers: a button each (top left) - the one shown, highlighted
-            foreach(var (label, underwear) in new[] { ("裸体层", false), ("内衣层", true) }) {
-                if(underwear) ImGui.SameLine();
-                var selected = underwearShown == underwear;
-                if(selected) {
-                    ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive));
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, ImGui.GetColorU32(ImGuiCol.ButtonActive));
-                }
-                if(ImGui.Button($"{label}##undresslayer")) underwearShown = underwear;
-                if(selected) ImGui.PopStyleColor(2);
-            }
-            ImGui.Separator();
             ImGui.Spacing();
             var wearAs = underwearShown ? config.UnderwearAs : config.UndressAs;
             var wearWith = underwearShown ? config.UnderwearWith : config.UndressWith;
@@ -930,8 +956,12 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             var style = ImGui.GetStyle();
             var square = ImGui.GetFrameHeight();
-            var itemWidth = 300 * Scale;
-            var labelWidth = 90 * Scale;
+            var innerW = UiTheme.InnerAvailWidth;
+            var dyeBlock = square * 2 + style.ItemInnerSpacing.X;
+            var labelWidth = 72 * Scale;
+            var withWidth = Math.Clamp(innerW * 0.25f, 112f * Scale, 146f * Scale);
+            var gaps = style.ItemInnerSpacing.X * 2 + style.ItemSpacing.X;
+            var itemWidth = MathF.Max(100f * Scale, innerW - dyeBlock - labelWidth - withWidth - gaps);
             foreach(var (slot, name) in UndressRows) {
                 wearAs.TryGetValue(slot, out var piece);
                 var nothing = piece == null || piece.Item == 0;
@@ -959,7 +989,7 @@ public sealed partial class Plugin {
                 {
                     var goesWith = GoesWith(wearWith, slot);
                     ImGui.SameLine(0, style.ItemSpacing.X);
-                    ImGui.SetNextItemWidth(150 * Scale);
+                    ImGui.SetNextItemWidth(withWidth);
                     if(ImGui.BeginCombo($"##with{slot}", goesWith == 0 ? "保持穿着" : $"随{PieceName(goesWith)}一起脱下")) {
                         if(ImGui.Selectable("保持穿着", goesWith == 0)) { SetGoesWith(wearWith, slot, 0); changed = true; }
                         foreach(var (pieceSlot, pieceName) in UndressPieceNames)

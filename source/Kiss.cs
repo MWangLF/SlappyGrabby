@@ -37,6 +37,7 @@ public sealed partial class Plugin {
         var lipKey = LipKissKeyHeld() || KissTimedHeld();
         if(!kissMode) { KissButton(lipKey); return; }
         var open = true;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * UiScale, ImGuiCond.FirstUseEver);
         if(ImGui.Begin("亲吻###GrabbySlappyKiss", ref open, Zoom.Flags(ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing))) kissZoom.Run(this, () => {
             var now = Math.Clamp(config.KissSounds, 0, KissPacks.Length);
@@ -349,8 +350,9 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##kissprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
+        ImGui.TextColored(UiTheme.Violet, name);
         ImGui.SameLine(0, 4);
         ImGui.TextUnformatted("想亲吻你。");
         ImGui.Spacing();

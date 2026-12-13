@@ -111,7 +111,7 @@ public sealed partial class Plugin {
             if(cooling) {
                 var left = (float)((groupClimaxReadyAt - now) / 15.0);
                 draw.PathArcTo(centre, heart * 0.52f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * left, 48);
-                draw.PathStroke(ImGui.GetColorU32(new Vector4(1f, 0.55f, 0.8f, 0.9f)), ImDrawFlags.None, 3f * scale);
+                draw.PathStroke(ImGui.GetColorU32(config.PurpleTheme ? UiTheme.Orchid : new Vector4(1f, 0.55f, 0.8f, 0.9f)), ImDrawFlags.None, 3f * scale);
             }
             if(inDps && hovered) {
                 // (the speed, under it - only while the wheel's there to change it)

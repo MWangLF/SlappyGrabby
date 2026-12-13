@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -30,29 +31,39 @@ public sealed partial class Plugin {
                 (FontAwesomeIcon.Users, "拥抱", T.Coral, config.StatHugsGiven, "发出", config.StatHugsTaken, "收到"),
                 (FontAwesomeIcon.HandRock, "撸动", T.Amber, config.StatStrokesGiven, "发出", config.StatStrokesTaken, "收到"),
             };
-            var width = 380 * s;
-            var height = 58 * s;
+            var availW = MathF.Max(260f * s, ImGui.GetContentRegionAvail().X);
+            var gap = 6f * s;
+            var cols = availW >= 580f * s ? 2 : 1;
+            var cardW = (availW - gap * (cols - 1)) / cols;
+            var height = 52f * s;
             var draw = ImGui.GetWindowDrawList();
-            foreach(var row in rows) {
-                var at = ImGui.GetCursorScreenPos();
-                draw.AddRectFilled(at, at + new Vector2(width, height), ImGui.GetColorU32(T.CardBg), 10 * s);
+            var gridStart = ImGui.GetCursorScreenPos();
+            var lineH = ImGui.GetTextLineHeight();
+
+            for(var idx = 0; idx < rows.Length; idx++) {
+                var row = rows[idx];
+                var col = idx % cols;
+                var r = idx / cols;
+                var at = gridStart + new Vector2(col * (cardW + gap), r * (height + gap));
+                draw.AddRectFilled(at, at + new Vector2(cardW, height), ImGui.GetColorU32(T.CardBg), 10 * s);
                 draw.AddRectFilled(at, at + new Vector2(3 * s, height), ImGui.GetColorU32(row.Colour), 10 * s, ImDrawFlags.RoundCornersLeft);
-                T.IconText(draw, at + new Vector2(28 * s, height / 2), row.Icon, row.Colour, 1.4f);
-                T.BigText(draw, at + new Vector2(52 * s, (height - ImGui.GetFontSize() * 1.1f) / 2), row.What, T.Soft, 1.1f);
+                draw.AddRect(at, at + new Vector2(cardW, height), ImGui.GetColorU32(UiTheme.BorderFor(UiTheme.CurrentDark)), 10 * s, ImDrawFlags.None, 1f);
+                T.IconText(draw, at + new Vector2(24 * s, height * 0.5f), row.Icon, row.Colour, 1.15f);
+                draw.AddText(at + new Vector2(44 * s, (height - lineH) * 0.5f), ImGui.GetColorU32(T.Soft), row.What);
                 void Number(float x, int value, string label) {
                     var text = value.ToString("N0");
-                    var size = ImGui.CalcTextSize(text) * 1.5f;
-                    T.BigText(draw, at + new Vector2(x - size.X / 2, 8 * s), text, T.White, 1.5f);
+                    var size = ImGui.CalcTextSize(text);
+                    draw.AddText(at + new Vector2(x - size.X * 0.5f, 8 * s), ImGui.GetColorU32(T.White), text);
                     var labelSize = ImGui.CalcTextSize(label);
-                    draw.AddText(at + new Vector2(x - labelSize.X / 2, height - labelSize.Y - 7 * s), ImGui.GetColorU32(T.Muted), label);
+                    draw.AddText(at + new Vector2(x - labelSize.X * 0.5f, height - labelSize.Y - 7 * s), ImGui.GetColorU32(T.Muted), label);
                 }
                 if(row.Taken >= 0) {
-                    Number(width - 150 * s, row.Given, row.GivenLabel);
-                    Number(width - 55 * s, row.Taken, row.TakenLabel);
-                } else Number(width - 100 * s, row.Given, row.GivenLabel);
-                ImGui.Dummy(new Vector2(width, height));
-                ImGui.Dummy(new Vector2(1, 2 * s));
+                    Number(cardW - 115 * s, row.Given, row.GivenLabel);
+                    Number(cardW - 44 * s, row.Taken, row.TakenLabel);
+                } else Number(cardW - 76 * s, row.Given, row.GivenLabel);
             }
+            var totalRows = (rows.Length + cols - 1) / cols;
+            ImGui.Dummy(new Vector2(availW, totalRows * height + (totalRows - 1) * gap + 6f * s));
             ImGui.TextColored(T.Muted, "仅在本机统计，不会发送到任何地方。");
         }
     }

@@ -174,9 +174,11 @@ public sealed partial class Plugin {
         var actors = DpsPoseActors();
         string NameHere(nint who) { foreach(var (address, name) in actors) if(address == who) return name; return NameOf(who); }
         if(gposeEditing != 0 && !actors.Any(a => a.Address == gposeEditing)) gposeEditing = 0;
-        ImGui.TextUnformatted("当前编辑：");
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(UiTheme.CurrentDark ? UiTheme.TextMuted : new Vector4(0.66f, 0.62f, 0.6f, 1f), "当前编辑：");
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(220 * scale);
+        var comboW = MathF.Min(220f * scale, MathF.Max(110f * scale, ImGui.GetContentRegionAvail().X - (gposeEditing != 0 && gposeSettings.ContainsKey(gposeEditing) ? 110f * scale : 0f)));
+        ImGui.SetNextItemWidth(comboW);
         if(ImGui.BeginCombo("##gposeediting", gposeEditing == 0 ? "你自己" : NameHere(gposeEditing) + (gposeSettings.ContainsKey(gposeEditing) ? "" : "（沿用你的设置）"))) {
             if(ImGui.Selectable("你自己", gposeEditing == 0)) gposeEditing = 0;
             foreach(var (address, name) in actors)

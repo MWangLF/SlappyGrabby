@@ -198,8 +198,9 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##handsprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
+        ImGui.TextColored(UiTheme.Violet, name);
         ImGui.SameLine(0, 4);
         ImGui.TextUnformatted("想和你牵手——牵手时，最后移动的一方会带着对方走。");
         ImGui.Spacing();

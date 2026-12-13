@@ -263,9 +263,9 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered() && address != 0) ImGui.SetTooltip("选中对方");
             ImGui.TableNextColumn();
             ImGui.AlignTextToFramePadding();
-            if(paused) ImGui.TextColored(new Vector4(1f, 0.75f, 0.35f, 1f), "已暂停");
-            else if(status == 2) ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), "离线");
-            else ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), "在线");
+            if(paused) ImGui.TextColored(UiTheme.Warning, "已暂停");
+            else if(status == 2) ImGui.TextColored(UiTheme.TextMuted, "离线");
+            else ImGui.TextColored(UiTheme.Success, "在线");
             ImGui.TableNextColumn();
             // (the buttons over at the right: settings, pause / resume - and, configured ones, back to your defaults)
             var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + ImGui.GetStyle().ItemSpacing.X
@@ -302,7 +302,7 @@ public sealed partial class Plugin {
             }
             if(canReset) {
                 ImGui.SameLine();
-                if(IconButton("reset", FontAwesomeIcon.Trash, new Vector4(1f, 0.35f, 0.35f, 1f))) ImGui.OpenPopup("##autoreset");
+                if(IconButton("reset", FontAwesomeIcon.Trash, UiTheme.Danger)) ImGui.OpenPopup("##autoreset");
                 if(ImGui.BeginPopup("##autoreset")) {
                     ImGui.TextUnformatted($"要把 {name} 恢复成你的默认授权设置吗？");
                     ImGui.Spacing();

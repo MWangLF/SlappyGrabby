@@ -359,6 +359,7 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowBgAlpha(0.35f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
                     ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 17 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 11 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(8 * scale, 5 * scale));

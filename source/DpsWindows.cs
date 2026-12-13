@@ -16,69 +16,50 @@ public sealed partial class Plugin {
     // settings scroll in whatever height is left.
     private sealed class DpsWindow : Window {
         private readonly Plugin plugin;
+        private IDisposable? themeScope;
 
-        public DpsWindow(Plugin plugin) : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        public DpsWindow(Plugin plugin) : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoCollapse) {
             this.plugin = plugin;
-            Size = new Vector2(540, 640);
+            Size = new Vector2(540, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(420, 120), MaximumSize = new Vector2(4000, 4000) };
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
+
         public override void Draw() {
-            var was = UiZoom;
-            UiZoom = 1f;
-            var size = ImGui.GetWindowSize();
-            try {
-                if(plugin.settingsWindow.DrawDpsWindow(ImGui.GetContentRegionAvail().X)) plugin.Save();
-            } finally {
-                UiZoom = was;
-            }
-            // (as tall as what's in it - every dropdown opened shown whole - up to most of the screen; past that the
-            // settings scroll. Folded: just what's left. Its width's yours.)
-            var want = plugin.config.DpsSettingsOpen && plugin.settingsWindow.dpsWantHeight > 0 ? plugin.settingsWindow.dpsWantHeight : ImGui.GetCursorPosY();
-            var cap = MathF.Min(780 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, ImGui.GetMainViewport().Size.Y * 0.85f);
-            var fit = MathF.Min(MathF.Ceiling(want + ImGui.GetStyle().WindowPadding.Y), cap);
-            if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
+            if(plugin.settingsWindow.DrawDpsWindow(ImGui.GetContentRegionAvail().X)) plugin.Save();
         }
     }
 
-    // Your spots' setup: at Dalamud's own size like the DPS window (nothing grows or shrinks), its dropdowns the same thin
-    // violet bars; as big as what's open in it.
+    // Your spots' setup: freely resizable window with crisp native fonts and scrolling.
     private sealed class DpsConfigWindow : Window {
         private readonly Plugin plugin;
+        private IDisposable? themeScope;
 
-        public DpsConfigWindow(Plugin plugin) : base("部位设置###GrabbySlappyDpsConfig", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        public DpsConfigWindow(Plugin plugin) : base("部位设置###GrabbySlappyDpsConfig", ImGuiWindowFlags.NoCollapse) {
             this.plugin = plugin;
-            Size = new Vector2(420, 120);
+            Size = new Vector2(440, 460);
             SizeCondition = ImGuiCond.FirstUseEver;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(320, 60), MaximumSize = new Vector2(4000, 4000) };
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(340, 220), MaximumSize = new Vector2(4000, 4000) };
         }
+
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         public override void OnOpen() { plugin.optionsWindow.collapseSpots = true; }
 
         public override void Draw() {
-            var was = UiZoom;
-            UiZoom = 1f;
-            var size = ImGui.GetWindowSize();
             var global = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
-            // (its width's yours - its height follows what's open, up to most of the screen; past that it scrolls)
-            var cap = MathF.Min(780 * global, ImGui.GetMainViewport().Size.Y * 0.85f);
-            var want = 0f;
             SettingsWindow.DpsHeaderStyle(true);
-            ImGui.PushItemWidth(MathF.Min(200 * global, ImGui.GetContentRegionAvail().X - 130 * global));
+            ImGui.PushItemWidth(MathF.Min(200 * global, MathF.Max(120 * global, ImGui.GetContentRegionAvail().X - 130 * global)));
             try {
-                if(ImGui.BeginChild("##spotsscroll", new Vector2(0, MathF.Max(ImGui.GetContentRegionAvail().Y, 20 * global)), false)) {
-                    if(plugin.optionsWindow.DpsConfig(plugin.config)) plugin.Save();
-                    want = ImGui.GetCursorPosY();
-                }
-                ImGui.EndChild();
+                if(plugin.optionsWindow.DpsConfig(plugin.config)) plugin.Save();
             } finally {
                 ImGui.PopItemWidth();
                 SettingsWindow.DpsHeaderStyle(false);
-                UiZoom = was;
             }
-            var fit = MathF.Min(MathF.Ceiling(ImGui.GetCursorStartPos().Y + want + ImGui.GetStyle().WindowPadding.Y), cap);
-            if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
         }
     }
 

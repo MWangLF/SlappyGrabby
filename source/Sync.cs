@@ -145,7 +145,7 @@ public sealed partial class Plugin {
 
     private ulong syncFileFor;
     private string syncFileWritten = string.Empty;
-    private string SyncFileOf(ulong character) => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "sync", character.ToString() + ".json");
+    private string SyncFileOf(ulong character) => System.IO.Path.Combine(SharedConfigDir, "sync", character.ToString() + ".json");
     private static readonly JsonSerializerOptions SyncFileJson = new() { IncludeFields = true };
 
     private CharacterSync? ReadSyncFile(ulong character) {
@@ -372,12 +372,7 @@ public sealed partial class Plugin {
 
     /// <summary>How wide a pairs table can be from where it starts: to the card's inner right edge (the window's rows end at
     /// layoutLeft + layoutWidth; the card keeps its padding inside that) - and never past what the window has left.</summary>
-    private float PairsTableWidth(float natural) {
-        var avail = ImGui.GetContentRegionAvail().X;
-        if(layoutWidth <= 0) return MathF.Min(natural, avail);
-        var toEdge = layoutLeft + layoutWidth - ImGui.GetCursorPosX() - 12f * SettingsWindow.Scale;
-        return MathF.Max(MathF.Min(toEdge, avail), 50f);
-    }   // (the settings window's: what its rows line up to - SettingsWindow.LayoutWidth)
+    private float PairsTableWidth(float natural) => MathF.Max(ImGui.GetContentRegionAvail().X, 50f);
 
     private float IconButtonWidth(FontAwesomeIcon icon) {
         ImGui.PushFont(UiBuilder.IconFont);
@@ -527,21 +522,21 @@ public sealed partial class Plugin {
         }
         if(ImGui.IsItemHovered()) ImGui.SetTooltip("连接到 Slappy & Grabby 服务器，这样与你配对的玩家能看到你的抓取、牵引绳和手机——你也能看到他们的。\n关闭：只有你自己能看到你做的动作。");
         if(config.SyncEnabled) changed |= DrawAutoPairToggle();
-        if(walkProblem.Length > 0) ImGui.TextColored(new System.Numerics.Vector4(1f, 0.5f, 0.4f, 1f), walkProblem);
+        if(walkProblem.Length > 0) ImGui.TextColored(UiTheme.DangerHover, walkProblem);
         if(!config.SyncEnabled) {
             ImGui.TextDisabled("未连接。");
             return changed;
         }
         var status = SyncStatus;
         var good = status == "已连接";
-        ImGui.TextColored(good ? new Vector4(0.5f, 1f, 0.5f, 1f) : new Vector4(1f, 0.8f, 0.4f, 1f), status);
-        if(syncProblem.Length > 0) ImGui.TextColored(new Vector4(1f, 0.5f, 0.5f, 1f), syncProblem);
+        ImGui.TextColored(good ? UiTheme.Success : UiTheme.Warning, status);
+        if(syncProblem.Length > 0) ImGui.TextColored(UiTheme.DangerHover, syncProblem);
 
         ImGui.TextUnformatted("你的同步码：");
         if(ImGui.IsItemHovered()) ImGui.SetTooltip("这个角色的同步码——你的每个角色各有自己的同步码和配对。");
         ImGui.SameLine();
         if(syncUid.Length > 0) {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), FormatUid(syncUid));
+            ImGui.TextColored(UiTheme.Violet, FormatUid(syncUid));
             ImGui.SameLine();
             if(ImGui.SmallButton("复制##synccode")) ImGui.SetClipboardText(FormatUid(syncUid));
         } else ImGui.TextDisabled("（连接后显示）");
@@ -564,7 +559,7 @@ public sealed partial class Plugin {
                 SendPairs();
             }
         }
-        if(addPairProblem.Length > 0) ImGui.TextColored(new Vector4(1f, 0.5f, 0.5f, 1f), addPairProblem);
+        if(addPairProblem.Length > 0) ImGui.TextColored(UiTheme.DangerHover, addPairProblem);
 
         // a search: only the pairs that match, whichever list they're in - the drop-downs out of the way meanwhile
         ImGui.Spacing();
@@ -618,9 +613,9 @@ public sealed partial class Plugin {
                 ImGui.AlignTextToFramePadding();
                 syncPeers.TryGetValue(pair.Uid, out var peer);
                 if(pair.Paused) {
-                    ImGui.TextColored(new Vector4(1f, 0.75f, 0.35f, 1f), "已暂停");
+                    ImGui.TextColored(UiTheme.Warning, "已暂停");
                 } else if(peer is { Online: true }) {
-                    ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), "在线");
+                    ImGui.TextColored(UiTheme.Success, "在线");
                 } else {
                     ImGui.TextDisabled("离线");
                 }
@@ -664,7 +659,7 @@ public sealed partial class Plugin {
                 ImGui.PopFont();
                 var trashFrom = ImGui.GetCursorPosX();
                 ImGui.SetCursorPosX(MathF.Max(trashFrom + 12 * UiScale, trashFrom + ImGui.GetContentRegionAvail().X - trashWidth));
-                if(IconButton("remove", Dalamud.Interface.FontAwesomeIcon.Trash, new Vector4(1f, 0.35f, 0.35f, 1f))) ImGui.OpenPopup("##removepair");
+                if(IconButton("remove", Dalamud.Interface.FontAwesomeIcon.Trash, UiTheme.Danger)) ImGui.OpenPopup("##removepair");
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("删除这个配对");
                 if(ImGui.BeginPopup("##removepair")) {
                     ImGui.TextUnformatted($"要把 {(pair.Note.Length > 0 ? pair.Note : FormatUid(pair.Uid))} 从配对中删除吗？");

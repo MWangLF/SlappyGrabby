@@ -95,6 +95,7 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowBgAlpha(0.4f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
                     ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 8 * scale);
         if(ImGui.Begin("##slappyfight", flags)) {
@@ -199,8 +200,9 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##fightprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
+        ImGui.TextColored(UiTheme.Violet, name);
         ImGui.SameLine(0, 4);
         ImGui.TextUnformatted("想和你打一场——拳打脚踢的小游戏（进行时按 1-5 和 F）。");
         ImGui.Spacing();
@@ -231,8 +233,9 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size * new Vector2(0.5f, 0.42f), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##fightdown", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), "被打倒了！");
+        ImGui.TextColored(UiTheme.DangerHover, "被打倒了！");
         ImGui.TextUnformatted("站起来后你就会退出这场打斗。");
         ImGui.Spacing();
         var wait = fightReviveAt - now;

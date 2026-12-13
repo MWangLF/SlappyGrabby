@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     private string WriteSkinMaterial(string id) {
         var version = skinVersions.TryGetValue(id, out var v) ? v + 1 : 1;
         skinVersions[id] = version;
-        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
+        var folder = Path.Combine(SharedConfigDir, "leash");
         Directory.CreateDirectory(folder);
         var name = id.Replace('|', '_').Replace('/', '_');
         foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl")) try { File.Delete(old); } catch(Exception) { }
@@ -68,7 +68,7 @@ public sealed partial class Plugin {
     /// <summary>The cum's colour map: all of it the first pair of the colour table, cloudy between its two rows - the cum's
     /// colour and a darker, thinner one (which the fade shows more through) - in soft blotches that tile.</summary>
     private string WriteCumId() {
-        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
+        var folder = Path.Combine(SharedConfigDir, "leash");
         Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, "cum_id_2.tex");
         if(File.Exists(file)) return file;
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
 
     /// <summary>The drips' normal map: flat, its alpha how see-through they are - a small uncompressed texture, written out.</summary>
     private string WriteDripNormal() {
-        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
+        var folder = Path.Combine(SharedConfigDir, "leash");
         Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, $"drip_n_{DripAlpha}.tex");
         if(File.Exists(file)) return file;

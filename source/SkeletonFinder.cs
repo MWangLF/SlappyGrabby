@@ -33,7 +33,7 @@ public sealed partial class Plugin {
                 var sb = new StringBuilder();
                 foreach(var f in found.Take(60))
                     sb.AppendLine($"{f.Bones,4} bones  m{f.Model:0000} b{f.Base:0000}  ModelChara {f.Row}{(f.Minion.Length > 0 ? $"  minion: {f.Minion}" : "")}  ({f.Sample} ...)");
-                File.WriteAllText(Path.Combine(Interface.GetPluginConfigDirectory(), "skeleton_bones.txt"), sb.ToString());
+                File.WriteAllText(Path.Combine(SharedConfigDir, "skeleton_bones.txt"), sb.ToString());
                 var minionsOnly = found.Where(f => f.Minion.Length > 0).Take(5).Select(f => $"{f.Minion} {f.Bones}");
                 Say($"[Slappy & Grabby] {found.Count} skeletons counted - the most bones: {found.FirstOrDefault().Bones}. Minions with the most: {string.Join(", ", minionsOnly)}. The list: skeleton_bones.txt in the plugin's folder.");
             } catch(Exception ex) { Say($"[Slappy & Grabby] couldn't count them: {ex.Message}"); }

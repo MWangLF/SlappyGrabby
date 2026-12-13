@@ -108,6 +108,7 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowBgAlpha(0.35f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
                     ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, size / 2);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(3 * scale, 3 * scale));
         if(ImGui.Begin("##slappytorch", flags)) {

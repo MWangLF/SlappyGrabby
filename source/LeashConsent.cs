@@ -172,8 +172,9 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##leashprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
+        ImGui.TextColored(UiTheme.Violet, name);
         ImGui.SameLine(0, 4);
         ImGui.TextUnformatted($"想把你拴在 Ta 的{what}上——被拴住后由对方移动你的角色（/slappy unleash 可以脱离）。");
         ImGui.Spacing();

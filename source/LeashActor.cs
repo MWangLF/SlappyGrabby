@@ -127,7 +127,7 @@ public sealed partial class Plugin {
         var type = TypePart(key);
         if(type != LeashTypeChain) {
             var resource = $"m8146b0001_{type}.mdl";
-            var file = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", resource);
+            var file = Path.Combine(SharedConfigDir, "leash", resource);
             if(!File.Exists(file) || leashTypeWritten.Add(type)) {
                 using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Leash.{resource}");
                 if(stream == null) throw new FileNotFoundException($"{resource} missing from the plugin");
@@ -149,7 +149,7 @@ public sealed partial class Plugin {
 
     /// <summary>The 64-bone cum skeleton written out (once a session) - its file.</summary>
     private string WriteCumSkeleton() {
-        var file = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", "skl_m8146b0001_cum.sklb");
+        var file = Path.Combine(SharedConfigDir, "leash", "skl_m8146b0001_cum.sklb");
         if(!File.Exists(file) || !cumSkeletonWritten) {
             using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.Leash.skl_m8146b0001_cum.sklb");
             if(stream == null) throw new FileNotFoundException("skl_m8146b0001_cum.sklb missing from the plugin");
@@ -557,7 +557,7 @@ public sealed partial class Plugin {
                     if(row.Type == 3 && row.Model == 8146 && row.Base == 1) { leashModelChara = row.RowId; if(row.Variant == 1) break; }
                 if(leashModelChara == 0) { Log.Error("[leash] the Wind-Up Leviathan's model wasn't found"); LeashOwnFailed = true; return false; }
             }
-            var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
+            var folder = Path.Combine(SharedConfigDir, "leash");
             Directory.CreateDirectory(folder);
             var paths = new Dictionary<string, string>();
             foreach(var (resource, gamePath) in LeashFileList) {

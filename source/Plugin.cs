@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System;
+using System.IO;
 using Dalamud.Configuration;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Game.Command;
@@ -15,6 +16,7 @@ namespace GrabbySlappy;
 public sealed class Settings : IPluginConfiguration {
     public int Version { get; set; } = 35;
     public bool Enabled = true;
+    public bool PurpleTheme = true;             // rounded black-purple UI theme (XcpCam-inspired)
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
     public int GroupKey = (int)VirtualKey.CONTROL; // hold this instead to grab / slap both cheeks or both breasts at once
@@ -467,8 +469,54 @@ public sealed partial class Plugin : IDalamudPlugin {
     private Hook<RenderDelegate>? renderHook;
     private string hookProblem = string.Empty;
 
+    internal static string SharedConfigFile {
+        get {
+            var dir = Interface.ConfigFile.DirectoryName;
+            return string.IsNullOrEmpty(dir) ? Interface.ConfigFile.FullName : Path.Combine(dir, "GrabbySlappy.json");
+        }
+    }
+
+    internal static string SharedConfigDir {
+        get {
+            var dir = Interface.ConfigFile.DirectoryName;
+            return string.IsNullOrEmpty(dir) ? Interface.GetPluginConfigDirectory() : Path.Combine(dir, "GrabbySlappy");
+        }
+    }
+
+    private static Settings LoadSharedConfig() {
+        try {
+            var path = SharedConfigFile;
+            if(File.Exists(path)) {
+                var loaded = Newtonsoft.Json.JsonConvert.DeserializeObject<Settings>(File.ReadAllText(path, System.Text.Encoding.UTF8));
+                if(loaded != null) return loaded;
+            }
+        } catch(Exception ex) {
+            Log.Warning($"Slappy & Grabby: couldn't read shared GrabbySlappy.json ({ex.Message}), falling back to own config.");
+        }
+        return Interface.GetPluginConfig() as Settings ?? new Settings();
+    }
+
+    private static void SaveSharedConfig(Settings cfg) {
+        try {
+            var path = SharedConfigFile;
+            var dir = Path.GetDirectoryName(path);
+            if(!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var obj = Newtonsoft.Json.Linq.JObject.FromObject(cfg);
+            obj.Remove("$type");
+            obj.AddFirst(new Newtonsoft.Json.Linq.JProperty("$type", "GrabbySlappy.Settings, GrabbySlappy"));
+            var json = obj.ToString(Newtonsoft.Json.Formatting.Indented);
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, json, System.Text.Encoding.UTF8);
+            File.Move(tmp, path, true);
+        } catch(Exception ex) {
+            Log.Warning($"Slappy & Grabby: couldn't write shared GrabbySlappy.json ({ex.Message}), saving to own config.");
+            Interface.SavePluginConfig(cfg);
+        }
+    }
+
     public Plugin() {
-        mainConfig = Interface.GetPluginConfig() as Settings ?? new Settings();
+        Directory.CreateDirectory(SharedConfigDir);
+        mainConfig = LoadSharedConfig();
         // (the leash skins: no glow - any tuned with some had it put to 0, once)
         if(!config.LeashGlowCleared) {
             if(config.LeashSkinLooks != null) foreach(var look in config.LeashSkinLooks.Values) if(look != null) look.Glow = 0;
@@ -1044,10 +1092,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(gposeMineBefore != null) {
             var copy = CopyOfMySettings();
             GposeMineRestore(copy);
-            Interface.SavePluginConfig(copy);
+            SaveSharedConfig(copy);
             return;
         }
-        Interface.SavePluginConfig(mainConfig); WriteSyncFile();
+        SaveSharedConfig(mainConfig); WriteSyncFile();
     }
 
     // (each of the frame's steps on its own: one that fails doesn't stop the ones after it - said once every few

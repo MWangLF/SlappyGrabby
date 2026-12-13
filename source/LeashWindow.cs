@@ -182,6 +182,7 @@ public sealed partial class Plugin {
         }
 
         public override void PreDraw() {
+            base.PreDraw();
             // (nobody on a leash any more: closed)
             if(plugin.leashLines.Count == 0 && !Client.IsGPosing) { IsOpen = false; dragging = null; }
         }
@@ -198,7 +199,7 @@ public sealed partial class Plugin {
             var actors = plugin.DpsPoseActors();
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
             if(poseSkin.Length == 0) poseSkin = plugin.PickedLook();
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "集体动作");
+            ImGui.TextColored(UiTheme.Violet, "集体动作");
             if(actors.Count < 2) ImGui.TextDisabled("集体动作中需要两个角色。");
             else {
                 void Pick(string label, ref nint picked) {
@@ -357,7 +358,7 @@ public sealed partial class Plugin {
                         var name = line != null ? plugin.NameOf(line.Actor) + (line.Length < 0.995f ? $"  {line.Length * 100:0}%" : string.Empty) +
                             (plugin.LeashAcceptedBy(line.Actor) ? string.Empty : "（询问中）") : "-";
                         var label = $"{slot + 1}.  {(line == dragging && line != null ? "..." : name)}##spot{side}{slot}";
-                        if(line == null) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
+                        if(line == null) ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.ChildBg);
                         // (someone there: their name, and a red x beside it to unleash them)
                         var clicked = ImGui.Button(label, new Vector2(line != null ? width - height - 3 * scale : width, height));
                         if(line == null) ImGui.PopStyleColor();
@@ -406,9 +407,9 @@ public sealed partial class Plugin {
                                 ImGui.EndPopup();
                             }
                             ImGui.SameLine(0, 3 * scale);
-                            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
-                            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));
-                            ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.25f, 0.25f, 1f));
+                            ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.Danger);
+                            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.DangerHover);
+                            ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiTheme.DangerActive);
                             if(ImGui.Button($"x##off{side}{slot}", new Vector2(height, height))) takeOff = line;
                             ImGui.PopStyleColor(3);
                             if(ImGui.IsItemHovered()) ImGui.SetTooltip($"松开 {plugin.NameOf(line.Actor)} 的牵引绳");

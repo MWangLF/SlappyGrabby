@@ -14,6 +14,7 @@ public sealed partial class Plugin {
 
     private sealed class IntroWindow : Window {
         private readonly Plugin plugin;
+        private IDisposable? themeScope;
         private int page;
         private double openedAt = -1;
         private const int Pages = 6;
@@ -26,6 +27,8 @@ public sealed partial class Plugin {
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(460, 400), MaximumSize = new Vector2(4000, 4000) };
         }
 
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
         public override void OnOpen() { page = 0; openedAt = -1; }
 
         private void Finish() {
@@ -44,12 +47,13 @@ public sealed partial class Plugin {
 
             // ---- the page's title, which page, a line under it
             var top = ImGui.GetCursorScreenPos();
-            T.BigText(draw, top, Titles[page], T.Coral, 1.35f);
+            draw.AddText(top, ImGui.GetColorU32(T.Coral), Titles[page]);
             var count = $"{page + 1} / {Pages}";
-            draw.AddText(top + new Vector2(width - ImGui.CalcTextSize(count).X, 4 * s), ImGui.GetColorU32(T.Muted), count);
-            var lineY = top.Y + ImGui.GetFontSize() * 1.35f + 8 * s;
+            draw.AddText(top + new Vector2(width - ImGui.CalcTextSize(count).X, 0), ImGui.GetColorU32(T.Muted), count);
+            var lineY = top.Y + ImGui.GetTextLineHeight() + 8 * s;
+            var gradLeft = UiTheme.CurrentDark ? UiTheme.Accent : T.Coral;
             draw.AddRectFilledMultiColor(new Vector2(top.X, lineY), new Vector2(top.X + width, lineY + 2 * s),
-                ImGui.GetColorU32(T.Coral), ImGui.GetColorU32(T.Amber), ImGui.GetColorU32(T.Amber), ImGui.GetColorU32(T.Coral));
+                ImGui.GetColorU32(gradLeft), ImGui.GetColorU32(T.Amber), ImGui.GetColorU32(T.Amber), ImGui.GetColorU32(gradLeft));
             ImGui.SetCursorScreenPos(new Vector2(top.X, lineY + 12 * s));
 
             // ---- the page (scrolls when the window's small)

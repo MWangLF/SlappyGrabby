@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<AssemblyName>GrabbySlappy</AssemblyName>
+		<AssemblyName>GrabbySlappyUI</AssemblyName>
+		<RootNamespace>GrabbySlappy</RootNamespace>
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
 		<DalamudApiLevel>15</DalamudApiLevel>
 		<ApplicableVersion>any</ApplicableVersion>
-		<RepoUrl>https://github.com/MWangLF/SlappyGrabby</RepoUrl>
-		<Description>仅限 18+。抓取、拍打、牵手、抱起、牵引绳、手机，以及晃动、撞击声、叫声、布娃娃与卡点位置（插入时先卡在入口、再挤入）——与配对玩家同步。设置：/slappy</Description>
-		<Punchline>用你自己的手抓、拍打、牵手和拴牵引绳——与配对玩家同步（18+）</Punchline>
+		<RepoUrl>https://github.com/MWangLF/SlappyGrabby/tree/ui-purple</RepoUrl>
+		<Description>【UI 重做版 · ui-purple 分支】仅限 18+。在原版中文版基础上重做黑紫圆角主题、自由缩放布局与交互体验（与原版共享配置与同步码，功能零删减）。设置：/slappy</Description>
+		<Punchline>UI 重做版（圆角黑紫配色、自由缩放不模糊）——与原版二选一安装（18+）</Punchline>
 		<AssemblyVersion>0.1.1190</AssemblyVersion>
-		<Author>CandyApple（中文翻译：MWangLF）</Author>
-		<Name>Slappy &amp; Grabby（中文版）</Name>
+		<Author>CandyApple（中文翻译与UI重做：MWangLF）</Author>
+		<Name>Slappy &amp; Grabby（中文版 · UI重做版）</Name>
 		<Version>0.1.1190</Version>
 		<VersionComponents>3</VersionComponents>
 

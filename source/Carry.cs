@@ -335,7 +335,7 @@ public sealed partial class Plugin {
                     CarryOne? one = null;
                     foreach(var c in plugin.carries) if(c.Slot == slot) one = c;
                     var label = $"{slot + 1}.  {(one != null ? (one.Name.Length > 0 ? one.Name : "?") + (one.On ? string.Empty : "  (asking)") : "-")}##carry{slot}";
-                    if(one == null) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
+                    if(one == null) ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.ChildBg);
                     var clicked = ImGui.Button(label, new Vector2(one != null ? width - height - 3 * scale : width, height));
                     if(one == null) ImGui.PopStyleColor();
                     if(one == null) {
@@ -347,9 +347,9 @@ public sealed partial class Plugin {
                     if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]}\n点击：换成下一种抱姿（等同于选中对方后 /slappy cpose）。");
                     if(clicked) plugin.CarryNext(one);
                     ImGui.SameLine(0, 3 * scale);
-                    ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));
-                    ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.25f, 0.25f, 1f));
+                    ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.Danger);
+                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.DangerHover);
+                    ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiTheme.DangerActive);
                     if(ImGui.Button($"x##down{slot}", new Vector2(height, height))) down = one;
                     ImGui.PopStyleColor(3);
                     if(ImGui.IsItemHovered()) ImGui.SetTooltip($"放下 {one.Name}");
@@ -670,8 +670,9 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##carryprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
+        ImGui.TextColored(UiTheme.Violet, name);
         ImGui.SameLine(0, 4);
         ImGui.TextUnformatted("想抱起你——被抱起后由对方移动你的角色（/slappy carry 可以让你下来）。");
         ImGui.Spacing();

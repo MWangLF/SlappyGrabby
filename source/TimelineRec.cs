@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     }
 
     private Dictionary<string, TimelineRecording>? timelineRecordings;
-    private string TimelineFile => Path.Combine(Interface.GetPluginConfigDirectory(), "timeline_recordings.json");
+    private string TimelineFile => Path.Combine(SharedConfigDir, "timeline_recordings.json");
     private readonly Dictionary<nint, float> timelinePaused = new();   // (each animation held: its speed before)
     internal bool timelineTarget;                                      // (the target's animation, not yours)
     internal bool timelineWithPartner = true;
@@ -329,6 +329,7 @@ public sealed partial class Plugin {
 
     private sealed class TimelineWindow : Window {
         private readonly Plugin plugin;
+        private IDisposable? themeScope;
         private string pinLabel = string.Empty;
         private int pinKind;
         private bool dragging;
@@ -340,6 +341,9 @@ public sealed partial class Plugin {
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(480, 260), MaximumSize = new Vector2(4000, 4000) };
         }
+
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         public override void OnClose() { plugin.SequenceStop(); if(plugin.TimelinePausedNow) plugin.TimelinePause(false); }
 

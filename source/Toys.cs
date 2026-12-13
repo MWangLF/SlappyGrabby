@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Threading;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
@@ -162,87 +163,107 @@ public sealed partial class Plugin {
     internal bool DrawToys() {
         var changed = false;
         var scale = UiScale;
+        var dark = config.PurpleTheme;
         ImGui.Spacing();
-        if(ImGui.Checkbox("连接我的玩具（18+）##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("你的玩具会随发生在你身上的互动震动——DPS 的撞击与深度、拍打。\n需要在本机运行 Intiface Central 并启动其服务器（intiface.com/central）。\n数据不会离开本机：只有你施加或承受的互动会传给你的玩具，不会发送到任何外部。");
-        // (the address: taken once it's typed, not on every letter)
-        if(!toyUrlEditing) toyUrlEdit = config.ToysUrl;
-        ImGui.SetNextItemWidth(220 * scale);
-        ImGui.InputText("Intiface Central 地址##toysurl", ref toyUrlEdit, 128);
-        toyUrlEditing = ImGui.IsItemActive();
-        if(ImGui.IsItemDeactivatedAfterEdit()) {
-            var typed = toyUrlEdit.Trim();
-            config.ToysUrl = typed.Length > 0 ? typed : DefaultToysUrl;
-            changed = true;
-        }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Intiface Central 服务器地址——见其 Server 标签页。通常为 {DefaultToysUrl}");
-        var link = toyLink;
-        var connected = link is { Connected: true };
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextDisabled("状态：");
-        ImGui.SameLine();
-        if(link != null && connected) ImGui.TextColored(new Vector4(0.45f, 0.9f, 0.45f, 1f), link.Status);
-        else ImGui.TextUnformatted(config.ToysOn && config.Enabled ? link?.Status ?? "连接中..." : "已关闭");
-        ImGui.Spacing();
-        // (stop: always there, and big)
-        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.7f, 0.12f, 0.12f, 1f));
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.85f, 0.18f, 0.18f, 1f));
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.25f, 0.25f, 1f));
-        if(ImGui.Button("停止所有玩具##toysstop", new Vector2(160 * scale, ImGui.GetFrameHeight() * 1.5f))) ToysPanic("the Stop button");
-        ImGui.PopStyleColor(3);
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("立即停止所有玩具并关闭玩具功能。\n也可使用停止快捷键（按键页）或 /slappy toys stop");
-        ImGui.SameLine();
-        ImGui.BeginDisabled(!connected);
-        if(ImGui.Button("扫描##toysscan")) link?.Scan();
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("重新搜索玩具——请先开启你的玩具。");
-        ImGui.SameLine();
-        if(ImGui.Button("测试##toystest")) link?.Pulse(1f, 0.5, 0.5);
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("以最大强度震动半秒。");
-        ImGui.EndDisabled();
-        // (the toys found: each ticked unless you've unticked it)
-        if(link != null && connected) {
-            var devices = link.Devices;
-            if(devices.Length == 0) ImGui.TextDisabled("暂未找到玩具——请开启玩具后点击“扫描”。");
-            foreach(var device in devices) {
-                var on = !config.ToysDevicesOff.Contains(device.Name);
-                if(ImGui.Checkbox($"{device.Shown}##toydevice{device.Name}", ref on)) {
-                    if(on) config.ToysDevicesOff.Remove(device.Name); else config.ToysDevicesOff.Add(device.Name);
-                    link.SetDevicesOff(config.ToysDevicesOff);
-                    changed = true;
+        {
+            using var _ = UiTheme.Card("opt_toys_conn", dark);
+            UiTheme.SectionHeader("玩具连接（Intiface Central）", dark, FontAwesomeIcon.Plug);
+            if(ImGui.Checkbox("连接我的玩具（18+）##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("你的玩具会随发生在你身上的互动震动——DPS 的撞击与深度、拍打。\n需要在本机运行 Intiface Central 并启动其服务器（intiface.com/central）。\n数据不会离开本机：只有你施加或承受的互动会传给你的玩具，不会发送到任何外部。");
+            // (the address: taken once it's typed, not on every letter)
+            if(!toyUrlEditing) toyUrlEdit = config.ToysUrl;
+            var urlW = MathF.Min(240f * scale, MathF.Max(140f * scale, UiTheme.InnerAvailWidth - 150f * scale));
+            ImGui.SetNextItemWidth(urlW);
+            ImGui.InputText("Intiface Central 地址##toysurl", ref toyUrlEdit, 128);
+            toyUrlEditing = ImGui.IsItemActive();
+            if(ImGui.IsItemDeactivatedAfterEdit()) {
+                var typed = toyUrlEdit.Trim();
+                config.ToysUrl = typed.Length > 0 ? typed : DefaultToysUrl;
+                changed = true;
+            }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Intiface Central 服务器地址——见其 Server 标签页。通常为 {DefaultToysUrl}");
+            var link = toyLink;
+            var connected = link is { Connected: true };
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextDisabled("状态：");
+            ImGui.SameLine();
+            if(link != null && connected) ImGui.TextColored(UiTheme.Success, link.Status);
+            else if(config.ToysOn && config.Enabled) ImGui.TextColored(UiTheme.Warning, link?.Status ?? "连接中...");
+            else ImGui.TextColored(UiTheme.TextMuted, "已关闭");
+            ImGui.Spacing();
+            // (stop: always there, and big)
+            ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.Danger);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.DangerHover);
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiTheme.DangerActive);
+            var stopH = ImGui.GetFrameHeight() * 1.45f;
+            if(ImGui.Button("停止所有玩具##toysstop", new Vector2(150f * scale, stopH))) ToysPanic("the Stop button");
+            ImGui.PopStyleColor(3);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("立即停止所有玩具并关闭玩具功能。\n也可使用停止快捷键（按键页）或 /slappy toys stop");
+            ImGui.SameLine();
+            ImGui.BeginDisabled(!connected);
+            if(ImGui.Button("扫描##toysscan", new Vector2(0, stopH))) link?.Scan();
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("重新搜索玩具——请先开启你的玩具。");
+            ImGui.SameLine();
+            if(ImGui.Button("测试##toystest", new Vector2(0, stopH))) link?.Pulse(1f, 0.5, 0.5);
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("以最大强度震动半秒。");
+            ImGui.EndDisabled();
+            // (the toys found: each ticked unless you've unticked it)
+            if(link != null && connected) {
+                ImGui.Spacing();
+                var devices = link.Devices;
+                if(devices.Length == 0) ImGui.TextDisabled("暂未找到玩具——请开启玩具后点击“扫描”。");
+                foreach(var device in devices) {
+                    var on = !config.ToysDevicesOff.Contains(device.Name);
+                    if(ImGui.Checkbox($"{device.Shown}##toydevice{device.Name}", ref on)) {
+                        if(on) config.ToysDevicesOff.Remove(device.Name); else config.ToysDevicesOff.Add(device.Name);
+                        link.SetDevicesOff(config.ToysDevicesOff);
+                        changed = true;
+                    }
+                    ImGui.SameLine();
+                    ImGui.TextDisabled($"（{device.Motors} 个马达）");
                 }
-                ImGui.SameLine();
-                ImGui.TextDisabled($"（{device.Motors} 个马达）");
             }
         }
         ImGui.Spacing();
-        ImGui.SetNextItemWidth(220 * scale);
-        var most = Math.Clamp(config.ToysMax, 0f, 1f) * 100f;
-        if(ImGui.SliderFloat("最大强度##toysmax", ref most, 0f, 100f, "%.0f%%")) { config.ToysMax = Math.Clamp(most / 100f, 0f, 1f); changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("绝不超过此上限——下方各项强度均按其比例计算。");
-        ImGui.Spacing();
-        bool Row(string name, string id, ref bool taken, ref bool given, ref float strength, string tip) {
-            var rowChanged = false;
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(name);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
-            ImGui.SameLine(80 * scale);
-            rowChanged |= ImGui.Checkbox($"承受##toys{id}taken", ref taken);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("发生在你身上时触发。");
-            ImGui.SameLine(160 * scale);
-            rowChanged |= ImGui.Checkbox($"施加##toys{id}given", ref given);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("你对别人施加时触发。");
-            ImGui.SameLine(240 * scale);
-            ImGui.SetNextItemWidth(160 * scale);
-            var percent = Math.Clamp(strength, 0f, 1f) * 100f;
-            if(ImGui.SliderFloat($"##toys{id}strength", ref percent, 0f, 100f, "%.0f%%")) { strength = Math.Clamp(percent / 100f, 0f, 1f); rowChanged = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("强度（按最大强度的百分比）。");
-            return rowChanged;
+        {
+            using var _ = UiTheme.Card("opt_toys_fx", dark);
+            UiTheme.SectionHeader("震动强度与触发", dark, FontAwesomeIcon.Bolt);
+            var innerW = UiTheme.InnerAvailWidth;
+            var maxW = MathF.Min(220f * scale, MathF.Max(120f * scale, innerW - 90f * scale));
+            ImGui.SetNextItemWidth(maxW);
+            var most = Math.Clamp(config.ToysMax, 0f, 1f) * 100f;
+            if(ImGui.SliderFloat("最大强度##toysmax", ref most, 0f, 100f, "%.0f%%")) { config.ToysMax = Math.Clamp(most / 100f, 0f, 1f); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("绝不超过此上限——下方各项强度均按其比例计算。");
+            ImGui.Spacing();
+            var takenX = 64f * scale;
+            var givenX = 136f * scale;
+            var sliderX = 208f * scale;
+            var sliderW = MathF.Max(90f * scale, innerW - sliderX);
+            bool Row(string name, string id, ref bool taken, ref bool given, ref float strength, string tip) {
+                var rowChanged = false;
+                var rowStart = ImGui.GetCursorPosX();
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted(name);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+                ImGui.SameLine(rowStart + takenX);
+                rowChanged |= ImGui.Checkbox($"承受##toys{id}taken", ref taken);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("发生在你身上时触发。");
+                ImGui.SameLine(rowStart + givenX);
+                rowChanged |= ImGui.Checkbox($"施加##toys{id}given", ref given);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("你对别人施加时触发。");
+                ImGui.SameLine(rowStart + sliderX);
+                ImGui.SetNextItemWidth(sliderW);
+                var percent = Math.Clamp(strength, 0f, 1f) * 100f;
+                if(ImGui.SliderFloat($"##toys{id}strength", ref percent, 0f, 100f, "%.0f%%")) { strength = Math.Clamp(percent / 100f, 0f, 1f); rowChanged = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("强度（按最大强度的百分比）。");
+                return rowChanged;
+            }
+            changed |= Row("撞击", "plaps", ref config.ToysPlapsTaken, ref config.ToysPlapsGiven, ref config.ToysPlapsStrength, "DPS 每次撞击震动一下——越用力越强。");
+            changed |= Row("深度", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "DPS 插入越深、持续震动越强。\n不含口部。");
+            changed |= Row("拍打", "slaps", ref config.ToysSlapsTaken, ref config.ToysSlapsGiven, ref config.ToysSlapsStrength, "每次拍打震动一下。");
+            ImGui.Spacing();
+            ImGui.TextDisabled("仅响应与你有关的互动——不含他人。所有数据不会离开本机。");
         }
-        changed |= Row("撞击", "plaps", ref config.ToysPlapsTaken, ref config.ToysPlapsGiven, ref config.ToysPlapsStrength, "DPS 每次撞击震动一下——越用力越强。");
-        changed |= Row("深度", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "DPS 插入越深、持续震动越强。\n不含口部。");
-        changed |= Row("拍打", "slaps", ref config.ToysSlapsTaken, ref config.ToysSlapsGiven, ref config.ToysSlapsStrength, "每次拍打震动一下。");
-        ImGui.Spacing();
-        ImGui.TextDisabled("仅响应与你有关的互动——不含他人。所有数据不会离开本机。");
         return changed;
     }
 }

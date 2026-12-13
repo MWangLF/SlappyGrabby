@@ -15,6 +15,7 @@ public sealed partial class Plugin {
     /// </summary>
     private sealed class TuningWindow : Window {
         private readonly Plugin plugin;
+        private IDisposable? themeScope;
         private int selected;
 
         // what each part started with, for "Reset"
@@ -28,6 +29,9 @@ public sealed partial class Plugin {
             Size = new Vector2(460, 620);
             SizeCondition = ImGuiCond.FirstUseEver;
         }
+
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         /// <summary>A tunable part: its name and every zone it covers (left and right together).</summary>
         private sealed record Part(string Label, List<(Func<ZoneDef> Get, Action<ZoneDef> Set)> Zones);
