@@ -106,8 +106,27 @@ internal static partial class UiTheme {
         return true;
     }
 
+    /// <summary>Crisp 2x2 outlined rounded-square grid icon for the Interact tab (tighter gap than legacy atlas glyph).</summary>
+    public static void DrawGridIcon(ImDrawListPtr draw, Vector2 center, Vector4 color) {
+        var s = Scale;
+        var sq = MathF.Round(6f * s);
+        var gap = MathF.Round(2f * s);
+        var total = sq * 2f + gap;
+        var origin = Snap(center - new Vector2(total * 0.5f));
+        var radius = MathF.Max(1.0f, 1.5f * s);
+        var thickness = MathF.Max(1.25f, 1.35f * s);
+        var col = ImGui.GetColorU32(color);
+        var step = sq + gap;
+        for(int row = 0; row < 2; row++)
+        for(int colIdx = 0; colIdx < 2; colIdx++) {
+            var min = origin + new Vector2(colIdx * step, row * step);
+            draw.AddRect(min, min + new Vector2(sq, sq), col, radius, ImDrawFlags.None, thickness);
+        }
+    }
+
     public static bool GlyphAt(ImDrawListPtr draw, Vector2 center, Glyph glyph, Vector4 color, float pixels = 0f) {
         if(glyph == Glyph.Missing) return false;
+        if(glyph == Glyph.Grid) { DrawGridIcon(draw, center, color); return true; }
         DrawIcon(draw, ToIcon(glyph), center, color);
         return true;
     }

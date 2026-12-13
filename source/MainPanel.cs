@@ -279,7 +279,11 @@ public sealed partial class Plugin {
                 var iconSpace = showIcon ? MathF.Round(18f * s) : 0f;
                 var startX = MathF.Floor(pos.X + (sz.X - text.X - iconSpace) * 0.5f);
                 var midY = MathF.Floor(pos.Y + sz.Y * 0.5f);
-                if(showIcon) UiTheme.DrawIcon(draw, icon, new Vector2(startX + MathF.Round(6f * s), midY), color);
+                if(showIcon) {
+                    var iconCenter = new Vector2(startX + MathF.Round(6f * s), midY);
+                    if(tab == MainTab.Interact) UiTheme.DrawGridIcon(draw, iconCenter, color);
+                    else UiTheme.DrawIcon(draw, icon, iconCenter, color);
+                }
                 draw.AddText(new Vector2(startX + iconSpace, MathF.Floor(midY - text.Y * 0.5f)), ImGui.GetColorU32(color), label);
                 if(tab == MainTab.Dps && dpsActive)
                     draw.AddCircleFilled(pos + new Vector2(sz.X - MathF.Round(6f * s), MathF.Round(6f * s)), MathF.Round(2.8f * s),
