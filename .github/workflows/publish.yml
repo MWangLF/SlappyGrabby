@@ -60,6 +60,8 @@ jobs:
           total, version, link = int(sys.argv[1]), sys.argv[2], sys.argv[3]
           listing = json.load(open('repo.json', encoding='utf-8'))
           for plugin in listing:
+              if plugin.get('InternalName') != 'GrabbySlappy':
+                  continue
               if plugin.get('AssemblyVersion') != version:
                   plugin['AssemblyVersion'] = version
                   plugin['TestingAssemblyVersion'] = version

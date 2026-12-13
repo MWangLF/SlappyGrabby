@@ -15,13 +15,13 @@ namespace GrabbySlappy;
 // Each side sends who it accepts ("hk") and who it just denied ("hn") with its hands.
 public sealed partial class Plugin {
     private static readonly Dictionary<string, string> consentTips = new() {
-        ["Hands"] = "Hand holding.\nTicked: they can take your hand and walk with you without asking.\nUnticked: you get asked each time.\nBoth of you need it ticked for it to skip the question.",
-        ["Leash"] = "Leash.\nTicked: they can put you on their leash without asking.\nUnticked: you get asked each time.",
-        ["Carry"] = "Carry.\nTicked: they can pick you up and carry you without asking.\nUnticked: you get asked each time.",
-        ["Kiss"] = "Kissing.\nTicked: they can kiss you without asking.\nUnticked: you get asked first - Accept Always, Accept Once or Deny.",
-        ["Undress"] = "Undress.\nTicked: with a hand on you, their undress key takes that piece of your outfit off without asking.\nUnticked: you get asked first.\nIt happens in your own game through Glamourer; /slappy redress puts everything back.",
-        ["DPS"] = "DPS.\nTicked: they can start DPS with you without asking.\nUnticked: you get asked each time.",
-        ["Touch"] = "Touch.\nTicked: their grabs and slaps can land on you.\nUnticked: they can't grab or slap you at all, on anyone's screen.\nHand holding has its own setting.",
+        ["Hands"] = "牵手。\n勾选：对方可以不询问就牵起你的手一起走。\n未勾选：每次都会先询问你。\n只有双方都勾选，才会跳过询问。",
+        ["Leash"] = "牵引绳。\n勾选：对方可以不询问就把你拴在牵引绳上。\n未勾选：每次都会先询问你。",
+        ["Carry"] = "抱起。\n勾选：对方可以不询问就抱起你。\n未勾选：每次都会先询问你。",
+        ["Kiss"] = "亲吻。\n勾选：对方可以不询问就亲你。\n未勾选：会先询问你——始终接受 / 接受一次 / 拒绝。",
+        ["Undress"] = "脱衣。\n勾选：手放在你身上时，对方的脱衣键会直接脱掉那一件，不再询问。\n未勾选：会先询问你。\n实际是在你自己的游戏里通过 Glamourer 完成；/slappy redress 可全部穿回。",
+        ["DPS"] = "DPS。\n勾选：对方可以不询问就对你使用 DPS。\n未勾选：每次都会先询问你。",
+        ["Touch"] = "触碰。\n勾选：对方的抓取和拍打可以落到你身上。\n未勾选：在任何人的屏幕上都不会落到你身上。\n牵手有单独的设置。",
     };
 
     internal static void ConsentTip(string which) {
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key asking them: off)
                 var real = PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
-                if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; Say($"[Slappy & Grabby] {NameOf(real)} said no to holding hands."); }
+                if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; Say($"[Slappy & Grabby] {NameOf(real)} 拒绝了牵手。"); }
             }
         }
         remote.DeniesMe = denies;
@@ -201,14 +201,14 @@ public sealed partial class Plugin {
         if(!ImGui.Begin("##handsprompt", flags)) { ImGui.End(); return; }
         ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
         ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted("wants to hold hands with you - holding hands, whoever moves last leads the other.");
+        ImGui.TextUnformatted("想和你牵手——牵手时，最后移动的一方会带着对方走。");
         ImGui.Spacing();
         var width = 120 * UiScale;
         // (the three buttons in the middle, under the question)
         var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
         var free = ImGui.GetContentRegionAvail().X - row;
         if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("Accept Always", new Vector2(width, 0))) {
+        if(ImGui.Button("始终接受", new Vector2(width, 0))) {
             // (a pair: its Hands tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == handsAsking) is { } pair) pair.HandsOk = true;
             else if(AutoPrefMakeForUid(handsAsking, name) is { } auto) auto.HandsOk = true;
@@ -218,14 +218,14 @@ public sealed partial class Plugin {
             handsAsking = string.Empty;
         }
         ImGui.SameLine();
-        if(ImGui.Button("Accept Once", new Vector2(width, 0))) {
+        if(ImGui.Button("接受一次", new Vector2(width, 0))) {
             handsOnce.Add(handsAsking);
             handsJoinedAt[handsAsking] = DateTime.UtcNow;
             Log.Warning($"[hands] {name}: accepted once");
             handsAsking = string.Empty;
         }
         ImGui.SameLine();
-        if(ImGui.Button("Deny", new Vector2(width, 0))) {
+        if(ImGui.Button("拒绝", new Vector2(width, 0))) {
             handsDenied[handsAsking] = DateTime.UtcNow.AddSeconds(15);
             ReleaseHandsOn(remote.Owner);   // (and yours on theirs, if any)
             Log.Warning($"[hands] {name}: denied");

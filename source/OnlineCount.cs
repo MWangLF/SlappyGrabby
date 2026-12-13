@@ -24,9 +24,9 @@ public sealed partial class Plugin {
         System.Threading.Tasks.Task.Run(async () => {
             try {
                 var text = (await health.GetStringAsync(url)).Trim();
-                if(endpoint == syncEndpoint) onlineText = text.StartsWith("ok ", StringComparison.Ordinal) ? $"{text[3..]} online" : "?";
+                if(endpoint == syncEndpoint) onlineText = text.StartsWith("ok ", StringComparison.Ordinal) ? $"{text[3..]} 人在线" : "?";
             } catch(Exception) {
-                if(endpoint == syncEndpoint) onlineText = "server not answering";
+                if(endpoint == syncEndpoint) onlineText = "服务器无响应";
             } finally {
                 onlineAsking = false;
             }

@@ -856,36 +856,36 @@ public sealed partial class Plugin : IDalamudPlugin {
                     config.DebugLog = !config.DebugLog;
                     LoggingOn = config.DebugLog;
                     Save();
-                    Chat.Print($"[Slappy & Grabby] debug logging {(config.DebugLog ? "on - /slappy debug again to turn it off" : "off")}");
+                    Chat.Print($"[Slappy & Grabby] 调试日志{(config.DebugLog ? "已开启——再次 /slappy debug 可关闭" : "已关闭")}");
                 }
                 else if(arg.Equals("on", StringComparison.OrdinalIgnoreCase) || arg.Equals("off", StringComparison.OrdinalIgnoreCase) || arg.Equals("toggle", StringComparison.OrdinalIgnoreCase)) {
                     // (the whole plugin on or off - as the switch in its window)
                     var on = arg.Equals("toggle", StringComparison.OrdinalIgnoreCase) ? !config.Enabled : arg.Equals("on", StringComparison.OrdinalIgnoreCase);
                     if(config.Enabled != on) { config.Enabled = on; Save(); }
-                    Chat.Print($"[Slappy & Grabby] {(on ? "on" : "off - /slappy on to turn it back on")}");
+                    Chat.Print($"[Slappy & Grabby] {(on ? "已开启" : "已关闭——输入 /slappy on 可重新开启")}");
                 }
                 else if(arg.Equals("test floor", StringComparison.OrdinalIgnoreCase)) FloorDebugToggle();
                 else if(arg.Equals("test gpose", StringComparison.OrdinalIgnoreCase)) GposeSettingsDebug();
                 else if(arg.StartsWith("test gape", StringComparison.OrdinalIgnoreCase)) {
                     var hole = arg.Contains("anus", StringComparison.OrdinalIgnoreCase) || arg.Contains("ass", StringComparison.OrdinalIgnoreCase) || arg.Contains("butt", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-                    if(SelfLalafell) Chat.Print("[Slappy & Grabby] can't now");
-                    else { HoleGapeTest(hole); Chat.Print($"[Slappy & Grabby] your {(hole == 0 ? "pussy" : "anus")} is left open as if just used - it closes over about a minute"); }
+                    if(SelfLalafell) Chat.Print("[Slappy & Grabby] 当前无法使用。");
+                    else { HoleGapeTest(hole); Chat.Print($"[Slappy & Grabby] 你的{(hole == 0 ? "阴部" : "后庭")}已进入使用后的张开状态——约一分钟后合拢。"); }
                 }
                 else if(arg.Equals("test belly", StringComparison.OrdinalIgnoreCase) || arg.Equals("test fill", StringComparison.OrdinalIgnoreCase)) {
-                    if(SelfLalafell) Chat.Print("[Slappy & Grabby] can't now");
-                    else if(!config.BellyFills) Chat.Print("[Slappy & Grabby] \"Belly fills up\" is off (DPS window, Anus)");
+                    if(SelfLalafell) Chat.Print("[Slappy & Grabby] 当前无法使用。");
+                    else if(!config.BellyFills) Chat.Print("[Slappy & Grabby] “腹部鼓起”尚未开启（DPS 窗口 → 后庭）。");
                     else {
                         BellyFillAdd(); BellyFillAdd(); BellyFillAdd();   // (full)
                         holeFilled[1] = true;   // (the heart's Push out)
-                        Chat.Print("[Slappy & Grabby] your belly's full - /slappy test pushout (or the heart's Push out) lets it out");
+                        Chat.Print("[Slappy & Grabby] 腹部已鼓满——输入 /slappy test pushout（或点击高潮按钮上的“排出”）即可排出。");
                     }
                 }
                 else if(arg.Equals("test pushout", StringComparison.OrdinalIgnoreCase) || arg.Equals("test push out", StringComparison.OrdinalIgnoreCase)) {
-                    if(!FloodStart(1)) Chat.Print("[Slappy & Grabby] can't push out now - is your anus set up (Configure Holes)?");
+                    if(!FloodStart(1)) Chat.Print("[Slappy & Grabby] 当前无法排出——请确认已在部位设置中配置后庭位置。");
                     else holeFilled[1] = false;
                 }
                 else if(arg.Equals("climax test", StringComparison.OrdinalIgnoreCase)) {
-                    if(!ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] can't now");
+                    if(!ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] 当前无法使用。");
                     else {
                         CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
                         if(MeHasPenis) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;   // (shooting as it hits)
@@ -893,40 +893,40 @@ public sealed partial class Plugin : IDalamudPlugin {
                 }
                 else if(arg.Equals("clean", StringComparison.OrdinalIgnoreCase) || arg.Equals("clean all", StringComparison.OrdinalIgnoreCase)) {
                     CleanUpCum();
-                    Chat.Print("[Slappy & Grabby] all cleaned up");
+                    Chat.Print("[Slappy & Grabby] 已全部清理完毕。");
                 }
                 else if(arg.StartsWith("penis", StringComparison.OrdinalIgnoreCase)) {
                     var value = arg.Length > 5 ? arg[5..].Trim().TrimEnd('%') : string.Empty;
-                    if(!MeHasPenis) Chat.Print("[Slappy & Grabby] no penis on");
-                    else if(PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] that one's a flaccid model - it only works on an erect one");
+                    if(!MeHasPenis) Chat.Print("[Slappy & Grabby] 当前未佩戴柱体模型。");
+                    else if(PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] 当前是软态模型——该命令仅适用于硬态模型。");
                     else if(!float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var hard) || !float.IsFinite(hard))
-                        Chat.Print("[Slappy & Grabby] /slappy penis 0-100 (0 soft, 100 hard)");
-                    else { hard = Math.Clamp(hard, 0f, 100f); PenisSetHard(hard / 100f); Chat.Print($"[Slappy & Grabby] penis {hard:0}% hard"); }
+                        Chat.Print("[Slappy & Grabby] 用法：/slappy penis 0-100（0 为最软，100 为最硬）");
+                    else { hard = Math.Clamp(hard, 0f, 100f); PenisSetHard(hard / 100f); Chat.Print($"[Slappy & Grabby] 柱体硬度已设为 {hard:0}%。"); }
                 }
                 else if(arg.Equals("soft", StringComparison.OrdinalIgnoreCase) || arg.Equals("hard", StringComparison.OrdinalIgnoreCase)) {
-                    if(!MeHasPenis) Chat.Print("[Slappy & Grabby] no penis on");
-                    else if(PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] that one's a flaccid model - it only works on an erect one");
-                    else if(arg.Equals("soft", StringComparison.OrdinalIgnoreCase)) { PenisGoSoft(); Chat.Print("[Slappy & Grabby] soft - touching it (or /slappy hard) firms it up"); }
-                    else { PenisGoHard(); Chat.Print("[Slappy & Grabby] hard"); }
+                    if(!MeHasPenis) Chat.Print("[Slappy & Grabby] 当前未佩戴柱体模型。");
+                    else if(PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] 当前是软态模型——该命令仅适用于硬态模型。");
+                    else if(arg.Equals("soft", StringComparison.OrdinalIgnoreCase)) { PenisGoSoft(); Chat.Print("[Slappy & Grabby] 已变软——触碰（或 /slappy hard）可再次变硬。"); }
+                    else { PenisGoHard(); Chat.Print("[Slappy & Grabby] 已变硬。"); }
                 }
                 else if(arg.Equals("clean me", StringComparison.OrdinalIgnoreCase)) {
                     CleanSelfCum();
-                    Chat.Print("[Slappy & Grabby] cleaned you up - /slappy clean for everything around");
+                    Chat.Print("[Slappy & Grabby] 已清理你身上的痕迹——输入 /slappy clean 可清理周围全部痕迹。");
                 }
                 else if(arg.StartsWith("flood", StringComparison.OrdinalIgnoreCase)) {
                     var hole = arg.Contains("anus", StringComparison.OrdinalIgnoreCase) || arg.Contains("ass", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-                    if(!FloodStart(hole, arg.Contains("extreme", StringComparison.OrdinalIgnoreCase))) Chat.Print($"[Slappy & Grabby] can't flood now - is the {(hole == 0 ? "pussy" : "anus")}'s hole set up (Configure Holes)?");
+                    if(!FloodStart(hole, arg.Contains("extreme", StringComparison.OrdinalIgnoreCase))) Chat.Print($"[Slappy & Grabby] 当前无法涌出——请确认已在部位设置中配置{(hole == 0 ? "阴部" : "后庭")}位置。");
                 }
                 else if(arg.Equals("dev", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) devWindow.Toggle(); }
                 else if(arg.StartsWith("devkey ", StringComparison.OrdinalIgnoreCase)) {
                     config.DevKey = arg[7..].Trim();
                     Save();
-                    if(IsDev()) Chat.Print("[Slappy & Grabby] dev tools on (/slappy dev).");
+                    if(IsDev()) Chat.Print("[Slappy & Grabby] 开发者工具已开启（/slappy dev）。");
                 }
                 else if(arg.Equals("stop", StringComparison.OrdinalIgnoreCase) || arg.Equals("letgo", StringComparison.OrdinalIgnoreCase) || arg.Equals("let go", StringComparison.OrdinalIgnoreCase) ||
                         arg.Equals("let go all", StringComparison.OrdinalIgnoreCase) || arg.Equals("letgoall", StringComparison.OrdinalIgnoreCase)) {
                     LetGoOfEverything("/slappy " + arg.ToLowerInvariant());
-                    Say("[Slappy & Grabby] let go of everything - hands, leashes, walking with anyone.");
+                    Say("[Slappy & Grabby] 已松开一切——手、牵引绳、与任何人的同行。");
                 }
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
@@ -945,7 +945,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("hold", StringComparison.OrdinalIgnoreCase) || arg.Equals("handhold", StringComparison.OrdinalIgnoreCase)) HoldCommand();
                 else if(arg.Equals("yank", StringComparison.OrdinalIgnoreCase)) YankCommand();
                 else if(arg.Equals("unleash", StringComparison.OrdinalIgnoreCase)) {
-                    Say(SlipLeashes() ? "[Slappy & Grabby] slipped off the leash - it can't go back on you for 30 seconds." : "[Slappy & Grabby] you aren't on anyone's leash.");
+                    Say(SlipLeashes() ? "[Slappy & Grabby] 已从牵引绳上脱离——30 秒内不会再被拴上。" : "[Slappy & Grabby] 你不在任何人的牵引绳上。");
                 }
                 else if(arg.Equals("leash", StringComparison.OrdinalIgnoreCase)) LeashCommand(null);
                 else if(arg.StartsWith("leash ", StringComparison.OrdinalIgnoreCase)) LeashCommand(arg[6..].Trim());
@@ -958,18 +958,18 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("hug", StringComparison.OrdinalIgnoreCase) || arg.Equals("hug target", StringComparison.OrdinalIgnoreCase)) HugCommand();
                 else if(arg.Equals("carries", StringComparison.OrdinalIgnoreCase)) {
                     if(carries.Count > 0) carryWindow.Toggle();
-                    else Say("[Slappy & Grabby] you aren't carrying anyone.");
+                    else Say("[Slappy & Grabby] 你没有抱着任何人。");
                 }
                 else if(arg.Equals("leashes", StringComparison.OrdinalIgnoreCase)) {
                     if(leashLines.Count > 0) leashWindow.Toggle();
-                    else Say("[Slappy & Grabby] nobody's on your leash.");
+                    else Say("[Slappy & Grabby] 没有人在你的牵引绳上。");
                 }
                 else if(arg.Equals("settings", StringComparison.OrdinalIgnoreCase) || arg.Equals("config", StringComparison.OrdinalIgnoreCase)) optionsWindow.ShowGeneral();
                 else if(arg.Equals("intro", StringComparison.OrdinalIgnoreCase) || arg.Equals("introduction", StringComparison.OrdinalIgnoreCase)) introWindow.IsOpen = true;
                 else if(arg.Length == 0) settingsWindow.Toggle();
-                else Chat.Print("[Slappy & Grabby] /slappy - settings. /slappy leash [type] - a leash in your hands. /slappy leashes - who's on them. /slappy phone - the phone. /slappy cpose - the leash pose, or (holding hands / carrying) the next way of it. /slappy carry - pick your target up (a pair, or an NPC; up to 4), on them again: put down. /slappy carries - who you carry. /slappy kiss target - a short kiss on your target (a pair is asked first). /slappy hug - your arms round your target (again: let go). /slappy sync (or animsync) - everyone in a DPS around you: their animations started over together. /slappy intro - the introduction again. /slappy gpose - the GPose window (your GPose target grabs and kisses; export the pose for Brio). /slappy handhold (or hold) - as the hold hands key on toggle: your target's hand taken, again on them: let go. /slappy yank - yank your leash. /slappy stop (or letgo) - let go of everything. /slappy unleash - slip off a pair's leash. /slappy redress - back on, what the undress key took off. /slappy dangle - loose limbs on yourself. /slappy dress target - asks your target (a pair) to get dressed again. /slappy top <pussy | butthole | mouth> - DPS: yours into your target's (a pair); /slappy bot <...> - theirs into yours. /slappy dps - its settings (and, in GPose, who gives and receives). /slappy fight - invites your target (a pair) to a fight; /slappy fight leave - out of it. /slappy on / off / toggle - the whole plugin on or off. /slappy toys on / off - your toys (Intiface Central - the settings' Toys tab); /slappy toys stop - every toy stops at once, toys off. /slappy debug - logging for a bug report.");
+                else Chat.Print("[Slappy & Grabby] /slappy - 设置。/slappy settings（或 config）- 打开设置（通用页）。/slappy on（或 off / toggle）- 整个插件开或关。/slappy intro - 重新打开首次引导。/slappy kiss - 亲吻模式开关；/slappy kiss target - 与目标唇吻几秒。/slappy hold（或 handhold）- 与目标牵手（再次：松手）。/slappy carry - 抱起目标（配对玩家或 NPC；最多 4 个），再次对 TA 使用：放下。/slappy carries - 你抱着谁。/slappy leash [材质] - 手里拿一条牵引绳。/slappy leashes - 谁被拴着。/slappy yank - 猛拉牵引绳。/slappy unleash - 从配对玩家的牵引绳上脱离。/slappy cpose - 换牵引绳 / 牵手 / 抱姿的下一种。/slappy dangle - 布娃娃窗口。/slappy gpose - 集体动作窗口。/slappy phone - 手机。/slappy fight - 邀请目标打一场；/slappy fight leave - 退出。/slappy animsync（或 sync）- 让 DPS 中所有人的动画同步。/slappy top <pussy|butthole|mouth，或 阴部|后庭|口部> - DPS：你的插入目标的；/slappy bot <...> - 对方的插入你的。/slappy dps - DPS 设置；/slappy dps dev - DPS 测试工具。/slappy clean [me] - 清理射精痕迹。/slappy soft | hard | penis 0-100 - 设置柱体硬度。/slappy flood [extreme] [pussy|anus] - 触发排出/涌出。/slappy toys on | off | stop - 玩具开关与急停。/slappy redress - 把脱掉的东西穿回；/slappy dress target - 请求目标重新穿好。/slappy stop（或 letgo）- 松开一切。/slappy debug - 记录日志以便反馈 bug。");
             }) {
-                HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy clean: wipe all the cum around away (clean me: just you). /slappy soft | hard: your penis (/slappy penis 0-100: how hard). /slappy flood (extreme) (pussy | anus): let it out. /slappy unleash: slip off a pair's leash.",
+                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on | off：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy clean [me]：清理痕迹。/slappy soft | hard | penis 0-100：柱体硬度。/slappy flood [extreme] [pussy|anus]：排出。/slappy toys on|off|stop：玩具控制。/slappy unleash：从配对玩家的牵引绳上脱离。",
                 ShowInHelp = name == CommandNames[0],
             });
         try {
@@ -977,7 +977,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             renderHook = Interop.HookFromAddress<RenderDelegate>(address, OnRender);
             renderHook.Enable();
         } catch(Exception ex) {
-            hookProblem = "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
+            hookProblem = "无法挂接游戏的渲染（可能被游戏更新移动了）。抓取功能已关闭。";
             Log.Error(ex, "Render hook failed.");
         }
         StartWalkHook();
@@ -1074,7 +1074,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(phoneUp) PutPhoneAway();
         if(fightOn) FightCommand("leave");
         partialSelf = null; partialLookups.Clear();   // (partial undressing: nothing looked up comes off later)
-        Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
+        Say("[Slappy & Grabby] 已关闭——一切已停止，同步已断开。");
     }
 
     private void OnDraw() {
@@ -1241,7 +1241,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             }
         } catch(Exception ex) {
             Log.Error(ex, "Slappy & Grabby bone update failed; stopping it.");
-            hookProblem = "The bone update failed and was switched off - reload the plugin to try again. See /xllog.";
+            hookProblem = "骨骼更新失败，已自动关闭——重新加载插件再试一次。详情见 /xllog。";
             renderHook?.Disable();
         }
         var result = renderHook!.Original(a1, a2, a3, a4);

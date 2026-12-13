@@ -17,10 +17,10 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private enum JiggleKind { Thigh, Breast, Butt }
     internal const int JiggleBreasts = 0, JiggleButt = 1, JiggleThighs = 2, JiggleBelly = 3;
-    internal static readonly string[] JiggleNames = { "Breasts", "Butt", "Thighs", "Belly" };
+    internal static readonly string[] JiggleNames = { "胸部", "臀部", "大腿", "腹部" };
 
     // (how it jiggles - every part's spring sped up or slowed, its bounce dying down sooner or later, and how far it goes)
-    internal static readonly string[] JiggleStyleNames = { "Classic", "Jello", "Soft", "Firm", "Bouncy", "Heavy" };
+    internal static readonly string[] JiggleStyleNames = { "经典", "果冻", "柔软", "紧实", "弹性", "沉重" };
     private static readonly (float Hz, float Damp, float Amp)[] JiggleStyles = {
         (1f, 1f, 1f),          // Classic: as it was
         (1.8f, 0.35f, 1.1f),   // Jello: quick, wobbling on and on

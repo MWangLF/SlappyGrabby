@@ -528,19 +528,19 @@ public sealed partial class Plugin {
         try {
             var (valid, _, (collection, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(0);
             if(!valid || Objects.LocalPlayer == null) {
-                Say("[Slappy & Grabby] your character isn't there right now - nothing came off.");
+                Say("[Slappy & Grabby] 你的角色当前不可用——没有脱下任何衣物。");
                 return true;
             }
             var (code, now) = Interface.GetIpcSubscriber<Guid, string, string, bool, bool, int, (int, (bool, int, Dictionary<string, List<string>>, bool, bool)?)>("Penumbra.GetCurrentModSettingsWithTemp")
                 .InvokeFunc(collection, part.Mod, string.Empty, false, false, PartialKey);
             if(code != 0 || now is not { } current || !current.Item1) {
-                Say("[Slappy & Grabby] that mod changed meanwhile - nothing came off.");
+                Say("[Slappy & Grabby] 该 Mod 设置在此期间发生了变动——没有脱下任何衣物。");
                 Log.Warning($"[undress] partial: {part.ModName} settings unreadable or off (code {code})");
                 return true;
             }
             // (set that way meanwhile - a design applied while asking: nothing to switch, nothing to put back)
             if((current.Item3.FirstOrDefault(g => string.Equals(g.Key, part.Group, StringComparison.OrdinalIgnoreCase)).Value?.Contains(part.Option) ?? false) == part.On) {
-                Say($"[Slappy & Grabby] that part of your {UndressName(part.Slot)} is already off.");
+                Say($"[Slappy & Grabby] 你的{UndressName(part.Slot)}的该部位已经脱下了。");
                 Log.Warning($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} already {(part.On ? "on" : "off")}");
                 return true;
             }
@@ -549,7 +549,7 @@ public sealed partial class Plugin {
             var (queried, held, holder) = QueryTemporary(collection, part.Mod);
             var owner = held == null ? PartialSource : holder;
             if(queried != 0 || !PartialOwners.TryGetValue(owner, out var key)) {
-                Say("[Slappy & Grabby] another plugin is setting that mod right now - nothing came off.");
+                Say("[Slappy & Grabby] 另一个插件正在控制该 Mod 设置——没有脱下任何衣物。");
                 Log.Warning($"[undress] partial: {part.ModName} has someone else's temporary setting ({holder}, code {queried}) - left alone");
                 return true;
             }
@@ -561,7 +561,7 @@ public sealed partial class Plugin {
                 // (an older Penumbra: the whole mod's settings sent back by name - a group left out would go to its
                 // default - with the one option switched; into a setting of ours only)
                 if(owner != PartialSource || !part.NamesSafe) {
-                    Say("[Slappy & Grabby] your Penumbra is too old to switch just that option of that mod - nothing came off.");
+                    Say("[Slappy & Grabby] 你的 Penumbra 版本过旧，无法单独切换该 Mod 选项——没有脱下任何衣物。");
                     Log.Warning($"[undress] partial: no ApplyPreset, and {part.ModName} is {owner}'s or has options named twice that are on - left alone");
                     return true;
                 }
@@ -582,7 +582,7 @@ public sealed partial class Plugin {
                     .InvokeFunc(0, part.Mod, string.Empty, (false, true, current.Item2, options), PartialSource, PartialKey);
             }
             if(result != 0) {
-                Say($"[Slappy & Grabby] Penumbra couldn't switch that mod option (code {result}) - nothing came off.");
+                Say($"[Slappy & Grabby] Penumbra 无法切换该 Mod 选项（错误码 {result}）——没有脱下任何衣物。");
                 Log.Warning($"[undress] partial: Penumbra said {result} to {part.ModName} / {part.Group} / {part.Option}");
                 return true;
             }
@@ -595,7 +595,7 @@ public sealed partial class Plugin {
                 if(held == null)
                     Interface.GetIpcSubscriber<Guid, string, string, int, int>("Penumbra.RemoveTemporaryModSettings.V5").InvokeFunc(collection, part.Mod, string.Empty, PartialKey);
                 else if(inherit) Undo(collection, part.Mod, part.GroupId, part.Group, part.OptionId, part.Option, part.On, part.Previous, part.PreviousId, true, key, owner);   // (inheriting again)
-                Say("[Slappy & Grabby] Penumbra didn't switch that mod option - nothing came off.");
+                Say("[Slappy & Grabby] Penumbra 未能切换该 Mod 选项——没有脱下任何衣物。");
                 Log.Warning($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} not {(part.On ? "on" : "off")} after the switch");
                 return true;
             }
@@ -604,10 +604,10 @@ public sealed partial class Plugin {
                 owner, inherit, QueryTemporary(collection, part.Mod).Held));
             partialWatch = (part.Model, part.Attribute, part.File, part.Attributes, DateTime.UtcNow.AddSeconds(5));
             Count(ref config.StatUndressed);
-            Say($"[Slappy & Grabby] part of your {UndressName(part.Slot)} came off ({by}) - /slappy redress puts everything back.");
+            Say($"[Slappy & Grabby] 你的{UndressName(part.Slot)}的局部部件已脱下（{by}）——输入 /slappy redress 可全部穿回。");
             Log.Warning($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} {(part.On ? "on" : "off")}{(part.Previous != null ? $" (was {part.Previous})" : "")} ({by}, in {owner}'s setting)");
         } catch(Exception ex) {
-            Say("[Slappy & Grabby] partial undressing needs Penumbra - it isn't there (or is too old).");
+            Say("[Slappy & Grabby] 局部脱衣需要 Penumbra——未检测到或版本过旧。");
             Log.Warning($"[undress] partial: Penumbra: {ex.Message}");
         }
         return true;
@@ -645,7 +645,7 @@ public sealed partial class Plugin {
                 Log.Warning($"[undress] partial: Penumbra: {ex.Message}");
             }
         }
-        if(takenOver.Count > 0) Say($"[Slappy & Grabby] another plugin took over {string.Join(", ", takenOver.Distinct())} - what came off there stays off until you set it back in Penumbra.");
+        if(takenOver.Count > 0) Say($"[Slappy & Grabby] 另一个插件接管了 {string.Join("、", takenOver.Distinct())}——已脱下的局部部件将保持关闭，直到你在 Penumbra 中手动恢复。");
         if(partialSwitches.Count == 0) partialWatch = null;
         return true;
     }
