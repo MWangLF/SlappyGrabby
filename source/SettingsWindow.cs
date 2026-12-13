@@ -18,7 +18,6 @@ public sealed partial class Plugin {
             ConfigureSize();
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: !mini); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         internal static Vector4 White => UiTheme.Text;
@@ -74,89 +73,88 @@ public sealed partial class Plugin {
             var changed = false;
             var s = Scale;
 
-            BeginCard(Amber);
-            {
-                var inner = width - CardInset * 2;
-                var gap = 6f * s;
-                var rowLeft = ImGui.GetCursorScreenPos().X;
-                var rowTop = ImGui.GetCursorScreenPos();
+            using(UiTheme.Card("tab_dps_main", config.PurpleTheme, 9f)) {
+                var inner = MathF.Floor(UiTheme.InnerAvailWidth);
+                var gap = MathF.Round(5f * s);
+                var rowTop = UiTheme.Snap(ImGui.GetCursorScreenPos());
 
-                // Role switch + quick buttons to full DPS window & hole config
-                var btnH = ImGui.GetFrameHeight() + 2f * s;
-                var openBtnW = ImGui.CalcTextSize("完整 DPS 窗口").X + 22f * s;
-                var cfgBtnW = ImGui.CalcTextSize("部位设置").X + 20f * s;
-                var switchMax = MathF.Max(140f * s, inner - openBtnW - cfgBtnW - gap * 2f);
-                var wrapButtons = inner < 380f * s;
+                var btnH = MathF.Round(26f * s);
+                var openBtnW = MathF.Round(ImGui.CalcTextSize("完整 DPS").X + 22f * s);
+                var cfgBtnW = MathF.Round(ImGui.CalcTextSize("部位设置").X + 18f * s);
+                var switchW = MathF.Floor(MathF.Max(116f * s, inner - openBtnW - cfgBtnW - gap * 2f));
+                var wrapButtons = inner < 300f * s;
 
-                changed |= DpsRoleSwitch(wrapButtons ? inner : switchMax, out _);
+                var roleIdx = config.CompactBottom ? 1 : 0;
+                if(UiTheme.Segments("tab_dps_role", new[] { "给予（攻）", "接受（受）" }, ref roleIdx, wrapButtons ? inner : switchW)) {
+                    config.CompactBottom = roleIdx == 1;
+                    changed = true;
+                }
                 var bottom = config.CompactBottom;
                 var afterSwitch = ImGui.GetCursorScreenPos();
 
                 if(wrapButtons) {
-                    ImGui.SetCursorScreenPos(new Vector2(rowLeft, afterSwitch.Y + gap));
-                    var halfBtn = (inner - gap) * 0.5f;
-                    if(DpsPill("open_dps_win", "完整 DPS 窗口", new Vector2(halfBtn, btnH), UiTheme.Accent)) plugin.dpsWindow.Toggle();
+                    var halfBtn = MathF.Floor((inner - gap) * 0.5f);
+                    if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: halfBtn, height: btnH, primary: true)) plugin.dpsWindow.Toggle();
                     Tip("打开完整 DPS 窗口——正在进行的、测试玩具、晃动、音效、叫声与预设");
-                    ImGui.SetCursorScreenPos(new Vector2(rowLeft + halfBtn + gap, afterSwitch.Y + gap));
-                    if(DpsPill("open_dps_cfg", "部位设置", new Vector2(halfBtn, btnH), TileBg, quiet: true)) plugin.dpsConfigWindow.Toggle();
+                    ImGui.SameLine(0, gap);
+                    if(UiTheme.SoftButton("open_dps_cfg", "部位设置", width: halfBtn, height: btnH)) plugin.dpsConfigWindow.Toggle();
                     Tip("打开部位位置与深度设置");
-                    ImGui.SetCursorScreenPos(new Vector2(rowLeft, afterSwitch.Y + gap + btnH + gap * 1.4f));
                 } else {
-                    ImGui.SetCursorScreenPos(new Vector2(rowLeft + inner - openBtnW - cfgBtnW - gap, rowTop.Y));
-                    if(DpsPill("open_dps_win", "完整 DPS 窗口", new Vector2(openBtnW, btnH), UiTheme.Accent)) plugin.dpsWindow.Toggle();
+                    ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - cfgBtnW - gap, rowTop.Y));
+                    if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.Toggle();
                     Tip("打开完整 DPS 窗口——正在进行的、测试玩具、晃动、音效、叫声与预设");
-                    ImGui.SetCursorScreenPos(new Vector2(rowLeft + inner - cfgBtnW, rowTop.Y));
-                    if(DpsPill("open_dps_cfg", "部位设置", new Vector2(cfgBtnW, btnH), TileBg, quiet: true)) plugin.dpsConfigWindow.Toggle();
+                    ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - cfgBtnW, rowTop.Y));
+                    if(UiTheme.SoftButton("open_dps_cfg", "部位设置", width: cfgBtnW, height: btnH)) plugin.dpsConfigWindow.Toggle();
                     Tip("打开部位位置与深度设置");
-                    ImGui.SetCursorScreenPos(new Vector2(rowLeft, afterSwitch.Y + gap * 1.4f));
+                    ImGui.SetCursorScreenPos(new Vector2(rowTop.X, MathF.Max(afterSwitch.Y, rowTop.Y + btnH + gap)));
                 }
 
-                // 5 spot tiles (responsive grid)
-                var least = 76f * s;
+                // 5 compact spot tiles (responsive grid)
+                var least = MathF.Round(60f * s);
                 var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, 5);
-                var tileW = (inner - gap * (across - 1)) / across;
-                var tileH = 40f * s;
-                var spotsAt = ImGui.GetCursorScreenPos();
+                var tileW = MathF.Floor((inner - gap * (across - 1)) / across);
+                var tileH = MathF.Round(30f * s);
+                var spotsAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
                 for(var which = 0; which < 5; which++) {
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(which % across * (tileW + gap), which / across * (tileH + gap)));
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
-                    if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tileW, tileH, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
+                    if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tileW, tileH, lit, bottom ? DpsPinkLit : AmberLit))
+                        if(!UiTheme.IsContextMenuOpen) plugin.DpsCommand(which, bottom);
                     Tip(bottom ? $"/slappy bot：目标的插入你的{DpsNames[which]}（右键可复制命令）" : $"/slappy top：你的插入目标的{DpsNames[which]}（右键可复制命令）");
-                    BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right))
+                        OpenBindMenu($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
                 var rows = (5 + across - 1) / across;
-                ImGui.SetCursorScreenPos(new Vector2(rowLeft, spotsAt.Y + rows * tileH + (rows - 1) * gap + 6f * s));
-                // DPS speed slider right inside the DPS tab (right-click: 100%)
+                ImGui.SetCursorScreenPos(new Vector2(spotsAt.X, spotsAt.Y + rows * tileH + (rows - 1) * gap + MathF.Round(6f * s)));
+
                 var speedW = MathF.Max(80f * s, inner - ImGui.CalcTextSize("速度").X - ImGui.GetStyle().ItemInnerSpacing.X);
                 ImGui.SetNextItemWidth(speedW);
                 var speedPct = (int)MathF.Round(Math.Clamp(config.DpsSpeed, 0f, 2f) * 100f);
                 if(ImGui.SliderInt("速度##tabdpsspeed", ref speedPct, 0, 200, "%d%%")) { config.DpsSpeed = Math.Clamp(speedPct / 100f, 0f, 2f); changed = true; }
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.DpsSpeed = 1f; changed = true; }
                 Tip("你和搭档的动作速度（右键恢复 100%）");
-                ImGui.Dummy(new Vector2(1, 2f * s));
             }
-            EndCard(width);
 
-            // Live DPS entries summary right inside the tab
             if(SelfActor() is { } me) {
                 var activeList = new List<(nint From, nint On, int Which)>();
                 foreach(var (from, on, which, _) in plugin.dpsNow)
                     if(from == me.Address || on == me.Address) activeList.Add((from, on, which));
                 if(activeList.Count > 0) {
-                    BeginCard(DpsPink);
-                    CardTitle("进行中的 DPS", DpsPink);
-                    nowRight = CardInsetLeft + width - CardInset * 2;
-                    foreach(var (from, on, which) in activeList) {
-                        var fingers = DpsHand(which) && plugin.FingeringNow(from, on, which);
-                        var giving = fingers ? on == me.Address : from == me.Address;
-                        var other = giving ? (fingers ? from : on) : (fingers ? on : from);
-                        var who = from == on ? "你对自己" : giving ? $"你 → {plugin.NameOf(other)}" : $"{plugin.NameOf(other)} → 你";
-                        var spot = DpsWindowSpots[Math.Clamp(which, 0, DpsWindowSpots.Length - 1)];
-                        if(fingers) spot += "（指交）";
-                        float? deep = DpsHand(which) ? null : plugin.DpsInsideNow(from, on, which);
-                        if(NowRow(FontAwesomeIcon.Fire, spot, who, deep, $"dpsrow_{from:X}_{on:X}_{which}")) plugin.DpsEnd(from, on, which);
+                    ImGui.Spacing();
+                    using(UiTheme.Card("tab_dps_live", config.PurpleTheme, 9f)) {
+                        CardTitle("进行中的 DPS", DpsPink);
+                        nowRight = ImGui.GetCursorPosX() + UiTheme.InnerAvailWidth;
+                        foreach(var (from, on, which) in activeList) {
+                            var fingers = DpsHand(which) && plugin.FingeringNow(from, on, which);
+                            var giving = fingers ? on == me.Address : from == me.Address;
+                            var other = giving ? (fingers ? from : on) : (fingers ? on : from);
+                            var who = from == on ? "你对自己" : giving ? $"你 → {plugin.NameOf(other)}" : $"{plugin.NameOf(other)} → 你";
+                            var spot = DpsWindowSpots[Math.Clamp(which, 0, DpsWindowSpots.Length - 1)];
+                            if(fingers) spot += "（指交）";
+                            float? deep = DpsHand(which) ? null : plugin.DpsInsideNow(from, on, which);
+                            if(NowRow(FontAwesomeIcon.Fire, spot, who, deep, $"dpsrow_{from:X}_{on:X}_{which}")) plugin.DpsEnd(from, on, which);
+                        }
                     }
-                    EndCard(width);
                 }
             }
             return changed;
@@ -238,13 +236,10 @@ public sealed partial class Plugin {
             ImGui.PopStyleColor();
             ImGui.PopTextWrapPos();
             if(pick is { } choose) {
-                // (the spot: a dropdown, as tall as the line)
-                ImGui.SameLine(0, 4 * Scale);
-                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(6 * Scale, 0));
-                ImGui.SetNextItemWidth(ImGui.CalcTextSize("后庭").X + ImGui.GetFrameHeight() + 14 * Scale);
+                ImGui.SameLine(0, 4f * Scale);
                 var current = choose.Current;
-                if(ImGui.Combo("##spot" + endId, ref current, DpsWindowSpots, DpsWindowSpots.Length) && current != choose.Current) choose.Switch(current);
-                ImGui.PopStyleVar();
+                var comboW = MathF.Round(ImGui.CalcTextSize("后庭").X + 28f * Scale);
+                if(UiTheme.Combo("##spot" + endId, ref current, DpsWindowSpots, comboW) && current != choose.Current) choose.Switch(current);
                 Tip("立刻换到另一个部位——按现在的状态直接生效");
             }
             var ended = false;
@@ -297,85 +292,89 @@ public sealed partial class Plugin {
         private void EndCard(float width) {
             ImGui.Unindent(CardInset);
             var draw = ImGui.GetWindowDrawList();
-            var bottom = ImGui.GetCursorScreenPos().Y + CardInset * 0.4f;
+            var bottom = MathF.Ceiling(ImGui.GetCursorScreenPos().Y + CardInset * 0.4f);
             draw.ChannelsSetCurrent(0);
-            var rounding = 10 * Scale;
-            draw.AddRectFilled(cardTop, new Vector2(cardTop.X + width, bottom), ImGui.GetColorU32(CardBg), rounding);
-            draw.AddRectFilled(cardTop, new Vector2(cardTop.X + 3 * Scale, bottom), ImGui.GetColorU32(cardAccent), rounding, ImDrawFlags.RoundCornersLeft);
-            draw.AddRect(cardTop, new Vector2(cardTop.X + width, bottom), ImGui.GetColorU32(CardBorder), rounding, ImDrawFlags.None, 1f);
+            var rounding = UiTheme.CardRounding;
+            UiTheme.DrawBevelBox(draw, cardTop, new Vector2(cardTop.X + width, bottom), CardBg, UiTheme.BorderSubtle, rounding, shadow: true);
+            draw.AddRectFilled(UiTheme.Snap(cardTop) + new Vector2(1f, 3f), UiTheme.Snap(new Vector2(cardTop.X + MathF.Round(3f * Scale), bottom - 3f)),
+                ImGui.GetColorU32(cardAccent), MathF.Round(1.5f * Scale));
             draw.ChannelsMerge();
-            ImGui.SetCursorScreenPos(new Vector2(cardTop.X, bottom + 8 * Scale));
+            ImGui.SetCursorScreenPos(new Vector2(cardTop.X, bottom + MathF.Round(6f * Scale)));
         }
 
         private static void CardTitle(string title, Vector4 colour) {
-            var at = ImGui.GetCursorScreenPos();
+            var at = UiTheme.Snap(ImGui.GetCursorScreenPos());
             var label = title.ToUpperInvariant();
             ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(colour), label);
-            ImGui.Dummy(new Vector2(ImGui.CalcTextSize(label).X, ImGui.GetTextLineHeight() + 4 * Scale));
+            ImGui.Dummy(new Vector2(ImGui.CalcTextSize(label).X, ImGui.GetTextLineHeight() + MathF.Round(4f * Scale)));
         }
 
-        /// <summary>A tile with just its name.</summary>
+        /// <summary>A crisp beveled tile with its label.</summary>
         internal static bool TextTile(string id, string label, float width, float height, bool lit, Vector4 litColour) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton("##ttile" + id, new Vector2(width, height));
+            var at = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var sz = new Vector2(MathF.Round(width), MathF.Round(height));
+            var pressed = ImGui.InvisibleButton("##ttile" + id, sz);
             var hovered = ImGui.IsItemHovered();
+            var down = ImGui.IsItemActive();
             var draw = ImGui.GetWindowDrawList();
-            UiTheme.Shadow(at, new Vector2(width, height), 8 * Scale, ImGui.IsItemActive(), hovered);
-            var bg = lit ? (hovered ? litColour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : litColour) : hovered ? TileHover : TileBg;
-            if(ImGui.IsItemActive()) bg *= new Vector4(0.85f, 0.85f, 0.85f, 1f);
-            draw.AddRectFilled(at, at + new Vector2(width, height), ImGui.GetColorU32(bg), 8 * Scale);
-            draw.AddRect(at, at + new Vector2(width, height), ImGui.GetColorU32(lit || hovered ? ActiveBorder : CardBorder), 8 * Scale, ImDrawFlags.None, 1f);
+            var r = UiTheme.ControlRounding;
+            Vector4 bg, border, ink;
+            if(lit) {
+                bg = Vector4.Lerp(CardBg, litColour, down ? 0.34f : hovered ? 0.28f : (UiTheme.CurrentDark ? 0.22f : 0.16f));
+                border = hovered ? UiTheme.Highlight : litColour;
+                ink = UiTheme.Text;
+            } else {
+                bg = down ? UiTheme.AccentSoft : hovered ? TileHover : TileBg;
+                border = hovered ? ActiveBorder : UiTheme.BorderSubtle;
+                ink = hovered ? White : Soft;
+            }
+            var drawPos = down ? at + new Vector2(0, 1f) : at;
+            UiTheme.DrawBevelBox(draw, drawPos, drawPos + sz, bg, border, r, down, shadow: true, borderWidth: lit ? 1.25f : 1f, hovered: hovered);
             var size = ImGui.CalcTextSize(label);
-            draw.AddText(at + (new Vector2(width, height) - size) / 2, ImGui.GetColorU32(lit ? UiTheme.OnAccent : Soft), label);
+            draw.AddText(UiTheme.Snap(drawPos + (sz - size) * 0.5f), ImGui.GetColorU32(ink), label);
             return pressed;
         }
 
         /// <summary>A round button with an icon in it.</summary>
         internal static bool RoundIcon(string id, FontAwesomeIcon icon, float size) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton("##round" + id, new Vector2(size, size));
+            var at = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var sz = new Vector2(MathF.Round(size));
+            var pressed = ImGui.InvisibleButton("##round" + id, sz);
             var hovered = ImGui.IsItemHovered();
             var draw = ImGui.GetWindowDrawList();
             var bg = hovered ? TileHover : TileBg;
-            var centre = at + new Vector2(size / 2, size / 2);
-            draw.AddCircleFilled(centre, size / 2, ImGui.GetColorU32(bg), 24);
-            draw.AddCircle(centre, size / 2, ImGui.GetColorU32(hovered ? ActiveBorder : CardBorder), 24, 1f);
-            IconText(draw, centre, icon, hovered ? White : Soft, 0.95f);
+            var centre = at + sz * 0.5f;
+            draw.AddCircleFilled(centre, sz.X * 0.5f, ImGui.GetColorU32(bg), 24);
+            draw.AddCircle(centre, sz.X * 0.5f, ImGui.GetColorU32(hovered ? ActiveBorder : CardBorder), 24, 1f);
+            UiTheme.DrawIcon(draw, icon, centre, hovered ? White : Soft);
             return pressed;
         }
 
         /// <summary>A pill: a rounded label (outlined) - or, with a fill and a height, a pill-shaped button.</summary>
         internal static bool Pill(string text, Vector4 colour, Vector4? fill = null, float height = 0) {
             var size = ImGui.CalcTextSize(text);
-            var pad = new Vector2(8 * Scale, 2 * Scale);
-            var box = new Vector2(size.X + pad.X * 2, height > 0 ? height : size.Y + pad.Y * 2);
-            var at = ImGui.GetCursorScreenPos();
+            var pad = new Vector2(MathF.Round(8f * Scale), MathF.Round(2f * Scale));
+            var box = new Vector2(MathF.Round(size.X + pad.X * 2f), MathF.Round(height > 0 ? height : size.Y + pad.Y * 2f));
+            var at = UiTheme.Snap(ImGui.GetCursorScreenPos());
             var pressed = fill != null && ImGui.InvisibleButton("##pill" + text, box);
             if(fill == null) ImGui.Dummy(box);
             var draw = ImGui.GetWindowDrawList();
-            if(fill is { } f) draw.AddRectFilled(at, at + box, ImGui.GetColorU32(ImGui.IsItemHovered() ? f * new Vector4(1.15f, 1.15f, 1.15f, 1f) : f), box.Y / 2);
-            else draw.AddRect(at, at + box, ImGui.GetColorU32(colour), box.Y / 2, ImDrawFlags.None, 1.2f * Scale);
-            draw.AddText(at + (box - size) / 2, ImGui.GetColorU32(colour), text);
+            var r = UiTheme.ControlRounding;
+            if(fill is { } f) UiTheme.DrawBevelBox(draw, at, at + box, ImGui.IsItemHovered() ? Vector4.Lerp(f, UiTheme.OnAccent, 0.1f) : f, ActiveBorder, r, ImGui.IsItemActive(), shadow: false);
+            else draw.AddRect(at, at + box, ImGui.GetColorU32(colour), r, ImDrawFlags.None, 1f);
+            draw.AddText(UiTheme.Snap(at + (box - size) * 0.5f), ImGui.GetColorU32(colour), text);
             return pressed;
         }
 
         /// <summary>Text drawn cleanly at native font size to avoid blurry bitmap scaling.</summary>
         internal static void BigText(ImDrawListPtr draw, Vector2 at, string text, Vector4 colour, float scale) =>
-            draw.AddText(at, ImGui.GetColorU32(colour), text);
+            draw.AddText(UiTheme.Snap(at), ImGui.GetColorU32(colour), text);
 
-        /// <summary>An icon drawn centred on a point.</summary>
-        internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
-            if(UiTheme.GlyphAt(draw, centre, UiTheme.Artwork(icon), colour, scale * 19 * Scale)) return;
-            ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
-            var text = icon.ToIconString();
-            var clamped = Math.Clamp(scale, 0.8f, 1.25f);
-            var fontSize = ImGui.GetFontSize() * clamped;
-            var size = ImGui.CalcTextSize(text) * clamped;
-            draw.AddText(ImGui.GetFont(), fontSize, centre - size / 2, ImGui.GetColorU32(colour), text);
-            ImGui.PopFont();
-        }
+        /// <summary>A crisp native FontAwesome vector icon drawn centred on a point.</summary>
+        internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) =>
+            UiTheme.DrawIcon(draw, icon, centre, colour);
 
-        internal static void Tip(string text) { if(ImGui.IsItemHovered()) ImGui.SetTooltip(text); }
+        internal static void Tip(string text) => UiTheme.Hint(text);
 
         /// <summary>This build's version (x.x.xxx).</summary>
         private static string BuildVersion => typeof(Plugin).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
@@ -488,17 +487,23 @@ public sealed partial class Plugin {
             return pressed;
         }
 
-        /// <summary>A rounded button with words - filled in its colour, or quiet.</summary>
+        /// <summary>A beveled button with words - filled in its colour, or quiet.</summary>
         private static bool DpsPill(string id, string label, Vector2 size, Vector4 fill, bool quiet = false) {
-            var at = ImGui.GetCursorScreenPos();
+            var at = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            size = new Vector2(MathF.Round(size.X), MathF.Round(size.Y));
             var pressed = ImGui.InvisibleButton("##" + id, size);
             var hovered = ImGui.IsItemHovered();
+            var down = ImGui.IsItemActive();
             var draw = ImGui.GetWindowDrawList();
-            var bg = fill == Stop ? UiTheme.DangerSoft : quiet ? (hovered ? TileHover : TileBg) : hovered ? fill * new Vector4(1.12f, 1.12f, 1.12f, 1f) : fill;
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), size.Y / 2);
-            draw.AddRect(at, at + size, ImGui.GetColorU32(hovered || !quiet ? ActiveBorder : CardBorder), size.Y / 2, ImDrawFlags.None, 1f);
+            var danger = fill == Stop;
+            var bg = danger ? (hovered ? Vector4.Lerp(UiTheme.DangerSoft, UiTheme.Danger, 0.16f) : UiTheme.DangerSoft)
+                : quiet ? (hovered ? TileHover : TileBg)
+                : hovered ? Vector4.Lerp(fill, UiTheme.OnAccent, 0.12f) : fill;
+            var border = danger ? UiTheme.WithAlpha(UiTheme.Danger, hovered ? 0.72f : 0.30f) : quiet ? (hovered ? ActiveBorder : UiTheme.BorderSubtle) : Vector4.Zero;
+            var drawPos = down ? at + new Vector2(0, 1f) : at;
+            UiTheme.DrawBevelBox(draw, drawPos, drawPos + size, bg, border, UiTheme.ControlRounding, down, shadow: true, hovered: hovered);
             var text = ImGui.CalcTextSize(label);
-            draw.AddText(at + (size - text) / 2, ImGui.GetColorU32(quiet ? UiTheme.Text : fill == Stop ? UiTheme.Danger : UiTheme.OnAccent), label);
+            draw.AddText(UiTheme.Snap(drawPos + (size - text) * 0.5f), ImGui.GetColorU32(quiet ? UiTheme.Text : danger ? UiTheme.Danger : UiTheme.OnAccent), label);
             return pressed;
         }
 
@@ -548,30 +553,11 @@ public sealed partial class Plugin {
         /// its width out. Shared by the DPS window and the main window's DPS.</summary>
         private bool DpsRoleSwitch(float most, out float totalWidth) {
             var config = plugin.config;
-            var changed = false;
-            var draw = ImGui.GetWindowDrawList();
-            var bottom = config.CompactBottom;
-            var segment = new Vector2(MathF.Min(100 * Scale, (most - 4 * Scale) / 2), ImGui.GetFrameHeight() + 2 * Scale);
-            var segAt = ImGui.GetCursorScreenPos();
-            totalWidth = segment.X * 2 + 4 * Scale;
-            draw.AddRectFilled(segAt, segAt + new Vector2(totalWidth, segment.Y), ImGui.GetColorU32(UiTheme.CurrentDark ? UiTheme.ChildBg : CardBg), segment.Y / 2);
-            draw.AddRect(segAt, segAt + new Vector2(totalWidth, segment.Y), ImGui.GetColorU32(CardBorder), segment.Y / 2, ImDrawFlags.None, 1f);
-            for(var side = 0; side < 2; side++) {
-                var picked = side == 1 == bottom;
-                var at = segAt + new Vector2(2 * Scale + side * segment.X, 2 * Scale);
-                var size = segment - new Vector2(0, 4 * Scale);
-                ImGui.SetCursorScreenPos(at);
-                if(ImGui.InvisibleButton($"##dpsrole{side}", size) && !picked) { config.CompactBottom = side == 1; changed = true; }
-                var hovered = ImGui.IsItemHovered();
-                if(picked) draw.AddRectFilled(at, at + size, ImGui.GetColorU32(side == 0 ? AmberLit : DpsPinkLit), size.Y / 2);
-                else if(hovered) draw.AddRectFilled(at, at + size, ImGui.GetColorU32(TileHover), size.Y / 2);
-                var word = side == 0 ? "给予" : "接受";
-                var wordSize = ImGui.CalcTextSize(word);
-                draw.AddText(at + (size - wordSize) / 2, ImGui.GetColorU32(picked ? UiTheme.OnAccent : Muted), word);
-                Tip(side == 0 ? "给予（攻）：你的插入目标的——/slappy top <部位>" : "接受（受）：目标的插入你的——/slappy bot <部位>");
-            }
-            ImGui.SetCursorScreenPos(segAt + new Vector2(0, segment.Y));
-            return changed;
+            totalWidth = MathF.Floor(MathF.Min(196f * Scale, most));
+            var idx = config.CompactBottom ? 1 : 0;
+            if(!UiTheme.Segments("dpswin_role", new[] { "给予", "接受" }, ref idx, totalWidth)) return false;
+            config.CompactBottom = idx == 1;
+            return true;
         }
 
         /// <summary>The dropdowns' bars in the DPS windows: sleek rounded violet bars.</summary>
@@ -677,11 +663,8 @@ public sealed partial class Plugin {
                 var spotWidth = ImGui.CalcTextSize("右手").X + ImGui.GetFrameHeight() + 28 * Scale;
                 ImGui.SetCursorScreenPos(new Vector2(x, at.Y + (height - ImGui.GetFrameHeight()) / 2));
                 if(sw is { } doSwitch) {
-                    DpsComboStyle(true);
-                    ImGui.SetNextItemWidth(spotWidth);
                     var current = which;
-                    if(ImGui.Combo($"##dpsnowspot{i}", ref current, DpsWindowSpots, DpsWindowSpots.Length) && current != which) doSwitch(current);
-                    DpsComboStyle(false);
+                    if(UiTheme.Combo($"##dpsnowspot{i}", ref current, DpsWindowSpots, spotWidth) && current != which) doSwitch(current);
                     Tip("立刻换到另一个部位——按现在的状态直接生效");
                 } else {
                     var chip = new Vector2(ImGui.CalcTextSize(DpsWindowSpots[Math.Clamp(which, 0, 4)]).X + 24 * Scale, ImGui.GetFrameHeight());

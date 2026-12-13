@@ -23,7 +23,7 @@ public sealed partial class Plugin {
                 foreach(var w in watching) {
                     if((now - w.At).TotalSeconds > 1.5 || float.IsNaN(w.Leader.X)) continue;
                     if(!byIdent.TryGetValue(w.To, out var follower) || follower == 0 || follower == self.Address) continue;
-                    if(!ObjectAlive(follower) || follower == leaderReal) continue;
+                    if(follower == leaderReal || !IsPair(follower) || !IsPlayer(follower) || !IsPair(leaderReal) || !IsPlayer(leaderReal)) continue;
                     links.Add((remote, leaderReal, follower, w));
                 }
             }

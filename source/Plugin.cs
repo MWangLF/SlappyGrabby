@@ -853,6 +853,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
+        windows.AddWindow(settingsWindow.Mini);
+        windows.AddWindow(settingsWindow.Transition);
         optionsWindow = new OptionsWindow(this);
         windows.AddWindow(optionsWindow);
         devWindow = new DevWindow(this);
@@ -1014,7 +1016,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 }
                 else if(arg.Equals("settings", StringComparison.OrdinalIgnoreCase) || arg.Equals("config", StringComparison.OrdinalIgnoreCase)) optionsWindow.ShowGeneral();
                 else if(arg.Equals("intro", StringComparison.OrdinalIgnoreCase) || arg.Equals("introduction", StringComparison.OrdinalIgnoreCase)) introWindow.IsOpen = true;
-                else if(arg.Length == 0) settingsWindow.Toggle();
+                else if(arg.Length == 0) settingsWindow.ToggleMain();
                 else Chat.Print("[Slappy & Grabby] /slappy - 设置。/slappy settings（或 config）- 打开设置（通用页）。/slappy on（或 off / toggle）- 整个插件开或关。/slappy intro - 重新打开首次引导。/slappy kiss - 亲吻模式开关；/slappy kiss target - 与目标唇吻几秒。/slappy hold（或 handhold）- 与目标牵手（再次：松手）。/slappy carry - 抱起目标（配对玩家或 NPC；最多 4 个），再次对 TA 使用：放下。/slappy carries - 你抱着谁。/slappy leash [材质] - 手里拿一条牵引绳。/slappy leashes - 谁被拴着。/slappy yank - 猛拉牵引绳。/slappy unleash - 从配对玩家的牵引绳上脱离。/slappy cpose - 换牵引绳 / 牵手 / 抱姿的下一种。/slappy dangle - 布娃娃窗口。/slappy gpose - 集体动作窗口。/slappy phone - 手机。/slappy fight - 邀请目标打一场；/slappy fight leave - 退出。/slappy animsync（或 sync）- 让 DPS 中所有人的动画同步。/slappy top <pussy|butthole|mouth，或 阴部|后庭|口部> - DPS：你的插入目标的；/slappy bot <...> - 对方的插入你的。/slappy dps - DPS 设置；/slappy dps dev - DPS 测试工具。/slappy clean [me] - 清理射精痕迹。/slappy soft | hard | penis 0-100 - 设置柱体硬度。/slappy flood [extreme] [pussy|anus] - 触发排出/涌出。/slappy toys on | off | stop - 玩具开关与急停。/slappy redress - 把脱掉的东西穿回；/slappy dress target - 请求目标重新穿好。/slappy stop（或 letgo）- 松开一切。/slappy debug - 记录日志以便反馈 bug。");
             }) {
                 HelpMessage = "打开 Slappy & Grabby 设置。/slappy on | off：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy clean [me]：清理痕迹。/slappy soft | hard | penis 0-100：柱体硬度。/slappy flood [extreme] [pussy|anus]：排出。/slappy toys on|off|stop：玩具控制。/slappy unleash：从配对玩家的牵引绳上脱离。",
@@ -1039,13 +1041,16 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     public void Dispose() {
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
-        try { foreach(var who in weaponsHidden) if(ObjectAlive(who)) SetWeaponsShown(who, true); weaponsHidden.Clear(); } catch(Exception) { }
+        try { RestoreCarriedVisibility(); } catch(Exception) { }
         try { faceRecord?.Dispose(); } catch(Exception) { }
         faceRecord = null;
         objectsGoing = true;   // (unloading: our objects go at once, not queued for a bone update that won't come)
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(() => { renderHook?.Disable(); renderHook?.Dispose(); });
+        Step(() => ClearLocalLooks(restore: true));
+        Step(ClearLocalDps);
+        Step(StopLocalHolds);
         Step(StopIpc);
         Step(() => { if(statsUnsaved) Save(); });
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
@@ -1082,11 +1087,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         objectsGoing = true;   // (the bone update's off now: anything still waiting goes at once)
         Step(DeleteQueuedObjects);
         Step(() => { SequenceStop(); CaptureStop(); if(TimelinePausedNow) TimelinePause(false); });   // (an animation held on the timeline: played on)
+        Step(() => UiTheme.CancelAllOverlays(clear: true));
         Step(() => windows.RemoveAllWindows());
         Step(() => devWindows.RemoveAllWindows());
     }
 
-    private void OpenSettings() => settingsWindow.IsOpen = true;
+    private void OpenSettings() => settingsWindow.OpenMain();
     internal void Save() {
         // (in GPose: your DPS settings as they were before it saved - what's changed there is GPose's only)
         if(gposeMineBefore != null) {
@@ -1116,6 +1122,9 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>The plugin turned off: everything stops as STOP ALL does - hugs, the phone, a fight too.</summary>
     private void TurnOffEverything() {
+        Step("stop local holds", StopLocalHolds);
+        Step("stop local DPS", ClearLocalDps);
+        Step("restore local outfits", () => ClearLocalLooks(restore: true));
         LetGoOfEverything("plugin turned off");
         try { StopToys(); } catch(Exception) { }
         try { HugRelease(); } catch(Exception) { }
@@ -1146,6 +1155,14 @@ public sealed partial class Plugin : IDalamudPlugin {
             else if(sync != null) StopSync();
         } else {
         offAt = default;
+        if(WorldSteady()) {
+            Step("local holds", () => TidyLocalHolds(false));
+            Step("local outfits", UpdateLocalLooks);
+        } else {
+            Step("stop local holds", StopLocalHolds);
+            Step("stop local DPS", ClearLocalDps);
+            Step("forget local outfits", () => ClearLocalLooks(restore: false));
+        }
         Step("freeze test", UpdateFreezeTest);
         Step("floor probe", UpdateFloorProbe);
         Step("sync", UpdateSync);
@@ -1209,7 +1226,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("draw skin dots", DrawSkin);
         }
         // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
-        if(!GameGui.GameUiHidden) windows.Draw();
+        if(!GameGui.GameUiHidden) {
+            settingsWindow.PollTransition();
+            windows.Draw();
+            UiTheme.EndFrameOverlays(settingsWindow.DrawBindContextMenu, menuAlreadyStepped: settingsWindow.IsOpen && UiTheme.IsContextMenuOpen);
+        } else {
+            UiTheme.CancelAllOverlays();
+        }
         devWindows.Draw();
         try { DrawPhoneScreen(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone screen failed."); PutPhoneAway(); }
         try { DrawPhoneNotice(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone notice failed."); phoneNoticeOpen = false; }
@@ -1225,6 +1248,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// them are there any more, and after logging in again an old address could be someone else.</summary>
     private void OnLogout(int type, int code) {
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
+        Try(StopLocalHolds);
+        Try(ClearLocalDps);
+        Try(() => ClearLocalLooks(restore: false));
         Try(() => LetGoOfEverything("logged out"));
         Try(StopToys);
         Try(HugRelease);

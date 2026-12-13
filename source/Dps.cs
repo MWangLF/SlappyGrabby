@@ -34,7 +34,7 @@ public sealed class DpsHole {
 //   - /slappy pussy | butthole (ass) | mouth, a pair targeted: it starts (they're asked first, unless they ticked DPS
 //     for you); the same again, or walking away, stops it.
 //   - Each game works the bend out itself from what it sees; only the spots and who's with whom are sent.
-// Never with a Lalafell on either side; never NPCs or players who aren't pairs (your own test copy: yes).
+// Both sides exclude Lalafell. Players need a pair; verified local actors use only their own drawn body.
 public sealed partial class Plugin {
     internal static readonly string[] DpsNames = { "阴部", "后庭", "口部", "左手", "右手" };
     internal const int DpsLeftHand = 3, DpsRightHand = 4;
@@ -142,6 +142,9 @@ public sealed partial class Plugin {
     /// anyone else's as it comes.</summary>
     private DpsHole DpsHoleFor(nint actor, int which) {
         if(DpsHand(which)) return DpsHandSpot;
+        if(!Client.IsGPosing) foreach(var link in dpsNow)
+            if(link.Local is { } local && DpsHand(link.Which) && link.From == actor)
+                return LocalDpsHole(actor == local.Self, which);
         var name = NameOf(actor);
         if(Objects.LocalPlayer is { } self && (actor == self.Address || name == self.Name.TextValue)) return MyHole(which);
         foreach(var remote in remotes.Values)
@@ -153,9 +156,27 @@ public sealed partial class Plugin {
     /// they are, used the frame after.</summary>
     internal int dpsShowMask;
 
+    // An empty sync id also occurs for self and the test copy. Only this explicit identity enables local DPS.
+    private sealed record LocalDpsPartner(LocalActor Actor, nint Self, uint SelfEntity);
+
+    // Read our saved spot without creating a sync-visible setting just for a local session.
+    private DpsHole LocalDpsHole(bool mine, int which) {
+        if(DpsHand(which)) return DpsHandSpot;
+        if(mine && config.DpsHoles is { Length: 3 } holes && holes[which] is { Set: true } own) return own;
+        return dpsDefaults[which];
+    }
+
+    private bool LocalDpsReady(LocalDpsPartner partner) =>
+        config.Enabled && config.DpsOn && WorldSteady() && !NoFollowHere && !Client.IsGPosing &&
+        Objects.LocalPlayer is { } self && self.Address != 0 && self.Address == partner.Self && self.EntityId == partner.SelfEntity &&
+        AdultHuman(self.Address) && !DrawnLalafell(self.Address) &&
+        LocalReady(partner.Actor) && !DrawnLalafell(partner.Actor.Address);
+
     // yours, going - any number at once: top with one, bottom with another (your one shaft in one place at a time)
     private sealed class MyDps {
         public nint Target;
+        public LocalDpsPartner? Local;
+        public int AlignAttempts;
         public string To = string.Empty;
         public int Hole;
         public bool Bottom;      // (false: yours into their spot - "top"; true: theirs into yours - "bottom")
@@ -177,7 +198,11 @@ public sealed partial class Plugin {
     private int dpsAskingHole;
     private bool dpsAskingBottom;
     // (this frame: whose shaft goes where - worked out on the UI side, posed on the render side)
-    private (nint From, nint On, int Which, DpsHole Hole)[] dpsNow = Array.Empty<(nint, nint, int, DpsHole)>();
+    // Publish the identity with the pose. Render must not look it up by address in the UI's mutable session list.
+    private readonly record struct DpsLink(nint From, nint On, int Which, DpsHole Hole) {
+        public LocalDpsPartner? Local { get; init; }
+    }
+    private volatile DpsLink[] dpsNow = Array.Empty<DpsLink>();
     private readonly Dictionary<nint, float> dpsWeight = new();
     // setting a spot up
     internal int dpsPicking = -1;
@@ -221,10 +246,9 @@ public sealed partial class Plugin {
         return false;
     }
 
-    /// <summary>With your target (a pair - or your test copy): yours into their spot (top), or theirs into yours
-    /// (bottom). The same again: stop.</summary>
+    /// <summary>With your target: yours into their spot (top), or theirs into yours (bottom). The same again: stop.</summary>
     internal void DpsCommand(int which, bool bottom) {
-        if(Objects.LocalPlayer is not { } self) return;
+        if(which is < 0 or > 4 || Objects.LocalPlayer is not { } self || self.Address == 0) return;
         // (being lined up: pressed again - stopped)
         if(lineUp != null) { CancelLineUp(); return; }
         if(!config.DpsOn) { config.DpsOn = true; Save(); }   // (used: on)
@@ -239,13 +263,27 @@ public sealed partial class Plugin {
             return;
         }
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] 先选中目标。"); return; }
-        var who = PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
+        var original = PairOfCopy(target.Address);
+        var who = original != 0 ? original : target.Address;
         // (the same again with them: that one stops - the rest go on)
         if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && m.Bottom == bottom) is { } again) { DpsStop(again, "stopped."); return; }
-        if(DrawnLalafell(who)) return;
+        if(who == 0 || who == self.Address || !ObjectAlive(who)) return;
+        LocalDpsPartner? local = null;
+        // A player or a player's copy always takes the consent path, even without a current sync identity.
+        if(who != testClone && original == 0 && target.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc &&
+           target is not Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter) {
+            if(!config.Enabled || !WorldSteady() || !TryLocalActor(who, out var actor)) return;
+            local = new LocalDpsPartner(actor, self.Address, self.EntityId);
+            if(!LocalDpsReady(local) || (DpsHand(which) && PenisZone < 0)) return;
+        } else if(DrawnLalafell(who)) return;
         // (a hand on a woman with no shaft: fingering her - HandDps.cs)
         if(!bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && Fingered(self.Address) == true)) { Say("[Slappy & Grabby] 你的身体没有可弯折的柱体骨骼（需要带这些骨骼的身体模型）——/slappy bot 是对方的插入你的。"); return; }
         if(bottom && !DpsChain(who, out _) && !(DpsHand(which) && Fingered(who) == true)) { Say($"[Slappy & Grabby] {NameOf(who)} 的身体没有可弯折的柱体骨骼——/slappy top 是你的插入对方的。"); return; }
+        if(local != null) {
+            // Align the original locally on the next update, without a peer or a SimpleHeels job.
+            DpsBegin(who, string.Empty, which, bottom, local);
+            return;
+        }
         string ident;
         if(who == testClone && testClone != 0) ident = string.Empty;
         else {
@@ -263,7 +301,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The DPS itself, once you're lined up (or as you are).</summary>
-    private void DpsBegin(nint who, string ident, int which, bool bottom) {
+    private void DpsBegin(nint who, string ident, int which, bool bottom, LocalDpsPartner? local = null) {
         var what = bottom ? $"{NameOf(who)} 的插入你的{DpsNames[which]}" : $"你的插入{NameOf(who)} 的{DpsNames[which]}";
         var me = Objects.LocalPlayer?.Address ?? 0;
         // (a hand on a pussy: fingering)
@@ -277,9 +315,9 @@ public sealed partial class Plugin {
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
         }
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
-        myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds });
+        myDps.Add(new MyDps { Target = who, Local = local, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds });
         if(who == me) what = fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
-        Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS：{what}{(who == testClone ? "（你的复制体）" : string.Empty)}。/slappy stop 结束。"
+        Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS：{what}{(who == testClone ? "（你的复制体）" : local != null ? "（仅本地）" : string.Empty)}。/slappy stop 结束。"
             : $"[Slappy & Grabby] DPS：{what}——会先征求对方同意，除非对方已为你勾选 DPS。/slappy stop 结束。");
         if(config.DpsAutoOpen) dpsWindow.IsOpen = true;
     }
@@ -296,7 +334,11 @@ public sealed partial class Plugin {
     /// animations not started over, the SimpleHeels offset left as it is.</summary>
     internal void SwitchDps(nint from, nint on, int which, int hole) {
         if(hole is < 0 or > 4 || hole == which || MyDpsOf(from, on, which) is not { } m) return;
-        if(!m.Bottom && m.Target != testClone && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
+        if(m.Local is { } local) {
+            if(!LocalDpsReady(local)) { DpsStop(m, "已停止。"); return; }
+            if(DpsHand(hole) && PenisZone < 0) return;
+            if(!DpsChain(from, out _) && !(DpsHand(hole) && Fingered(from) == true)) return;
+        } else if(!m.Bottom && m.Target != testClone && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
             Say($"[Slappy & Grabby] {NameOf(m.Target)} 没有为 DPS 设置{DpsNames[hole]}。");
             return;
         }
@@ -309,14 +351,42 @@ public sealed partial class Plugin {
         }
         // (one of yours taken by one at a time: whoever was in that one already - out)
         if(m.Bottom) foreach(var old in myDps.ToArray()) if(old != m && old.Bottom && old.Hole == hole) DpsStop(old, string.Empty);
-        if(hole == 2 && m.Bottom) Targets.Target = null;   // (in your mouth: no target turning your head)
-        if(linedUpFor is { } lined && lined.Partner == m.Target && lined.Which == m.Hole && lined.Bottom == m.Bottom) linedUpFor = (lined.Partner, hole, lined.Bottom);
+        if(m.Local is { } partner) {
+            // Only opposite hands may share one local partner. Retire the old grip before changing its slot.
+            foreach(var old in myDps.ToArray())
+                if(old != m && old.Local == partner && (!DpsHand(hole) || old.Hole == hole)) DpsStop(old, string.Empty);
+            ReleaseLocalDpsHand(partner, m.Bottom, m.Hole);
+            if(DpsHand(hole)) EndLocalAlignment(m);
+            if(DpsHand(m.Hole)) m.AlignAttempts = 0;
+            dpsNow = dpsNow.Where(d => !ReferenceEquals(d.Local, partner)).ToArray();
+        } else {
+            if(hole == 2 && m.Bottom) Targets.Target = null;   // (in your mouth: no target turning your head)
+            if(linedUpFor is { } lined && lined.Partner == m.Target && lined.Which == m.Hole && lined.Bottom == m.Bottom) linedUpFor = (lined.Partner, hole, lined.Bottom);
+        }
         m.Hole = hole;
     }
 
     private void DpsStop(MyDps one, string why) {
         if(!myDps.Remove(one)) return;
+        if(one.Local is { } local) {
+            // Stop publishing this session immediately, even when no further UI tick is coming.
+            dpsNow = dpsNow.Where(d => !ReferenceEquals(d.Local, local)).ToArray();
+            EndLocalAlignment(one);
+            ReleaseLocalDpsHand(local, one.Bottom, one.Hole);
+            if(!myDps.Exists(m => m.Local == local)) {
+                dpsLeft.Remove(one.Target);
+                dpsAfter.Remove(one.Target);
+                dpsWeight.Remove(one.Target);
+                dpsTips.Remove(one.Target);
+                ResetLocalDpsSpeed(myDps.Exists(m => m.Local != null) ? one.Target : 0);
+            }
+        }
         if(why.Length > 0) Say($"[Slappy & Grabby] DPS {why}");
+    }
+
+    private void ClearLocalDps() {
+        for(var i = myDps.Count - 1; i >= 0; --i)
+            if(myDps[i].Local != null) DpsStop(myDps[i], string.Empty);
     }
 
     /// <summary>How far in it is now (m) - where that's known.</summary>
@@ -347,6 +417,7 @@ public sealed partial class Plugin {
     /// <summary>All of yours over (said once).</summary>
     internal void DpsStop(string why) {
         if(myDps.Count == 0) return;
+        ClearLocalDps();
         myDps.Clear();
         if(why.Length > 0) Say($"[Slappy & Grabby] DPS {why}");
     }
@@ -371,9 +442,14 @@ public sealed partial class Plugin {
 
     private void UpdateDps() {
         var now = clock.Elapsed.TotalSeconds;
-        if(Objects.LocalPlayer is not { } self) { dpsNow = Array.Empty<(nint, nint, int, DpsHole)>(); dpsAsking = string.Empty; return; }
+        if(Objects.LocalPlayer is not { } self || self.Address == 0) {
+            ClearLocalDps();
+            dpsNow = Array.Empty<DpsLink>();
+            dpsAsking = string.Empty;
+            return;
+        }
         var mine = MyIdent();
-        var active = new List<(nint, nint, int, DpsHole)>();
+        var active = new List<DpsLink>();
         // (a Lalafell: none of it at all - no spots, no markers, nobody's into theirs or theirs into anybody's)
         var small = SelfLalafell;
         if(small) dpsPicking = -1;
@@ -382,7 +458,13 @@ public sealed partial class Plugin {
 
         // yours: gone, too far for a moment, or ended by them - over
         foreach(var m in myDps.ToArray()) {
-            if(m.Target == testClone || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
+            if(m.Local is { } partner) {
+                // Never fall through to self, a new occupant of the same slot or a remote's grace period.
+                if(!LocalDpsReady(partner) || (DpsHand(m.Hole) ? PenisZone < 0 : !DpsChain(m.Bottom ? m.Target : self.Address, out _))) {
+                    DpsStop(m, "已停止——本地角色或身体已不可用。");
+                    continue;
+                }
+            } else if(m.Target == testClone || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
             else if(!ObjectAlive(m.Target) || RemoteFor(m.Target) == null) {
                 // (gone for a moment: paused - only gone a while is it over)
                 if(m.GoneSince < 0) m.GoneSince = now;
@@ -393,10 +475,16 @@ public sealed partial class Plugin {
             if(Root(self.Address, out var here, out _, out _) && Root(m.Target, out var there, out _, out _)) {
                 if(Vector3.Distance(here, there) > 5f) { if(m.FarSince < 0) m.FarSince = now; else if(now - m.FarSince > 0.6) { DpsStop(m, "已停止——两人离得太远。"); continue; } }
                 else m.FarSince = -1;
-            }
+            } else if(m.Local != null) { DpsStop(m, "已停止——无法读取本地姿势。"); continue; }
             if(off) continue;
-            if(m.Target == self.Address) active.Add((self.Address, self.Address, m.Hole, MyHole(m.Hole)));
-            else if(m.Target == testClone) active.Add(m.Bottom ? (testClone, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, testClone, m.Hole, MyHole(m.Hole)));
+            if(m.Local is { } local) {
+                if(m.FarSince < 0) AlignLocalDps(m, local);
+                // Local targets have no peer settings. Never match one to a player by display name.
+                var from = m.Bottom ? m.Target : self.Address;
+                var on = m.Bottom ? self.Address : m.Target;
+                active.Add(new(from, on, m.Hole, LocalDpsHole(m.Bottom, m.Hole)) { Local = local });
+            } else if(m.Target == self.Address) active.Add(new(self.Address, self.Address, m.Hole, MyHole(m.Hole)));
+            else if(m.Target == testClone) active.Add(m.Bottom ? new(testClone, self.Address, m.Hole, MyHole(m.Hole)) : new(self.Address, testClone, m.Hole, MyHole(m.Hole)));
             else if(RemoteFor(m.Target) is { } theirs) {
                 // (not said yes to: told no - or no answer for a while; the ask's over, not asked again and again)
                 if(!m.WasOn && !theirs.Dps.Accepts.Contains(mine)) {
@@ -405,8 +493,8 @@ public sealed partial class Plugin {
                 }
                 if(theirs.Dps.Accepts.Contains(mine)) {
                     m.WasOn = true;
-                    if(m.Bottom) active.Add((theirs.Owner, self.Address, m.Hole, MyHole(m.Hole)));
-                    else if(TheirHole(theirs, m.Hole) is { Set: true } hole) active.Add((self.Address, theirs.Owner, m.Hole, hole));
+                    if(m.Bottom) active.Add(new(theirs.Owner, self.Address, m.Hole, MyHole(m.Hole)));
+                    else if(TheirHole(theirs, m.Hole) is { Set: true } hole) active.Add(new(self.Address, theirs.Owner, m.Hole, hole));
                     m.LostSince = -1;
                 } else if(m.WasOn) {
                     // (they said no: over now - their yes only missing for a moment: not yet)
@@ -441,8 +529,8 @@ public sealed partial class Plugin {
                             continue;
                         }
                         // (their "top": theirs into yours; their "bottom": yours into theirs)
-                        if(!bottom) active.Add((remote.Owner, self.Address, hole, MyHole(hole)));
-                        else if(TheirHole(remote, hole) is { Set: true } into) active.Add((self.Address, remote.Owner, hole, into));
+                        if(!bottom) active.Add(new(remote.Owner, self.Address, hole, MyHole(hole)));
+                        else if(TheirHole(remote, hole) is { Set: true } into) active.Add(new(self.Address, remote.Owner, hole, into));
                         else continue;
                         if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}"))
                             // (a hand on a pussy: fingering - you, or them)
@@ -455,8 +543,8 @@ public sealed partial class Plugin {
                     }
                     if(!byIdent.TryGetValue(to, out var onWhom) || onWhom == 0 || DrawnLalafell(onWhom)) continue;
                     if(RemoteFor(onWhom) is not { } other || other == remote || IdentOf(remote.Owner) is not { Length: > 0 } fromIdent || !other.Dps.Accepts.Contains(fromIdent)) continue;
-                    if(!bottom) { if(TheirHole(other, hole) is { Set: true } theirHole) active.Add((remote.Owner, other.Owner, hole, theirHole)); }
-                    else if(TheirHole(remote, hole) is { Set: true } ownHole) active.Add((other.Owner, remote.Owner, hole, ownHole));
+                    if(!bottom) { if(TheirHole(other, hole) is { Set: true } theirHole) active.Add(new(remote.Owner, other.Owner, hole, theirHole)); }
+                    else if(TheirHole(remote, hole) is { Set: true } ownHole) active.Add(new(other.Owner, remote.Owner, hole, ownHole));
                 }
                 // (what's no longer going with you: told again if it starts again)
                 d.Said.RemoveWhere(k => !d.Links.Any(l => l.To == mine && $"{l.Hole}{(l.Bottom ? 'b' : 't')}" == k));
@@ -468,7 +556,7 @@ public sealed partial class Plugin {
                 var (giver, receiver, spot) = dpsPose[i];
                 if(!ObjectAlive(giver) || !ObjectAlive(receiver)) { dpsPose.RemoveAt(i); continue; }
                 if(DrawnLalafell(giver) || DrawnLalafell(receiver)) continue;
-                active.Add((giver, receiver, spot, DpsHoleFor(receiver, spot)));
+                active.Add(new(giver, receiver, spot, DpsHoleFor(receiver, spot)));
             }
         DpsPoseByIpcPrune();   // (whatever's left GPose's list - gone, taken off, cleared: no longer the other plugin's)
         // (the same one twice - both sides started it: once)
@@ -476,8 +564,8 @@ public sealed partial class Plugin {
         DpsWindowFollow(self.Address);
         foreach(var (shaft, _, _, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); }
         DpsLogTick();
-        if(dpsLeft.Count > 0) foreach(var key in dpsLeft.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); }
-        if(dpsWeight.Count > 0) foreach(var key in dpsWeight.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) dpsWeight.Remove(key);
+        if(dpsLeft.Count > 0) foreach(var key in dpsLeft.Keys.ToArray()) if(!active.Any(a => a.From == key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); }
+        if(dpsWeight.Count > 0) foreach(var key in dpsWeight.Keys.ToArray()) if(!active.Any(a => a.From == key)) dpsWeight.Remove(key);
         // (whoever stopped asking: their "once" is used up)
         if(dpsOnce.Count > 0) dpsOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !r.Dps.Links.Any(l => l.To == mine));
 
@@ -562,7 +650,7 @@ public sealed partial class Plugin {
             text.Append(']');
         }
         // (yours going: the first as it always went - and all of them, for those on this version)
-        var links = myDps.Where(m => m.To.Length > 0).ToList();
+        var links = myDps.Where(m => m.Local == null && m.To.Length > 0).ToList();
         if(links.Count > 0) {
             text.Append(",\"dp\":[\"").Append(links[0].To).Append("\",").Append(links[0].Hole).Append(',').Append(links[0].Bottom ? 1 : 0).Append(']');
             text.Append(",\"dpm\":[");
@@ -718,10 +806,13 @@ public sealed partial class Plugin {
     private unsafe void ApplyDps() {
         var list = dpsNow;
         if(list.Length == 0) return;
-        foreach(var (from, on, which, hole) in list) {
+        foreach(var link in list) {
+            var (from, on, which, hole) = link;
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
-            try { DpsBend(from, on, which, hole); }
-            catch(Exception ex) { Log.Warning($"[dps] {ex.Message}"); }
+            try {
+                if(link.Local is { } local && (!ReferenceEquals(list, dpsNow) || !LocalDpsReady(local))) continue;
+                DpsBend(from, on, which, hole);
+            } catch(Exception ex) { Log.Warning($"[dps] {ex.Message}"); }
         }
     }
 
@@ -1013,7 +1104,7 @@ public sealed partial class Plugin {
                 if(!float.IsFinite(drawnAt[i].X + drawnAt[i].Y + drawnAt[i].Z) || !float.IsFinite(drawnTurn[i].W) || Vector3.Distance(drawnAt[i], at[i]) > 3f) { dpsAfter.Remove(actor); return; }
                 any |= Vector3.Distance(drawnAt[i], at[i]) > 0.0005f || DpsAngle(turn[i], drawnTurn[i]) > 0.01f;
             }
-            if(dpsLog != null && dpsLog.Length < 2_000_000 && (dpsLogWho == 0 || dpsNow.Any(a => a.Item1 == actor && (a.Item1 == dpsLogWho || a.Item2 == dpsLogWho)))) {
+            if(dpsLog != null && dpsLog.Length < 2_000_000 && (dpsLogWho == 0 || dpsNow.Any(a => a.From == actor && (a.From == dpsLogWho || a.On == dpsLogWho)))) {
                 dpsLog.Append("U f=").Append(renderFrame).Append(" left f=").Append(left.Frame).Append('\n');
                 for(var i = 0; i < count; i++)
                     dpsLog.Append("  j").Append(i).Append(" drawn=").Append(LogV(drawnAt[i])).Append(LogQ(drawnTurn[i])).Append(" scale=").Append(LogV(drawnScale[i]))
@@ -1092,7 +1183,7 @@ public sealed partial class Plugin {
         if(dpsNow.Length == 0) { Say("[Slappy & Grabby] DPS：当前没有进行中的动作可录制——先开始。"); return; }
         seconds = float.IsFinite(seconds) ? Math.Clamp(seconds, 0.5f, 10f) : 3f;
         dpsLogWho = Targets.Target?.Address ?? 0;
-        if(dpsLogWho != 0 && !dpsNow.Any(a => a.Item1 == dpsLogWho || a.Item2 == dpsLogWho)) dpsLogWho = 0;
+        if(dpsLogWho != 0 && !dpsNow.Any(a => a.From == dpsLogWho || a.On == dpsLogWho)) dpsLogWho = 0;
         dpsLog = new System.Text.StringBuilder();
         dpsLog.Append("dps log ").Append(typeof(Plugin).Assembly.GetName().Version).Append(" - R: the bend (render), then each joint as it was / as left; U: the same joints as drawn (after everything else)\n");
         dpsLogUntil = Environment.TickCount64 + (long)(seconds * 1000);

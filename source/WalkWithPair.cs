@@ -710,6 +710,7 @@ public sealed partial class Plugin {
     private unsafe void LeaderCopy(nint owner, LeadInfo lead, Vector3 me) {
         if(float.IsNaN(lead.Leader.X)) return;
         var realLeader = PairOfCopy(owner) is var r and not 0 ? r : owner;
+        if(!IsPair(realLeader) || !IsPlayer(realLeader)) return;
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         // (what's set now is drawn next frame: where you'll be by then)
         var meStep = Horizontal(me - leaderCopyLastMe);
@@ -742,6 +743,8 @@ public sealed partial class Plugin {
             if(config.RealPairs && HoldReal(realLeader)) { l.UsePosition = true; CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
             else { CloneSay($"being led by object {obj->ObjectIndex} - a copy of them walks with you"); StartClone(realLeader, true); }
         }
+        l.Watch = false;
+        l.WatchEased = null;
         l.External = true;
         l.Releasing = false;
         // (their copy gone - let go of in a lead swap, a zone, Mare redrawing them: made again)
@@ -1023,7 +1026,7 @@ public sealed partial class Plugin {
                 .Append(calling ? ",\"c\":1}" : "}");
         }
         foreach(var (who, l) in led) {
-            if(l.Releasing || l.External) continue;   // (the one leading you, as a copy: not yours to lead)
+            if(l.Releasing || l.External || l.Body != null) continue;   // local bodies have no sync identity
             if(!IsPair(who)) {
                 // (a player who isn't your pair: they can't be told - but your pairs watching are, so on their screens
                 // they walk with you too, as on yours)

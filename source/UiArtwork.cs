@@ -6,7 +6,7 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 internal static partial class UiTheme {
-    // Each 80px cell contains a 72px monochrome icon. Keep this in atlas order.
+    // Compatibility bridge mapping glyphs to crisp native FontAwesome vector icons.
     internal enum Glyph {
         Grid, Pair, Wave, Bars, Keyboard, Gear, Hand, Carry, Heart, Hug, Link, Fight,
         Phone, Feather, Stop, Expand, Check, Close, Minus, Adjust, Shield, Shirt, Walk, Speaker,
@@ -14,10 +14,55 @@ internal static partial class UiTheme {
         Star, Mouse, Saved, Trash, Missing,
     }
 
+    internal static FontAwesomeIcon ToIcon(Glyph glyph) => glyph switch {
+        Glyph.Grid => FontAwesomeIcon.ThLarge,
+        Glyph.Pair => FontAwesomeIcon.Wifi,
+        Glyph.Wave => FontAwesomeIcon.Fire,
+        Glyph.Bars => FontAwesomeIcon.ChartBar,
+        Glyph.Keyboard => FontAwesomeIcon.Keyboard,
+        Glyph.Gear => FontAwesomeIcon.Cog,
+        Glyph.Hand => FontAwesomeIcon.HandHoldingHeart,
+        Glyph.Carry => FontAwesomeIcon.PeopleCarry,
+        Glyph.Heart => FontAwesomeIcon.Kiss,
+        Glyph.Hug => FontAwesomeIcon.Heart,
+        Glyph.Link => FontAwesomeIcon.Link,
+        Glyph.Fight => FontAwesomeIcon.FistRaised,
+        Glyph.Phone => FontAwesomeIcon.MobileAlt,
+        Glyph.Feather => FontAwesomeIcon.Feather,
+        Glyph.Stop => FontAwesomeIcon.StopCircle,
+        Glyph.Expand => FontAwesomeIcon.Expand,
+        Glyph.Check => FontAwesomeIcon.Check,
+        Glyph.Close => FontAwesomeIcon.Times,
+        Glyph.Minus => FontAwesomeIcon.Minus,
+        Glyph.Adjust => FontAwesomeIcon.SlidersH,
+        Glyph.Shield => FontAwesomeIcon.ShieldAlt,
+        Glyph.Shirt => FontAwesomeIcon.Tshirt,
+        Glyph.Walk => FontAwesomeIcon.Walking,
+        Glyph.Speaker => FontAwesomeIcon.VolumeUp,
+        Glyph.Plug => FontAwesomeIcon.Plug,
+        Glyph.Copy => FontAwesomeIcon.Copy,
+        Glyph.Search => FontAwesomeIcon.Search,
+        Glyph.Plus => FontAwesomeIcon.Plus,
+        Glyph.More => FontAwesomeIcon.EllipsisH,
+        Glyph.Help => FontAwesomeIcon.QuestionCircle,
+        Glyph.Right => FontAwesomeIcon.ChevronRight,
+        Glyph.Down => FontAwesomeIcon.CaretDown,
+        Glyph.Rotate => FontAwesomeIcon.Redo,
+        Glyph.Pause => FontAwesomeIcon.Pause,
+        Glyph.Play => FontAwesomeIcon.Play,
+        Glyph.Person => FontAwesomeIcon.User,
+        Glyph.Star => FontAwesomeIcon.Star,
+        Glyph.Mouse => FontAwesomeIcon.MousePointer,
+        Glyph.Saved => FontAwesomeIcon.CheckCircle,
+        Glyph.Trash => FontAwesomeIcon.Trash,
+        _ => FontAwesomeIcon.Circle,
+    };
+
     internal static Glyph Artwork(FontAwesomeIcon icon) => icon switch {
         FontAwesomeIcon.HandHoldingHeart or FontAwesomeIcon.HandPaper => Glyph.Hand,
         FontAwesomeIcon.PeopleCarry or FontAwesomeIcon.HandsHelping => Glyph.Carry,
-        FontAwesomeIcon.Heart or FontAwesomeIcon.Kiss => Glyph.Heart,
+        FontAwesomeIcon.Heart => Glyph.Hug,
+        FontAwesomeIcon.Kiss => Glyph.Heart,
         FontAwesomeIcon.Link => Glyph.Link,
         FontAwesomeIcon.FistRaised => Glyph.Fight,
         FontAwesomeIcon.MobileAlt => Glyph.Phone,
@@ -55,46 +100,67 @@ internal static partial class UiTheme {
 
     private static bool Sprite(ImDrawListPtr draw, Vector2 center, Vector2 size, Vector2 source, Vector2 extent, Vector4 tint) {
         if(!TryGetAtlas(out var handle)) return false;
-        var corner = Vector2.Round(center - size / 2);
-        draw.AddImage(handle, corner, corner + Vector2.Round(size), source / 1024, (source + extent) / 1024, ImGui.GetColorU32(tint));
+        var sz = new Vector2(MathF.Round(size.X), MathF.Round(size.Y));
+        var corner = Snap(center - sz * 0.5f);
+        draw.AddImage(handle, corner, corner + sz, source / 1024f, (source + extent) / 1024f, ImGui.GetColorU32(tint));
         return true;
     }
 
-    public static bool GlyphAt(ImDrawListPtr draw, Vector2 center, Glyph glyph, Vector4 color, float pixels) {
+    public static bool GlyphAt(ImDrawListPtr draw, Vector2 center, Glyph glyph, Vector4 color, float pixels = 0f) {
         if(glyph == Glyph.Missing) return false;
-        var origin = new Vector2((int)glyph % 12, (int)glyph / 12) * 80;
-        return Sprite(draw, center, new Vector2(pixels), origin, new Vector2(72), color);
+        DrawIcon(draw, ToIcon(glyph), center, color);
+        return true;
     }
 
     public static void Mascots(Vector2 center, bool banner) {
-        var size = banner ? new Vector2(160, 78) : new Vector2(200, 90);
-        var uv = banner ? new Vector2(CurrentDark ? 336 : 0, 690) : new Vector2(CurrentDark ? 412 : 0, 490);
-        if(!Sprite(ImGui.GetWindowDrawList(), center, size * Scale, uv, size * 2, Vector4.One))
-            Cat(center, 60 * Scale, CurrentDark, true);
+        var s = Scale;
+        var r = (banner ? 16f : 18f) * s;
+        Cat(center - new Vector2(r * 0.85f, 0), r * 1.9f, CurrentDark, false);
+        Cat(center + new Vector2(r * 0.85f, 0), r * 1.9f, false, true);
     }
 
-    // Stretch only the flat portions of the shadow. Corners keep their original blur radius.
-    public static void Shadow(Vector2 pos, Vector2 size, float radius, bool pressed = false, bool hovered = false) {
-        if(pressed || size.X < 1 || size.Y < 1 || !TryGetAtlas(out var handle)) return;
+    /// <summary>Soft diffused 9-slice Gaussian elevation shadow (with multi-layer feathered fallback).</summary>
+    public static void DrawSoftShadow(ImDrawListPtr draw, Vector2 pos, Vector2 size, float radius,
+        bool pressed = false, bool hovered = false, float alphaScale = 1f) {
+        if(size.X < 1f || size.Y < 1f || alphaScale <= 0.01f) return;
         var s = Scale;
-        var pad = 9 * s;
-        var slice = radius < 12 * s ? 0 : radius < 19 * s ? 1 : 2;
-        var x = slice * 160;
-        var dx = Math.Min(size.X * .5f, 26 * s);
-        var dy = Math.Min(size.Y * .5f, 26 * s);
-        pos.Y += (hovered ? 3 : 2) * s;
-        Span<float> xs = stackalloc float[] { -pad, dx, size.X - dx, size.X + pad };
-        Span<float> ys = stackalloc float[] { -pad, dy, size.Y - dy, size.Y + pad };
-        Span<float> us = stackalloc float[] { 0, 18 + dx * 2 / s, 126 - dx * 2 / s, 144 };
-        Span<float> vs = stackalloc float[] { 0, 18 + dy * 2 / s, 126 - dy * 2 / s, 144 };
-        var tint = ImGui.GetColorU32(new Vector4(.14f, .06f, .14f, (CurrentDark ? .36f : .11f) * (hovered ? 1.35f : 1f)));
-        var draw = ImGui.GetWindowDrawList();
-        draw.PushTextureID(handle);
-        for(int j = 0; j < 3; j++) for(int i = 0; i < 3; i++) {
-            if(i == 1 && j == 1 || xs[i + 1] <= xs[i] || ys[j + 1] <= ys[j]) continue;
-            draw.AddImage(handle, pos + new Vector2(xs[i], ys[j]), pos + new Vector2(xs[i + 1], ys[j + 1]),
-                new Vector2(x + us[i], 866 + vs[j]) / 1024, new Vector2(x + us[i + 1], 866 + vs[j + 1]) / 1024, tint);
+        var dyOff = (pressed ? 1f : hovered ? 3.5f : 2f) * s;
+        var mult = (pressed ? 0.45f : hovered ? 1.28f : 1f) * alphaScale;
+        var baseCol = CurrentDark
+            ? new Vector4(0.05f, 0.02f, 0.10f, 0.38f * mult)
+            : new Vector4(0.28f, 0.12f, 0.18f, 0.14f * mult);
+
+        if(TryGetAtlas(out var handle)) {
+            var pad = 9f * s;
+            var slice = radius < 11f * s ? 0 : 1;
+            var x = slice * 160f;
+            var dx = MathF.Min(size.X * 0.5f, 22f * s);
+            var dy = MathF.Min(size.Y * 0.5f, 22f * s);
+            pos.Y += dyOff;
+            Span<float> xs = stackalloc float[] { -pad, dx, size.X - dx, size.X + pad };
+            Span<float> ys = stackalloc float[] { -pad, dy, size.Y - dy, size.Y + pad };
+            Span<float> us = stackalloc float[] { 0f, 18f + dx * 2f / s, 126f - dx * 2f / s, 144f };
+            Span<float> vs = stackalloc float[] { 0f, 18f + dy * 2f / s, 126f - dy * 2f / s, 144f };
+            var tint = ImGui.GetColorU32(WithAlpha(baseCol, baseCol.W));
+            for(int j = 0; j < 3; j++) for(int i = 0; i < 3; i++) {
+                if((i == 1 && j == 1) || xs[i + 1] <= xs[i] || ys[j + 1] <= ys[j]) continue;
+                draw.AddImage(handle, pos + new Vector2(xs[i], ys[j]), pos + new Vector2(xs[i + 1], ys[j + 1]),
+                    new Vector2(x + us[i], 866f + vs[j]) / 1024f, new Vector2(x + us[i + 1], 866f + vs[j + 1]) / 1024f, tint);
+            }
+            return;
         }
-        draw.PopTextureID();
+
+        // Smooth multi-pass fallback when atlas is not yet loaded
+        var max = pos + size;
+        var a = baseCol.W;
+        draw.AddRectFilled(pos + new Vector2(-2.5f * s, dyOff + 1.5f * s), max + new Vector2(2.5f * s, dyOff + 3.5f * s),
+            ImGui.GetColorU32(WithAlpha(baseCol, a * 0.22f)), radius + 2.5f * s);
+        draw.AddRectFilled(pos + new Vector2(-1f * s, dyOff + 0.5f * s), max + new Vector2(1f * s, dyOff + 2f * s),
+            ImGui.GetColorU32(WithAlpha(baseCol, a * 0.34f)), radius + 1f * s);
+        draw.AddRectFilled(pos + new Vector2(0f, dyOff), max + new Vector2(0f, dyOff + 0.8f * s),
+            ImGui.GetColorU32(WithAlpha(baseCol, a * 0.44f)), radius);
     }
+
+    public static void Shadow(Vector2 pos, Vector2 size, float radius, bool pressed = false, bool hovered = false) =>
+        DrawSoftShadow(ImGui.GetWindowDrawList(), pos, size, radius, pressed, hovered);
 }

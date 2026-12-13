@@ -19,7 +19,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
 
             var s = Scale;
-            using var card = UiTheme.Card("keyBindings", config.PurpleTheme, 14);
+            using var card = UiTheme.Card("keyBindings", config.PurpleTheme, 9f);
             var width = UiTheme.InnerAvailWidth;
             var left = ImGui.GetCursorPosX();
             var labelW = keyGroup switch {
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
                 return edited;
             }
 
-            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(4 * s, MathF.Max(3 * s, (32 * s - ImGui.GetTextLineHeight()) / 2)));
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(MathF.Round(4f * s), MathF.Max(3f * s, MathF.Round((26f * s - ImGui.GetTextLineHeight()) * 0.5f))));
             switch(keyGroup) {
                 case 0:
                     changed |= Row(10, "左手（抓取/拍打）", ref config.LeftHandKey, false, false, ref none, "按住抓取键时：用你的左手。");
@@ -166,18 +166,25 @@ public sealed partial class Plugin {
                 ImGui.SameLine(0, gap);
             }
             if(prefix) { FixedPart(); Plus(); }
-            ImGui.PushStyleColor(ImGuiCol.Button, capturing ? UiTheme.Accent : UiTheme.AccentSoft);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, capturing ? UiTheme.Accent : UiTheme.AccentSoft);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive, capturing ? UiTheme.Accent : UiTheme.AccentSoft);
-            ImGui.PushStyleColor(ImGuiCol.Text, capturing ? UiTheme.OnAccent : UiTheme.Violet);
-            ImGui.PushStyleColor(ImGuiCol.Border, UiTheme.Accent);
-            ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, Scale);
-            UiTheme.Shadow(ImGui.GetCursorScreenPos(), new Vector2(keyW, ImGui.GetFrameHeight()), 9 * Scale);
-            if(ImGui.Button(shown + $"###Key{which}", new Vector2(keyW, 0)) && plugin.CaptureMouseGuard <= 0)
+            var btnPos = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var btnH = MathF.Round(ImGui.GetFrameHeight());
+            var btnSize = new Vector2(MathF.Round(keyW), btnH);
+            if(ImGui.InvisibleButton($"###Key{which}", btnSize) && plugin.CaptureMouseGuard <= 0)
                 plugin.CapturingKey = capturing ? 0 : which;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(capturing ? shown + "\nEsc 取消" : shown + "\n点击重新绑定");
-            ImGui.PopStyleVar();
-            ImGui.PopStyleColor(5);
+            var hovered = ImGui.IsItemHovered();
+            var down = ImGui.IsItemActive();
+            var draw = ImGui.GetWindowDrawList();
+            var bg = capturing ? UiTheme.Accent : down ? UiTheme.AccentSoft : hovered ? UiTheme.TileHover : UiTheme.TileBg;
+            var border = capturing ? Vector4.Zero : hovered ? UiTheme.BorderActive : UiTheme.BorderSubtle;
+            var ink = capturing ? UiTheme.OnAccent : hovered ? UiTheme.Text : UiTheme.Highlight;
+            var drawPos = down ? btnPos + new Vector2(0, 1f) : btnPos;
+            UiTheme.DrawBevelBox(draw, drawPos, drawPos + btnSize, bg, border, UiTheme.ControlRounding, down, shadow: true, hovered: hovered);
+            if(capturing) UiTheme.DrawGlowBorder(draw, drawPos, drawPos + btnSize, 0.85f, UiTheme.ControlRounding);
+            var text = ImGui.CalcTextSize(shown);
+            draw.PushClipRect(drawPos + new Vector2(3f, 0f), drawPos + btnSize - new Vector2(3f, 0f), true);
+            draw.AddText(UiTheme.Snap(drawPos + (btnSize - text) * 0.5f), ImGui.GetColorU32(ink), shown);
+            draw.PopClipRect();
+            UiTheme.Hint(capturing ? shown + "\nEsc 取消" : shown + "\n点击重新绑定");
             if(!prefix && companion.Length > 0) { Plus(); FixedPart(); }
         }
 

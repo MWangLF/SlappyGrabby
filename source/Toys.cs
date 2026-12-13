@@ -163,20 +163,20 @@ public sealed partial class Plugin {
     internal bool DrawToys() {
         var s = UiScale;
         var width = UiTheme.InnerAvailWidth;
-        var stopW = MathF.Max(156 * s, ImGui.CalcTextSize("停止所有玩具").X + 44 * s);
-        var stopH = MathF.Min(37 * s, MathF.Max(ImGui.GetTextLineHeight() + 4 * s,
-            ImGui.GetContentRegionAvail().Y - ImGui.GetFrameHeight() - ImGui.GetStyle().ItemSpacing.Y));
+        var stopW = MathF.Round(MathF.Max(126f * s, ImGui.CalcTextSize("停止所有玩具").X + 34f * s));
+        var stopH = MathF.Round(MathF.Min(28f * s, MathF.Max(ImGui.GetTextLineHeight() + 6f * s,
+            ImGui.GetContentRegionAvail().Y - ImGui.GetFrameHeight() - ImGui.GetStyle().ItemSpacing.Y)));
         var title = "玩具连接（18+）";
-        if(width < ImGui.CalcTextSize(title).X + stopW + 8 * s) title = "玩具（18+）";
-        var inline = width >= ImGui.CalcTextSize(title).X + stopW + 8 * s;
+        if(width < ImGui.CalcTextSize(title).X + stopW + 8f * s) title = "玩具（18+）";
+        var inline = width >= ImGui.CalcTextSize(title).X + stopW + 8f * s;
         if(inline) {
-            var at = ImGui.GetCursorScreenPos();
-            ImGui.GetWindowDrawList().AddText(at + new Vector2(0, (stopH - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(UiTheme.Text), title);
+            var at = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            ImGui.GetWindowDrawList().AddText(new Vector2(at.X, MathF.Floor(at.Y + (stopH - ImGui.GetTextLineHeight()) * 0.5f)), ImGui.GetColorU32(UiTheme.Text), title);
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + width - stopW);
         }
         if(UiTheme.SoftButton("toysstop", "停止所有玩具", FontAwesomeIcon.StopCircle, inline ? stopW : width, stopH, danger: true))
             ToysPanic("the Stop button");
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("立即停止所有玩具并关闭玩具功能。\n也可使用停止快捷键（按键页）或 /slappy toys stop");
+        UiTheme.Hint("立即停止所有玩具并关闭玩具功能。\n也可使用停止快捷键（按键页）或 /slappy toys stop");
 
         var changed = false;
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
@@ -196,38 +196,38 @@ public sealed partial class Plugin {
         var changed = false;
         var scale = UiScale;
         var gap = 10 * scale;
-        using(UiTheme.Card("opt_toys_conn", config.PurpleTheme, 14)) {
+        using(UiTheme.Card("opt_toys_conn", config.PurpleTheme, 9f)) {
             var width = UiTheme.InnerAvailWidth;
             var link = toyLink;
             var connected = link is { Connected: true };
             var status = connected ? link!.Status : config.ToysOn && config.Enabled ? link?.Status ?? "连接中..." : "已关闭";
             var color = connected ? UiTheme.Success : config.ToysOn && config.Enabled ? UiTheme.Warning : UiTheme.TextMuted;
-            var header = ImGui.GetCursorScreenPos();
+            var header = UiTheme.Snap(ImGui.GetCursorScreenPos());
             var title = "Intiface Central";
-            var statusW = ImGui.CalcTextSize(status).X + 16 * scale;
-            var switchX = width - 39 * scale;
-            var inline = switchX >= ImGui.CalcTextSize(title).X + statusW + gap * 2;
+            var statusW = ImGui.CalcTextSize(status).X + 16f * scale;
+            var switchX = width - 32f * scale;
+            var inline = switchX >= ImGui.CalcTextSize(title).X + statusW + gap * 2f;
             var draw = ImGui.GetWindowDrawList();
-            var mid = header.Y + 11 * scale;
-            var baseline = mid - ImGui.GetTextLineHeight() / 2;
+            var mid = MathF.Floor(header.Y + 9f * scale);
+            var baseline = MathF.Floor(mid - ImGui.GetTextLineHeight() * 0.5f);
             draw.AddText(new Vector2(header.X, baseline), ImGui.GetColorU32(UiTheme.Text), title);
             if(inline) {
-                var x = header.X + switchX - gap - statusW;
-                draw.AddCircleFilled(new Vector2(x + 4 * scale, mid), 3.5f * scale, ImGui.GetColorU32(color));
-                draw.AddText(new Vector2(x + 16 * scale, baseline), ImGui.GetColorU32(color), status);
+                var x = MathF.Floor(header.X + switchX - gap - statusW);
+                draw.AddCircleFilled(new Vector2(x + 4f * scale, mid), MathF.Round(3f * scale), ImGui.GetColorU32(color), 10);
+                draw.AddText(new Vector2(x + MathF.Round(14f * scale), baseline), ImGui.GetColorU32(color), status);
             }
-            ImGui.SetCursorScreenPos(header + new Vector2(switchX, 0));
+            ImGui.SetCursorScreenPos(header + new Vector2(switchX, 0f));
             if(UiTheme.Switch("toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("你的玩具会随发生在你身上的互动震动——DPS 的撞击与深度、拍打。\n需要在本机运行 Intiface Central 并启动其服务器（intiface.com/central）。\n数据不会离开本机：只有你施加或承受的互动会传给你的玩具，不会发送到任何外部。");
+            UiTheme.Hint("你的玩具会随发生在你身上的互动震动——DPS 的撞击与深度、拍打。\n需要在本机运行 Intiface Central 并启动其服务器（intiface.com/central）。\n数据不会离开本机：只有你施加或承受的互动会传给你的玩具，不会发送到任何外部。");
             if(!inline) ImGui.TextColored(color, status);
             ImGui.Spacing();
 
             // Commit the address only when editing ends.
             if(!toyUrlEditing) toyUrlEdit = config.ToysUrl;
-            var buttonW = ImGui.CalcTextSize("扫描").X + 54 * scale;
-            var oneLine = width >= ImGui.CalcTextSize(DefaultToysUrl).X + 24 * scale + 2 * (buttonW + gap);
-            if(!oneLine) buttonW = (width - gap) / 2;
-            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(8 * scale, MathF.Max(3 * scale, (32 * scale - ImGui.GetTextLineHeight()) / 2)));
+            var buttonW = MathF.Round(ImGui.CalcTextSize("扫描").X + 38f * scale);
+            var oneLine = width >= ImGui.CalcTextSize(DefaultToysUrl).X + 20f * scale + 2 * (buttonW + gap);
+            if(!oneLine) buttonW = MathF.Floor((width - gap) * 0.5f);
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(MathF.Round(7f * scale), MathF.Max(3f * scale, MathF.Round((26f * scale - ImGui.GetTextLineHeight()) * 0.5f))));
             ImGui.SetNextItemWidth(oneLine ? width - 2 * (buttonW + gap) : width);
             ImGui.InputText("##toysurl", ref toyUrlEdit, 128);
             ImGui.PopStyleVar();

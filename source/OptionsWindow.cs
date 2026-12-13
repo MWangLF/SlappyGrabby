@@ -202,7 +202,7 @@ public sealed partial class Plugin {
             if(UiTheme.SoftButton("dpsstop", "停止", FontAwesomeIcon.Stop, danger: true)) plugin.DpsStopAll();
             Tip("结束你和其他人正在进行的动作。也可用 /slappy stop，或走开 5 米。");
             if(UiTheme.InnerAvailWidth > 380 * s) ImGui.SameLine();
-            ImGui.TextColored(UiTheme.TextMuted, "请先选中配对玩家。若对方尚未授权，将先征求同意。");
+            ImGui.TextColored(UiTheme.TextMuted, "选中配对玩家或本地人形目标。玩家需授权。");
         }
 
         // The main DPS window calls the one-argument overload. Its section set never depends on the options tab.
@@ -837,16 +837,15 @@ public sealed partial class Plugin {
             }
             ImGui.EndChild();
             ImGui.Spacing();
-            var actions = MathF.Min(width, 274 * s);
+            var actions = MathF.Min(width, 240f * s);
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(UiTheme.TextMuted, $"共 {UndressRows.Length} 个部位");
             if(!stacked) ImGui.SameLine(start + width - actions);
-            if(UiTheme.SoftButton("dressTarget", "为目标穿好", width: actions * 0.46f, height: 36 * s)) plugin.RedressTargetCommand();
-            Tip("请求选中的配对玩家恢复之前的穿着。由对方的游戏执行，按对方的脱衣授权征求同意。");
-            ImGui.SameLine(0, 8 * s);
-            if(UiTheme.RaisedButton("redress", "重新穿好", new Vector2(actions * 0.54f - 8 * s, 36 * s),
-                UiTheme.Accent, UiTheme.OnAccent, 12 * s, UiTheme.Glyph.Rotate)) plugin.RedressCommand();
-            Tip("恢复脱下第一件衣服之前的穿着。");
+            if(UiTheme.SoftButton("dressTarget", "为目标穿好", width: MathF.Floor(actions * 0.46f), height: MathF.Round(28f * s))) plugin.RedressTargetCommand();
+            Tip("只为当前目标穿回衣物。配对玩家按授权处理，人形 NPC、宠物、坐骑和召唤物只在本地恢复。");
+            ImGui.SameLine(0, MathF.Round(6f * s));
+            if(UiTheme.SoftButton("redress", "重新穿好", FontAwesomeIcon.Redo, width: MathF.Floor(actions * 0.54f - 6f * s), height: MathF.Round(28f * s), primary: true)) plugin.RedressCommand();
+            Tip("为自己和本地人形目标穿回衣物，保留后来手动换过的部位。");
             return changed;
         }
 

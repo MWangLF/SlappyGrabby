@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.SubKinds;
-using Dalamud.Game.ClientState.Objects.Types;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
@@ -13,6 +12,7 @@ public sealed partial class Plugin {
     private const float HoldHandsRange = 5f, HoldHandsGrab = 1.0f, HoldHandsBeside = 0.7f;
     private bool holdHandsDown;          // the key held now
     private nint holdHandsWith;          // who (the real one)
+    private LocalActor? localCall;      // walking over to join hands, before there's a HandHold
     private bool holdHandsSaid;
     private bool holdHandsCommand;   // (/slappy hold: like the key on toggle - on till /slappy hold again, or let go of all)
 
@@ -84,6 +84,7 @@ public sealed partial class Plugin {
         } else on = KeyOn(holdHandsMode, config.HoldHandsKey, false);
         var down = config.Enabled && !Client.IsGPosing && on;
         if(!down) {
+            localCall = null;
             if(holdHandsDown && holdHandsWith != 0) {
                 if(leashReachTo == holdHandsWith && !leashReachClipped) leashReachTo = 0;   // (let go mid-reach: not clipped on)
                 // (clipped on: they stay on the leash - let go of everything unclips)
@@ -109,6 +110,7 @@ public sealed partial class Plugin {
             }
             holdHandsDown = true;
             holdHandsWith = pick;
+            localCall = TryLocalBody(pick, out var local) ? local : null;
             holdHandsLostFor = 0;
             holdHandsJoined = false;
             // (the leash carried: the key clips it on them instead - let go of the key, it's unclipped, back in your hands)
@@ -137,6 +139,12 @@ public sealed partial class Plugin {
             return;
         }
         if(holdHandsWith == 0 || !ObjectAlive(holdHandsWith)) { holdHandsWith = 0; return; }
+        if(localCall == null && holdHandsWith != testClone && !IsPair(holdHandsWith)) {
+            ReleaseHandsOn(holdHandsWith);
+            holdHandsWith = 0;
+            holdHandsMode.On = false;
+            return;
+        }
         if(leashReachTo == holdHandsWith) return;   // (the leash going on them - not their hand)
         if(IHoldHandOf(holdHandsWith) || LeashedBy(holdHandsWith) || MyLeashOn(holdHandsWith)) return;
         var theirAt = (Vector3)((GameObjectStruct*)holdHandsWith)->Position;
@@ -158,6 +166,17 @@ public sealed partial class Plugin {
         Log.Warning("[hold hands] holding hands");
     }
 
+    // A local actor has no other client to answer a call. Lead the original into reach before joining hands.
+    private nint LocalHandApproach(IPlayerCharacter self) {
+        if(localCall is not { } call || holdHandsWith != call.Address || !holdHandsDown || !holdHandsMode.On ||
+           holdHandsJoined || IHoldHandOf(call.Address) || leashReachTo == call.Address || MyLeashOn(call.Address) ||
+           CarryOf(call.Address) != null || SelfRiding() || !LocalBodyReady(call)) return 0;
+        var at = ActorAt(call.Address);
+        if(Horizontal(at - self.Position).Length() > HoldHandsRange + 1 ||
+           hands[SideToward(self.Position, self.Rotation, at)] is { Releasing: false }) return 0;
+        return call.Address;
+    }
+
     /// <summary>0: they're on your left (your left hand toward them), 1: your right.</summary>
     private static int SideToward(Vector3 me, float myYaw, Vector3 them) {
         var myLeft = Vector3.Transform(Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, myYaw));
@@ -166,14 +185,14 @@ public sealed partial class Plugin {
 
     /// <summary>Your target (a pair, or an NPC) in 5 m - nobody else (0: none).</summary>
     private nint PickHoldHands(IPlayerCharacter self) {
-        if(Targets.Target is not ICharacter target || target.Address == self.Address) return 0;
+        if(!WorldSteady() || Targets.Target is not { } target || target.Address == self.Address ||
+           Vector3.Distance(target.Position, self.Position) > HoldHandsRange) return 0;
         var real = PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
-        unsafe { if(IsMinion(real) || Pose(real, out _) == null) return 0; }   // (a minion, a creature: no hand like ours to hold)
-        if(leashCarry && MyLeashOn(real)) return 0;   // (on your leash already)
-        var near = Vector3.Distance(target.Position, self.Position) <= HoldHandsRange;
-        // (another player: only a pair - a clone (a copy, no real player behind it) is fine, like an NPC)
-        var clone = target.EntityId == 0xE0000000 || target.ObjectIndex >= 200;
-        return near && (target is not IPlayerCharacter || clone || IsPair(real)) ? real : 0;
+        if(real == 0 || (leashCarry && MyLeashOn(real))) return 0;
+        if(real == testClone) return HumanPoseReady(real) ? real : 0;
+        if(real != target.Address || target is IPlayerCharacter || target.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc)
+            return IsPair(real) && ObjectAlive(real) && HumanPoseReady(real) ? real : 0;
+        return TryLocalBody(target, out _) ? real : 0;
     }
 
     /// <summary>(Your hands' state:) the pair you're calling over with the key - where to come to, beside you.</summary>

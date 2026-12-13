@@ -13,16 +13,66 @@ namespace GrabbySlappy;
 // On a woman with no shaft showing, the hand fingers her instead: down over her mound, rubbing her and curling a finger
 // into her pussy (her DPS spot) by turns, as the user posed it - each in-out hers: her moan, her face.
 public sealed partial class Plugin {
-    // (each hand stroking: whose hands - yours, or in GPose anyone's - and which; whose shaft, the hold, how far into its stroke)
-    private readonly Dictionary<(nint On, int Side), (nint From, HandHold Hold)> handDps = new();
+    // Only one top partner at a time, with either or both hands. These hands never enter a remote or GPose set.
+    private sealed class LocalDpsHands(LocalDpsPartner owner) {
+        public readonly LocalDpsPartner Owner = owner;
+        public readonly HandHold?[] Set = new HandHold?[2];
+    }
+    private volatile LocalDpsHands? localDpsHands;
+
+    private void RefreshLocalDpsHands() {
+        if(localDpsHands is not { } local || !LocalDpsReady(local.Owner)) return;
+        foreach(var hold in local.Set) RefreshHold(hold);
+    }
+
+    private void ApplyLocalDpsHands(List<nint> followed) {
+        if(localDpsHands is not { } local || !LocalDpsReady(local.Owner)) return;
+        ApplyHandSet(local.Owner.Actor.Address, local.Set, false, followed);
+    }
+
+    private HandHold? LocalDpsHandOn(nint actor, int zone) {
+        if(zone != PenisZone || localDpsHands is not { } local || actor != local.Owner.Self) return null;
+        foreach(var hold in local.Set)
+            if(hold is { Releasing: false, Away: false } && hold.Actor == actor && hold.Zone == zone && LocalDpsReady(local.Owner)) return hold;
+        return null;
+    }
+
+    // (each hand stroking: whose hands and which; whose shaft, the hold, how far into its stroke)
+    private readonly Dictionary<(nint On, int Side), (nint From, HandHold Hold, LocalDpsPartner? Local)> handDps = new();
     private readonly Dictionary<(nint On, int Side), double> handDpsPhase = new();
     // (since when a hand's hold has been the wrong way for the body - fingering a shaft, stroking a pussy)
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = new();
 
-    /// <summary>The hands that hold for this one: yours; in GPose, another actor's kept set (GPose.cs).</summary>
+    // Drop only the grip belonging to this session. A newer hold may have already claimed the same hand.
+    private void ReleaseLocalDpsHand(LocalDpsPartner local, bool bottom, int which) {
+        if(!DpsHand(which)) return;
+        var side = which - DpsLeftHand;
+        var from = bottom ? local.Actor.Address : local.Self;
+        var on = bottom ? local.Self : local.Actor.Address;
+        var key = (on, side);
+        if(handDps.TryGetValue(key, out var held) && ReferenceEquals(held.Local, local)) {
+            held.Hold.Releasing = true;
+            LetPartGo(held.Hold);
+            if(hands[side] == held.Hold) hands[side] = null;
+            if(preGposeHands[side] == held.Hold) preGposeHands[side] = null;
+            if(parkedHands[side] == held.Hold) parkedHands[side] = null;
+            handDps.Remove(key);
+            handDpsPhase.Remove(key);
+            handDpsWrongSince.Remove(key);
+        }
+        if(!bottom && localDpsHands is { } owner && owner.Owner == local) {
+            owner.Set[side] = null;
+            if(owner.Set[1 - side] == null) localDpsHands = null;
+        }
+        handStrokeSeen.Remove((from, on, which));
+        handStrokesNow = Array.FindAll(handStrokesNow, s => s.From != from || s.On != on || s.Which != which);
+        if(!Array.Exists(handStrokesNow, s => s.From == from && s.Finger)) fingersInNow.Remove(from);
+    }
+
+    /// <summary>The hand owner's own set, separate from GPose and network state.</summary>
     private HandHold?[]? HandSetOf(nint on, nint me) {
         if(on == me) return hands;
-        if(!Client.IsGPosing) return null;
+        if(!Client.IsGPosing) return localDpsHands is { } local && local.Owner.Actor.Address == on ? local.Set : null;
         if(!gposeHands.TryGetValue(on, out var set)) gposeHands[on] = set = new HandHold?[2];
         return set;
     }
@@ -222,20 +272,25 @@ public sealed partial class Plugin {
     private void UpdateHandDps() {
         var me = SelfActor()?.Address ?? 0;
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
-        // whose hands on whose shaft: yours (from the DPS with you) - in GPose, anyone's picked there
-        var wanted = new Dictionary<nint, nint[]>();
+        // Only an explicitly verified local session can drive another actor's hands outside GPose.
+        var wanted = new Dictionary<nint, (nint From, LocalDpsPartner? Local)[]>();
         if(me != 0 && config.Enabled && PenisZone >= 0)
-            foreach(var (from, on, which, _) in dpsNow) {
-                if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing)) continue;
-                if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new nint[2];
-                both[which == DpsLeftHand ? 0 : 1] = from;
+            foreach(var link in dpsNow) {
+                var (from, on, which, _) = link;
+                if(!DpsHand(which) || on == 0) continue;
+                if(link.Local is { } local) {
+                    if(!LocalDpsReady(local)) continue;
+                    if(on == local.Actor.Address && localDpsHands?.Owner != local) localDpsHands = new LocalDpsHands(local);
+                } else if(on != me && !Client.IsGPosing) continue;
+                if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new (nint, LocalDpsPartner?)[2];
+                both[which == DpsLeftHand ? 0 : 1] = (from, link.Local);
             }
         // (the test toy in your hands: your own hands on it, as on a pair's - the one picked, or both)
         var toyActor = dpsPropHandActor;
         if(me != 0 && config.Enabled && PenisZone >= 0 && DpsPropInHands && toyActor != 0 && PropShaftOf(toyActor) != null && !Client.IsGPosing) {
-            if(!wanted.TryGetValue(me, out var mine)) wanted[me] = mine = new nint[2];
-            if(config.DpsToyHole != DpsPropRightHand && mine[0] == 0) mine[0] = toyActor;
-            if(config.DpsToyHole != DpsPropLeftHand && mine[1] == 0) mine[1] = toyActor;
+            if(!wanted.TryGetValue(me, out var mine)) wanted[me] = mine = new (nint, LocalDpsPartner?)[2];
+            if(config.DpsToyHole != DpsPropRightHand && mine[0].From == 0) mine[0] = (toyActor, null);
+            if(config.DpsToyHole != DpsPropLeftHand && mine[1].From == 0) mine[1] = (toyActor, null);
         }
         // (over - or someone else's now, or the hand's on something else: that hand lets go)
         // (her body changed under it - a shaft now, or none - for a moment: let go, taken again the other way (a blip -
@@ -243,7 +298,8 @@ public sealed partial class Plugin {
         var clockNow = clock.Elapsed.TotalSeconds;
         foreach(var key in new List<(nint On, int Side)>(handDps.Keys)) {
             var was = handDps[key];
-            var from = wanted.TryGetValue(key.On, out var w) ? w[key.Side] : 0;
+            var desired = wanted.TryGetValue(key.On, out var w) ? w[key.Side] : default;
+            var from = ReferenceEquals(was.Local, desired.Local) ? desired.From : 0;
             var set = ObjectAlive(key.On) ? HandSetOf(key.On, me) : null;
             if(was.From == from && Fingered(from) is { } finger) {
                 if(finger == was.Hold.Finger) handDpsWrongSince.Remove(key);
@@ -260,7 +316,7 @@ public sealed partial class Plugin {
             var set = HandSetOf(on, me);
             if(set == null) continue;
             for(var side = 0; side < 2; side++) {
-                var from = both[side];
+                var (from, partner) = both[side];
                 if(from == 0) continue;
                 var key = (on, side);
                 if(!handDps.ContainsKey(key)) {
@@ -310,10 +366,12 @@ public sealed partial class Plugin {
                         OutwardWorld = outward, HasTarget = true,
                         UpWorld = up, Weight = 0, Size = size,
                         Finger = finger, FingerHole = pussy,
+                        // Your hand on a local actor is never a network hand, including during a redraw.
+                        Local = on == me ? partner?.Actor : null,
                     };
                     StartGrip(hold, centre);
                     set[side] = hold;
-                    handDps[key] = (from, hold);
+                    handDps[key] = (from, hold, partner);
                     // (the second hand on a shaft the first already strokes: a little behind it)
                     handDpsPhase[key] = handDps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - 0.9 : 0;
                     if(LoggingOn) Log.Warning(finger ? $"[hand dps] {NameOf(on)}'s {SideName[side]} hand fingers {NameOf(from)}" : $"[hand dps] {NameOf(on)}'s {SideName[side]} hand takes {NameOf(from)}'s penis");
@@ -324,7 +382,7 @@ public sealed partial class Plugin {
                 phase += dt * Math.Clamp(stroke.Speed, 10f, 240f) / 60.0 * Math.PI * 2;
                 if(phase > Math.PI * 2) phase -= Math.PI * 2;
                 handDpsPhase[key] = phase;
-                var two = both[0] != 0 && both[0] == both[1];
+                var two = both[0].From != 0 && both[0].From == both[1].From;
                 // (climaxing - your own hand on your own: down at the base, held there till it's over)
                 var climaxHold = on == me && from == me && ClimaxHoldsHand;
                 if(climaxHold) { phase = 0; handDpsPhase[key] = 0; }
@@ -364,7 +422,13 @@ public sealed partial class Plugin {
         var seen = new HashSet<(nint, nint, int)>();
         // (the DPS here - and pairs' stroking hands this game doesn't know the DPS of: on themselves, say)
         var strokes = new List<(nint From, nint On, int Which)>();
-        foreach(var (from, on, which, _) in dpsNow) if(DpsHand(which)) strokes.Add((from, on, which));
+        foreach(var link in dpsNow) {
+            var (from, on, which, _) = link;
+            if(!DpsHand(which)) continue;
+            if(link.Local != null && (!handDps.TryGetValue((on, which - DpsLeftHand), out var gripNow) ||
+               !ReferenceEquals(gripNow.Local, link.Local) || gripNow.Hold.Releasing)) continue;
+            strokes.Add((from, on, which));
+        }
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             foreach(var h in remote.Hands)
@@ -385,6 +449,7 @@ public sealed partial class Plugin {
             var side = which == DpsLeftHand ? 0 : 1;
             HandHold? hold = null;
             if(on == me) hold = hands[side];
+            else if(localDpsHands is { } local && on == local.Owner.Actor.Address && from == local.Owner.Self) hold = local.Set[side];
             else if(Client.IsGPosing && gposeHands.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
             else if(RemoteFor(on) is { } remote) foreach(var h in remote.Hands) if(h is { Releasing: false } && h.Actor == from && h.Zone == PenisZone) { hold = h; break; }
             if(hold == null || hold.Actor != from || hold.Zone != PenisZone) continue;

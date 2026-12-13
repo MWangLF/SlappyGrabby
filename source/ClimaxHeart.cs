@@ -94,7 +94,7 @@ public sealed partial class Plugin {
             var playing = SequenceOn || ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
                 if(heartDragged) Save();
-                else if(inDps) { if(!playing && !cooling) { SequenceStart(); climaxSyncCount++; } }
+                else if(inDps) { if(!playing && !cooling) { SequenceStart(); if(!OnlyLocalDps(me)) climaxSyncCount++; } }
                 else ClimaxStart();
                 heartDragged = false;
             }

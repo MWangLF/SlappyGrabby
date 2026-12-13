@@ -46,7 +46,9 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         // (by the two of them, whichever spot: switched to another spot - not started over)
         var now = new HashSet<(nint, nint)>();
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var link in dpsNow) {
+            if(link.Local != null) continue;   // Local actors keep their own animations and current pose.
+            var (from, on, which, _) = link;
             if(me == 0 || (from != me && on != me)) continue;
             if(!now.Add((from, on))) continue;
             if(dpsWereOn.Contains((from, on))) continue;
@@ -55,7 +57,9 @@ public sealed partial class Plugin {
                 // (you and everyone in a DPS with you started over together - nobody else's)
                 // (you in a pair the other plugin put there too: your timing is its, so only the new partner starts over)
                 if(!dpsPoseByIpc.Any(k => k.Giver == me || k.Receiver == me)) animSyncs.Enqueue((me, 0));
-                foreach(var (a, b, _, _) in dpsNow) {
+                foreach(var other in dpsNow) {
+                    if(other.Local != null) continue;
+                    var (a, b, _, _) = other;
                     if(dpsPoseByIpc.Contains((a, b))) continue;   // (nor the other plugin's partners)
                     if(a == me && b != me) animSyncs.Enqueue((b, 0));
                     else if(b == me && a != me) animSyncs.Enqueue((a, 0));
@@ -71,7 +75,11 @@ public sealed partial class Plugin {
     /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
     internal void AnimSyncCommand() {
         var who = new HashSet<nint>();
-        foreach(var (from, on, _, _) in dpsNow) { who.Add(from); who.Add(on); }
+        foreach(var link in dpsNow) {
+            if(link.Local != null) continue;
+            who.Add(link.From);
+            who.Add(link.On);
+        }
         if(who.Count == 0) { Say("[Slappy & Grabby] 你周围没有人在进行 DPS。"); return; }
         foreach(var actor in who) animSyncs.Enqueue((actor, 0));
         Say($"[Slappy & Grabby] 已同步：{who.Count} 人的 DPS 一起重新开始。");
@@ -105,6 +113,49 @@ public sealed partial class Plugin {
 
     private static bool Heels(string command) {
         try { return Commands.ProcessCommand(command); } catch(Exception) { return false; }
+    }
+
+    // A local target is aligned once relative to the standing player. Keep it there, so walking away still ends
+    // the session. The ordinary lead/carry path always takes precedence over alignment.
+    private unsafe void AlignLocalDps(MyDps session, LocalDpsPartner partner) {
+        var target = partner.Actor.Address;
+        if(!config.AutoAlign || DpsHand(session.Hole) || led.ContainsKey(target) || CarryOf(target) != null ||
+           IHoldHandOf(target) || held.ContainsKey(target) || session.AlignAttempts >= 3 || !LocalDpsReady(partner)) return;
+        session.AlignAttempts++;
+        var me = partner.Self;
+        var which = session.Hole;
+        var giver = session.Bottom ? target : me;
+        var other = session.Bottom ? me : target;
+        if(!BonesCenter(giver, LineUpShaft(which), out var point, out var giverYaw)) return;
+        if(!BonesCenter(other, LineUpHole(which), out var spot, out var otherYaw)) {
+            if(!DpsHoleWorld(other, which, LocalDpsHole(session.Bottom, which), out spot, out _) ||
+               !Root(other, out _, out var rotation, out _)) return;
+            var forward = Vector3.Transform(Vector3.UnitZ, rotation);
+            otherYaw = MathF.Atan2(forward.X, forward.Z);
+        }
+        var yaw = session.Bottom ? otherYaw : giverYaw;
+        var turn = AngleDelta(yaw, session.Bottom ? giverYaw : otherYaw);
+        var offset = which == 2 ? Vector3.Transform(LineUpMouthOffset, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)) : Vector3.Zero;
+        var wanted = session.Bottom ? spot - offset : point + offset;
+        var obj = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)target;
+        if(!float.IsFinite(obj->Rotation)) return;
+        var facing = WrapAngle(obj->Rotation + turn);
+        if(!LocalPlacement(obj->Position, session.Bottom ? point : spot, wanted, turn, out var at) ||
+           !HoldReal(target, partner.Actor)) return;
+        var state = held[target];
+        state.Alignment = session;
+        state.Facing = facing;
+        setRotationHook!.Original(obj, facing);
+        setPositionHook!.Original(obj, at.X, at.Y, at.Z);
+    }
+
+    private static bool LocalPlacement(Vector3 origin, Vector3 anchor, Vector3 wanted, float turn, out Vector3 at) {
+        at = wanted - Vector3.Transform(anchor - origin, Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn));
+        return Vector3.DistanceSquared(origin, at) <= 16f;
+    }
+
+    private void EndLocalAlignment(MyDps session) {
+        if(held.TryGetValue(session.Target, out var state) && state.Alignment == session) LetGoReal(session.Target);
     }
 
     /// <summary>(A Give / Receive) lined up first - then the DPS. Without SimpleHeels: straight to the DPS.</summary>
@@ -252,7 +303,7 @@ public sealed partial class Plugin {
     private void UpdateLineUp() {
         // (the DPS it was for: over - the offset goes)
         WatchDpsStarts();
-        if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom))
+        if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Local == null && m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom))
             ResetLineUpOffset();
         if(lineUp is not { } job) return;
         var me = Objects.LocalPlayer;

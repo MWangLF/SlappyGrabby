@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     private volatile bool dtrClicked;
 
     private void UpdateServerInfoBar() {
-        if(dtrClicked) { dtrClicked = false; settingsWindow.IsOpen = !settingsWindow.IsOpen; }
+        if(dtrClicked) { dtrClicked = false; settingsWindow.ToggleMain(); }
         if(!config.ServerInfoBar) { RemoveServerInfoBar(); return; }
         if((DateTime.UtcNow - dtrAt).TotalSeconds < 0.5 && dtrEntry != null) return;
         dtrAt = DateTime.UtcNow;

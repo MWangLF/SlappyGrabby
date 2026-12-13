@@ -12,6 +12,8 @@ namespace GrabbySlappy;
 // own, as nothing stands in for them.
 public sealed partial class Plugin {
     private sealed class HeldOne {
+        public LocalActor? Body;
+        public MyDps? Alignment;    // cleared when leading or carrying takes over
         public Vector3 ServerAt;     // where the game would have put them (the server's) - eased back to as you let go
         public float Facing;         // how we turn them (held so, right up to drawing)
         public float ServerFacing;
@@ -32,18 +34,23 @@ public sealed partial class Plugin {
 
     /// <summary>Where a held one really is: what they say (sent while they follow), else what the game would have had.</summary>
     private Vector3 HeldTrueSpot(nint real, HeldOne h) {
-        if(RemoteFor(real) is { SaysAt: { } says } remote && (DateTime.UtcNow - remote.SaysAtTime).TotalSeconds < 2) return says;
+        if(h.Body == null && RemoteFor(real) is { SaysAt: { } says } remote && (DateTime.UtcNow - remote.SaysAtTime).TotalSeconds < 2) return says;
         return h.ServerAt;
     }
 
-    /// <summary>Hold another player's real character on your screen (we place and turn them from now).</summary>
-    private unsafe bool HoldReal(nint real) {
-        lock(heldLock) if(held.ContainsKey(real)) return true;
+    /// <summary>Place and turn the original actor on this client until the hold ends.</summary>
+    private unsafe bool HoldReal(nint real, LocalActor? body = null) {
+        if(body is { } local ? local.Address != real || !LocalBodyReady(local) : !IsPlayer(real)) return false;
+        lock(heldLock) if(held.TryGetValue(real, out var existing)) {
+            if(existing.Body != body) return false;
+            existing.Alignment = null;   // keep the original return position when a hand takes over
+            return true;
+        }
         if(!EnsureHoldHooks()) return false;
         var obj = (GameObjectStruct*)real;
-        lock(heldLock) held[real] = new HeldOne { ServerAt = obj->Position, Facing = obj->Rotation, ServerFacing = obj->Rotation };
         setPositionHook!.Enable();
         setRotationHook!.Enable();
+        lock(heldLock) held[real] = new HeldOne { Body = body, ServerAt = obj->Position, Facing = obj->Rotation, ServerFacing = obj->Rotation };
         CloneSay($"holding object {obj->ObjectIndex} - their real character, placed by us");
         return true;
     }
@@ -52,7 +59,7 @@ public sealed partial class Plugin {
     private unsafe void LetGoReal(nint real) {
         HeldOne? h;
         lock(heldLock) if(!held.Remove(real, out h)) return;
-        if(ObjectAlive(real)) {
+        if(h.Body is { } local ? SameLocalActor(local) : ObjectAlive(real)) {
             var obj = (GameObjectStruct*)real;
             var to = HeldTrueSpot(real, h);
             setPositionHook!.Original(obj, to.X, to.Y, to.Z);
@@ -70,7 +77,7 @@ public sealed partial class Plugin {
             setRotationHook ??= Interop.HookFromAddress<SetRotationDelegate>((nint)GameObjectStruct.Addresses.SetRotation.Value, SetRotationDetour);
             return true;
         } catch(Exception ex) {
-            Log.Error(ex, "Couldn't hook set position / rotation - pairs shown as copies instead.");
+            Log.Error(ex, "Couldn't take control of the original character's position and rotation.");
             return false;
         }
     }
@@ -78,7 +85,7 @@ public sealed partial class Plugin {
     /// <summary>The game's "set position": for one held, kept aside (unless it's us placing them).</summary>
     private unsafe bool HeldSetPosition(GameObjectStruct* obj, float x, float y, float z) {
         HeldOne? h;
-        lock(heldLock) if(!held.TryGetValue((nint)obj, out h)) return false;
+        lock(heldLock) if(!held.TryGetValue((nint)obj, out h) || (h.Body is { } body && !body.Matches(obj))) return false;
         if(heldWriting) return false;
         h.ServerAt = new Vector3(x, y, z);
         return true;
@@ -86,7 +93,7 @@ public sealed partial class Plugin {
 
     private unsafe bool HeldSetRotation(GameObjectStruct* obj, float value) {
         HeldOne? h;
-        lock(heldLock) if(!held.TryGetValue((nint)obj, out h)) return false;
+        lock(heldLock) if(!held.TryGetValue((nint)obj, out h) || (h.Body is { } body && !body.Matches(obj))) return false;
         if(heldWriting) { h.Facing = value; return false; }
         h.ServerFacing = value;
         return true;
@@ -94,7 +101,8 @@ public sealed partial class Plugin {
 
     /// <summary>Just before drawing: held ones turned as we turned them (the game writes facing straight, too).</summary>
     private unsafe void HoldHeldFacing() {
-        foreach(var (real, h) in held) {
+        lock(heldLock) foreach(var (real, h) in held) {
+            if(h.Body is { } local && !LocalBodyReady(local)) continue;
             var obj = (GameObjectStruct*)real;
             if(obj->Rotation != h.Facing) obj->Rotation = h.Facing;
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)obj->DrawObject;
@@ -106,7 +114,11 @@ public sealed partial class Plugin {
     private void TidyHeld() {
         if(held.Count == 0) return;
         List<nint>? gone = null;
-        foreach(var real in held.Keys) if(!ObjectAlive(real) || !led.ContainsKey(real)) (gone ??= new()).Add(real);
+        foreach(var (real, h) in held) {
+            var placed = h.Alignment is { } session && config.AutoAlign && myDps.Contains(session);
+            if((!placed && !led.ContainsKey(real)) || (h.Body is { } body ? !SameLocalActor(body) : !ObjectAlive(real)))
+                (gone ??= new()).Add(real);
+        }
         if(gone != null) foreach(var real in gone) LetGoReal(real);
     }
 

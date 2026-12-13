@@ -57,13 +57,13 @@ public sealed partial class Plugin {
         var changed = false;
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("按键生效条件");
-        using var card = UiTheme.Card("keyConditions", config.PurpleTheme, 14);
+        using var card = UiTheme.Card("keyConditions", config.PurpleTheme, 9f);
         var width = UiTheme.InnerAvailWidth;
-        var gap = 12 * scale;
+        var gap = MathF.Round(8f * scale);
         var labelW = ImGui.CalcTextSize("适用职业").X;
-        var extraW = ImGui.CalcTextSize("额外条件").X + 32 * scale;
-        var jobsMin = ImGui.CalcTextSize("全部职业").X + 52 * scale;
-        var hudMin = ImGui.CalcTextSize("全部").X + 52 * scale;
+        var extraW = MathF.Round(ImGui.CalcTextSize("额外条件").X + 24f * scale);
+        var jobsMin = ImGui.CalcTextSize("全部职业").X + 44f * scale;
+        var hudMin = ImGui.CalcTextSize("全部").X + 44f * scale;
         var single = width >= 2 * labelW + jobsMin + hudMin + extraW + 4 * gap;
         var inlineExtra = single || width >= labelW + hudMin + extraW + 2 * gap;
         var inlineJobs = width >= labelW + gap + jobsMin;
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         var spare = width - 2 * labelW - jobsMin - hudMin - extraW - 4 * gap;
         var jobsW = single ? jobsMin + spare * 0.5f : width - (inlineJobs ? labelW + gap : 0);
         var hudW = single ? hudMin + spare * 0.25f : width - (inlineHuds ? labelW + gap : 0) - (inlineExtra ? extraW + gap : 0);
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(8 * scale, MathF.Max(3 * scale, (32 * scale - ImGui.GetTextLineHeight()) / 2)));
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(MathF.Round(7f * scale), MathF.Max(3f * scale, MathF.Round((26f * scale - ImGui.GetTextLineHeight()) * 0.5f))));
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("适用职业");
         if(inlineJobs) ImGui.SameLine(0, gap);

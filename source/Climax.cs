@@ -282,6 +282,16 @@ public sealed partial class Plugin {
 
     private bool heartDragged;
     private int climaxSyncCount;   // (the heart pressed in a DPS: counted - the pair's plugins play it too)
+
+    private bool OnlyLocalDps(nint me) {
+        var local = false;
+        foreach(var link in dpsNow) {
+            if(link.From != me && link.On != me) continue;
+            if(link.Local == null) return false;
+            local = true;
+        }
+        return local;
+    }
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
@@ -346,8 +356,10 @@ public sealed partial class Plugin {
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
         cumSource = 0;
         climaxInside = inside;
-        climaxStartCount++;
-        climaxStartInside = inside;
+        if(!OnlyLocalDps(SelfActor()?.Address ?? 0)) {
+            climaxStartCount++;
+            climaxStartInside = inside;
+        }
         if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) holeCameIn.Enqueue(self.Address); }
         if(!inside) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;

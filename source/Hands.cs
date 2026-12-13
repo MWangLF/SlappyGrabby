@@ -19,6 +19,7 @@ public sealed partial class Plugin {
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
         public nint Actor;                  // whose part
+        public LocalActor? Local;           // identity at the time this hand took hold
         public int Zone;
         public Vector3 SurfaceWorld, OutwardWorld, UpWorld;   // the part's spot, facing and its body's up
         public bool HasChain;                       // the penis: where the hand holds it on the shaft (world) and the body's size
@@ -402,7 +403,7 @@ public sealed partial class Plugin {
                     foreach(var hold in set)
                         if(hold != null && !hold.Releasing && !hold.Away && hold.Actor == actor && hold.Zone == zone) return hold;
             } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
-        return null;
+        return LocalDpsHandOn(actor, zone);
     }
 
     /// <summary>The hand holding this part of this character, if one of yours is.</summary>
@@ -672,6 +673,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) foreach(var hold in remote.Hands) RefreshHold(hold);
         foreach(var hold in hands) RefreshHold(hold);
         RefreshGposeHands();
+        RefreshLocalDpsHands();
     }
 
     private void RefreshHold(HandHold? hold) {
@@ -738,6 +740,8 @@ public sealed partial class Plugin {
 
     /// <summary>A new hold: on the penis, the hand starts where it was grabbed (the circle's spot along the shaft).</summary>
     private void StartGrip(HandHold hold, Vector3 grabbedAt) {
+        if(!Client.IsGPosing && !hold.Leash && (hands[0] == hold || hands[1] == hold) && TryLocalBody(hold.Actor, out var local))
+            hold.Local = local;
         if(hold.Finger) return;   // (fingering her: no shaft to find or measure)
         if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail) {
             // an ear / the tail: held a bit past its middle, like a rope
@@ -2146,6 +2150,7 @@ public sealed partial class Plugin {
                 }
         // (GPose: the other actors' grabs, kept)
         using(Time("hands: gpose")) ApplyGposeHands(followed);
+        ApplyLocalDpsHands(followed);
         // hands being held: their arms come to meet the hand holding them
         using(Time("hands: partners find")) UpdatePartners();
         foreach(var (who, set) in partners)
