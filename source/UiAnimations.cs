@@ -180,8 +180,12 @@ public sealed class CollapsibleSectionAnimation {
 public sealed class ComboPopupAnimation {
     public const float OpenDuration = 0.16f;
     public const float CloseDuration = 0.14f;
+    public const float HoverSlideDuration = 0.09f;
 
     private BezierTween tween;
+    private BezierTween hoveredRowTween;
+    private BezierTween chevronTween;
+    private bool hasHoveredRow;
 
     public bool IsOpen { get; private set; }
     public bool OpeningUpward { get; private set; }
@@ -189,6 +193,7 @@ public sealed class ComboPopupAnimation {
     public float FullHeight { get; private set; }
     public float ScrollY { get; set; }
     public float Progress => tween.Current;
+    public float ChevronProgress => chevronTween.Current;
     public float Alpha => Math.Clamp(Progress / 0.55f, 0f, 1f);
     public bool Visible => IsOpen || tween.Current > 0.002f;
 
@@ -198,6 +203,7 @@ public sealed class ComboPopupAnimation {
         var spaceBelow = displayHeight - anchorRect.Max.Y - 6f;
         var spaceAbove = anchorRect.Min.Y - 6f;
         OpeningUpward = displayHeight > 0f && spaceBelow < FullHeight && spaceAbove > spaceBelow;
+        hasHoveredRow = false;
         if(!Visible) tween.ResetFrom(0f, 1f, OpenDuration);
         IsOpen = true;
     }
@@ -205,18 +211,37 @@ public sealed class ComboPopupAnimation {
     public void Close() {
         if(!IsOpen) return;
         IsOpen = false;
+        hasHoveredRow = false;
         if(tween.Current > 0.002f) tween.ResetFrom(tween.Current, 0f, CloseDuration);
     }
 
     public void UpdateAnchor(RectF anchorRect) => AnchorRect = anchorRect;
+    public void UpdateFullHeight(float fullHeight) => FullHeight = MathF.Max(1f, fullHeight);
 
     public void Cancel() {
         IsOpen = false;
         ScrollY = 0f;
+        hasHoveredRow = false;
         tween.Snap(0f);
+        hoveredRowTween.Clear();
+        chevronTween.Snap(0f);
+    }
+
+    public float StepHoveredRow(int hoveredIndex, float dt) {
+        if(hoveredIndex < 0) {
+            hasHoveredRow = false;
+            return -1f;
+        }
+        if(!hasHoveredRow) {
+            hasHoveredRow = true;
+            hoveredRowTween.Snap(hoveredIndex);
+            return hoveredIndex;
+        }
+        return hoveredRowTween.Step(hoveredIndex, dt, HoverSlideDuration, CurveMode.EaseOut);
     }
 
     public bool Step(float dt) {
+        chevronTween.Step(IsOpen ? 1f : 0f, dt, IsOpen ? OpenDuration : CloseDuration, CurveMode.EaseOut);
         if(!IsOpen && tween.Current <= 0.002f) {
             tween.Snap(0f);
             return false;
@@ -328,6 +353,7 @@ public sealed class SecondaryOverlayAnimation {
     public const float TooltipOpenDuration = 0.14f;
     public const float TooltipCloseDuration = 0.12f;
     public const float TooltipResizeDuration = 0.14f;
+    public const float TooltipGlideDuration = 0.10f;
     public const float MenuOpenDuration = 0.16f;
     public const float MenuCloseDuration = 0.14f;
     public const float MorphDuration = 0.18f;
@@ -344,8 +370,7 @@ public sealed class SecondaryOverlayAnimation {
 
     private SecondaryOverlayKind kind, morphFromKind;
     private bool isOpen, morphing, hasCachedFrame;
-    private BezierTween visibility, morph, tipWidth, tipHeight;
-    private Vector2 tipAnchorMin;
+    private BezierTween visibility, morph, tipWidth, tipHeight, tipPosX, tipPosY;
     private RectF menuTargetRect, morphFromRect, closeAnchorRect;
     private float morphFromBgAlpha, morphFromTooltipAlpha, morphFromMenuAlpha;
     private Frame cachedFrame;
@@ -387,7 +412,8 @@ public sealed class SecondaryOverlayAnimation {
             kind = SecondaryOverlayKind.Tooltip;
             isOpen = true;
             morphing = true;
-            tipAnchorMin = targetRect.Min;
+            tipPosX.Snap(targetRect.Min.X);
+            tipPosY.Snap(targetRect.Min.Y);
             tipWidth.Snap(w);
             tipHeight.Snap(h);
             visibility.Snap(1f);
@@ -404,15 +430,17 @@ public sealed class SecondaryOverlayAnimation {
             kind = SecondaryOverlayKind.Tooltip;
             morphFromKind = SecondaryOverlayKind.None;
             morphing = false;
-            tipAnchorMin = targetRect.Min;
+            tipPosX.Snap(targetRect.Min.X);
+            tipPosY.Snap(targetRect.Min.Y);
             tipWidth.Snap(w);
             tipHeight.Snap(h);
             visibility.ResetFrom(0f, 1f, TooltipOpenDuration);
             isOpen = true;
         } else {
-            tipAnchorMin = targetRect.Min;
             if(!isOpen) visibility.ResetFrom(visibility.Current, 1f, TooltipOpenDuration);
             isOpen = true;
+            tipPosX.Step(targetRect.Min.X, dt, TooltipGlideDuration, CurveMode.EaseOut);
+            tipPosY.Step(targetRect.Min.Y, dt, TooltipGlideDuration, CurveMode.EaseOut);
             tipWidth.Step(w, dt, TooltipResizeDuration, CurveMode.EaseOut);
             tipHeight.Step(h, dt, TooltipResizeDuration, CurveMode.EaseOut);
         }
@@ -433,7 +461,8 @@ public sealed class SecondaryOverlayAnimation {
         if(isOpen) {
             if(morphing) {
                 var snap = CurrentFrame;
-                tipAnchorMin = snap.Rect.Min;
+                tipPosX.Snap(snap.Rect.Min.X);
+                tipPosY.Snap(snap.Rect.Min.Y);
                 tipWidth.Snap(MathF.Max(1f, snap.Rect.Size.X));
                 tipHeight.Snap(MathF.Max(1f, snap.Rect.Size.Y));
                 morphing = false;
@@ -526,6 +555,8 @@ public sealed class SecondaryOverlayAnimation {
         morph.Clear();
         tipWidth.Clear();
         tipHeight.Clear();
+        tipPosX.Clear();
+        tipPosY.Clear();
         cachedFrame = default;
         hasCachedFrame = false;
     }
@@ -537,10 +568,11 @@ public sealed class SecondaryOverlayAnimation {
 
     private Frame ComputeFrame() {
         if(kind == SecondaryOverlayKind.Tooltip) {
+            var liveMin = new Vector2(tipPosX.Current, tipPosY.Current);
             if(isOpen && morphing) {
                 var t = morph.Current;
                 var liveSize = new Vector2(MathF.Max(1f, tipWidth.Current), MathF.Max(1f, tipHeight.Current));
-                var liveTarget = new RectF(tipAnchorMin, tipAnchorMin + liveSize);
+                var liveTarget = new RectF(liveMin, liveMin + liveSize);
                 var rect = RectF.Lerp(morphFromRect, liveTarget, t);
                 var bgAlpha = float.Lerp(morphFromBgAlpha, 1f, MotionCurve.EaseOut(Math.Clamp(t / 0.40f, 0f, 1f)));
                 var menuAlpha = morphFromKind == SecondaryOverlayKind.ContextMenu
@@ -555,7 +587,7 @@ public sealed class SecondaryOverlayAnimation {
             var scaleX = float.Lerp(0.95f, 1f, p);
             var scaleY = float.Lerp(0.86f, 1f, p);
             var offsetY = (1f - p) * -3f;
-            var min = new Vector2(tipAnchorMin.X, tipAnchorMin.Y + offsetY);
+            var min = new Vector2(liveMin.X, liveMin.Y + offsetY);
             var size = new Vector2(MathF.Max(1f, fullSize.X * scaleX), MathF.Max(1f, fullSize.Y * scaleY));
             var alpha = Math.Clamp(p / 0.65f, 0f, 1f);
             return new(true, SecondaryOverlayKind.Tooltip, new(min, min + size), alpha, alpha, 0f, false, false);
@@ -593,5 +625,194 @@ public sealed class SecondaryOverlayAnimation {
         }
 
         return default;
+    }
+}
+
+/// <summary>Cubic-Bezier animator for custom edge scrollbars that smoothly slide in and squeeze adjacent UI.</summary>
+public sealed class ScrollAreaAnimation {
+    public const float ShowDuration = 0.18f;
+    public const float HideDuration = 0.16f;
+    public const float HoverDuration = 0.12f;
+
+    private BezierTween presence;
+    private BezierTween hover;
+
+    public float Presence => presence.Current;
+    public float Hover => hover.Current;
+    public bool Needed { get; private set; }
+    public bool Dragging { get; set; }
+    public float DragStartMouseY { get; set; }
+    public float DragStartScrollY { get; set; }
+    public bool Visible => Needed || presence.Current > 0.002f;
+
+    public void Step(bool needed, bool hoveredOrDragging, float dt) {
+        Needed = needed;
+        presence.Step(needed ? 1f : 0f, dt, needed ? ShowDuration : HideDuration,
+            needed ? CurveMode.EaseOut : CurveMode.EaseInOut);
+        if(!needed && (presence.Settled || presence.Current <= 0.002f)) presence.Snap(0f);
+        hover.Step(hoveredOrDragging ? 1f : 0f, dt, HoverDuration, CurveMode.EaseOut);
+    }
+
+    public float ReservedWidth(float maxTrackSpace) =>
+        presence.Current <= 0.002f ? 0f : MathF.Round(maxTrackSpace * presence.Current);
+
+    public void Snap(bool needed) {
+        Needed = needed;
+        presence.Snap(needed ? 1f : 0f);
+        hover.Snap(0f);
+        Dragging = false;
+    }
+}
+
+/// <summary>Cubic-Bezier animator for click-opened popups with optional seamless morphing from an active hover tooltip.</summary>
+public sealed class AnimatedPopupAnimation {
+    public const float OpenDuration = 0.16f;
+    public const float CloseDuration = 0.13f;
+    public const float MorphDuration = 0.18f;
+
+    private BezierTween visibility;
+    private BezierTween morph;
+    private BezierTween sizeW, sizeH;
+    private Vector2 anchorPos;
+    private RectF targetRect, morphFromRect, closeRect;
+    private float morphFromAlpha;
+    private bool morphing, hasMeasured;
+
+    public bool IsOpen { get; private set; }
+    public bool HasMeasured => hasMeasured;
+    public bool Morphing => IsOpen && morphing;
+    public bool Visible => IsOpen || visibility.Current > 0.002f;
+    public RectF TargetRect => targetRect;
+
+    public void Open(Vector2 anchor, Vector2? initialSize = null, RectF? morphFromTooltip = null, float morphFromBgAlpha = 0f) {
+        anchorPos = anchor;
+        hasMeasured = initialSize.HasValue;
+        var init = initialSize ?? new Vector2(180f, 90f);
+        targetRect = new RectF(anchor, anchor + init);
+        sizeW.Snap(init.X);
+        sizeH.Snap(init.Y);
+        IsOpen = true;
+        if(morphFromTooltip is { } from && morphFromBgAlpha > 0.02f) {
+            morphing = true;
+            morphFromRect = from;
+            morphFromAlpha = morphFromBgAlpha;
+            visibility.Snap(1f);
+            morph.ResetFrom(0f, 1f, MorphDuration);
+        } else {
+            morphing = false;
+            morph.Clear();
+            visibility.ResetFrom(0f, 1f, OpenDuration);
+        }
+    }
+
+    public void UpdateMeasuredSize(Vector2 fullSize, Vector2 displaySize, float scale = 1f, float dt = 0f) {
+        var w = MathF.Max(24f, MathF.Ceiling(fullSize.X));
+        var h = MathF.Max(20f, MathF.Ceiling(fullSize.Y));
+        if(!hasMeasured) {
+            hasMeasured = true;
+            sizeW.Snap(w);
+            sizeH.Snap(h);
+        } else if(dt > 0f) {
+            sizeW.Step(w, dt, 0.12f, CurveMode.EaseOut);
+            sizeH.Step(h, dt, 0.12f, CurveMode.EaseOut);
+        } else {
+            sizeW.Snap(w);
+            sizeH.Snap(h);
+        }
+        var cur = new Vector2(MathF.Max(24f, sizeW.Current), MathF.Max(20f, sizeH.Current));
+        var pad = 6f * scale;
+        var pos = anchorPos;
+        if(displaySize.X > 0f) {
+            if(pos.X + cur.X > displaySize.X - pad) pos.X = displaySize.X - cur.X - pad;
+            pos.X = Math.Clamp(pos.X, pad, MathF.Max(pad, displaySize.X - cur.X - pad));
+        }
+        if(displaySize.Y > 0f) {
+            if(pos.Y + cur.Y > displaySize.Y - pad) pos.Y = displaySize.Y - cur.Y - pad;
+            pos.Y = Math.Clamp(pos.Y, pad, MathF.Max(pad, displaySize.Y - cur.Y - pad));
+        }
+        targetRect = new RectF(pos, pos + cur);
+    }
+
+    public void Close() {
+        if(!IsOpen) return;
+        closeRect = CurrentRect;
+        var curAlpha = BgAlpha;
+        IsOpen = false;
+        morphing = false;
+        visibility.ResetFrom(MathF.Max(curAlpha, 0.01f), 0f, CloseDuration);
+    }
+
+    public void Cancel() {
+        IsOpen = false;
+        morphing = false;
+        hasMeasured = false;
+        visibility.Snap(0f);
+        morph.Clear();
+        sizeW.Clear();
+        sizeH.Clear();
+    }
+
+    public bool Step(float dt) {
+        if(!IsOpen && visibility.Current <= 0.002f) {
+            visibility.Snap(0f);
+            return false;
+        }
+        if(IsOpen) {
+            if(morphing) {
+                morph.Step(1f, dt, MorphDuration, CurveMode.EaseStandard);
+                if(morph.Settled || morph.Current >= 0.998f) {
+                    morph.Snap(1f);
+                    morphing = false;
+                }
+            } else {
+                visibility.Step(1f, dt, OpenDuration, CurveMode.EaseOut);
+            }
+            return true;
+        }
+        var p = visibility.Step(0f, dt, CloseDuration, CurveMode.EaseInOut);
+        if(visibility.Settled || p <= 0.002f) {
+            Cancel();
+            return false;
+        }
+        return true;
+    }
+
+    public RectF CurrentRect {
+        get {
+            if(IsOpen && morphing)
+                return RectF.Lerp(morphFromRect, targetRect, morph.Current);
+            if(IsOpen) {
+                var p = visibility.Current;
+                var sx = float.Lerp(0.94f, 1f, p);
+                var sy = float.Lerp(0.84f, 1f, p);
+                var dy = (1f - p) * -4f;
+                var min = new Vector2(targetRect.Min.X, targetRect.Min.Y + dy);
+                var sz = new Vector2(MathF.Max(4f, targetRect.Size.X * sx), MathF.Max(4f, targetRect.Size.Y * sy));
+                return new(min, min + sz);
+            }
+            var cp = visibility.Current;
+            var csx = float.Lerp(0.95f, 1f, cp);
+            var csy = float.Lerp(0.86f, 1f, cp);
+            var csz = new Vector2(MathF.Max(4f, closeRect.Size.X * csx), MathF.Max(4f, closeRect.Size.Y * csy));
+            return new(closeRect.Min, closeRect.Min + csz);
+        }
+    }
+
+    public float BgAlpha {
+        get {
+            if(!hasMeasured && IsOpen) return 0.01f;
+            if(IsOpen && morphing)
+                return float.Lerp(morphFromAlpha, 1f, MotionCurve.EaseOut(Math.Clamp(morph.Current / 0.42f, 0f, 1f)));
+            return Math.Clamp(visibility.Current / 0.60f, 0f, 1f);
+        }
+    }
+
+    public float ContentAlpha {
+        get {
+            if(!hasMeasured && IsOpen) return 0.01f;
+            if(IsOpen && morphing)
+                return MotionCurve.EaseOut(Math.Clamp((morph.Current - 0.15f) / 0.85f, 0f, 1f));
+            return Math.Clamp(visibility.Current / 0.65f, 0f, 1f);
+        }
     }
 }

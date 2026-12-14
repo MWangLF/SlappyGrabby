@@ -319,50 +319,100 @@ public sealed partial class Plugin {
 
     private sealed class CarryWindow : ZoomWindow {
 
-        public CarryWindow(Plugin plugin) : base(plugin, "抱起###GrabbySlappyCarry", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+        public CarryWindow(Plugin plugin) : base(plugin, "抱起###GrabbySlappyCarry",
+            ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse,
+            icon: Dalamud.Interface.FontAwesomeIcon.PeopleCarry,
+            defaultSize: new Vector2(468, 358),
+            minSize: new Vector2(420, 270)) {
         }
 
         protected override void DrawBody() {
-            var scale = UiScale;
+            var s = UiScale;
             if(plugin.carries.Count == 0) { IsOpen = false; return; }
-            // four places, like the leashes' window: someone there - their name (a click: the next way of carrying
-            // them) and a red x beside it (put down); nobody - a click picks your target up into it
-            var width = 170 * scale;
-            var height = 26 * scale;
+            var width = MathF.Floor(UiTheme.InnerAvailWidth);
+            var gap = MathF.Round(8f * s);
+            var colW = MathF.Floor((width - gap) * 0.5f);
+            var slotH = MathF.Round(60f * s);
+            var draw = ImGui.GetWindowDrawList();
+            var gridOrigin = UiTheme.Snap(ImGui.GetCursorScreenPos());
             CarryOne? down = null;
-            if(ImGui.BeginTable("##carried", 2, ImGuiTableFlags.SizingFixedFit)) {
-                ImGui.TableSetupColumn("##a", ImGuiTableColumnFlags.WidthFixed, width);
-                ImGui.TableSetupColumn("##b", ImGuiTableColumnFlags.WidthFixed, width);
-                for(var slot = 0; slot < CarryMost; slot++) {
-                    if(slot % 2 == 0) ImGui.TableNextRow();
-                    ImGui.TableNextColumn();
-                    CarryOne? one = null;
-                    foreach(var c in plugin.carries) if(c.Slot == slot) one = c;
-                    var label = $"{slot + 1}.  {(one != null ? (one.Name.Length > 0 ? one.Name : "?") + (one.On ? string.Empty : "  (asking)") : "-")}##carry{slot}";
-                    if(one == null) ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.ChildBg);
-                    var clicked = ImGui.Button(label, new Vector2(one != null ? width - height - 3 * scale : width, height));
-                    if(one == null) ImGui.PopStyleColor();
-                    if(one == null) {
-                        if(ImGui.IsItemHovered()) ImGui.SetTooltip("空闲。点击：把你的目标抱到这个位置（站在对方旁边）。");
-                        if(clicked) plugin.CarryCommand(slot);
-                        ImGui.TextDisabled(" ");
-                        continue;
-                    }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]}\n点击：换成下一种抱姿（等同于选中对方后 /slappy cpose）。");
+
+            for(var slot = 0; slot < CarryMost; slot++) {
+                var col = slot % 2;
+                var row = slot / 2;
+                var x = col == 0 ? gridOrigin.X : gridOrigin.X + width - colW;
+                var y = gridOrigin.Y + row * (slotH + gap);
+                var min = new Vector2(x, y);
+                var sz = new Vector2(colW, slotH);
+
+                CarryOne? one = null;
+                foreach(var c in plugin.carries) if(c.Slot == slot) one = c;
+
+                var pad = MathF.Round(10f * s);
+                var closeSide = MathF.Round(22f * s);
+                var closeMin = new Vector2(min.X + colW - pad - closeSide, MathF.Floor(min.Y + (slotH - closeSide) * 0.5f));
+
+                ImGui.SetCursorScreenPos(min);
+                var hovKey = ImGui.GetID($"##carrycard_{slot}");
+                var clicked = ImGui.InvisibleButton($"##carry{slot}", sz);
+                var hovered = ImGui.IsItemHovered();
+                var active = ImGui.IsItemActive();
+
+                var mouse = ImGui.GetMousePos();
+                var overClose = one != null &&
+                                mouse.X >= closeMin.X && mouse.X <= closeMin.X + closeSide &&
+                                mouse.Y >= closeMin.Y && mouse.Y <= closeMin.Y + closeSide;
+                if(overClose) clicked = false;
+
+                var h = UiTheme.HoverLevel(hovKey, hovered && !overClose, active && !overClose);
+                var bg = one != null ? Vector4.Lerp(UiTheme.CardBg, UiTheme.CardBgHover, h) : Vector4.Lerp(UiTheme.TileBg, UiTheme.TileHover, h);
+                var border = one != null
+                    ? Vector4.Lerp(UiTheme.WithAlpha(UiTheme.BorderActive, 0.45f), UiTheme.BorderActive, h)
+                    : Vector4.Lerp(UiTheme.Border, UiTheme.BorderActive, h);
+                UiTheme.DrawBevelBox(draw, min, min + sz, bg, border, UiTheme.CardRounding,
+                    pressed: active && !overClose, shadow: true, borderWidth: one != null || h > 0.2f ? 1.2f : 1f, hovered: hovered && !overClose);
+
+                // Slot index circle badge
+                var badgeR = MathF.Round(11f * s);
+                var badgeCenter = new Vector2(min.X + pad + badgeR, min.Y + slotH * 0.5f);
+                draw.AddCircleFilled(badgeCenter, badgeR, ImGui.GetColorU32(one != null ? UiTheme.Accent : UiTheme.SurfaceBg), 20);
+                var numStr = (slot + 1).ToString();
+                var numSz = ImGui.CalcTextSize(numStr);
+                draw.AddText(UiTheme.Snap(badgeCenter - numSz * 0.5f),
+                    ImGui.GetColorU32(one != null ? UiTheme.OnAccent : UiTheme.TextMuted), numStr);
+
+                var textX = badgeCenter.X + badgeR + MathF.Round(8f * s);
+                var textRight = one != null ? closeMin.X - MathF.Round(6f * s) : min.X + colW - pad;
+                var textW = MathF.Max(16f, textRight - textX);
+                var lineH = ImGui.GetTextLineHeight();
+                var midY = MathF.Floor(min.Y + slotH * 0.5f);
+
+                if(one == null) {
+                    UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY - lineH * 0.45f)), textW, "空位", UiTheme.TextSoft);
+                    UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY + lineH * 0.55f)), textW, "+ 点击抱起目标", Vector4.Lerp(UiTheme.TextMuted, UiTheme.Highlight, h));
+                    UiTheme.Hint("空闲位置。点击：把你的目标抱到这个位置（站在对方旁边）。");
+                    if(clicked) plugin.CarryCommand(slot);
+                } else {
+                    var whoName = (one.Name.Length > 0 ? one.Name : "?") + (one.On ? string.Empty : "（询问中）");
+                    var poseName = CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)];
+                    UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY - lineH * 0.48f)), textW, whoName, one.On ? UiTheme.Text : UiTheme.Warning);
+                    UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY + lineH * 0.55f)), textW, $"{poseName} · 点击换姿", UiTheme.Highlight);
+                    if(!overClose) UiTheme.Hint($"{poseName}\n点击：换成下一种抱姿（等同于选中对方后 /slappy cpose）。");
                     if(clicked) plugin.CarryNext(one);
-                    ImGui.SameLine(0, 3 * scale);
-                    ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.DangerSoft);
-                    ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.Danger);
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.AccentSoft);
-                    if(ImGui.Button($"x##down{slot}", new Vector2(height, height))) down = one;
-                    ImGui.PopStyleColor(3);
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"放下 {one.Name}");
-                    ImGui.TextDisabled(CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]);
+
+                    ImGui.SetCursorScreenPos(closeMin);
+                    if(UiTheme.ToolButton($"down{slot}", Dalamud.Interface.FontAwesomeIcon.Times, $"放下 {one.Name}", closeSide, danger: true))
+                        down = one;
                 }
-                ImGui.EndTable();
             }
+
+            ImGui.SetCursorScreenPos(new Vector2(gridOrigin.X, gridOrigin.Y + slotH * 2f + gap + MathF.Round(8f * s)));
             if(down != null) plugin.CarryStopOne(down, "已放下。");
-            if(plugin.carries.Count > 1 && ImGui.Button("放下所有人")) plugin.CarryStop("所有人已放下。");
+            if(plugin.carries.Count > 1) {
+                if(UiTheme.SoftButton("carry_drop_all", "放下所有人", Dalamud.Interface.FontAwesomeIcon.TimesCircle, width: width, danger: true))
+                    plugin.CarryStop("所有人已放下。");
+                ImGui.Spacing();
+            }
             plugin.CarryDevDraw();
         }
     }
@@ -397,38 +447,64 @@ public sealed partial class Plugin {
     private int carryNudgeSlot = -1;   // (which of the ones you carry the sliders move)
 
     private void CarryDevDraw() {
-        CarryOne? one = null, first = null;
-        var count = 0;
-        foreach(var c in carries) {
+        var active = new List<CarryOne>();
+        CarryOne? one = null;
+        foreach(var c in carries.OrderBy(c => c.Slot)) {
             if(!c.On) continue;
-            count++;
-            if(first == null || c.Slot < first.Slot) first = c;
+            active.Add(c);
             if(c.Slot == carryNudgeSlot) one = c;
         }
-        one ??= first;
+        one ??= active.Count > 0 ? active[0] : null;
         if(one == null || CarryNudgeAt(one.Slot, one.Kind) is not (>= 0 and var at)) return;
         carryNudgeSlot = one.Slot;
-        ImGui.Separator();
-        if(count > 1)
-            foreach(var c in carries.OrderBy(c => c.Slot)) {
-                if(!c.On) continue;
-                if(ImGui.RadioButton($"{c.Slot + 1}. {(c.Name.Length > 0 ? c.Name : "?")}##carrynudge{c.Slot}", c.Slot == carryNudgeSlot)) carryNudgeSlot = c.Slot;
-                ImGui.SameLine();
-            }
-        if(count > 1) ImGui.NewLine();
+
+        var s = UiScale;
+        using var card = UiTheme.Card("carry_nudge_card", config.PurpleTheme, 12f);
+        var inner = MathF.Floor(UiTheme.InnerAvailWidth);
+        var startX = ImGui.GetCursorPosX();
+        var resetW = MathF.Round(ImGui.CalcTextSize("重置").X + 34f * s);
         var keep = false;
         ref var off = ref CarryNudges[at];
-        ImGui.SetNextItemWidth(220 * UiScale);
-        ImGui.SliderFloat("左 / 右##carrydevx", ref off.X, -2f, 2f, "%.3f m");
-        keep |= ImGui.IsItemDeactivatedAfterEdit();
-        ImGui.SetNextItemWidth(220 * UiScale);
-        ImGui.SliderFloat("上 / 下##carrydevy", ref off.Y, -2f, 2f, "%.3f m");
-        keep |= ImGui.IsItemDeactivatedAfterEdit();
-        ImGui.SetNextItemWidth(220 * UiScale);
-        ImGui.SliderFloat("前 / 后##carrydevz", ref off.Z, -2f, 2f, "%.3f m");
-        keep |= ImGui.IsItemDeactivatedAfterEdit();
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(UiTheme.Highlight, $"位置微调 · {(one.Name.Length > 0 ? one.Name : "?")}");
+        ImGui.SameLine(startX + MathF.Max(0f, inner - resetW));
+        if(UiTheme.SoftButton("carrydev", "重置", Dalamud.Interface.FontAwesomeIcon.Redo, resetW, MathF.Round(24f * s))) {
+            off = default;
+            keep = true;
+        }
+        UiTheme.Hint("将当前抱姿的位置偏移恢复为默认");
+
+        if(active.Count > 1) {
+            ImGui.Spacing();
+            var labels = new string[active.Count];
+            var selected = 0;
+            for(var i = 0; i < active.Count; i++) {
+                labels[i] = $"{active[i].Slot + 1}. {(active[i].Name.Length > 0 ? active[i].Name : "?")}";
+                if(active[i].Slot == carryNudgeSlot) selected = i;
+            }
+            if(UiTheme.Segments("carry_nudge_who", labels, ref selected, inner))
+                carryNudgeSlot = active[selected].Slot;
+        }
+
+        ImGui.Spacing();
+        var labelW = MathF.Ceiling(ImGui.CalcTextSize("前 / 后").X + 10f * s);
+        var sliderW = MathF.Max(100f * s, inner - labelW);
+
+        void Axis(string label, string id, ref float val) {
+            ImGui.SetCursorPosX(startX);
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(UiTheme.TextSoft, label);
+            ImGui.SameLine(startX + labelW);
+            ImGui.SetNextItemWidth(sliderW);
+            ImGui.SliderFloat(id, ref val, -2f, 2f, "%.3f m");
+            keep |= ImGui.IsItemDeactivatedAfterEdit();
+        }
+
+        Axis("左 / 右", "##carrydevx", ref off.X);
+        Axis("上 / 下", "##carrydevy", ref off.Y);
+        Axis("前 / 后", "##carrydevz", ref off.Z);
         off = Vector3.Clamp(off, new Vector3(-2f), new Vector3(2f));
-        if(ImGui.Button("重置##carrydev")) { off = default; keep = true; }
         if(keep) CarryNudgesKeep();
     }
 

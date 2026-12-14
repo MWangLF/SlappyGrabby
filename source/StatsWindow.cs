@@ -13,7 +13,11 @@ public sealed partial class Plugin {
 
     private sealed class StatsWindow : ZoomWindow {
 
-        public StatsWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - 统计###GrabbySlappyStats", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+        public StatsWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - 统计###GrabbySlappyStats",
+            ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse,
+            icon: FontAwesomeIcon.ChartBar,
+            defaultSize: new Vector2(360, 500),
+            minSize: new Vector2(300, 260)) {
         }
 
         protected override void DrawBody() {
@@ -31,31 +35,31 @@ public sealed partial class Plugin {
                 (FontAwesomeIcon.Users, "拥抱", T.Coral, config.StatHugsGiven, "发出", config.StatHugsTaken, "收到"),
                 (FontAwesomeIcon.HandRock, "撸动", T.Amber, config.StatStrokesGiven, "发出", config.StatStrokesTaken, "收到"),
             };
-            var availW = MathF.Max(260f * s, ImGui.GetContentRegionAvail().X);
-            var gap = 6f * s;
+            var availW = MathF.Max(260f * s, MathF.Floor(UiTheme.InnerAvailWidth));
+            var gap = MathF.Round(7f * s);
             var cols = availW >= 580f * s ? 2 : 1;
-            var cardW = (availW - gap * (cols - 1)) / cols;
-            var height = 52f * s;
+            var cardW = MathF.Floor((availW - gap * (cols - 1)) / cols);
+            var height = MathF.Round(52f * s);
             var draw = ImGui.GetWindowDrawList();
-            var gridStart = ImGui.GetCursorScreenPos();
+            var gridStart = UiTheme.Snap(ImGui.GetCursorScreenPos());
             var lineH = ImGui.GetTextLineHeight();
 
             for(var idx = 0; idx < rows.Length; idx++) {
                 var row = rows[idx];
                 var col = idx % cols;
                 var r = idx / cols;
-                var at = gridStart + new Vector2(col * (cardW + gap), r * (height + gap));
-                draw.AddRectFilled(at, at + new Vector2(cardW, height), ImGui.GetColorU32(T.CardBg), 10 * s);
-                draw.AddRectFilled(at, at + new Vector2(3 * s, height), ImGui.GetColorU32(row.Colour), 10 * s, ImDrawFlags.RoundCornersLeft);
-                draw.AddRect(at, at + new Vector2(cardW, height), ImGui.GetColorU32(UiTheme.BorderFor(UiTheme.CurrentDark)), 10 * s, ImDrawFlags.None, 1f);
+                var at = UiTheme.Snap(gridStart + new Vector2(col * (cardW + gap), r * (height + gap)));
+                UiTheme.DrawBevelBox(draw, at, at + new Vector2(cardW, height), T.CardBg, UiTheme.BorderSubtle, UiTheme.CardRounding, shadow: true);
+                draw.AddRectFilled(at + new Vector2(1f, MathF.Round(6f * s)), at + new Vector2(MathF.Round(4f * s), height - MathF.Round(6f * s)),
+                    ImGui.GetColorU32(row.Colour), MathF.Round(1.5f * s));
                 T.IconText(draw, at + new Vector2(24 * s, height * 0.5f), row.Icon, row.Colour, 1.15f);
-                draw.AddText(at + new Vector2(44 * s, (height - lineH) * 0.5f), ImGui.GetColorU32(T.Soft), row.What);
+                draw.AddText(UiTheme.Snap(at + new Vector2(44 * s, (height - lineH) * 0.5f)), ImGui.GetColorU32(T.Soft), row.What);
                 void Number(float x, int value, string label) {
                     var text = value.ToString("N0");
                     var size = ImGui.CalcTextSize(text);
-                    draw.AddText(at + new Vector2(x - size.X * 0.5f, 8 * s), ImGui.GetColorU32(T.White), text);
+                    draw.AddText(UiTheme.Snap(at + new Vector2(x - size.X * 0.5f, 8 * s)), ImGui.GetColorU32(T.White), text);
                     var labelSize = ImGui.CalcTextSize(label);
-                    draw.AddText(at + new Vector2(x - labelSize.X * 0.5f, height - labelSize.Y - 7 * s), ImGui.GetColorU32(T.Muted), label);
+                    draw.AddText(UiTheme.Snap(at + new Vector2(x - labelSize.X * 0.5f, height - labelSize.Y - 7 * s)), ImGui.GetColorU32(T.Muted), label);
                 }
                 if(row.Taken >= 0) {
                     Number(cardW - 115 * s, row.Given, row.GivenLabel);

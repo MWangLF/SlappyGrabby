@@ -87,18 +87,22 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var view = ImGui.GetMainViewport();
         ImGui.SetNextWindowPos(view.Pos + view.Size * 0.5f, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        ImGui.SetNextWindowSize(new Vector2(340 * scale, 0), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(new Vector2(356 * scale, 0), ImGuiCond.Always);
         var open = true;
-        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
-        if(ImGui.Begin("手机 - 请注意###SlappyPhoneNotice", ref open, ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)) {
+        using var _ = UiTheme.PushWindow(config.PurpleTheme, panel: true);
+        if(ImGui.Begin("手机 - 请注意###SlappyPhoneNotice", ref open, ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)) {
+            UiTheme.SubWindowHeader("手机 · 提示", () => open = false, Dalamud.Interface.FontAwesomeIcon.MobileAlt);
+            UiTheme.PanelRule();
+            ImGui.Spacing();
             ImGui.TextColored(UiTheme.Warning, "这个功能还非常不完整！");
             ImGui.TextWrapped("手机功能很早就放进来了，好让你先玩玩看。请预期会有 bug、奇怪的镜头，以及频繁的改动。");
             ImGui.Spacing();
-            var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - 60 * scale;
+            var btnW = MathF.Round(76f * scale);
+            var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - btnW;
             var off = config.PhoneNoticeOff;
             if(ImGui.Checkbox("不再显示", ref off)) { config.PhoneNoticeOff = off; Save(); }
             ImGui.SameLine(right);
-            if(ImGui.Button("知道了", new Vector2(60 * scale, 0))) open = false;
+            if(UiTheme.SoftButton("phone_notice_ok", "知道了", width: btnW, primary: true)) open = false;
         }
         ImGui.End();
         if(!open) phoneNoticeOpen = false;

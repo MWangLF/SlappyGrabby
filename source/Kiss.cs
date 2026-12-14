@@ -32,28 +32,46 @@ public sealed partial class Plugin {
 
     private readonly Zoom kissZoom = new("###GrabbySlappyKiss");
 
+    private static readonly string[] KissPackLabels = { "无声", "普通", "湿润", "吮吸" };
+
     private void DrawKissWindow() {
         // (the target lip kiss key, held: the same as the window's button - kissing mode on or not; or the short kiss going)
         var lipKey = LipKissKeyHeld() || KissTimedHeld();
         if(!kissMode) { KissButton(lipKey); return; }
         var open = true;
-        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
-        ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * UiScale, ImGuiCond.FirstUseEver);
-        if(ImGui.Begin("亲吻###GrabbySlappyKiss", ref open, Zoom.Flags(ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing))) kissZoom.Run(this, () => {
-            var now = Math.Clamp(config.KissSounds, 0, KissPacks.Length);
-            var picked = now;
-            for(var i = 0; i < KissPacks.Length; i++) if(ImGui.RadioButton(KissPacks[i].Name + "##kisssounds", now == i + 1)) picked = i + 1;
-            if(ImGui.RadioButton("无声音##kisssounds", now == 0)) picked = 0;
-            if(ImGui.Checkbox("弯腰跪下##kisscrouch", ref config.KissCrouch)) Save();
-            ImGui.Separator();
-            ImGui.Button("亲吻对方的嘴唇（按住）##kisslips");
-            KissButton(ImGui.IsItemActive() || lipKey);
-            if(picked != config.KissSounds) {
-                config.KissSounds = picked;
-                Save();
-                if(picked > 0) PlaySoundOf(KissPacks[picked - 1].Family, KissPacks[picked - 1].Takes);   // (what it sounds like)
+        var s = UiScale;
+        using var theme = UiTheme.PushWindow(config.PurpleTheme, panel: true);
+        ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * s, ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new Vector2(304, 214) * s, ImGuiCond.FirstUseEver);
+        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing |
+                    ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        if(ImGui.Begin("亲吻###GrabbySlappyKiss", ref open, flags)) {
+            UiTheme.SubWindowHeader("亲吻", () => open = false, Dalamud.Interface.FontAwesomeIcon.Kiss);
+            UiTheme.PanelRule();
+            var avail = ImGui.GetContentRegionAvail();
+            if(UiTheme.BeginScrollArea("##kiss_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), shadowPad: MathF.Round(8f * s))) {
+                using(UiTheme.Card("kiss_card", config.PurpleTheme, 12f)) {
+                    var inner = MathF.Floor(UiTheme.InnerAvailWidth);
+                    ImGui.TextColored(UiTheme.Highlight, "亲吻音效");
+                    ImGui.Spacing();
+                    var picked = Math.Clamp(config.KissSounds, 0, KissPacks.Length);
+                    if(UiTheme.Segments("kiss_pack_seg", KissPackLabels, ref picked, inner) && picked != config.KissSounds) {
+                        config.KissSounds = picked;
+                        Save();
+                        if(picked > 0) PlaySoundOf(KissPacks[picked - 1].Family, KissPacks[picked - 1].Takes);
+                    }
+                    ImGui.Spacing();
+                    if(UiTheme.SwitchRow("弯腰跪下", ref config.KissCrouch)) Save();
+                    ImGui.Spacing();
+                    var btnH = MathF.Round(30f * s);
+                    UiTheme.SoftButton("kisslips", "按住亲吻对方嘴唇", Dalamud.Interface.FontAwesomeIcon.Kiss, width: inner, height: btnH, primary: true);
+                    KissButton(ImGui.IsItemActive() || lipKey);
+                }
+            } else {
+                KissButton(lipKey);
             }
-        });
+            UiTheme.EndScrollArea();
+        }
         else KissButton(lipKey);
         ImGui.End();
         if(!open) KissCommand();

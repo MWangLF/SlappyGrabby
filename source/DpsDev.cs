@@ -14,17 +14,34 @@ public sealed partial class Plugin {
         private readonly Plugin plugin;
         private IDisposable? themeScope;
 
-        public DpsDevWindow(Plugin plugin) : base("DPS 测试工具###GrabbySlappyDpsDev", ImGuiWindowFlags.NoCollapse) {
+        public DpsDevWindow(Plugin plugin) : base("DPS 测试工具###GrabbySlappyDpsDev",
+            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(440, 390);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(360, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         public override void Draw() {
+            UiTheme.SubWindowHeader("DPS 测试工具", () => IsOpen = false, FontAwesomeIcon.Tint);
+            UiTheme.PanelRule();
+            var shadowPad = MathF.Round(8f * UiScale);
+            var bodyAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var bodyW = MathF.Floor(ImGui.GetContentRegionAvail().X);
+            ImGui.SetCursorScreenPos(new Vector2(bodyAt.X - shadowPad, bodyAt.Y));
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(shadowPad, shadowPad));
+            if(ImGui.BeginChild("##dpsdev_body", new Vector2(bodyW + shadowPad * 2f, 0f), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
+                DrawBody();
+            ImGui.EndChild();
+            ImGui.PopStyleVar();
+            ImGui.PopStyleColor();
+        }
+
+        private void DrawBody() {
             var p = plugin;
             var dark = p.config.PurpleTheme;
             var s = UiScale;
@@ -80,8 +97,7 @@ public sealed partial class Plugin {
                     if(ImGui.Button("移除##cumclone")) p.RemoveTestClone();
                 }
                 var fieldW = MathF.Min(220 * s, MathF.Max(120 * s, UiTheme.InnerAvailWidth - 70 * s));
-                ImGui.SetNextItemWidth(fieldW);
-                ImGui.Combo("姿势##cumclone", ref p.TestCloneLying, TestCloneLyings, TestCloneLyings.Length);
+                UiTheme.Combo("姿势##cumclone", ref p.TestCloneLying, TestCloneLyings, fieldW);
                 ImGui.SetNextItemWidth(fieldW);
                 if(ImGui.SliderFloat("距离##cumclone", ref p.TestCloneDistance, 0.3f, 2.5f, "%.1f 米")) p.PlaceTestClone();
                 ImGui.TextDisabled("仅在你自己的屏幕上显示。射出的液体会落在它和你身上。");

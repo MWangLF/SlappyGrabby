@@ -41,17 +41,28 @@ public sealed partial class Plugin {
         private IDisposable? themeScope;
         private string yankFind = "landing";
 
-        public DevWindow(Plugin plugin) : base("Slappy & Grabby - Dev###GrabbySlappyDev") {
+        public DevWindow(Plugin plugin) : base("Slappy & Grabby - Dev###GrabbySlappyDev",
+            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(460, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
         public override bool DrawConditions() => plugin.IsDev();
 
         public override void Draw() {
+            UiTheme.SubWindowHeader("Slappy & Grabby - Dev", () => IsOpen = false, Dalamud.Interface.FontAwesomeIcon.Wrench);
+            UiTheme.PanelRule();
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            if(ImGui.BeginChild("##dev_body", Vector2.Zero, false))
+                DrawDevBody();
+            ImGui.EndChild();
+            ImGui.PopStyleColor();
+        }
+
+        private void DrawDevBody() {
             var config = plugin.config;
             var changed = false;
             DrawOnlineCount();

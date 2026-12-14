@@ -24,13 +24,14 @@ public sealed partial class Plugin {
         private static readonly ZoneDef[] DefaultSoft = (ZoneDef[])ZoneDef.SoftThighs.Clone();
         private static readonly (float Up, float Down, float Side) DefaultBend = (GrabRules.BendUp, GrabRules.BendDown, GrabRules.BendSide);
 
-        public TuningWindow(Plugin plugin) : base("Slappy & Grabby Tuning###GrabbySlappyTuning") {
+        public TuningWindow(Plugin plugin) : base("Slappy & Grabby Tuning###GrabbySlappyTuning",
+            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(460, 620);
             SizeCondition = ImGuiCond.FirstUseEver;
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         /// <summary>A tunable part: its name and every zone it covers (left and right together).</summary>
@@ -61,6 +62,16 @@ public sealed partial class Plugin {
         }
 
         public override void Draw() {
+            UiTheme.SubWindowHeader("Slappy & Grabby Tuning", () => IsOpen = false);
+            UiTheme.PanelRule();
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            if(ImGui.BeginChild("##tuning_body", Vector2.Zero, false))
+                DrawTuningBody();
+            ImGui.EndChild();
+            ImGui.PopStyleColor();
+        }
+
+        private void DrawTuningBody() {
             var parts = Parts();
             selected = Math.Clamp(selected, 0, parts.Count - 1);
             ImGui.TextWrapped("Changes apply from the next grab or slap. They are not saved: use Copy values and send them over.");
@@ -74,12 +85,9 @@ public sealed partial class Plugin {
             }
             ImGui.Separator();
 
-            ImGui.SetNextItemWidth(-1);
-            if(ImGui.BeginCombo("##Part", parts[selected].Label)) {
-                for(var i = 0; i < parts.Count; i++)
-                    if(ImGui.Selectable(parts[i].Label, i == selected)) selected = i;
-                ImGui.EndCombo();
-            }
+            var partNames = new string[parts.Count];
+            for(var i = 0; i < parts.Count; i++) partNames[i] = parts[i].Label;
+            UiTheme.Combo("##Part", ref selected, partNames, MathF.Floor(UiTheme.InnerAvailWidth));
 
             var def = parts[selected].Zones[0].Get();
             var changed = false;
@@ -144,19 +152,20 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Draws the arm (blue; red = too far), the target (gold cross), the surface (gold ring)\n" +
                 "and which way the palm faces (pink line). With distance / reach in metres.");
             // hold a hand on one of your own parts, no key or mouse needed
-            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.45f);
-            if(ImGui.BeginCombo("##TestZone", ZoneDef.All[testZone].Name)) {
-                for(var i = 0; i < ZoneDef.All.Length; i++)
-                    if(ZoneDef.All[i].Kind is not (ZoneKind.Skin or ZoneKind.Hand) && ImGui.Selectable(ZoneDef.All[i].Name, i == testZone)) testZone = i;
-                ImGui.EndCombo();
+            var zoneIndices = new List<int>();
+            var zoneNames = new List<string>();
+            var zoneSel = 0;
+            for(var i = 0; i < ZoneDef.All.Length; i++) {
+                if(ZoneDef.All[i].Kind is ZoneKind.Skin or ZoneKind.Hand) continue;
+                if(i == testZone) zoneSel = zoneIndices.Count;
+                zoneIndices.Add(i);
+                zoneNames.Add(ZoneDef.All[i].Name);
             }
+            var availW = MathF.Floor(UiTheme.InnerAvailWidth);
+            if(UiTheme.Combo("##TestZone", ref zoneSel, zoneNames.ToArray(), availW * 0.42f) && zoneSel >= 0 && zoneSel < zoneIndices.Count)
+                testZone = zoneIndices[zoneSel];
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.5f);
-            if(ImGui.BeginCombo("##TestHand", HandNames[testHand])) {
-                for(var i = 0; i < HandNames.Length; i++)
-                    if(ImGui.Selectable(HandNames[i], i == testHand)) testHand = i;
-                ImGui.EndCombo();
-            }
+            UiTheme.Combo("##TestHand", ref testHand, HandNames, availW * 0.40f);
             ImGui.SameLine();
             if(plugin.TestHolding) {
                 if(ImGui.Button("Let go")) plugin.TestRelease();

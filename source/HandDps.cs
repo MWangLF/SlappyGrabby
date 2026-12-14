@@ -641,12 +641,10 @@ public sealed partial class Plugin {
             if(ImGui.SliderFloat("前 / 后##finger", ref fingerForward, -5f, 5f, "%.1f 厘米")) { set.FingerForward = fingerForward / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("朝身体前方（+）或后方（-）。");
             ImGui.TextDisabled("撸动");
-            ImGui.SetNextItemWidth(width);
-            changed |= ImGui.Combo("握持起点", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("仅适用于撸动。");
-            ImGui.SetNextItemWidth(width);
-            changed |= ImGui.Combo("拇指朝向", ref set.Thumb, HandThumbWays, HandThumbWays.Length);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("仅适用于撸动。");
+            changed |= UiTheme.Combo("握持起点", ref set.From, HandStrokeFroms, width);
+            UiTheme.Hint("仅适用于撸动。");
+            changed |= UiTheme.Combo("拇指朝向", ref set.Thumb, HandThumbWays, width);
+            UiTheme.Hint("仅适用于撸动。");
             var left = set.Left * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("左 / 右", ref left, -10f, 10f, "%.1f 厘米")) { set.Left = left / 100f; changed = true; }

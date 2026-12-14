@@ -219,7 +219,9 @@ public sealed partial class Plugin {
 
     private sealed class GposeWindow : ZoomWindow {
 
-        public GposeWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+        public GposeWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - GPose###GrabbySlappyGpose",
+            ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse,
+            icon: Dalamud.Interface.FontAwesomeIcon.Camera) {
         }
 
         private nint dpsActorSeen = -1;   // (the actor picked when the DPS tab last showed theirs)
@@ -228,16 +230,17 @@ public sealed partial class Plugin {
             if(!Client.IsGPosing) { ImGui.TextDisabled("仅在集体动作中可用。"); dpsActorSeen = -1; return; }
             // which actor: picked here, they're your GPose target (who grabs and kisses)
             var current = Targets.GPoseTarget is ICharacter t && t.ObjectIndex >= 200 ? t : null;
-            ImGui.SetNextItemWidth(240 * UiScale);
-            if(ImGui.BeginCombo("角色##gposeactor", current != null ? plugin.GposeActorName(current.Address) : "-")) {
-                foreach(var obj in Objects) {
-                    if(obj.ObjectIndex < 200 || obj is not ICharacter) continue;
-                    var label = $"{plugin.GposeActorName(obj.Address)}##gposeactor{obj.ObjectIndex}";
-                    if(ImGui.Selectable(label, current != null && current.Address == obj.Address)) {
-                        try { Targets.GPoseTarget = obj; } catch(Exception) { }
-                    }
-                }
-                ImGui.EndCombo();
+            var gposeActors = new List<IGameObject>();
+            var gposeNames = new List<string>();
+            var curIdx = -1;
+            foreach(var obj in Objects) {
+                if(obj.ObjectIndex < 200 || obj is not ICharacter) continue;
+                if(current != null && current.Address == obj.Address) curIdx = gposeActors.Count;
+                gposeActors.Add(obj);
+                gposeNames.Add(plugin.GposeActorName(obj.Address));
+            }
+            if(UiTheme.Combo("角色##gposeactor", ref curIdx, gposeNames.ToArray(), 240 * UiScale) && curIdx >= 0 && curIdx < gposeActors.Count) {
+                try { Targets.GPoseTarget = gposeActors[curIdx]; } catch(Exception) { }
             }
             if(!ImGui.BeginTabBar("##gposetabs")) return;
             if(ImGui.BeginTabItem("抓取与亲吻")) { GrabKiss(); ImGui.EndTabItem(); }

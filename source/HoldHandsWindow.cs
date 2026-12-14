@@ -302,95 +302,201 @@ public sealed partial class Plugin {
     private sealed class HoldHandsWindow : ZoomWindow {
         private int dragFrom = -1;
 
-        public HoldHandsWindow(Plugin plugin) : base(plugin, "牵手###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+        public HoldHandsWindow(Plugin plugin) : base(plugin, "牵手###GrabbySlappyHoldHands",
+            ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse,
+            icon: Dalamud.Interface.FontAwesomeIcon.HandHoldingHeart,
+            defaultSize: new Vector2(504, 286),
+            minSize: new Vector2(452, 240)) {
         }
 
         protected override void DrawBody() {
-            var scale = UiScale;
+            var s = UiScale;
             if(SelfActor() is not { } self || plugin.HandPartner() == 0) { IsOpen = false; return; }
-            var width = 170 * scale;
-            var height = 26 * scale;
-            // the two hands: who's in each (a click on a free one: your target's hand in it; on someone: the next pose -
-            // a right click, all of them; drag one onto the other, or the arrows between: swapped), and under each, where
-            // that one stands
+            var width = MathF.Floor(UiTheme.InnerAvailWidth);
             var hovered = -1;
             nint[] people = { plugin.HoldSlotOf(0), plugin.HoldSlotOf(1) };
             var partner = people[0] != 0 ? people[0] : people[1];
             var facing = plugin.FacingPair(self.Address, partner);
             var keep = false;
-            var swapWidth = plugin.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
-            if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit)) {
-                ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthFixed, width);
-                ImGui.TableSetupColumn("##m", ImGuiTableColumnFlags.WidthFixed, swapWidth);
-                ImGui.TableSetupColumn("##r", ImGuiTableColumnFlags.WidthFixed, width);
-                ImGui.TableNextRow();
-                for(var column = 0; column < 3; column++) {
-                    ImGui.TableNextColumn();
-                    if(column == 1) {
-                        // (the arrows: the two swapped over)
-                        ImGui.Dummy(new Vector2(0, ImGui.GetTextLineHeightWithSpacing() - ImGui.GetStyle().ItemSpacing.Y));
-                        if(IconButton("holdswap", Dalamud.Interface.FontAwesomeIcon.ArrowsAltH)) plugin.SwapHoldSlots();
-                        continue;
-                    }
-                    var side = column == 0 ? 0 : 1;
-                    var who = people[side];
-                    // (over each: the way you hold that one's hand)
-                    if(who != 0) ImGui.TextUnformatted(plugin.FacingPair(self.Address, who) ? "双手" : HoldName(plugin.HoldKindFor(self.Address, who, false), false));
-                    else ImGui.TextDisabled(" ");
-                    var label = $"{(who != 0 ? plugin.NameOf(who) : "-")}##holdslot{side}";
-                    if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.ChildBg);
-                    if(dragFrom == side) ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.AccentSoft);
-                    var clicked = ImGui.Button(label, new Vector2(who != 0 ? width - height - 3 * scale : width, height));
-                    if(dragFrom == side) ImGui.PopStyleColor();
-                    if(who == 0) ImGui.PopStyleColor();
-                    {
-                        // (which hand: L at the left button's left end, R at the right one's right end)
-                        var min = ImGui.GetItemRectMin();
-                        var max = ImGui.GetItemRectMax();
-                        var letter = side == 0 ? "L" : "R";
-                        var size = ImGui.CalcTextSize(letter);
-                        var pad = ImGui.GetStyle().FramePadding.X;
-                        var at = new Vector2(side == 0 ? min.X + pad : max.X - pad - size.X, (min.Y + max.Y - size.Y) / 2);
-                        ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ImGuiCol.TextDisabled), letter);
-                    }
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) hovered = side;
-                    if(who != 0 && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * scale)) dragFrom = side;
-                    if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
-                    if(who == 0) continue;
-                    if(clicked && dragFrom < 0) plugin.NextHoldPose(who);
-                    if(ImGui.BeginPopupContextItem($"##holdposes{side}")) { PosesMenu(self.Address, who, people); ImGui.EndPopup(); }
-                    ImGui.SameLine(0, 3 * scale);
-                    ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.DangerSoft);
-                    ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.Danger);
-                    if(ImGui.Button($"x##holdgo{side}", new Vector2(height, height))) {
-                        if(plugin.hands[side] is { Releasing: false } h && h.Actor == who) h.Releasing = true;
+            var draw = ImGui.GetWindowDrawList();
+
+            // Top row: Left hand slot card + centered Swap button + Right hand slot card
+            var swapSide = MathF.Round(30f * s);
+            var gap = MathF.Round(8f * s);
+            var colW = MathF.Floor((width - swapSide - gap * 2f) * 0.5f);
+            var cardH = MathF.Round(70f * s);
+            var rowOrigin = UiTheme.Snap(ImGui.GetCursorScreenPos());
+
+            for(var side = 0; side < 2; side++) {
+                var who = people[side];
+                var isRight = side == 1;
+                var cardX = isRight ? rowOrigin.X + width - colW : rowOrigin.X;
+                var cardMin = new Vector2(cardX, rowOrigin.Y);
+                var cardSize = new Vector2(colW, cardH);
+                var closeSide = MathF.Round(22f * s);
+                var pad = MathF.Round(10f * s);
+                var draggingThis = dragFrom == side;
+
+                // Main interactive area (exclude top-right close button when occupied)
+                var closeMin = new Vector2(cardMin.X + colW - pad - closeSide, cardMin.Y + MathF.Round(8f * s));
+                ImGui.SetCursorScreenPos(cardMin);
+                var hovKey = ImGui.GetID($"##holdcard_{side}");
+                var clicked = ImGui.InvisibleButton($"##holdslot{side}", cardSize);
+                var cardHovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+                var cardDown = ImGui.IsItemActive();
+                if(cardHovered) hovered = side;
+
+                // If occupied, place an explicit close button on top-right (allow click override via cursor check)
+                var mouse = ImGui.GetMousePos();
+                var overClose = who != 0 &&
+                                mouse.X >= closeMin.X && mouse.X <= closeMin.X + closeSide &&
+                                mouse.Y >= closeMin.Y && mouse.Y <= closeMin.Y + closeSide;
+                if(overClose) clicked = false;
+
+                var h = UiTheme.HoverLevel(hovKey, cardHovered && !overClose, cardDown && !overClose);
+                var bg = draggingThis ? UiTheme.AccentSoft
+                    : who != 0 ? Vector4.Lerp(UiTheme.CardBg, UiTheme.CardBgHover, h)
+                    : Vector4.Lerp(UiTheme.TileBg, UiTheme.TileHover, h);
+                var border = draggingThis ? UiTheme.BorderActive
+                    : who != 0 ? Vector4.Lerp(UiTheme.WithAlpha(UiTheme.BorderActive, 0.45f), UiTheme.BorderActive, h)
+                    : Vector4.Lerp(UiTheme.Border, UiTheme.BorderActive, h);
+                UiTheme.DrawBevelBox(draw, cardMin, cardMin + cardSize, bg, border, UiTheme.CardRounding,
+                    pressed: cardDown && !overClose, shadow: true, borderWidth: who != 0 || h > 0.2f ? 1.2f : 1f, hovered: cardHovered && !overClose);
+
+                if(dragFrom >= 0 && dragFrom != side && cardHovered)
+                    UiTheme.DrawGlowBorder(draw, cardMin, cardMin + cardSize, 0.85f, UiTheme.CardRounding);
+
+                // Top meta row: Hand badge (L/R) + pose pill
+                var badgeText = side == 0 ? "L 左手" : "R 右手";
+                var badgeTextSz = ImGui.CalcTextSize(badgeText);
+                var badgeSz = new Vector2(MathF.Round(badgeTextSz.X + 12f * s), MathF.Round(18f * s));
+                var badgeMin = new Vector2(cardMin.X + pad, cardMin.Y + MathF.Round(9f * s));
+                draw.AddRectFilled(badgeMin, badgeMin + badgeSz,
+                    ImGui.GetColorU32(who != 0 ? UiTheme.AccentSoft : UiTheme.SurfaceBg), MathF.Round(5f * s));
+                draw.AddText(UiTheme.Snap(badgeMin + (badgeSz - badgeTextSz) * 0.5f),
+                    ImGui.GetColorU32(who != 0 ? UiTheme.Highlight : UiTheme.TextMuted), badgeText);
+
+                var poseLabel = who != 0
+                    ? (plugin.FacingPair(self.Address, who) ? "双手" : HoldName(plugin.HoldKindFor(self.Address, who, false), false))
+                    : "空位";
+                var poseX = badgeMin.X + badgeSz.X + MathF.Round(6f * s);
+                var poseRight = who != 0 ? closeMin.X - MathF.Round(6f * s) : cardMin.X + colW - pad;
+                UiTheme.Label(draw, new Vector2(poseX, badgeMin.Y + badgeSz.Y * 0.5f), MathF.Max(10f, poseRight - poseX),
+                    poseLabel, who != 0 ? UiTheme.Highlight : UiTheme.TextMuted);
+
+                // Main name / action prompt row
+                var contentY = cardMin.Y + MathF.Round(46f * s);
+                if(who != 0) {
+                    var whoName = plugin.NameOf(who);
+                    UiTheme.Label(draw, new Vector2(cardMin.X + pad, contentY), colW - pad * 2f, whoName, UiTheme.Text);
+                } else {
+                    UiTheme.DrawIcon(draw, Dalamud.Interface.FontAwesomeIcon.Plus, new Vector2(cardMin.X + pad + 6f * s, contentY),
+                        Vector4.Lerp(UiTheme.TextMuted, UiTheme.Highlight, h));
+                    UiTheme.Label(draw, new Vector2(cardMin.X + pad + 18f * s, contentY), colW - pad * 2f - 18f * s,
+                        "点击牵起当前目标", Vector4.Lerp(UiTheme.TextSoft, UiTheme.Text, h));
+                }
+
+                if(!overClose) {
+                    UiTheme.Hint(who != 0
+                        ? $"{plugin.NameOf(who)} · {poseLabel}\n左键：切换姿势 · 右键：选择全部姿势 · 拖动：左右手互换"
+                        : "空闲手位。点击：牵起当前选中的目标。");
+                }
+
+                if(who != 0 && !overClose && cardDown && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * s)) dragFrom = side;
+                if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
+                if(who != 0 && clicked && dragFrom < 0) plugin.NextHoldPose(who);
+                if(who != 0 && !overClose && ImGui.IsItemClicked(ImGuiMouseButton.Right))
+                    UiTheme.OpenPopup($"##holdposes{side}");
+
+                // Close / release button on occupied slot
+                if(who != 0) {
+                    ImGui.SetCursorScreenPos(closeMin);
+                    if(UiTheme.ToolButton($"holdgo{side}", Dalamud.Interface.FontAwesomeIcon.Times, $"松开 {plugin.NameOf(who)}", closeSide, danger: true)) {
+                        if(plugin.hands[side] is { Releasing: false } hnd && hnd.Actor == who) hnd.Releasing = true;
                         else plugin.ReleaseHandsOn(who);
                         if(people[1 - side] == 0 || people[1 - side] == who) { plugin.holdHandsMode.On = false; plugin.holdHandsCommand = false; }
                     }
-                    ImGui.PopStyleColor(2);
-                    // where this one stands (both hands, face to face: the one pair of sliders, under the left)
-                    if(facing && people[0] == people[1] && side == 1) continue;
-                    var slot = facing && people[0] == people[1] ? 2 : side;
-                    var nudge = plugin.HoldNudgeFor(who, facing && people[0] == people[1]);
-                    // (each with a little reset button before it)
-                    var reset = height * 0.8f;
-                    var sliderWidth = width - reset - ImGui.GetStyle().ItemInnerSpacing.X - ImGui.CalcTextSize("L/R").X - ImGui.GetStyle().ItemInnerSpacing.X;
-                    if(ResetButton($"holdresetx{side}", reset)) { nudge.X = 0; plugin.SetHoldNudge(slot, nudge); keep = true; }
-                    ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+                }
+
+                // Animated pose selection popup
+                if(who != 0 && UiTheme.BeginPopup($"##holdposes{side}", 148f * s)) {
+                    PosesMenu(self.Address, who, people);
+                    UiTheme.EndPopup();
+                }
+            }
+
+            // Centered swap button between the two hand cards
+            ImGui.SetCursorScreenPos(new Vector2(rowOrigin.X + colW + gap, MathF.Floor(rowOrigin.Y + (cardH - swapSide) * 0.5f)));
+            if(UiTheme.SoftButton("holdswap", string.Empty, Dalamud.Interface.FontAwesomeIcon.ArrowsAltH, swapSide, swapSide))
+                plugin.SwapHoldSlots();
+            UiTheme.Hint("互换左右手位置");
+
+            ImGui.SetCursorScreenPos(new Vector2(rowOrigin.X, rowOrigin.Y + cardH + MathF.Round(8f * s)));
+
+            // Position nudge card
+            using(UiTheme.Card("hold_nudge_card", plugin.config.PurpleTheme, 12f)) {
+                var inner = MathF.Floor(UiTheme.InnerAvailWidth);
+                var bothSame = facing && people[0] != 0 && people[0] == people[1];
+                var twoDistinct = !bothSame && people[0] != 0 && people[1] != 0;
+
+                void DrawNudgeBlock(string heading, int slot, int idTag, nint who, float blockW) {
+                    var startX = ImGui.GetCursorPosX();
+                    var labelW = MathF.Ceiling(ImGui.CalcTextSize("前 / 后").X + 8f * s);
+                    var resetSide = MathF.Round(24f * s);
+                    var itemGap = MathF.Round(6f * s);
+                    var sliderW = MathF.Max(70f * s, MathF.Floor(blockW - labelW - resetSide - itemGap * 2f));
+                    var nudge = plugin.HoldNudgeFor(who, bothSame);
+
+                    ImGui.TextColored(UiTheme.Highlight, heading);
+                    ImGui.Spacing();
+
+                    // Left / Right slider row
+                    ImGui.SetCursorPosX(startX);
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextColored(UiTheme.TextSoft, "左 / 右");
+                    ImGui.SameLine(startX + labelW);
                     var x = nudge.X;
                     var (xMin, xMax) = HoldXRange(slot);
-                    ImGui.SetNextItemWidth(sliderWidth);
-                    if(ImGui.SliderFloat($"左/右##holdx{side}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.SetHoldNudge(slot, nudge); }
+                    ImGui.SetNextItemWidth(sliderW);
+                    if(ImGui.SliderFloat($"##holdx{idTag}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.SetHoldNudge(slot, nudge); }
                     keep |= ImGui.IsItemDeactivatedAfterEdit();
-                    if(ResetButton($"holdresetz{side}", reset)) { nudge.Z = 0; plugin.SetHoldNudge(slot, nudge); keep = true; }
-                    ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+                    ImGui.SameLine(0f, itemGap);
+                    if(UiTheme.ToolButton($"holdresetx{idTag}", Dalamud.Interface.FontAwesomeIcon.Redo, "重置左右偏移", resetSide)) { nudge.X = 0; plugin.SetHoldNudge(slot, nudge); keep = true; }
+
+                    // Forward / Back slider row
+                    ImGui.SetCursorPosX(startX);
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextColored(UiTheme.TextSoft, "前 / 后");
+                    ImGui.SameLine(startX + labelW);
                     var z = nudge.Z;
-                    ImGui.SetNextItemWidth(sliderWidth);
-                    if(ImGui.SliderFloat($"前/后##holdz{side}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.SetHoldNudge(slot, nudge); }
+                    ImGui.SetNextItemWidth(sliderW);
+                    if(ImGui.SliderFloat($"##holdz{idTag}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.SetHoldNudge(slot, nudge); }
                     keep |= ImGui.IsItemDeactivatedAfterEdit();
+                    ImGui.SameLine(0f, itemGap);
+                    if(UiTheme.ToolButton($"holdresetz{idTag}", Dalamud.Interface.FontAwesomeIcon.Redo, "重置前后偏移", resetSide)) { nudge.Z = 0; plugin.SetHoldNudge(slot, nudge); keep = true; }
                 }
-                ImGui.EndTable();
+
+                if(bothSame) {
+                    DrawNudgeBlock($"站位微调 · {plugin.NameOf(people[0])}（双手）", 2, 2, people[0], inner);
+                } else if(twoDistinct) {
+                    var halfW = MathF.Floor((inner - MathF.Round(12f * s)) * 0.5f);
+                    var topY = ImGui.GetCursorPosY();
+                    var leftX = ImGui.GetCursorPosX();
+                    DrawNudgeBlock($"左手 · {plugin.NameOf(people[0])}", 0, 0, people[0], halfW);
+                    var afterLeftY = ImGui.GetCursorPosY();
+                    ImGui.SetCursorPos(new Vector2(leftX + inner - halfW, topY));
+                    DrawNudgeBlock($"右手 · {plugin.NameOf(people[1])}", 1, 1, people[1], halfW);
+                    ImGui.SetCursorPosY(MathF.Max(afterLeftY, ImGui.GetCursorPosY()));
+                } else {
+                    var activeSide = people[0] != 0 ? 0 : 1;
+                    var sideName = activeSide == 0 ? "左手" : "右手";
+                    DrawNudgeBlock($"站位微调 · {sideName} ({plugin.NameOf(people[activeSide])})", activeSide, activeSide, people[activeSide], inner);
+                }
             }
+
+            ImGui.Spacing();
+            ImGui.TextColored(UiTheme.TextMuted, "提示：左键卡片切换姿势，右键选择全部姿势，拖拽卡片可左右互换。");
+
             if(keep) plugin.Save();
             if(dragFrom >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
                 if(hovered >= 0 && hovered != dragFrom) plugin.SwapHoldSlots();
@@ -398,23 +504,26 @@ public sealed partial class Plugin {
             }
         }
 
-        /// <summary>A small square button with the reset arrow in it.</summary>
-        private static bool ResetButton(string id, float size) {
-            ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
-            var clicked = ImGui.Button($"{Dalamud.Interface.FontAwesomeIcon.Redo.ToIconString()}##{id}", new Vector2(size, ImGui.GetFrameHeight()));
-            ImGui.PopFont();
-            return clicked;
-        }
-
         private void PosesMenu(nint me, nint who, nint[] people) {
+            var s = UiScale;
             var facing = plugin.FacingPair(me, who);
             var current = facing ? -2 : plugin.HoldKindFor(me, who, false);
-            for(var i = 0; i < SideKinds.Length; i++)
-                if(ImGui.Selectable($"{HoldName(SideKinds[i], false)}##holdkind{i}", !facing && SideKinds[i] == current) && (facing || SideKinds[i] != current))
-                    if(!facing || plugin.SetBothHands(who, false)) plugin.SetHoldPose(who, i, false);
-            // (both hands: only with nobody in your other hand)
+            ImGui.TextColored(UiTheme.Highlight, "牵手姿势");
+            ImGui.Separator();
+            for(var i = 0; i < SideKinds.Length; i++) {
+                var selected = !facing && SideKinds[i] == current;
+                if(ImGui.Selectable($"{HoldName(SideKinds[i], false)}##holdkind{i}", selected, ImGuiSelectableFlags.None, new Vector2(130f * s, 0f))) {
+                    if(facing || SideKinds[i] != current) {
+                        if(!facing || plugin.SetBothHands(who, false)) plugin.SetHoldPose(who, i, false);
+                    }
+                    UiTheme.CloseCurrentPopup();
+                }
+            }
             var one = people[0] == 0 || people[1] == 0 || people[0] == people[1];
-            if(one && ImGui.Selectable("双手##holdboth", facing) && !facing) plugin.SetBothHands(who, true);
+            if(one && ImGui.Selectable("双手##holdboth", facing, ImGuiSelectableFlags.None, new Vector2(130f * s, 0f))) {
+                if(!facing) plugin.SetBothHands(who, true);
+                UiTheme.CloseCurrentPopup();
+            }
         }
     }
 }

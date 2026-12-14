@@ -16,22 +16,54 @@ public sealed partial class Plugin {
     internal abstract class ZoomWindow : Window {
         protected readonly Plugin plugin;
         private readonly Zoom zoom;
+        private readonly string displayTitle;
+        private readonly Dalamud.Interface.FontAwesomeIcon? headerIcon;
+        private readonly bool hasExplicitSize;
         private IDisposable? themeScope;
 
-        protected ZoomWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, Zoom.Flags(flags)) {
+        protected ZoomWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None,
+            Dalamud.Interface.FontAwesomeIcon? icon = null, Vector2? defaultSize = null, Vector2? minSize = null)
+            : base(name, Zoom.Flags(flags) | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
+            var sep = name.IndexOf("###", StringComparison.Ordinal);
+            displayTitle = sep >= 0 ? name[..sep] : name;
+            headerIcon = icon;
             zoom = new Zoom(name);
-            var s = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(220 * s, 120 * s), MaximumSize = new Vector2(4000, 4000) };
+            if(defaultSize is { } ds) {
+                Size = ds;
+                SizeCondition = ImGuiCond.FirstUseEver;
+                hasExplicitSize = true;
+            }
+            SizeConstraints = new WindowSizeConstraints {
+                MinimumSize = minSize ?? new Vector2(280, 160),
+                MaximumSize = new Vector2(4000, 4000),
+            };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         /// <summary>What's in the window.</summary>
         protected abstract void DrawBody();
 
-        public sealed override void Draw() => zoom.Run(plugin, DrawBody);
+        public sealed override void Draw() {
+            var style = ImGui.GetStyle();
+            var s = UiScale;
+            UiTheme.SubWindowHeader(displayTitle, () => IsOpen = false, headerIcon);
+            UiTheme.PanelRule();
+            var headerUsed = ImGui.GetCursorPosY();
+            var avail = ImGui.GetContentRegionAvail();
+            Vector2? measured = null;
+            if(UiTheme.BeginScrollArea("##zoom_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), out _, shadowPad: MathF.Round(8f * s)))
+                measured = zoom.Run(plugin, DrawBody);
+            UiTheme.EndScrollArea();
+            if(!hasExplicitSize && measured is { } used) {
+                var vp = ImGui.GetMainViewport().Size;
+                var w = Math.Clamp(MathF.Ceiling(used.X + style.WindowPadding.X * 2f + 16f * s), 280f * s, vp.X * 0.75f);
+                var h = Math.Clamp(MathF.Ceiling(headerUsed + used.Y + style.WindowPadding.Y + 16f * s), 160f * s, vp.Y * 0.75f);
+                ImGui.SetWindowSize(new Vector2(w, h), ImGuiCond.FirstUseEver);
+            }
+        }
     }
 
     /// <summary>Free-resizable window wrapper: fits content once on first draw, then lets the user resize width and height independently without blurring fonts.</summary>
@@ -44,9 +76,7 @@ public sealed partial class Plugin {
         public static ImGuiWindowFlags Flags(ImGuiWindowFlags flags) =>
             flags & ~(ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
 
-        public void Run(Plugin plugin, Action body) {
-            var style = ImGui.GetStyle();
-            var start = ImGui.GetCursorStartPos();
+        public Vector2? Run(Plugin plugin, Action body) {
             var availW = ImGui.GetContentRegionAvail().X;
             ImGui.PushItemWidth(MathF.Min(ImGui.GetFontSize() * 15f, MathF.Max(120f * UiScale, availW * 0.55f)));
             ImGui.BeginGroup();
@@ -58,13 +88,9 @@ public sealed partial class Plugin {
             if(!sized) {
                 sized = true;
                 var used = ImGui.GetItemRectSize();
-                if(used.X > 1f && used.Y > 1f) {
-                    var vp = ImGui.GetMainViewport().Size;
-                    var w = Math.Clamp(MathF.Ceiling(start.X + used.X + style.WindowPadding.X + 12f * UiScale), 260f * UiScale, vp.X * 0.75f);
-                    var h = Math.Clamp(MathF.Ceiling(start.Y + used.Y + style.WindowPadding.Y + 8f * UiScale), 140f * UiScale, vp.Y * 0.75f);
-                    ImGui.SetWindowSize(new Vector2(w, h), ImGuiCond.FirstUseEver);
-                }
+                if(used.X > 1f && used.Y > 1f) return used;
             }
+            return null;
         }
     }
 }

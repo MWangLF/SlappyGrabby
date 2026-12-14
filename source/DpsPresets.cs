@@ -82,8 +82,7 @@ public sealed partial class Plugin {
         var presets = mainConfig.DpsPresets;
         if(dpsPresetPicked >= presets.Count) dpsPresetPicked = -1;
         var changed = false;
-        ImGui.SetNextItemWidth(width * scale);
-        if(ImGui.BeginCombo("##dpspresets", dpsPresetPicked >= 0 ? presets[dpsPresetPicked].Name : "预设")) {
+        if(UiTheme.BeginAnimatedCombo("##dpspresets", dpsPresetPicked >= 0 ? presets[dpsPresetPicked].Name : "预设", width * scale, maxHeight: 240f, minPopupWidth: MathF.Max(width * scale, 210f * scale))) {
             if(presets.Count == 0) ImGui.TextDisabled("还没有保存过。");
             for(var i = 0; i < presets.Count; i++) {
                 ImGui.PushID(i);
@@ -93,25 +92,26 @@ public sealed partial class Plugin {
                     dpsPresetName = presets[i].Name;
                     DpsPresetLoad(presets[i]);
                     changed = true;
+                    UiTheme.CloseCurrentCombo();
                 }
                 ImGui.SameLine();
-                if(ImGui.SmallButton("删除")) { dpsPresetDelete = i; dpsPresetDeleteAsk = true; ImGui.CloseCurrentPopup(); }
+                if(ImGui.SmallButton("删除")) { dpsPresetDelete = i; dpsPresetDeleteAsk = true; UiTheme.CloseCurrentCombo(); }
                 ImGui.PopID();
             }
-            ImGui.EndCombo();
+            UiTheme.EndAnimatedCombo();
         }
         ImGui.SameLine();
-        if(ImGui.Button((big ? "保存" : "保存") + "##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"预设 {presets.Count + 1}"; ImGui.OpenPopup("##dpspresetname"); }
-        if(ImGui.BeginPopup("##dpspresetname")) {
+        if(ImGui.Button((big ? "保存" : "保存") + "##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"预设 {presets.Count + 1}"; UiTheme.OpenPopup("##dpspresetname"); }
+        if(UiTheme.BeginPopup("##dpspresetname", 240f * scale)) {
             ImGui.TextUnformatted(Client.IsGPosing && dpsPose.Count > 0 ? "把 DPS 设置保存为（在集体动作里连谁插在谁身上一起保存）：" : "把 DPS 设置保存为：");
             ImGui.SetNextItemWidth(220 * scale);
-            if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+            if(UiTheme.IsPopupAppearing) ImGui.SetKeyboardFocusHere();
             var enter = ImGui.InputText("##dpspresetnameinput", ref dpsPresetName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
             var name = dpsPresetName.Trim();
             var existing = presets.FindIndex(p => p.Name == name);
             if(existing >= 0) ImGui.TextDisabled("（这个名字已被占用：会覆盖保存）");
             if(name.Length == 0) ImGui.BeginDisabled();
-            if((ImGui.Button(existing >= 0 ? "覆盖保存" : "保存") || enter) && name.Length > 0) {
+            if((UiTheme.SoftButton("dpspreset_save_ok", existing >= 0 ? "覆盖保存" : "保存", primary: true) || enter) && name.Length > 0) {
                 var preset = new DpsPreset { Name = name, Settings = DpsPresetSave() };
                 if(Client.IsGPosing) {
                     var actors = DpsPoseActors();
@@ -123,21 +123,21 @@ public sealed partial class Plugin {
                 dpsPresetPicked = existing >= 0 ? existing : presets.Count - 1;
                 Save();
                 Say($"[Slappy & Grabby] 已保存 DPS 预设 \"{name}\"。");
-                ImGui.CloseCurrentPopup();
+                UiTheme.CloseCurrentPopup();
             }
             if(name.Length == 0) ImGui.EndDisabled();
             ImGui.SameLine();
-            if(ImGui.Button("取消##dpspresetcancel")) ImGui.CloseCurrentPopup();
-            ImGui.EndPopup();
+            if(UiTheme.SoftButton("dpspresetcancel", "取消")) UiTheme.CloseCurrentPopup();
+            UiTheme.EndPopup();
         }
         // deleting one: asked first
-        if(dpsPresetDeleteAsk) { dpsPresetDeleteAsk = false; ImGui.OpenPopup("##dpspresetdelete"); }
-        if(ImGui.BeginPopup("##dpspresetdelete")) {
-            if(dpsPresetDelete < 0 || dpsPresetDelete >= presets.Count) ImGui.CloseCurrentPopup();
+        if(dpsPresetDeleteAsk) { dpsPresetDeleteAsk = false; UiTheme.OpenPopup("##dpspresetdelete"); }
+        if(UiTheme.BeginPopup("##dpspresetdelete", 220f * scale)) {
+            if(dpsPresetDelete < 0 || dpsPresetDelete >= presets.Count) UiTheme.CloseCurrentPopup();
             else {
                 ImGui.TextUnformatted($"删除预设 \"{presets[dpsPresetDelete].Name}\"？无法撤销。");
                 ImGui.Spacing();
-                if(ImGui.Button("删除##dpspresetyes", new Vector2(90 * scale, 0))) {
+                if(UiTheme.SoftButton("dpspresetyes", "删除", width: 90 * scale, danger: true)) {
                     var gone = presets[dpsPresetDelete].Name;
                     presets.RemoveAt(dpsPresetDelete);
                     if(dpsPresetPicked == dpsPresetDelete) dpsPresetPicked = -1;
@@ -145,12 +145,12 @@ public sealed partial class Plugin {
                     dpsPresetDelete = -1;
                     Save();
                     Say($"[Slappy & Grabby] 已删除 DPS 预设 \"{gone}\"。");
-                    ImGui.CloseCurrentPopup();
+                    UiTheme.CloseCurrentPopup();
                 }
                 ImGui.SameLine();
-                if(ImGui.Button("取消##dpspresetno", new Vector2(90 * scale, 0))) { dpsPresetDelete = -1; ImGui.CloseCurrentPopup(); }
+                if(UiTheme.SoftButton("dpspresetno", "取消", width: 90 * scale)) { dpsPresetDelete = -1; UiTheme.CloseCurrentPopup(); }
             }
-            ImGui.EndPopup();
+            UiTheme.EndPopup();
         } else if(!dpsPresetDeleteAsk) dpsPresetDelete = -1;   // (clicked away: not deleted)
         return changed;
     }

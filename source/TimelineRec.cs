@@ -335,19 +335,30 @@ public sealed partial class Plugin {
         private bool dragging;
         private static readonly string[] Kinds = { "Start", "End", "Mark" };
 
-        public TimelineWindow(Plugin plugin) : base("Timeline###GrabbySlappyTimeline", ImGuiWindowFlags.NoCollapse) {
+        public TimelineWindow(Plugin plugin) : base("Timeline###GrabbySlappyTimeline",
+            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(720, 420);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(480, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         public override void OnClose() { plugin.SequenceStop(); if(plugin.TimelinePausedNow) plugin.TimelinePause(false); }
 
-        public override unsafe void Draw() {
+        public override void Draw() {
+            UiTheme.SubWindowHeader("Timeline", () => IsOpen = false);
+            UiTheme.PanelRule();
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            if(ImGui.BeginChild("##timeline_body", Vector2.Zero, false))
+                DrawTimelineBody();
+            ImGui.EndChild();
+            ImGui.PopStyleColor();
+        }
+
+        private unsafe void DrawTimelineBody() {
             ImGui.Checkbox("Target's", ref plugin.timelineTarget);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your target's animation instead of yours.");
             ImGui.SameLine();

@@ -179,16 +179,16 @@ public sealed partial class Plugin {
         UiTheme.Hint("立即停止所有玩具并关闭玩具功能。\n也可使用停止快捷键（按键页）或 /slappy toys stop");
 
         var changed = false;
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        var visible = ImGui.BeginChild("##toysBody", Vector2.Zero, false);
-        ImGui.PopStyleColor();
-        if(visible) {
+        var shadowPad = MathF.Round(8f * s);
+        var bodyW = MathF.Floor(UiTheme.InnerAvailWidth);
+        var bodyH = MathF.Max(20f, ImGui.GetContentRegionAvail().Y);
+        if(UiTheme.BeginScrollArea("##toysBody", new Vector2(bodyW, bodyH), out _, shadowPad: shadowPad)) {
             if(!inline) ImGui.TextUnformatted("玩具连接（18+）");
             changed |= DrawToyConnection();
             ImGui.Spacing();
             changed |= DrawToyTriggers();
         }
-        ImGui.EndChild();
+        UiTheme.EndScrollArea();
         return changed;
     }
 
@@ -196,7 +196,7 @@ public sealed partial class Plugin {
         var changed = false;
         var scale = UiScale;
         var gap = 10 * scale;
-        using(UiTheme.Card("opt_toys_conn", config.PurpleTheme, 9f)) {
+        using(UiTheme.Card("opt_toys_conn", config.PurpleTheme, 12f)) {
             var width = UiTheme.InnerAvailWidth;
             var link = toyLink;
             var connected = link is { Connected: true };
@@ -206,29 +206,23 @@ public sealed partial class Plugin {
             var title = "Intiface Central";
             var statusW = ImGui.CalcTextSize(status).X + 16f * scale;
             var switchX = width - 32f * scale;
-            var inline = switchX >= ImGui.CalcTextSize(title).X + statusW + gap * 2f;
             var draw = ImGui.GetWindowDrawList();
             var mid = MathF.Floor(header.Y + 9f * scale);
             var baseline = MathF.Floor(mid - ImGui.GetTextLineHeight() * 0.5f);
             draw.AddText(new Vector2(header.X, baseline), ImGui.GetColorU32(UiTheme.Text), title);
-            if(inline) {
-                var x = MathF.Floor(header.X + switchX - gap - statusW);
-                draw.AddCircleFilled(new Vector2(x + 4f * scale, mid), MathF.Round(3f * scale), ImGui.GetColorU32(color), 10);
-                draw.AddText(new Vector2(x + MathF.Round(14f * scale), baseline), ImGui.GetColorU32(color), status);
-            }
+            var x = MathF.Floor(header.X + switchX - gap - statusW);
+            draw.AddCircleFilled(new Vector2(x + 4f * scale, mid), MathF.Round(3f * scale), ImGui.GetColorU32(color), 10);
+            draw.AddText(new Vector2(x + MathF.Round(14f * scale), baseline), ImGui.GetColorU32(color), status);
             ImGui.SetCursorScreenPos(header + new Vector2(switchX, 0f));
             if(UiTheme.Switch("toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
             UiTheme.Hint("你的玩具会随发生在你身上的互动震动——DPS 的撞击与深度、拍打。\n需要在本机运行 Intiface Central 并启动其服务器（intiface.com/central）。\n数据不会离开本机：只有你施加或承受的互动会传给你的玩具，不会发送到任何外部。");
-            if(!inline) ImGui.TextColored(color, status);
             ImGui.Spacing();
 
             // Commit the address only when editing ends.
             if(!toyUrlEditing) toyUrlEdit = config.ToysUrl;
             var buttonW = MathF.Round(ImGui.CalcTextSize("扫描").X + 38f * scale);
-            var oneLine = width >= ImGui.CalcTextSize(DefaultToysUrl).X + 20f * scale + 2 * (buttonW + gap);
-            if(!oneLine) buttonW = MathF.Floor((width - gap) * 0.5f);
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(MathF.Round(7f * scale), MathF.Max(3f * scale, MathF.Round((26f * scale - ImGui.GetTextLineHeight()) * 0.5f))));
-            ImGui.SetNextItemWidth(oneLine ? width - 2 * (buttonW + gap) : width);
+            ImGui.SetNextItemWidth(MathF.Max(140f * scale, width - 2 * (buttonW + gap)));
             ImGui.InputText("##toysurl", ref toyUrlEdit, 128);
             ImGui.PopStyleVar();
             toyUrlEditing = ImGui.IsItemActive();
@@ -237,14 +231,14 @@ public sealed partial class Plugin {
                 config.ToysUrl = typed.Length > 0 ? typed : DefaultToysUrl;
                 changed = true;
             }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Intiface Central 服务器地址——见其 Server 标签页。通常为 {DefaultToysUrl}");
-            if(oneLine) ImGui.SameLine(0, gap);
+            UiTheme.Hint($"Intiface Central 服务器地址——见其 Server 标签页。通常为 {DefaultToysUrl}");
+            ImGui.SameLine(0, gap);
             ImGui.BeginDisabled(!connected);
             if(UiTheme.SoftButton("toysscan", "扫描", FontAwesomeIcon.Search, buttonW)) link?.Scan();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("重新搜索玩具——请先开启你的玩具。");
+            UiTheme.Hint("重新搜索玩具——请先开启你的玩具。");
             ImGui.SameLine(0, gap);
             if(UiTheme.SoftButton("toystest", "测试", FontAwesomeIcon.Heartbeat, buttonW)) link?.Pulse(1f, 0.5, 0.5);
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("以最大强度震动半秒。");
+            UiTheme.Hint("以最大强度震动半秒。");
             ImGui.EndDisabled();
             // (the toys found: each ticked unless you've unticked it)
             if(link != null && connected) {
@@ -290,12 +284,11 @@ public sealed partial class Plugin {
             var left = ImGui.GetCursorPosX();
             var labelW = ImGui.CalcTextSize("最大强度").X;
             var maxX = MathF.Max(labelW + 12 * s, width * 0.28f);
-            var inlineMax = width - maxX >= 170 * s;
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("最大强度");
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("绝不超过此上限——下方各项强度均按其比例计算。");
-            if(inlineMax) ImGui.SameLine(left + maxX);
-            changed |= ToyStrengthSlider("##toysmax", ref config.ToysMax, inlineMax ? width - maxX : width, true);
+            ImGui.SameLine(left + maxX);
+            changed |= ToyStrengthSlider("##toysmax", ref config.ToysMax, width - maxX, true);
             var rule = ImGui.GetCursorScreenPos();
             ImGui.GetWindowDrawList().AddLine(rule, rule + new Vector2(width, 0), ImGui.GetColorU32(UiTheme.Border));
             ImGui.Dummy(new Vector2(0, 1));
@@ -304,7 +297,7 @@ public sealed partial class Plugin {
             var takenX = MathF.Max(labelW + 16 * s + checkW / 2, width * 0.23f);
             var givenX = takenX + MathF.Max(checkW + 18 * s, width * 0.125f);
             var sliderX = givenX + MathF.Max(checkW / 2 + 18 * s, width * 0.1f);
-            var compact = width - sliderX < 155 * s;
+            const bool compact = false;
             if(!compact) {
                 ImGui.TextColored(UiTheme.TextMuted, "触发方式");
                 ImGui.SameLine(left + takenX - ImGui.CalcTextSize("承受").X / 2);

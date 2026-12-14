@@ -19,7 +19,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
 
             var s = Scale;
-            using var card = UiTheme.Card("keyBindings", config.PurpleTheme, 9f);
+            using var card = UiTheme.Card("keyBindings", config.PurpleTheme, 12f);
             var width = UiTheme.InnerAvailWidth;
             var left = ImGui.GetCursorPosX();
             var labelW = keyGroup switch {
@@ -33,9 +33,9 @@ public sealed partial class Plugin {
                 1 => MathF.Max(ImGui.CalcTextSize("按住切换").X + 28 * s, MathF.Min(145 * s, width * 0.26f)),
                 _ => 0f,
             };
-            var gap = Math.Clamp(width * 0.035f, 8 * s, 22 * s);
-            var keyW = width - labelW - actionW - 2 * gap - (modeW > 0 ? modeW + gap : 0);
-            var compact = keyW < (keyGroup == 1 ? 170 : 125) * s;
+            var gap = Math.Clamp(width * 0.03f, 8 * s, 18 * s);
+            var keyW = MathF.Max(140 * s, width - labelW - actionW - 2 * gap - (modeW > 0 ? modeW + gap : 0));
+            var compact = false;
             var first = true;
             var none = false;
 

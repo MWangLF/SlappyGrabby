@@ -178,21 +178,22 @@ public sealed partial class Plugin {
         ImGui.TextColored(UiTheme.CurrentDark ? UiTheme.TextMuted : new Vector4(0.66f, 0.62f, 0.6f, 1f), "当前编辑：");
         ImGui.SameLine();
         var comboW = MathF.Min(220f * scale, MathF.Max(110f * scale, ImGui.GetContentRegionAvail().X - (gposeEditing != 0 && gposeSettings.ContainsKey(gposeEditing) ? 110f * scale : 0f)));
-        ImGui.SetNextItemWidth(comboW);
-        if(ImGui.BeginCombo("##gposeediting", gposeEditing == 0 ? "你自己" : NameHere(gposeEditing) + (gposeSettings.ContainsKey(gposeEditing) ? "" : "（沿用你的设置）"))) {
-            if(ImGui.Selectable("你自己", gposeEditing == 0)) gposeEditing = 0;
+        var preview = gposeEditing == 0 ? "你自己" : NameHere(gposeEditing) + (gposeSettings.ContainsKey(gposeEditing) ? "" : "（沿用你的设置）");
+        if(UiTheme.BeginAnimatedCombo("##gposeediting", preview, comboW, maxHeight: 220f)) {
+            if(ImGui.Selectable("你自己", gposeEditing == 0)) { gposeEditing = 0; UiTheme.CloseCurrentCombo(); }
             foreach(var (address, name) in actors)
                 if(ImGui.Selectable($"{name}{(gposeSettings.ContainsKey(address) ? " *" : "")}##gposeactor{address}", gposeEditing == address)) {
                     gposeEditing = address;
                     if(!gposeSettings.ContainsKey(address)) { gposeSettings[address] = CopyOfMySettings(); RebuildStyle(address); }
+                    UiTheme.CloseCurrentCombo();
                 }
-            ImGui.EndCombo();
+            UiTheme.EndAnimatedCombo();
         }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("仅限集体动作：为你自己和场上每个角色单独调整 DPS 设置——退出集体动作后会自动恢复。\n选中某角色时，可用上方预设栏保存或载入。");
+        UiTheme.Hint("仅限集体动作：为你自己和场上每个角色单独调整 DPS 设置——退出集体动作后会自动恢复。\n选中某角色时，可用上方预设栏保存或载入。");
         if(gposeEditing != 0 && gposeSettings.ContainsKey(gposeEditing)) {
             ImGui.SameLine();
-            if(ImGui.Button("恢复与我相同##gposereset")) { gposeSettings[gposeEditing] = CopyOfMySettings(); RebuildStyle(gposeEditing); }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("重新将此角色的设置重置为你当前设置的副本。");
+            if(UiTheme.SoftButton("gposereset", "恢复与我相同")) { gposeSettings[gposeEditing] = CopyOfMySettings(); RebuildStyle(gposeEditing); }
+            UiTheme.Hint("重新将此角色的设置重置为你当前设置的副本。");
         }
         ImGui.Spacing();
     }

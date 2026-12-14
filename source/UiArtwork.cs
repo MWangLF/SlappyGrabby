@@ -133,7 +133,11 @@ internal static partial class UiTheme {
 
     public static void Mascots(Vector2 center, bool banner) {
         var s = Scale;
-        var r = (banner ? 16f : 18f) * s;
+        var size = banner ? new Vector2(128f, 62f) : new Vector2(150f, 68f);
+        var uv = banner ? new Vector2(CurrentDark ? 336f : 0f, 690f) : new Vector2(CurrentDark ? 412f : 0f, 490f);
+        var extent = banner ? new Vector2(320f, 156f) : new Vector2(400f, 180f);
+        if(Sprite(ImGui.GetWindowDrawList(), center, size * s, uv, extent, Vector4.One)) return;
+        var r = (banner ? 15f : 17f) * s;
         Cat(center - new Vector2(r * 0.85f, 0), r * 1.9f, CurrentDark, false);
         Cat(center + new Vector2(r * 0.85f, 0), r * 1.9f, false, true);
     }
@@ -143,14 +147,14 @@ internal static partial class UiTheme {
         bool pressed = false, bool hovered = false, float alphaScale = 1f) {
         if(size.X < 1f || size.Y < 1f || alphaScale <= 0.01f) return;
         var s = Scale;
-        var dyOff = (pressed ? 1f : hovered ? 3.5f : 2f) * s;
-        var mult = (pressed ? 0.45f : hovered ? 1.28f : 1f) * alphaScale;
+        var dyOff = (pressed ? 1f : hovered ? 3.5f : 2.2f) * s;
+        var mult = (pressed ? 0.45f : hovered ? 1.30f : 1f) * alphaScale;
         var baseCol = CurrentDark
-            ? new Vector4(0.05f, 0.02f, 0.10f, 0.38f * mult)
-            : new Vector4(0.28f, 0.12f, 0.18f, 0.14f * mult);
+            ? new Vector4(0.03f, 0.01f, 0.08f, 0.44f * mult)
+            : new Vector4(0.26f, 0.11f, 0.17f, 0.16f * mult);
 
         if(TryGetAtlas(out var handle)) {
-            var pad = 9f * s;
+            var pad = 8f * s;
             var slice = radius < 11f * s ? 0 : 1;
             var x = slice * 160f;
             var dx = MathF.Min(size.X * 0.5f, 22f * s);

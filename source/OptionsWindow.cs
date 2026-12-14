@@ -156,20 +156,18 @@ public sealed partial class Plugin {
         private bool DpsGroups(Settings config) {
             var s = Scale;
             bool changed;
-            using(UiTheme.Card("opt_dps_preset", UiTheme.CurrentDark, 14)) {
+            using(UiTheme.Card("opt_dps_preset", UiTheme.CurrentDark, 12)) {
                 var width = UiTheme.InnerAvailWidth;
                 var save = ImGui.CalcTextSize("保存").X + 2 * ImGui.GetStyle().FramePadding.X + ImGui.GetStyle().ItemSpacing.X;
                 var align = ImGui.CalcTextSize("自动对齐").X + 66 * s;
-                var sideBySide = width > align + save + 145 * s;
-                var combo = MathF.Min(270 * s, width - save - (sideBySide ? align : 0));
+                var combo = MathF.Max(140 * s, MathF.Min(270 * s, width - save - align));
                 var start = ImGui.GetCursorPosX();
                 changed = InlineSwitch("自动对齐", ref config.AutoAlign);
-                if(sideBySide) ImGui.SameLine(start + width - combo - save);
+                ImGui.SameLine(start + width - combo - save);
                 changed |= plugin.DpsPresetsBar(s, combo / s);
             }
             ImGui.Spacing();
-            var labels = UiTheme.InnerAvailWidth < (ImGui.CalcTextSize("声音与表情").X + 14 * s) * 4 ? ShortGroupNames : GroupNames;
-            UiTheme.Segments("dpsGroups", labels, ref dpsGroup);
+            UiTheme.Segments("dpsGroups", GroupNames, ref dpsGroup);
             ImGui.Spacing();
             if((DpsGroup)dpsGroup == DpsGroup.Target) {
                 if(!Client.IsGPosing) DpsTarget();
@@ -184,8 +182,8 @@ public sealed partial class Plugin {
             var s = Scale;
             var start = ImGui.GetCursorPosX();
             var width = UiTheme.InnerAvailWidth - 32 * s;
-            var across = width < 300 * s ? 3 : 5;
-            var itemWidth = (width - 6 * s * (across - 1)) / across;
+            const int across = 5;
+            var itemWidth = MathF.Floor((width - 6 * s * (across - 1)) / across);
             for(var role = 0; role < 2; role++) {
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted(role == 0 ? "攻" : "受");
@@ -193,7 +191,6 @@ public sealed partial class Plugin {
                 for(var j = 0; j < DpsGoOrder.Length; j++) {
                     var i = DpsGoOrder[j];
                     if(j == 0) ImGui.SameLine(start + 32 * s);
-                    else if(j % across == 0) ImGui.SetCursorPosX(start + 32 * s);
                     else ImGui.SameLine(0, 6 * s);
                     if(UiTheme.SoftButton($"dpsgo{role}{i}", DpsNames[i], width: itemWidth)) plugin.DpsCommand(i, role == 1);
                 }
@@ -201,7 +198,7 @@ public sealed partial class Plugin {
             }
             if(UiTheme.SoftButton("dpsstop", "停止", FontAwesomeIcon.Stop, danger: true)) plugin.DpsStopAll();
             Tip("结束你和其他人正在进行的动作。也可用 /slappy stop，或走开 5 米。");
-            if(UiTheme.InnerAvailWidth > 380 * s) ImGui.SameLine();
+            ImGui.SameLine();
             ImGui.TextColored(UiTheme.TextMuted, "选中配对玩家或本地人形目标。玩家需授权。");
         }
 
@@ -230,9 +227,9 @@ public sealed partial class Plugin {
                 var start = ImGui.GetCursorPosX();
                 var echo = ImGui.CalcTextSize("房间混响").X + 48 * Scale;
                 var sameLine = width > echo + 175 * Scale;
-                ImGui.SetNextItemWidth(sameLine ? MathF.Min(width - echo - 15 * Scale, 230 * Scale) : width);
+                var plapW = sameLine ? MathF.Min(width - echo - 15 * Scale, 230 * Scale) : width;
                 var plap = Math.Clamp(config.PlapSound, 0, PlapNames.Length - 1);
-                if(ImGui.Combo("##plap", ref plap, PlapNames, PlapNames.Length)) { config.PlapSound = plap; changed = true; }
+                if(UiTheme.Combo("##plap", ref plap, PlapNames, plapW)) { config.PlapSound = plap; changed = true; }
                 Tip(offReceiver);
                 if(sameLine) ImGui.SameLine(start + width - echo);
                 changed |= InlineSwitch("房间混响", ref config.RoomEcho);
@@ -254,11 +251,14 @@ public sealed partial class Plugin {
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted("风格");
                 ImGui.SameLine(110 * Scale + 160 * Scale + 4 * Scale);
-                ImGui.SetNextItemWidth(90 * Scale);
-                if(ImGui.BeginCombo("##jigglestyleall", same ? JiggleStyleNames[styles[0]] : "混合")) {
-                    for(var n = 0; n < JiggleStyleNames.Length; n++)
-                        if(ImGui.Selectable(JiggleStyleNames[n], same && styles[0] == n)) { for(var j = 0; j < 3; j++) styles[j] = n; changed = true; }
-                    ImGui.EndCombo();
+                var allStyle = same ? styles[0] : -1;
+                var allItems = new string[JiggleStyleNames.Length + 1];
+                Array.Copy(JiggleStyleNames, allItems, JiggleStyleNames.Length);
+                allItems[JiggleStyleNames.Length] = "混合";
+                var allIdx = same ? styles[0] : JiggleStyleNames.Length;
+                if(UiTheme.Combo("##jigglestyleall", ref allIdx, allItems, 90 * Scale) && allIdx < JiggleStyleNames.Length) {
+                    for(var j = 0; j < 3; j++) styles[j] = allIdx;
+                    changed = true;
                 }
                 for(var j = 0; j < 3; j++) {
                     changed |= ImGui.Checkbox($"{JiggleNames[j]}##jiggle{j}", ref config.JiggleOn![j]);
@@ -268,9 +268,8 @@ public sealed partial class Plugin {
                     if(ImGui.SliderFloat($"##jigglestrength{j}", ref percent, 0f, JiggleMostOf(j) * 100f, "%.0f%%")) { config.JiggleStrength[j] = Math.Clamp(percent / 100f, 0f, JiggleMostOf(j)); changed = true; }
                     // (how this part jiggles)
                     ImGui.SameLine(0, 4 * Scale);
-                    ImGui.SetNextItemWidth(90 * Scale);
                     var style = styles[j];
-                    if(ImGui.Combo($"##jigglestyle{j}", ref style, JiggleStyleNames, JiggleStyleNames.Length)) { styles[j] = style; changed = true; }
+                    if(UiTheme.Combo($"##jigglestyle{j}", ref style, JiggleStyleNames, 90 * Scale)) { styles[j] = style; changed = true; }
                 }
                 changed |= ImGui.Checkbox("身体反应##react", ref config.ReactOn);
                 ImGui.SameLine(110 * Scale);
@@ -326,24 +325,22 @@ public sealed partial class Plugin {
                 // (its sounds: sucking, and gagging past where the throat starts - each on or off, which, how loud)
                 changed |= ImGui.Checkbox("吮吸声##bjsucks", ref config.BjSucks);
                 ImGui.SameLine(130 * Scale);
-                ImGui.SetNextItemWidth(160 * Scale);
                 var suckPick = Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1);
-                if(ImGui.Combo("##bjsuckpick", ref suckPick, BjSuckNames, BjSuckNames.Length)) { config.BjSuckSound = suckPick; changed = true; }
+                if(UiTheme.Combo("##bjsuckpick", ref suckPick, BjSuckNames, 160 * Scale)) { config.BjSuckSound = suckPick; changed = true; }
                 ImGui.SameLine(0, 4 * Scale);
                 ImGui.SetNextItemWidth(90 * Scale);
                 var suckPercent = Math.Clamp(config.BjVolume, 0f, 2f) * 100f;
                 if(ImGui.SliderFloat("##bjvolume", ref suckPercent, 0f, 200f, "%.0f%%")) { config.BjVolume = Math.Clamp(suckPercent / 100f, 0f, 2f); changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("音量大小：数值越高越响，越低越轻。");
+                UiTheme.Hint("音量大小：数值越高越响，越低越轻。");
                 changed |= ImGui.Checkbox("干呕声##bjgags", ref config.BjGags);
                 ImGui.SameLine(130 * Scale);
-                ImGui.SetNextItemWidth(160 * Scale);
                 var gagPick = Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1);
-                if(ImGui.Combo("##bjgagpick", ref gagPick, BjGagNames, BjGagNames.Length)) { config.BjGagSound = gagPick; changed = true; }
+                if(UiTheme.Combo("##bjgagpick", ref gagPick, BjGagNames, 160 * Scale)) { config.BjGagSound = gagPick; changed = true; }
                 ImGui.SameLine(0, 4 * Scale);
                 ImGui.SetNextItemWidth(90 * Scale);
                 var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
                 if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("音量大小：数值越高越响，越低越轻。");
+                UiTheme.Hint("音量大小：数值越高越响，越低越轻。");
                 ImGui.Unindent();
             }
             // (the butthole, the pussy: they open round it - each lit while something's in it)
@@ -448,9 +445,8 @@ public sealed partial class Plugin {
                 changed = true;
             }
             // (ropes only, or droplets with them)
-            ImGui.SetNextItemWidth(220 * Scale);
             var style = config.CumDroplets ? 1 : 0;
-            if(ImGui.Combo("样式##cum", ref style, CumStyleNames, CumStyleNames.Length)) { config.CumDroplets = style == 1; changed = true; }
+            if(UiTheme.Combo("样式##cum", ref style, CumStyleNames, 220 * Scale)) { config.CumDroplets = style == 1; changed = true; }
             ImGui.SetNextItemWidth(220 * Scale);
             var thick = (int)MathF.Round(config.CumThickness * 100f);
             if(ImGui.SliderInt("粗细##cum", ref thick, 40, 200, "%d%%")) { config.CumThickness = Math.Clamp(thick / 100f, 0.4f, 2f); changed = true; }
@@ -712,18 +708,23 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("在集体动作中选中对方。");
                 if(look && known) plugin.DpsPoseTarget(picked);
                 ImGui.SameLine();
-                ImGui.SetNextItemWidth(190 * Scale);
-                if(!ImGui.BeginCombo(label, NameOfActor(picked))) return;
-                foreach(var (address, name) in actors) if(ImGui.Selectable($"{name}##{address}", address == picked)) picked = address;
-                ImGui.EndCombo();
+                var actorNames = new string[actors.Count];
+                var aIdx = -1;
+                for(var k = 0; k < actors.Count; k++) {
+                    actorNames[k] = actors[k].Name;
+                    if(actors[k].Address == picked) aIdx = k;
+                }
+                if(UiTheme.Combo(label, ref aIdx, actorNames, 190 * Scale) && aIdx >= 0 && aIdx < actors.Count) picked = actors[aIdx].Address;
             }
             Pick("攻方##dpspose", ref poseGiver);
             Pick("受方##dpspose", ref poseReceiver);
-            ImGui.SetNextItemWidth(190 * Scale);
-            if(ImGui.BeginCombo("部位##dpspose", DpsNames[Math.Clamp(poseSpot, 0, DpsNames.Length - 1)])) {
-                foreach(var i in DpsGoOrder) if(ImGui.Selectable(DpsNames[i], i == poseSpot)) poseSpot = i;
-                ImGui.EndCombo();
+            var orderNames = new string[DpsGoOrder.Length];
+            var orderIdx = 0;
+            for(var k = 0; k < DpsGoOrder.Length; k++) {
+                orderNames[k] = DpsNames[DpsGoOrder[k]];
+                if(DpsGoOrder[k] == poseSpot) orderIdx = k;
             }
+            if(UiTheme.Combo("部位##dpspose", ref orderIdx, orderNames, 190 * Scale)) poseSpot = DpsGoOrder[orderIdx];
             var ok = poseGiver != 0 && poseReceiver != 0 && (poseGiver != poseReceiver || DpsHand(poseSpot)) && NameOfActor(poseGiver) != "..." && NameOfActor(poseReceiver) != "...";
             if(!ok) ImGui.BeginDisabled();
             if(ImGui.Button("添加##dpspose", new Vector2(90 * Scale, 0))) plugin.DpsPoseAdd(poseGiver, poseReceiver, poseSpot);
@@ -750,19 +751,14 @@ public sealed partial class Plugin {
         /// spot's own offset for it.</summary>
         internal bool DpsToySettings(Settings config) {
             var changed = false;
-            ImGui.SetNextItemWidth(160 * Scale);
             var into = plugin.dpsPropHole;
-            const string none = "依次进入每个部位";
-            string[] spotNames = { "阴部", "后庭", "口部", "左手", "右手", "双手" };
-            if(ImGui.BeginCombo("插入##dpsprop", into is >= 0 and <= 5 ? spotNames[into] : none)) {
-                if(ImGui.Selectable(none, into < 0)) { plugin.dpsPropHole = -1; changed = true; }
-                for(var i = 0; i < spotNames.Length; i++) {
-                    if(i == 3) ImGui.Separator();
-                    if(ImGui.Selectable(spotNames[i], into == i)) { plugin.dpsPropHole = i; changed = true; }
-                }
-                ImGui.EndCombo();
+            string[] allSpots = { "依次进入每个部位", "阴部", "后庭", "口部", "左手", "右手", "双手" };
+            var toyIdx = into is >= 0 and <= 5 ? into + 1 : 0;
+            if(UiTheme.Combo("插入##dpsprop", ref toyIdx, allSpots, 175 * Scale)) {
+                plugin.dpsPropHole = toyIdx == 0 ? -1 : toyIdx - 1;
+                changed = true;
             }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("手：举在你面前，由你自己的手撸动——速度和幅度在「左手 / 右手」设置里。仅在你的屏幕上。");
+            UiTheme.Hint("手：举在你面前，由你自己的手撸动——速度和幅度在「左手 / 右手」设置里。仅在你的屏幕上。");
             if(!plugin.dpsPropOn) return changed;
             var inHands = plugin.dpsPropHole is >= 3 and <= 5;
             ImGui.SetNextItemWidth(220 * Scale);
@@ -814,33 +810,28 @@ public sealed partial class Plugin {
             var start = ImGui.GetCursorPosX();
             var partialWidth = ImGui.CalcTextSize("局部脱衣").X + 48 * s;
             var switches = partialWidth + ImGui.CalcTextSize("启用内衣层").X + 68 * s;
-            var singleLine = width >= switches + 185 * s;
-            UiTheme.Segments("undresslayer", Layers, ref layer, singleLine ? MathF.Min(width - switches - 16 * s, width * 0.42f) : width);
-            if(singleLine) ImGui.SameLine(start + width - switches);
+            UiTheme.Segments("undresslayer", Layers, ref layer, MathF.Max(160 * s, MathF.Min(width - switches - 16 * s, width * 0.42f)));
+            ImGui.SameLine(start + width - switches);
             var changed = InlineSwitch("启用内衣层", ref config.UnderwearOn);
             Tip("开启后，衣服会先脱成内衣层，再脱一次才到裸体层。");
-            if(width >= switches) ImGui.SameLine(start + width - partialWidth);
+            ImGui.SameLine(start + width - partialWidth);
             changed |= InlineSwitch("局部脱衣", ref config.PartialUndress);
             Tip("当你的 Mod 提供了对应部件选项时，只脱下手所在位置的局部衣物。");
             var underwear = layer == 1;
             Title(underwear ? "内衣层装备替换" : "裸体层装备替换", "通过 Glamourer 更改自己角色的外观");
-            var stacked = width < 420 * s;
-            var listHeight = MathF.Max(155 * s, ImGui.GetContentRegionAvail().Y - (stacked ? 78 : 50) * s);
-            // Keep restore actions outside the scrollable rows and outside the layer's disabled scope.
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, UiTheme.CardBg);
-            var visible = ImGui.BeginChild(underwear ? "##underwearRows" : "##undressRows", new Vector2(0, listHeight), true);
-            ImGui.PopStyleColor();
-            if(visible) {
+            var listHeight = MathF.Max(155 * s, ImGui.GetContentRegionAvail().Y - 46 * s);
+            // Keep restore actions outside the scrollable rows and elevate the list card with a soft shadow.
+            if(UiTheme.BeginScrollArea(underwear ? "##underwearRows" : "##undressRows", new Vector2(width, listHeight), out _, cardBg: true)) {
                 ImGui.BeginDisabled(underwear && !config.UnderwearOn);
                 changed |= UndressList(underwear ? config.UnderwearAs : config.UndressAs, underwear ? config.UnderwearWith : config.UndressWith);
                 ImGui.EndDisabled();
             }
-            ImGui.EndChild();
+            UiTheme.EndScrollArea();
             ImGui.Spacing();
             var actions = MathF.Min(width, 240f * s);
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(UiTheme.TextMuted, $"共 {UndressRows.Length} 个部位");
-            if(!stacked) ImGui.SameLine(start + width - actions);
+            ImGui.SameLine(start + width - actions);
             if(UiTheme.SoftButton("dressTarget", "为目标穿好", width: MathF.Floor(actions * 0.46f), height: MathF.Round(28f * s))) plugin.RedressTargetCommand();
             Tip("只为当前目标穿回衣物。配对玩家按授权处理，人形 NPC、宠物、坐骑和召唤物只在本地恢复。");
             ImGui.SameLine(0, MathF.Round(6f * s));
@@ -857,10 +848,10 @@ public sealed partial class Plugin {
             var dyeBlock = square * 2 + ImGui.GetStyle().ItemInnerSpacing.X;
             var nameWidth = ImGui.CalcTextSize("右指环").X + 14 * s;
             var linkWidth = MathF.Max(ImGui.CalcTextSize("随身体一起脱下").X + square + 16 * s, width * 0.31f);
-            var compact = width < nameWidth + dyeBlock + linkWidth + 145 * s;
+            const bool compact = false;
             var linkX = start + width - linkWidth;
-            var dyeX = compact ? start + width - dyeBlock : linkX - 16 * s - dyeBlock;
-            var itemWidth = dyeX - start - nameWidth - 10 * s;
+            var dyeX = linkX - 16 * s - dyeBlock;
+            var itemWidth = MathF.Max(100 * s, dyeX - start - nameWidth - 10 * s);
             var changed = false;
             if(!compact) {
                 ImGui.TextColored(UiTheme.TextMuted, "部位");
@@ -877,8 +868,7 @@ public sealed partial class Plugin {
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted(name);
                 ImGui.SameLine(start + nameWidth);
-                ImGui.SetNextItemWidth(itemWidth);
-                if(ItemCombo(slot, piece?.Item ?? 0, out var item)) {
+                if(ItemCombo(slot, piece?.Item ?? 0, itemWidth, out var item)) {
                     if(item == 0) { wearAs.Remove(slot); piece = null; }
                     else { piece = PieceFor(wearAs, slot); piece.Item = item; }
                     changed = true;
@@ -896,12 +886,16 @@ public sealed partial class Plugin {
                     ImGui.SameLine(start + nameWidth);
                 } else ImGui.SameLine(linkX);
                 var goesWith = GoesWith(wearWith, slot);
-                ImGui.SetNextItemWidth(compact ? width - nameWidth : linkWidth);
-                if(ImGui.BeginCombo($"##with{slot}", goesWith == 0 ? "保持穿着" : $"随{PieceName(goesWith)}一起脱下")) {
-                    if(ImGui.Selectable("保持穿着", goesWith == 0)) { SetGoesWith(wearWith, slot, 0); changed = true; }
-                    foreach(var (pieceSlot, pieceName) in UndressPieceNames)
-                        if(ImGui.Selectable($"随{pieceName}一起脱下", goesWith == pieceSlot)) { SetGoesWith(wearWith, slot, pieceSlot); changed = true; }
-                    ImGui.EndCombo();
+                var linkItems = new string[UndressPieceNames.Length + 1];
+                linkItems[0] = "保持穿着";
+                var linkIdx = 0;
+                for(var k = 0; k < UndressPieceNames.Length; k++) {
+                    linkItems[k + 1] = $"随{UndressPieceNames[k].Name}一起脱下";
+                    if(UndressPieceNames[k].Slot == goesWith) linkIdx = k + 1;
+                }
+                if(UiTheme.Combo($"##with{slot}", ref linkIdx, linkItems, compact ? width - nameWidth : linkWidth)) {
+                    SetGoesWith(wearWith, slot, linkIdx == 0 ? 0 : UndressPieceNames[linkIdx - 1].Slot);
+                    changed = true;
                 }
                 Tip("选择脱下哪个部位时连带改变这一格。");
             }
@@ -916,34 +910,34 @@ public sealed partial class Plugin {
             var shown = "无染色";
             if(current != 0 && plugin.dyes != null) foreach(var d in plugin.dyes) if(d.Id == current) { colour = d.Colour; shown = d.Name; break; }
             if(disabled) ImGui.BeginDisabled();
-            if(ImGui.ColorButton(id, colour, ImGuiColorEditFlags.NoTooltip, new Vector2(size, size))) { dyeFind = string.Empty; ImGui.OpenPopup(id + "pick"); }
+            if(ImGui.ColorButton(id, colour, ImGuiColorEditFlags.NoTooltip, new Vector2(size, size))) { dyeFind = string.Empty; UiTheme.OpenPopup(id + "pick"); }
             if(current == 0) {
                 var inset = new Vector2(size * 0.24f, size * 0.76f);
                 ImGui.GetWindowDrawList().AddLine(ImGui.GetItemRectMin() + inset, ImGui.GetItemRectMax() - inset, ImGui.GetColorU32(UiTheme.TextMuted), 1.5f * Scale);
             }
             if(disabled) ImGui.EndDisabled();
             else {
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(shown);
+                UiTheme.Hint(shown);
                 if(current != 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) { picked = 0; done = true; }
             }
-            if(ImGui.BeginPopup(id + "pick")) {
-                if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+            if(UiTheme.BeginPopup(id + "pick", 240f * Scale)) {
+                if(UiTheme.IsPopupAppearing) ImGui.SetKeyboardFocusHere();
                 ImGui.SetNextItemWidth(220 * Scale);
                 ImGui.InputTextWithHint("##finddye", "搜索...", ref dyeFind, 32);
-                if(ImGui.BeginChild("##dyelist", new Vector2(220 * Scale, 300 * Scale), false)) {
-                    if(ImGui.Selectable("无染色", current == 0)) { picked = 0; done = true; ImGui.CloseCurrentPopup(); }
+                if(UiTheme.BeginScrollArea("##dyelist", new Vector2(220 * Scale, 280 * Scale), out _)) {
+                    if(ImGui.Selectable("无染色", current == 0)) { picked = 0; done = true; UiTheme.CloseCurrentPopup(); }
                     if(plugin.dyes != null) {
                         var swatch = ImGui.GetTextLineHeight();
                         foreach(var (dye, name, dyeColour) in plugin.dyes) {
                             if(dyeFind.Length > 0 && !name.Contains(dyeFind, StringComparison.OrdinalIgnoreCase)) continue;
                             ImGui.ColorButton($"##sw{dye}", dyeColour, ImGuiColorEditFlags.NoTooltip, new Vector2(swatch, swatch));
                             ImGui.SameLine();
-                            if(ImGui.Selectable($"{name}##{dye}", dye == current)) { picked = dye; done = true; ImGui.CloseCurrentPopup(); }
+                            if(ImGui.Selectable($"{name}##{dye}", dye == current)) { picked = dye; done = true; UiTheme.CloseCurrentPopup(); }
                         }
                     }
                 }
-                ImGui.EndChild();
-                ImGui.EndPopup();
+                UiTheme.EndScrollArea();
+                UiTheme.EndPopup();
             }
             return done;
         }
@@ -965,30 +959,31 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A piece's clothes to pick from, with a search box.</summary>
-        private bool ItemCombo(int slot, uint current, out uint picked) {
+        private bool ItemCombo(int slot, uint current, float width, out uint picked) {
             picked = current;
             var done = false;
             var shown = current == 0 ? "无" : $"物品 {current}";
             if(current != 0 && slot == UndressFacewear) {
                 if(plugin.wearables != null && plugin.wearables.TryGetValue(slot, out var faces)) foreach(var (id, name) in faces) if(id == current) { shown = name; break; }
             } else if(current != 0 && plugin.wearableNames != null && plugin.wearableNames.TryGetValue(current, out var n)) shown = n;
-            if(!ImGui.BeginCombo($"##item{slot}", shown, ImGuiComboFlags.HeightLarge)) {
+            var open = UiTheme.BeginAnimatedCombo($"##item{slot}", shown, width, maxHeight: 280f, minPopupWidth: MathF.Max(width, 230f * Scale));
+            if(!open) {
                 if(current != 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) { picked = 0; return true; }
                 return false;
             }
-            if(ImGui.IsWindowAppearing()) { itemFind = string.Empty; ImGui.SetKeyboardFocusHere(); }
+            if(UiTheme.IsComboAppearing) { itemFind = string.Empty; ImGui.SetKeyboardFocusHere(); }
             ImGui.SetNextItemWidth(-1);
             ImGui.InputTextWithHint("##finditem", "搜索...", ref itemFind, 64);
-            if(ImGui.Selectable("无", current == 0)) { picked = 0; done = true; }
+            if(ImGui.Selectable("无", current == 0)) { picked = 0; done = true; UiTheme.CloseCurrentCombo(); }
             var count = 0;
             if(plugin.wearables != null && plugin.wearables.TryGetValue(slot, out var list)) {
                 foreach(var (id, name) in list) {
                     if(itemFind.Length > 0 && !name.Contains(itemFind, StringComparison.OrdinalIgnoreCase)) continue;
                     if(++count > MostShown) { ImGui.TextDisabled("... 还有更多——输入关键词缩小范围"); break; }
-                    if(ImGui.Selectable($"{name}##{id}", id == current)) { picked = id; done = true; }
+                    if(ImGui.Selectable($"{name}##{id}", id == current)) { picked = id; done = true; UiTheme.CloseCurrentCombo(); }
                 }
             }
-            ImGui.EndCombo();
+            UiTheme.EndAnimatedCombo();
             return done;
         }
     }

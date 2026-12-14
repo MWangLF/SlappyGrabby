@@ -30,17 +30,17 @@ internal static partial class UiTheme {
     private static Vector4 Pair(int light, int dark, byte lightA = 255, byte darkA = 255)
         => CurrentDark ? Colour(dark, darkA) : Colour(light, lightA);
 
-    // Elevated flat surface ladder: SurfaceBg (recessed tray) < WindowBg < CardBg < TileBg < TileHover.
+    // Elevated flat surface ladder: WindowBg < CardBg < TileBg < TileHover (no dark outer tray).
     // Dark keeps a lively misty-violet tone; Light uses clean peach-cream with crisp white elevated cards.
-    public static Vector4 WindowBg => Pair(0xF6F0F2, 0x222031, 252, 252);
+    public static Vector4 WindowBg => Pair(0xF7F1F3, 0x222031, 252, 252);
     public static Vector4 FloatingBg => Pair(0xF9F4F6, 0x242235, 248, 248);
     public static Vector4 MiniBg => Pair(0xF9F4F6, 0x232133, 246, 246);
     public static Vector4 SurfaceBg => Pair(0xECE3E7, 0x1B1928);
     public static Vector4 ChildBg => Vector4.Zero;
-    public static Vector4 CardBg => Pair(0xFFFFFF, 0x2A273D);
-    public static Vector4 CardBgHover => Pair(0xFFF7F9, 0x332F49);
-    public static Vector4 TileBg => Pair(0xFCF8FA, 0x322E47);
-    public static Vector4 TileHover => Pair(0xF6E8EE, 0x3E3A59);
+    public static Vector4 CardBg => Pair(0xFFFFFF, 0x2B283E);
+    public static Vector4 CardBgHover => Pair(0xFFF7F9, 0x34304B);
+    public static Vector4 TileBg => Pair(0xFDF9FB, 0x332F4A);
+    public static Vector4 TileHover => Pair(0xF7E8EE, 0x3F3B5B);
     public static Vector4 PopupBg => Pair(0xFFFFFF, 0x27243A, 252, 252);
     public static Vector4 Border => Pair(0xDAC8D0, 0x4E496E, 145, 115);
     public static Vector4 BorderSubtle => Pair(0xE4D5DC, 0x454062, 95, 70);
@@ -113,7 +113,7 @@ internal static partial class UiTheme {
         ImGui.PushStyleVar(ImGuiStyleVar.TabRounding, MathF.Round(7f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, MathF.Round(5f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, MathF.Round(5f * s)); vars++;
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Snap((mini ? new Vector2(8, 6) : panel ? new Vector2(9, 8) : floating ? new Vector2(8, 6) : new Vector2(10, 8)) * s)); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Snap((mini ? new Vector2(10, 6) : panel ? new Vector2(14, 10) : floating ? new Vector2(8, 6) : new Vector2(10, 8)) * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, Snap(new Vector2(8f, 5f) * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Snap(new Vector2(6f, 5f) * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, Snap(new Vector2(5f, 4f) * s)); vars++;
@@ -244,7 +244,7 @@ internal static partial class UiTheme {
         return true;
     }
 
-    public static CardScope Card(string id, bool dark, float padding = 9f)
+    public static CardScope Card(string id, bool dark, float padding = 12f)
         => new(id, dark, padding);
 
     public readonly struct CardScope : IDisposable {

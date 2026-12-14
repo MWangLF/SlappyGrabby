@@ -18,18 +18,26 @@ public sealed partial class Plugin {
         private readonly Plugin plugin;
         private IDisposable? themeScope;
 
-        public DpsWindow(Plugin plugin) : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoCollapse) {
+        public DpsWindow(Plugin plugin) : base("DPS###GrabbySlappyDpsWindow",
+            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(540, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         public override void Draw() {
-            if(plugin.settingsWindow.DrawDpsWindow(ImGui.GetContentRegionAvail().X)) plugin.Save();
+            var s = UiScale;
+            UiTheme.SubWindowHeader("DPS（18+）", () => IsOpen = false, Dalamud.Interface.FontAwesomeIcon.Fire);
+            UiTheme.PanelRule();
+            var avail = ImGui.GetContentRegionAvail();
+            if(UiTheme.BeginScrollArea("##dps_win_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), out var innerW, shadowPad: MathF.Round(8f * s))) {
+                if(plugin.settingsWindow.DrawDpsWindow(innerW)) plugin.Save();
+            }
+            UiTheme.EndScrollArea();
         }
     }
 
@@ -38,28 +46,35 @@ public sealed partial class Plugin {
         private readonly Plugin plugin;
         private IDisposable? themeScope;
 
-        public DpsConfigWindow(Plugin plugin) : base("部位设置###GrabbySlappyDpsConfig", ImGuiWindowFlags.NoCollapse) {
+        public DpsConfigWindow(Plugin plugin) : base("部位设置###GrabbySlappyDpsConfig",
+            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(440, 460);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(340, 220), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         public override void OnOpen() { plugin.optionsWindow.collapseSpots = true; }
 
         public override void Draw() {
-            var global = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
-            SettingsWindow.DpsHeaderStyle(true);
-            ImGui.PushItemWidth(MathF.Min(200 * global, MathF.Max(120 * global, ImGui.GetContentRegionAvail().X - 130 * global)));
-            try {
-                if(plugin.optionsWindow.DpsConfig(plugin.config)) plugin.Save();
-            } finally {
-                ImGui.PopItemWidth();
-                SettingsWindow.DpsHeaderStyle(false);
+            var s = UiScale;
+            UiTheme.SubWindowHeader("部位设置", () => IsOpen = false, Dalamud.Interface.FontAwesomeIcon.SlidersH);
+            UiTheme.PanelRule();
+            var avail = ImGui.GetContentRegionAvail();
+            if(UiTheme.BeginScrollArea("##dps_cfg_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), out var innerW, shadowPad: MathF.Round(8f * s))) {
+                SettingsWindow.DpsHeaderStyle(true);
+                ImGui.PushItemWidth(MathF.Min(200 * s, MathF.Max(120 * s, innerW - 130 * s)));
+                try {
+                    if(plugin.optionsWindow.DpsConfig(plugin.config)) plugin.Save();
+                } finally {
+                    ImGui.PopItemWidth();
+                    SettingsWindow.DpsHeaderStyle(false);
+                }
             }
+            UiTheme.EndScrollArea();
         }
     }
 

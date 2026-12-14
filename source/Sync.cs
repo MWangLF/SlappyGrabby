@@ -516,7 +516,7 @@ public sealed partial class Plugin {
         var codeWidth = ImGui.CalcTextSize(code).X + (syncUid.Length > 0 ? 30f * s : 0f);
         var labelWidth = ImGui.CalcTextSize("我的同步码").X + 10f * s;
 
-        using(UiTheme.Card("sync_status_card", config.PurpleTheme, 8f)) {
+        using(UiTheme.Card("sync_status_card", config.PurpleTheme, 12f)) {
             width = MathF.Floor(UiTheme.InnerAvailWidth);
             left = ImGui.GetCursorPosX();
             ImGui.AlignTextToFramePadding();
@@ -558,19 +558,18 @@ public sealed partial class Plugin {
         width = MathF.Floor(UiTheme.InnerAvailWidth);
 
         ImGui.Spacing();
-        var buttonWidth = MathF.Round(MathF.Max(92f * s, ImGui.CalcTextSize("添加配对").X + 34f * s));
-        var inline = width >= buttonWidth + 130f * s;
-        var fieldWidth = inline ? width - buttonWidth - MathF.Round(6f * s) : width;
+        var buttonWidth = MathF.Round(MathF.Max(96f * s, ImGui.CalcTextSize("添加配对").X + 34f * s));
+        var fieldWidth = MathF.Max(120f * s, width - buttonWidth - MathF.Round(8f * s));
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(MathF.Round(24f * s), MathF.Round(5f * s)));
         var start = UiTheme.Snap(ImGui.GetCursorScreenPos());
         ImGui.SetNextItemWidth(fieldWidth);
-        ImGui.InputTextWithHint("##pairsearch", fieldWidth > 200f * s ? "搜索名字、备注或同步码" : "搜索配对", ref pairSearch, 60);
+        ImGui.InputTextWithHint("##pairsearch", "搜索名字、备注或同步码", ref pairSearch, 60);
         var height = ImGui.GetFrameHeight();
         ImGui.PopStyleVar();
         UiTheme.DrawIcon(ImGui.GetWindowDrawList(), FontAwesomeIcon.Search, start + new Vector2(MathF.Round(12f * s), height * 0.5f), UiTheme.TextMuted);
-        if(inline) ImGui.SameLine(0, MathF.Round(6f * s));
+        ImGui.SameLine(0, MathF.Round(8f * s));
         if(UiTheme.SoftButton("toggleAdd", addingPair ? "收起" : "添加配对", addingPair ? FontAwesomeIcon.Minus : FontAwesomeIcon.Plus,
-            inline ? buttonWidth : width, height, primary: !addingPair)) {
+            buttonWidth, height, primary: !addingPair)) {
             addingPair = !addingPair;
             addPairProblem = string.Empty;
         }
@@ -587,12 +586,11 @@ public sealed partial class Plugin {
         using var card = UiTheme.Card("addPair", UiTheme.CurrentDark);
         ImGui.TextColored(UiTheme.TextMuted, "双方互相添加同步码后即可配对。");
         var width = UiTheme.InnerAvailWidth;
-        var buttonWidth = ImGui.CalcTextSize("确认添加").X + 24 * UiScale;
-        var inline = width > buttonWidth + 150 * UiScale;
-        ImGui.SetNextItemWidth(inline ? width - buttonWidth - ImGui.GetStyle().ItemSpacing.X : width);
+        var buttonWidth = MathF.Round(ImGui.CalcTextSize("确认添加").X + 24f * UiScale);
+        ImGui.SetNextItemWidth(MathF.Max(120f * UiScale, width - buttonWidth - ImGui.GetStyle().ItemSpacing.X));
         var enter = ImGui.InputTextWithHint("##addpair", "XXXXX-XXXXX", ref addPairText, 16, ImGuiInputTextFlags.EnterReturnsTrue);
-        if(inline) ImGui.SameLine();
-        if(UiTheme.SoftButton("submit", "确认添加", width: inline ? buttonWidth : width) || enter) {
+        ImGui.SameLine();
+        if(UiTheme.SoftButton("submit", "确认添加", width: buttonWidth) || enter) {
             var uid = CleanUid(addPairText);
             if(uid.Length == 0) addPairProblem = "这不是同步码（10 位字母 / 数字）。";
             else if(uid == syncUid) addPairProblem = "这是你自己的同步码。";
@@ -701,7 +699,7 @@ public sealed partial class Plugin {
                 }
                 if(row.Set) {
                     ImGui.SameLine(0, 4 * UiScale);
-                    if(SyncIcon("forget", FontAwesomeIcon.Redo, "清除个人设置并取消暂停", UiTheme.TextMuted)) ImGui.OpenPopup("forgetAuto");
+                    if(SyncIcon("forget", FontAwesomeIcon.Redo, "清除个人设置并取消暂停", UiTheme.TextMuted)) UiTheme.OpenPopup("forgetAuto");
                     if(ConfirmPairAction("forgetAuto", row.Name, "清除个人设置并取消暂停？", "清除")) {
                         config.AutoPairPrefs.RemoveAll(p => p.Ident == row.Ident);
                         if(expandedPair == row.Ident) expandedPair = string.Empty;
@@ -777,10 +775,10 @@ public sealed partial class Plugin {
         ImGui.SameLine(0, 4 * UiScale);
         if(SyncIcon("more", FontAwesomeIcon.EllipsisH, "同步码、备注和删除", UiTheme.TextMuted)) {
             pairNoteDraft = pair.Note;
-            ImGui.OpenPopup("pairMenu");
+            UiTheme.OpenPopup("pairMenu");
         }
         var deleting = false;
-        if(ImGui.BeginPopup("pairMenu")) {
+        if(UiTheme.BeginPopup("pairMenu", 230f * UiScale)) {
             ImGui.TextUnformatted(FormatUid(pair.Uid));
             ImGui.SameLine();
             if(SyncIcon("copyPeer", FontAwesomeIcon.Copy, "复制对方的同步码", UiTheme.Accent)) ImGui.SetClipboardText(FormatUid(pair.Uid));
@@ -789,33 +787,33 @@ public sealed partial class Plugin {
             if(UiTheme.SoftButton("saveNote", "保存备注", width: 210 * UiScale) || enter) {
                 pair.Note = pairNoteDraft;
                 changed = true;
-                ImGui.CloseCurrentPopup();
+                UiTheme.CloseCurrentPopup();
             }
             ImGui.Separator();
             if(UiTheme.SoftButton("remove", "删除配对", FontAwesomeIcon.Trash, 210 * UiScale, danger: true)) {
                 deleting = true;
-                ImGui.CloseCurrentPopup();
+                UiTheme.CloseCurrentPopup();
             }
-            ImGui.EndPopup();
+            UiTheme.EndPopup();
         }
-        if(deleting) ImGui.OpenPopup("removePair");
+        if(deleting) UiTheme.OpenPopup("removePair");
         var who = string.IsNullOrWhiteSpace(pair.Note) ? FormatUid(pair.Uid) : $"{pair.Note}   {FormatUid(pair.Uid)}";
         if(ConfirmPairAction("removePair", who, "删除配对后，需要重新互相添加同步码。", "删除")) remove = pair;
         return changed;
     }
 
     private static bool ConfirmPairAction(string id, string name, string message, string action) {
-        if(!ImGui.BeginPopup(id)) return false;
+        if(!UiTheme.BeginPopup(id, 248f * UiScale)) return false;
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 240 * UiScale);
         ImGui.TextUnformatted(name);
         ImGui.TextUnformatted(message);
         ImGui.PopTextWrapPos();
         ImGui.Spacing();
-        if(UiTheme.SoftButton("cancel", "取消", width: 108 * UiScale)) ImGui.CloseCurrentPopup();
+        if(UiTheme.SoftButton("cancel", "取消", width: 108 * UiScale)) UiTheme.CloseCurrentPopup();
         ImGui.SameLine();
         var confirmed = UiTheme.SoftButton("confirm", action, width: 108 * UiScale, danger: true);
-        if(confirmed) ImGui.CloseCurrentPopup();
-        ImGui.EndPopup();
+        if(confirmed) UiTheme.CloseCurrentPopup();
+        UiTheme.EndPopup();
         return confirmed;
     }
 
@@ -834,7 +832,7 @@ public sealed partial class Plugin {
         ImGui.TextColored(UiTheme.TextMuted, title);
         if(ImGui.CalcTextSize(title).X + resetWidth + 8 * s <= width) ImGui.SameLine();
         ImGui.SetCursorPosX(left + MathF.Max(0, width - resetWidth));
-        if(UiTheme.SoftButton("defaults", "恢复默认", width: resetWidth, height: 28 * s)) ImGui.OpenPopup("resetPermissions");
+        if(UiTheme.SoftButton("defaults", "恢复默认", width: resetWidth, height: 28 * s)) UiTheme.OpenPopup("resetPermissions");
         var changed = ConfirmPairAction("resetPermissions", name, "将此人的七项授权恢复为你的默认设置？", "恢复");
         if(changed) {
             hands = config.DefHandsOk; carry = config.DefCarryOk; kiss = config.DefKissOk; leash = config.DefLeashOk;

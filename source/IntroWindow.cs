@@ -20,14 +20,15 @@ public sealed partial class Plugin {
         private const int Pages = 6;
         private const double SkipAfter = 5.0;
 
-        public IntroWindow(Plugin plugin) : base("欢迎使用 Slappy & Grabby###GrabbySlappyIntro", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        public IntroWindow(Plugin plugin) : base("欢迎使用 Slappy & Grabby###GrabbySlappyIntro",
+            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(600, 540);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(460, 400), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme); }
+        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
         public override void OnOpen() { page = 0; openedAt = -1; }
 
@@ -41,6 +42,8 @@ public sealed partial class Plugin {
             var s = T.Scale;
             var now = plugin.clock.Elapsed.TotalSeconds;
             if(openedAt < 0) openedAt = now;
+            UiTheme.SubWindowHeader("欢迎使用 Slappy & Grabby", Finish, FontAwesomeIcon.QuestionCircle);
+            UiTheme.PanelRule();
             var draw = ImGui.GetWindowDrawList();
             var width = ImGui.GetContentRegionAvail().X;
             var footer = 40 * s;
@@ -58,7 +61,8 @@ public sealed partial class Plugin {
 
             // ---- the page (scrolls when the window's small)
             var changed = false;
-            if(ImGui.BeginChild("##intropage", new Vector2(0, ImGui.GetContentRegionAvail().Y - footer), false)) {
+            var pageH = MathF.Max(40f, ImGui.GetContentRegionAvail().Y - footer);
+            if(UiTheme.BeginScrollArea("##intropage", new Vector2(width, pageH), out _)) {
                 switch(page) {
                     case 0: About(); break;
                     case 1: changed |= Consent(); break;
@@ -68,7 +72,7 @@ public sealed partial class Plugin {
                     default: Discord(); break;
                 }
             }
-            ImGui.EndChild();
+            UiTheme.EndScrollArea();
             if(changed) plugin.Save();
 
             // ---- the footer: back / next in the middle, skip at the right

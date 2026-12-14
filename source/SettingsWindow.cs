@@ -73,7 +73,7 @@ public sealed partial class Plugin {
             var changed = false;
             var s = Scale;
 
-            using(UiTheme.Card("tab_dps_main", config.PurpleTheme, 9f)) {
+            using(UiTheme.Card("tab_dps_main", config.PurpleTheme, 12f)) {
                 var inner = MathF.Floor(UiTheme.InnerAvailWidth);
                 var gap = MathF.Round(5f * s);
                 var rowTop = UiTheme.Snap(ImGui.GetCursorScreenPos());
@@ -81,51 +81,39 @@ public sealed partial class Plugin {
                 var btnH = MathF.Round(26f * s);
                 var openBtnW = MathF.Round(ImGui.CalcTextSize("完整 DPS").X + 22f * s);
                 var cfgBtnW = MathF.Round(ImGui.CalcTextSize("部位设置").X + 18f * s);
-                var switchW = MathF.Floor(MathF.Max(116f * s, inner - openBtnW - cfgBtnW - gap * 2f));
-                var wrapButtons = inner < 300f * s;
+                var switchW = MathF.Floor(MathF.Max(140f * s, inner - openBtnW - cfgBtnW - gap * 2f));
 
                 var roleIdx = config.CompactBottom ? 1 : 0;
-                if(UiTheme.Segments("tab_dps_role", new[] { "给予（攻）", "接受（受）" }, ref roleIdx, wrapButtons ? inner : switchW)) {
+                if(UiTheme.Segments("tab_dps_role", new[] { "给予（攻）", "接受（受）" }, ref roleIdx, switchW)) {
                     config.CompactBottom = roleIdx == 1;
                     changed = true;
                 }
                 var bottom = config.CompactBottom;
                 var afterSwitch = ImGui.GetCursorScreenPos();
 
-                if(wrapButtons) {
-                    var halfBtn = MathF.Floor((inner - gap) * 0.5f);
-                    if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: halfBtn, height: btnH, primary: true)) plugin.dpsWindow.Toggle();
-                    Tip("打开完整 DPS 窗口——正在进行的、测试玩具、晃动、音效、叫声与预设");
-                    ImGui.SameLine(0, gap);
-                    if(UiTheme.SoftButton("open_dps_cfg", "部位设置", width: halfBtn, height: btnH)) plugin.dpsConfigWindow.Toggle();
-                    Tip("打开部位位置与深度设置");
-                } else {
-                    ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - cfgBtnW - gap, rowTop.Y));
-                    if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.Toggle();
-                    Tip("打开完整 DPS 窗口——正在进行的、测试玩具、晃动、音效、叫声与预设");
-                    ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - cfgBtnW, rowTop.Y));
-                    if(UiTheme.SoftButton("open_dps_cfg", "部位设置", width: cfgBtnW, height: btnH)) plugin.dpsConfigWindow.Toggle();
-                    Tip("打开部位位置与深度设置");
-                    ImGui.SetCursorScreenPos(new Vector2(rowTop.X, MathF.Max(afterSwitch.Y, rowTop.Y + btnH + gap)));
-                }
+                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - cfgBtnW - gap, rowTop.Y));
+                if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.Toggle();
+                Tip("打开完整 DPS 窗口——正在进行的、测试玩具、晃动、音效、叫声与预设");
+                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - cfgBtnW, rowTop.Y));
+                if(UiTheme.SoftButton("open_dps_cfg", "部位设置", width: cfgBtnW, height: btnH)) plugin.dpsConfigWindow.Toggle();
+                Tip("打开部位位置与深度设置");
+                ImGui.SetCursorScreenPos(new Vector2(rowTop.X, MathF.Max(afterSwitch.Y, rowTop.Y + btnH + gap)));
 
-                // 5 compact spot tiles (responsive grid)
-                var least = MathF.Round(60f * s);
-                var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, 5);
-                var tileW = MathF.Floor((inner - gap * (across - 1)) / across);
-                var tileH = MathF.Round(30f * s);
+                // 5 spot tiles fixed in one single row
+                var tileW = MathF.Floor((inner - gap * 4f) / 5f);
+                var tileH = MathF.Round(32f * s);
                 var spotsAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
                 for(var which = 0; which < 5; which++) {
-                    ImGui.SetCursorScreenPos(spotsAt + new Vector2(which % across * (tileW + gap), which / across * (tileH + gap)));
+                    var itemW = which == 4 ? MathF.Max(tileW, inner - 4f * (tileW + gap)) : tileW;
+                    ImGui.SetCursorScreenPos(spotsAt + new Vector2(which * (tileW + gap), 0f));
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
-                    if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tileW, tileH, lit, bottom ? DpsPinkLit : AmberLit))
+                    if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], itemW, tileH, lit, bottom ? DpsPinkLit : AmberLit))
                         if(!UiTheme.IsContextMenuOpen) plugin.DpsCommand(which, bottom);
                     Tip(bottom ? $"/slappy bot：目标的插入你的{DpsNames[which]}（右键可复制命令）" : $"/slappy top：你的插入目标的{DpsNames[which]}（右键可复制命令）");
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right))
                         OpenBindMenu($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
-                var rows = (5 + across - 1) / across;
-                ImGui.SetCursorScreenPos(new Vector2(spotsAt.X, spotsAt.Y + rows * tileH + (rows - 1) * gap + MathF.Round(6f * s)));
+                ImGui.SetCursorScreenPos(new Vector2(spotsAt.X, spotsAt.Y + tileH + MathF.Round(6f * s)));
 
                 var speedW = MathF.Max(80f * s, inner - ImGui.CalcTextSize("速度").X - ImGui.GetStyle().ItemInnerSpacing.X);
                 ImGui.SetNextItemWidth(speedW);
@@ -141,7 +129,7 @@ public sealed partial class Plugin {
                     if(from == me.Address || on == me.Address) activeList.Add((from, on, which));
                 if(activeList.Count > 0) {
                     ImGui.Spacing();
-                    using(UiTheme.Card("tab_dps_live", config.PurpleTheme, 9f)) {
+                    using(UiTheme.Card("tab_dps_live", config.PurpleTheme, 12f)) {
                         CardTitle("进行中的 DPS", DpsPink);
                         nowRight = ImGui.GetCursorPosX() + UiTheme.InnerAvailWidth;
                         foreach(var (from, on, which) in activeList) {
@@ -313,20 +301,23 @@ public sealed partial class Plugin {
         internal static bool TextTile(string id, string label, float width, float height, bool lit, Vector4 litColour) {
             var at = UiTheme.Snap(ImGui.GetCursorScreenPos());
             var sz = new Vector2(MathF.Round(width), MathF.Round(height));
+            var hovKey = ImGui.GetID("##ttile_h_" + id);
             var pressed = ImGui.InvisibleButton("##ttile" + id, sz);
             var hovered = ImGui.IsItemHovered();
             var down = ImGui.IsItemActive();
+            var h = UiTheme.HoverLevel(hovKey, hovered, down);
             var draw = ImGui.GetWindowDrawList();
             var r = UiTheme.ControlRounding;
             Vector4 bg, border, ink;
             if(lit) {
-                bg = Vector4.Lerp(CardBg, litColour, down ? 0.34f : hovered ? 0.28f : (UiTheme.CurrentDark ? 0.22f : 0.16f));
-                border = hovered ? UiTheme.Highlight : litColour;
+                var mix = down ? 0.34f : float.Lerp(UiTheme.CurrentDark ? 0.22f : 0.16f, 0.28f, h);
+                bg = Vector4.Lerp(CardBg, litColour, mix);
+                border = Vector4.Lerp(litColour, UiTheme.Highlight, h);
                 ink = UiTheme.Text;
             } else {
-                bg = down ? UiTheme.AccentSoft : hovered ? TileHover : TileBg;
-                border = hovered ? ActiveBorder : UiTheme.BorderSubtle;
-                ink = hovered ? White : Soft;
+                bg = down ? UiTheme.AccentSoft : Vector4.Lerp(TileBg, TileHover, h);
+                border = Vector4.Lerp(UiTheme.BorderSubtle, ActiveBorder, h);
+                ink = Vector4.Lerp(Soft, White, h);
             }
             var drawPos = down ? at + new Vector2(0, 1f) : at;
             UiTheme.DrawBevelBox(draw, drawPos, drawPos + sz, bg, border, r, down, shadow: true, borderWidth: lit ? 1.25f : 1f, hovered: hovered);
@@ -811,9 +802,9 @@ public sealed partial class Plugin {
                 // (the sections: thin dropdowns, each lit while in use - scrolling in whatever height the window has left)
                 var rest = MathF.Max(ImGui.GetContentRegionAvail().Y, 60 * Scale);
                 var sectionsTop = ImGui.GetCursorPosY();
-                if(ImGui.BeginChild("##dpssections", new Vector2(width, rest), false)) {
+                if(UiTheme.BeginScrollArea("##dpssections", new Vector2(width, rest), out var secW)) {
                     DpsHeaderStyle(true);
-                    ImGui.PushItemWidth(MathF.Min(200 * Scale, width - 120 * Scale));
+                    ImGui.PushItemWidth(MathF.Min(200 * Scale, secW - 120 * Scale));
                     // (the test toy out: its settings a dropdown of their own, lit - first)
                     if(plugin.dpsPropOn && DpsHazardHeader("测试玩具###dpstoysettings")) {
                         ImGui.Indent();
@@ -825,7 +816,7 @@ public sealed partial class Plugin {
                     DpsHeaderStyle(false);
                     dpsWantHeight = sectionsTop + ImGui.GetCursorPosY();   // (all of what's open in there, whole)
                 }
-                ImGui.EndChild();
+                UiTheme.EndScrollArea();
             }
             return changed;
         }

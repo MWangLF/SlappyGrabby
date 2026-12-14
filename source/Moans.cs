@@ -157,30 +157,28 @@ public sealed partial class Plugin {
         var scale = UiScale;
         const string tip = "你在 DPS 中的叫声——无论攻受：时不时会叫，撞击越猛叫得越多。\n从你头部发出；配对玩家也能听到。";
         changed |= ImGui.Checkbox("##moanon", ref config.MoanOn);
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+        UiTheme.Hint(tip);
         ImGui.SameLine();
         if(!config.MoanOn) ImGui.BeginDisabled();
         // (whose voice: as your character is - or the one you've said)
-        ImGui.SetNextItemWidth(160 * scale);
         var gender = Math.Clamp(config.MoanGender, 0, 2);
-        if(ImGui.Combo("性别##moangender", ref gender, MoanGenderNames, MoanGenderNames.Length)) { config.MoanGender = gender; changed = true; }
+        if(UiTheme.Combo("性别##moangender", ref gender, MoanGenderNames, 160 * scale)) { config.MoanGender = gender; changed = true; }
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
-        ImGui.SetNextItemWidth(160 * scale);
         var male = MyVoiceMale();
         var names = male ? MoanNames[MoanFemaleCount..] : MoanNames[..MoanFemaleCount];
         var voice = male ? Math.Clamp(config.MoanVoiceMale, 0, names.Length - 1) : Math.Clamp(config.MoanVoice, 0, names.Length - 1);
-        if(ImGui.Combo("声线##moanvoice", ref voice, names, names.Length)) { if(male) config.MoanVoiceMale = voice; else config.MoanVoice = voice; changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(tip);
+        if(UiTheme.Combo("声线##moanvoice", ref voice, names, 160 * scale)) { if(male) config.MoanVoiceMale = voice; else config.MoanVoice = voice; changed = true; }
+        UiTheme.Hint(tip);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(110 * scale);
         var percent = Math.Clamp(config.MoanVolume, 0f, 2f) * 100f;
         if(ImGui.SliderFloat("##moanvolume", ref percent, 0f, 200f, "%.0f%%")) { config.MoanVolume = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("音量。");
+        UiTheme.Hint("音量。");
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
         ImGui.SetNextItemWidth(160 * scale);
         var often = Math.Clamp(config.MoanRate, 0.1f, 2f) * 100f;
         if(ImGui.SliderFloat("频率##moanrate", ref often, 10f, 200f, "%.0f%%")) { config.MoanRate = Math.Clamp(often / 100f, 0.1f, 2f); changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("数值越高：叫声越频繁；越低：越少。");
+        UiTheme.Hint("数值越高：叫声越频繁；越低：越少。");
         ImGui.SameLine();
         if(ImGui.Button("试听一条##moantry") && SelfActor() is { } me) {
             var family = MoanFamilies[MyMoanVoice()];

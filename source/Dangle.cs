@@ -556,14 +556,41 @@ public sealed partial class Plugin {
 
     private sealed class DangleWindow : ZoomWindow {
 
-        public DangleWindow(Plugin plugin) : base(plugin, "布娃娃###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+        public DangleWindow(Plugin plugin) : base(plugin, "布娃娃###GrabbySlappyDangle",
+            ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse,
+            icon: Dalamud.Interface.FontAwesomeIcon.Feather,
+            defaultSize: new Vector2(372, 430),
+            minSize: new Vector2(332, 300)) {
         }
 
         protected override void DrawBody() {
-            var changed = plugin.DrawDangleParts();
+            var s = UiScale;
+            var changed = false;
+            using(UiTheme.Card("dangle_parts_card", plugin.config.PurpleTheme, 12f)) {
+                var inner = MathF.Floor(UiTheme.InnerAvailWidth);
+                var startX = ImGui.GetCursorPosX();
+                var btnW = MathF.Round(66f * s);
+                var gap = MathF.Round(6f * s);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(UiTheme.Highlight, "松垂部位与强度");
+                ImGui.SameLine(startX + MathF.Max(0f, inner - btnW * 2f - gap));
+                if(UiTheme.SoftButton("dangle_all_on", "全选", width: btnW, height: MathF.Round(22f * s))) {
+                    plugin.config.DangleParts = SelfLalafell ? (LooseAll & ~LoosePenis) : LooseAll;
+                    changed = true;
+                }
+                ImGui.SameLine(0f, gap);
+                if(UiTheme.SoftButton("dangle_all_off", "清空", width: btnW, height: MathF.Round(22f * s))) {
+                    plugin.config.DangleParts = 0;
+                    changed = true;
+                }
+                ImGui.Spacing();
+                changed |= plugin.DrawDangleParts(MathF.Max(84f, (inner - 170f * s) / s));
+            }
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("给 NPC 也启用（含过场动画）##danglenpcs", ref plugin.config.DangleNpcs);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("让镜头附近的 NPC 也有同样的松垂肢体——过场动画里则是其中所有人。仅在你的屏幕上。");
+            using(UiTheme.Card("dangle_npc_card", plugin.config.PurpleTheme, 12f)) {
+                changed |= UiTheme.SwitchRow("给 NPC 也启用（含过场动画）", ref plugin.config.DangleNpcs, "让镜头附近的 NPC 也有同样的松垂肢体，仅本地可见");
+                UiTheme.Hint("让镜头附近的 NPC 也有同样的松垂肢体——过场动画里则是其中所有人。仅在你的屏幕上。");
+            }
             if(changed) plugin.Save();
         }
     }

@@ -102,7 +102,7 @@ internal static partial class UiTheme {
     }
 
     /// <summary>Compact 34px custom header bar with elastic title & drag handle that never crowds on narrow widths.</summary>
-    public static bool WindowHeader(Settings config, string subtitle, Action close, Action minimize, bool collapsed = false) {
+    public static bool WindowHeader(Settings config, string subtitle, Action close, Action? minimize = null, bool collapsed = false) {
         var s = Scale;
         var at = Snap(ImGui.GetCursorScreenPos());
         var width = MathF.Floor(ImGui.GetContentRegionAvail().X);
@@ -118,8 +118,10 @@ internal static partial class UiTheme {
         // Right-to-left anchored controls so nothing ever overlaps when resizing narrow.
         var right = at.X + width;
         var closeX = right - btnSide;
+        var hasMin = minimize != null;
         var minX = closeX - btnGap - btnSide;
-        var divX = minX - MathF.Round(7f * s);
+        var leftBtnX = hasMin ? minX : closeX;
+        var divX = leftBtnX - MathF.Round(7f * s);
         var swX = divX - MathF.Round(8f * s) - swW;
 
         var titleX = at.X + catSide + MathF.Round(8f * s);
@@ -165,9 +167,11 @@ internal static partial class UiTheme {
         draw.AddLine(new Vector2(divX, MathF.Floor(mid - 7f * s)), new Vector2(divX, MathF.Floor(mid + 7f * s)),
             ImGui.GetColorU32(Separator), 1f);
 
-        ImGui.SetCursorScreenPos(new Vector2(minX, MathF.Floor(mid - btnSide * 0.5f)));
-        var minTip = collapsed ? "展开设置" : hasSub ? "收起设置" : "切换为迷你工具条";
-        if(ToolButton("compact", collapsed ? FontAwesomeIcon.Expand : FontAwesomeIcon.Minus, minTip, btnSide)) minimize();
+        if(hasMin) {
+            ImGui.SetCursorScreenPos(new Vector2(minX, MathF.Floor(mid - btnSide * 0.5f)));
+            var minTip = collapsed ? "展开设置" : hasSub ? "收起设置" : "切换为迷你工具条";
+            if(ToolButton("compact", collapsed ? FontAwesomeIcon.Expand : FontAwesomeIcon.Minus, minTip, btnSide)) minimize!();
+        }
 
         ImGui.SetCursorScreenPos(new Vector2(closeX, MathF.Floor(mid - btnSide * 0.5f)));
         if(ToolButton("close", FontAwesomeIcon.Times, "关闭窗口", btnSide)) close();
@@ -177,21 +181,87 @@ internal static partial class UiTheme {
         return changed;
     }
 
-    public static bool ToolButton(string id, FontAwesomeIcon icon, string tip, float side = 0f, bool active = false) {
+    /// <summary>Compact draggable header with unified close button for secondary plugin windows.</summary>
+    public static void SubWindowHeader(string title, Action close, FontAwesomeIcon? icon = null) {
+        var s = Scale;
+        var at = Snap(ImGui.GetCursorScreenPos());
+        var width = MathF.Floor(ImGui.GetContentRegionAvail().X);
+        var h = MathF.Round(30f * s);
+        var mid = MathF.Floor(at.Y + h * 0.5f);
+        var btnSide = MathF.Round(24f * s);
+        var closeX = at.X + width - btnSide;
+        var draw = ImGui.GetWindowDrawList();
+
+        var dragWidth = MathF.Max(1f, closeX - at.X - MathF.Round(6f * s));
+        ImGui.SetCursorScreenPos(at);
+        DragHandle(new Vector2(dragWidth, h));
+
+        var titleX = at.X;
+        if(icon is { } ic) {
+            DrawIcon(draw, ic, new Vector2(titleX + MathF.Round(8f * s), mid), Highlight);
+            titleX += MathF.Round(22f * s);
+        }
+        var titleRoom = MathF.Max(16f * s, closeX - titleX - MathF.Round(8f * s));
+        Label(draw, new Vector2(titleX, mid), titleRoom, title, Text);
+
+        ImGui.SetCursorScreenPos(new Vector2(closeX, MathF.Floor(mid - btnSide * 0.5f)));
+        if(ToolButton("sub_close", FontAwesomeIcon.Times, "关闭窗口", btnSide)) close();
+
+        ImGui.SetCursorScreenPos(at);
+        ImGui.Dummy(new Vector2(width, h));
+    }
+
+    private static readonly Dictionary<uint, BezierTween> HoverTweens = new();
+
+    /// <summary>Smooth 0..1 hover/active factor for micro-interaction transitions.</summary>
+    public static float HoverLevel(uint key, bool hovered, bool active = false) {
+        HoverTweens.TryGetValue(key, out var tw);
+        var v = tw.Step(hovered || active ? 1f : 0f, DeltaTime, 0.11f, CurveMode.EaseOut);
+        HoverTweens[key] = tw;
+        return v;
+    }
+
+    /// <summary>Draws a crisp rotating vector chevron (openT: 0 = down, 1 = up).</summary>
+    public static void DrawChevron(ImDrawListPtr draw, Vector2 center, float size, float openT, Vector4 color) {
+        var angle = openT * MathF.PI;
+        var cos = MathF.Cos(angle);
+        var sin = MathF.Sin(angle);
+        var hw = size * 0.48f;
+        var hh = size * 0.28f;
+        Vector2 Rot(float x, float y) => center + new Vector2(x * cos - y * sin, x * sin + y * cos);
+        var p0 = Rot(-hw, -hh);
+        var p1 = Rot(0f, hh);
+        var p2 = Rot(hw, -hh);
+        var col = ImGui.GetColorU32(color);
+        var thick = MathF.Max(1.3f, 1.55f * Scale);
+        draw.AddLine(p0, p1, col, thick);
+        draw.AddLine(p1, p2, col, thick);
+    }
+
+    public static bool ToolButton(string id, FontAwesomeIcon icon, string tip, float side = 0f, bool active = false, bool danger = false) {
         var s = Scale;
         var at = Snap(ImGui.GetCursorScreenPos());
         var sz = new Vector2(MathF.Round(side > 0f ? side : 26f * s));
+        var hovKey = ImGui.GetID("##tool_" + id);
         var clicked = ImGui.InvisibleButton("##" + id, sz);
         var hovered = ImGui.IsItemHovered();
         var down = ImGui.IsItemActive();
+        var h = HoverLevel(hovKey, hovered, down);
         var draw = ImGui.GetWindowDrawList();
         var r = ControlRounding;
-        if(active || hovered || down) {
-            var bg = down ? AccentActive : active ? Accent : TileHover;
+        if(active || danger || h > 0.01f || down) {
+            Vector4 bg;
+            if(danger) {
+                bg = down ? Vector4.Lerp(DangerSoft, Danger, 0.28f)
+                    : Vector4.Lerp(DangerSoft, Vector4.Lerp(DangerSoft, Danger, 0.16f), h);
+            } else {
+                bg = down ? AccentActive : active ? Vector4.Lerp(Accent, AccentHover, h) : WithAlpha(TileHover, TileHover.W * h);
+            }
+            var border = danger ? WithAlpha(Danger, float.Lerp(0.32f, 0.72f, h)) : Vector4.Zero;
             var p = down ? at + new Vector2(0, 1f) : at;
-            DrawBevelBox(draw, p, p + sz, bg, Vector4.Zero, r, down, shadow: active, hovered: hovered);
+            DrawBevelBox(draw, p, p + sz, bg, border, r, down, shadow: active || (danger && h > 0.2f), hovered: hovered);
         }
-        var ink = active || down ? OnAccent : hovered ? Text : TextMuted;
+        var ink = danger ? Danger : active || down ? OnAccent : Vector4.Lerp(TextMuted, Text, h);
         DrawIcon(draw, icon, at + sz * 0.5f + (down ? new Vector2(0, 1f) : Vector2.Zero), ink);
         Hint(tip);
         return clicked;
@@ -269,15 +339,17 @@ internal static partial class UiTheme {
         var s = Scale;
         var pos = Snap(ImGui.GetCursorScreenPos());
         size = new Vector2(MathF.Round(size.X), MathF.Round(size.Y));
+        var hovKey = ImGui.GetID("##raised_" + id);
         var clicked = ImGui.InvisibleButton("##" + id, size);
         var hovered = ImGui.IsItemHovered();
         var down = ImGui.IsItemActive();
+        var h = HoverLevel(hovKey, hovered, down);
         var draw = ImGui.GetWindowDrawList();
 
         var r = MathF.Min(MathF.Round(MathF.Min(radius, 8f * s)), size.Y * 0.5f);
         var drawPos = down ? pos + new Vector2(0, 1f) : pos;
-        var fill = hovered ? Vector4.Lerp(bg, ink, down ? 0.16f : 0.08f) : bg;
-        var border = hovered ? BorderActive : Vector4.Zero;
+        var fill = Vector4.Lerp(bg, ink, down ? 0.16f : 0.08f * h);
+        var border = h > 0.01f ? WithAlpha(BorderActive, BorderActive.W * h) : Vector4.Zero;
         DrawBevelBox(draw, drawPos, drawPos + size, fill, border, r, down, shadow: true, hovered: hovered);
 
         var text = ImGui.CalcTextSize(label);
@@ -299,24 +371,26 @@ internal static partial class UiTheme {
         var size = new Vector2(
             MathF.Round(width > 0f ? width : text.X + iconSpace + 20f * s),
             MathF.Round(height > 0f ? height : 26f * s));
+        var hovKey = ImGui.GetID("##soft_" + id);
         var pressed = ImGui.InvisibleButton("##" + id, size);
         var hovered = ImGui.IsItemHovered();
         var down = ImGui.IsItemActive();
+        var h = HoverLevel(hovKey, hovered, down);
         var draw = ImGui.GetWindowDrawList();
 
         Vector4 bg, ink, border;
         if(primary) {
-            bg = down ? AccentActive : hovered ? AccentHover : Accent;
+            bg = down ? AccentActive : Vector4.Lerp(Accent, AccentHover, h);
             ink = OnAccent;
             border = Vector4.Zero;
         } else if(danger) {
-            bg = down ? Vector4.Lerp(DangerSoft, Danger, 0.25f) : hovered ? Vector4.Lerp(DangerSoft, Danger, 0.14f) : DangerSoft;
+            bg = down ? Vector4.Lerp(DangerSoft, Danger, 0.25f) : Vector4.Lerp(DangerSoft, Vector4.Lerp(DangerSoft, Danger, 0.14f), h);
             ink = Danger;
-            border = WithAlpha(Danger, hovered ? 0.65f : 0.28f);
+            border = WithAlpha(Danger, float.Lerp(0.28f, 0.65f, h));
         } else {
-            bg = down ? AccentSoft : hovered ? TileHover : TileBg;
-            ink = hovered ? Text : TextSoft;
-            border = hovered ? BorderActive : BorderSubtle;
+            bg = down ? AccentSoft : Vector4.Lerp(TileBg, TileHover, h);
+            ink = Vector4.Lerp(TextSoft, Text, h);
+            border = Vector4.Lerp(BorderSubtle, BorderActive, h);
         }
 
         var drawPos = down ? at + new Vector2(0, 1f) : at;
@@ -450,10 +524,29 @@ internal static partial class UiTheme {
 
     private sealed class ComboEntry {
         public readonly ComboPopupAnimation Anim = new();
+        public float MeasuredHeight;
         public int LastFrame;
     }
 
+    private readonly record struct CustomComboFrame(
+        ComboEntry Entry,
+        RectF PopupRect,
+        float InnerX,
+        float InnerY,
+        float MaxH,
+        bool Closing,
+        bool KeepHostFocus,
+        bool JustOpened,
+        bool ChildVisible);
+
     private static readonly Dictionary<uint, ComboEntry> Combos = new();
+    private static readonly Stack<CustomComboFrame> CustomComboStack = new();
+
+    public static bool IsComboAppearing => CustomComboStack.Count > 0 && CustomComboStack.Peek().JustOpened;
+
+    public static void CloseCurrentCombo() {
+        if(CustomComboStack.Count > 0) CustomComboStack.Peek().Entry.Anim.Close();
+    }
 
     public static bool AnyComboOpen {
         get {
@@ -517,8 +610,7 @@ internal static partial class UiTheme {
         var border = anim.IsOpen || hovered ? BorderActive : BorderSubtle;
         DrawBevelBox(draw, pos, pos + size, fill, border, ControlRounding, pressed: active, shadow: false, hovered: hovered);
         Label(draw, new Vector2(pos.X + 8f * s, pos.Y + h * 0.5f), MathF.Max(0f, size.X - 24f * s), preview, highlight ? Highlight : Text);
-        DrawIcon(draw, anim.IsOpen ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown,
-            new Vector2(pos.X + size.X - 11f * s, pos.Y + h * 0.5f), highlight ? Highlight : TextMuted);
+        DrawChevron(draw, new Vector2(pos.X + size.X - 11f * s, pos.Y + h * 0.5f), 8f * s, anim.ChevronProgress, highlight ? Highlight : TextMuted);
 
         if(items.Length == 0) { anim.Cancel(); return false; }
 
@@ -615,6 +707,7 @@ internal static partial class UiTheme {
         if(keepHostFocus) ImGui.SetWindowFocus();
 
         var alpha = ImGui.GetStyle().Alpha * anim.Alpha;
+        var hoverSlide = anim.StepHoveredRow(anim.IsOpen ? hoveredIndex : -1, dt);
         if(alpha > 0.005f && popupRect.Size.X > 2f && popupRect.Size.Y > 2f) {
             var fg = ImGui.GetForegroundDrawList();
             var rounding = PopupRounding;
@@ -623,14 +716,18 @@ internal static partial class UiTheme {
             DrawSoftShadow(fg, popupRect.Min, popupRect.Size, rounding, pressed: false, hovered: true, alphaScale: alpha);
             fg.AddRectFilled(popupRect.Min, popupRect.Max, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * alpha)), rounding);
             fg.PushClipRect(popupRect.Min + new Vector2(1f, 1f), popupRect.Max - new Vector2(1f, 1f), false);
+            if(hoverSlide >= -0.01f && hoveredIndex != index) {
+                var hoverTop = MathF.Floor(popupRect.Min.Y + padY + hoverSlide * h - scrollY);
+                fg.AddRectFilled(new Vector2(popupRect.Min.X + 2f, hoverTop), new Vector2(popupRect.Max.X - 2f, hoverTop + h),
+                    ImGui.GetColorU32(WithAlpha(TileHover, alpha)), MathF.Round(4f * s));
+            }
             for(var i = 0; i < items.Length; i++) {
                 var itemTop = MathF.Floor(popupRect.Min.Y + padY + i * h - scrollY);
                 if(itemTop + h < popupRect.Min.Y || itemTop > popupRect.Max.Y) continue;
                 var selected = index == i;
-                var itemHover = anim.IsOpen && i == hoveredIndex;
-                if(selected || itemHover)
+                if(selected)
                     fg.AddRectFilled(new Vector2(popupRect.Min.X + 2f, itemTop), new Vector2(popupRect.Max.X - 2f, itemTop + h),
-                        ImGui.GetColorU32(WithAlpha(selected ? Accent : TileHover, alpha)), MathF.Round(3f * s));
+                        ImGui.GetColorU32(WithAlpha(Accent, alpha)), MathF.Round(4f * s));
                 Label(fg, new Vector2(popupRect.Min.X + 9f * s, itemTop + h * 0.5f),
                     MathF.Max(0f, popupRect.Size.X - 9f * s - textPadRight), items[i], WithAlpha(selected ? OnAccent : Text, alpha));
             }
@@ -649,6 +746,483 @@ internal static partial class UiTheme {
             fg.AddRect(popupRect.Min, popupRect.Max, ImGui.GetColorU32(WithAlpha(Border, Border.W * alpha)), rounding, ImDrawFlags.None, 1f);
         }
         return changed;
+    }
+
+    /// <summary>Animated custom-content dropdown combo (for search boxes, multi-select checkboxes, preset lists, etc.).</summary>
+    public static bool BeginAnimatedCombo(string label, string preview, float width, float maxHeight = 280f, bool highlight = false, float minPopupWidth = 0f) {
+        var s = Scale;
+        var key = ImGui.GetID(label);
+        if(!Combos.TryGetValue(key, out var entry)) Combos[key] = entry = new();
+        entry.LastFrame = ImGui.GetFrameCount();
+        var anim = entry.Anim;
+
+        var visibleEnd = label.IndexOf("##", StringComparison.Ordinal);
+        var visibleLabel = visibleEnd < 0 ? label : label[..visibleEnd];
+        var pos = Snap(ImGui.GetCursorScreenPos());
+        var h = MathF.Round(ImGui.GetFrameHeight());
+        var size = new Vector2(MathF.Round(MathF.Max(1f, width)), h);
+        var clicked = ImGui.InvisibleButton(label, size);
+        var hovered = ImGui.IsItemHovered();
+        var active = ImGui.IsItemActive();
+        var draw = ImGui.GetWindowDrawList();
+
+        var fill = highlight
+            ? (active || anim.IsOpen ? AccentSoft : hovered ? TileHover : TileBg)
+            : (active || anim.IsOpen ? FrameBgActive : hovered ? FrameBgHovered : FrameBg);
+        var border = anim.IsOpen || hovered ? BorderActive : BorderSubtle;
+        DrawBevelBox(draw, pos, pos + size, fill, border, ControlRounding, pressed: active, shadow: false, hovered: hovered);
+        Label(draw, new Vector2(pos.X + 8f * s, pos.Y + h * 0.5f), MathF.Max(0f, size.X - 24f * s), preview, highlight ? Highlight : Text);
+        DrawChevron(draw, new Vector2(pos.X + size.X - 11f * s, pos.Y + h * 0.5f), 8f * s, anim.ChevronProgress, highlight ? Highlight : TextMuted);
+
+        if(visibleLabel.Length > 0) {
+            ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(visibleLabel);
+        }
+
+        var display = ImGui.GetIO().DisplaySize;
+        var maxH = MathF.Min(maxHeight * s, display.Y > 0f ? MathF.Max(120f * s, display.Y * 0.55f) : maxHeight * s);
+        var fullH = entry.MeasuredHeight > 1f ? MathF.Min(entry.MeasuredHeight, maxH) : MathF.Min(180f * s, maxH);
+        var anchor = new RectF(pos, pos + size);
+
+        var justOpened = false;
+        var keepHostFocus = false;
+        if(clicked) {
+            if(anim.IsOpen) { anim.Close(); keepHostFocus = true; }
+            else {
+                CloseOtherCombos(anim);
+                CancelTooltip();
+                Overlay.CloseContextMenu();
+                anim.Open(anchor, fullH, display.Y);
+                justOpened = true;
+            }
+        }
+        if(anim.Visible) {
+            anim.UpdateAnchor(anchor);
+            if(anim.IsOpen && entry.MeasuredHeight > 1f) anim.UpdateFullHeight(fullH);
+            var winPos = ImGui.GetWindowPos();
+            var winMax = winPos + ImGui.GetWindowSize();
+            if(anchor.Max.Y <= winPos.Y || anchor.Min.Y >= winMax.Y) anim.Cancel();
+        }
+        var wasOpen = anim.IsOpen;
+        if(!anim.Step(DeltaTime)) {
+            if(keepHostFocus) ImGui.SetWindowFocus();
+            return false;
+        }
+
+        var popW = MathF.Ceiling(MathF.Max(size.X, minPopupWidth > 0f ? minPopupWidth : size.X));
+        var popupRect = anim.CurrentPopupRect(popW, display.X, MathF.Round(3f * s));
+        if(wasOpen && !justOpened) {
+            var mouse = ImGui.GetMousePos();
+            var inPopup = mouse.X >= popupRect.Min.X && mouse.X <= popupRect.Max.X &&
+                          mouse.Y >= popupRect.Min.Y && mouse.Y <= popupRect.Max.Y;
+            if(ImGui.IsKeyPressed(ImGuiKey.Escape, false)) { anim.Close(); keepHostFocus = true; }
+            else if((ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) && !inPopup && !hovered) {
+                anim.Close();
+            }
+        }
+
+        var pad = MathF.Round(10f * s);
+        var innerX = MathF.Round(7f * s);
+        var innerY = MathF.Round(6f * s);
+        var closing = !anim.IsOpen;
+        var alpha = ImGui.GetStyle().Alpha * anim.Alpha;
+        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
+                    ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings |
+                    ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBackground;
+        if(closing) flags |= ImGuiWindowFlags.NoInputs;
+
+        var boxMin = Snap(popupRect.Min);
+        var boxSz = new Vector2(MathF.Max(8f, MathF.Ceiling(popupRect.Size.X)), MathF.Max(8f, MathF.Ceiling(popupRect.Size.Y)));
+        ImGui.SetNextWindowPos(boxMin - new Vector2(pad), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(boxSz + new Vector2(pad * 2f), ImGuiCond.Always);
+        if(justOpened) ImGui.SetNextWindowFocus();
+
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad + innerX, pad + innerY));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, alpha);
+        var begun = ImGui.Begin($"##acust_{key:X8}", flags);
+        if(!begun) {
+            ImGui.End();
+            ImGui.PopStyleVar(3);
+            ImGui.PopStyleColor(2);
+            return false;
+        }
+        var wdl = ImGui.GetWindowDrawList();
+        var rounding = PopupRounding;
+        DrawSoftShadow(wdl, boxMin, boxSz, rounding, pressed: false, hovered: true, alphaScale: alpha);
+        wdl.AddRectFilled(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * alpha)), rounding);
+        wdl.AddRect(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(Border, Border.W * alpha)), rounding, ImDrawFlags.None, 1f);
+
+        var bodyW = MathF.Max(4f, boxSz.X - innerX * 2f);
+        var bodyH = MathF.Max(1f, boxSz.Y - innerY * 2f);
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+        var childVis = ImGui.BeginChild("##acbody", new Vector2(bodyW, bodyH), false, ImGuiWindowFlags.NoBackground);
+        ImGui.PopStyleColor();
+        if(closing) ImGui.BeginDisabled();
+        ImGui.BeginGroup();
+        CustomComboStack.Push(new CustomComboFrame(entry, new RectF(boxMin, boxMin + boxSz), innerX, innerY, maxH, closing, keepHostFocus, justOpened, childVis));
+        return true;
+    }
+
+    public static void EndAnimatedCombo() {
+        if(CustomComboStack.Count == 0) return;
+        var f = CustomComboStack.Pop();
+        ImGui.EndGroup();
+        if(!f.Closing) {
+            var contentSz = ImGui.GetItemRectSize();
+            if(contentSz.Y > 1f) f.Entry.MeasuredHeight = MathF.Min(f.MaxH, MathF.Ceiling(contentSz.Y + f.InnerY * 2f + 4f));
+        } else {
+            ImGui.EndDisabled();
+        }
+        ImGui.EndChild();
+        ImGui.End();
+        ImGui.PopStyleVar(3);
+        ImGui.PopStyleColor(2);
+        if(f.KeepHostFocus) ImGui.SetWindowFocus();
+    }
+
+    // ------------------------------------------------------------------ animated custom ScrollArea (slides in & squeezes adjacent UI)
+
+    private sealed class ScrollAreaEntry {
+        public readonly ScrollAreaAnimation Anim = new();
+        public bool WasHovered;
+        public int LastFrame;
+    }
+
+    private readonly record struct ScrollAreaFrame(
+        ScrollAreaEntry Entry,
+        Vector2 Origin,
+        float OuterW,
+        float ShadowPad,
+        bool CardBg,
+        float PrevRightPad,
+        bool Visible);
+
+    private static readonly Dictionary<uint, ScrollAreaEntry> ScrollAreas = new();
+    private static readonly Stack<ScrollAreaFrame> ScrollAreaStack = new();
+
+    public static bool BeginScrollArea(string id, Vector2 size, float shadowPad = 0f, bool cardBg = false, Vector2? innerPadding = null) =>
+        BeginScrollArea(id, size, out _, shadowPad, cardBg, innerPadding);
+
+    public static bool BeginScrollArea(string id, Vector2 size, out float innerWidth, float shadowPad = 0f, bool cardBg = false, Vector2? innerPadding = null) {
+        var s = Scale;
+        var key = ImGui.GetID("##sa_" + id);
+        if(!ScrollAreas.TryGetValue(key, out var entry)) ScrollAreas[key] = entry = new();
+        entry.LastFrame = ImGui.GetFrameCount();
+
+        var origin = Snap(ImGui.GetCursorScreenPos());
+        var avail = ImGui.GetContentRegionAvail();
+        var outerW = MathF.Floor(size.X > 0f ? size.X : MathF.Max(20f, avail.X));
+        var outerH = MathF.Floor(size.Y > 0f ? size.Y : MathF.Max(20f, avail.Y));
+        var pad = shadowPad > 0f ? MathF.Round(shadowPad) : 0f;
+        var flags = ImGuiWindowFlags.NoScrollbar;
+        bool visible;
+
+        if(cardBg) {
+            DrawSoftShadow(ImGui.GetWindowDrawList(), origin, new Vector2(outerW, outerH), CardRounding);
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, CardBg);
+            ImGui.PushStyleColor(ImGuiCol.Border, BorderSubtle);
+            ImGui.PushStyleVar(ImGuiStyleVar.ChildBorderSize, 1f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, innerPadding ?? Snap(new Vector2(10f, 8f) * s));
+            visible = ImGui.BeginChild(id, new Vector2(outerW, outerH), true, flags);
+        } else if(pad > 0f) {
+            ImGui.SetCursorScreenPos(new Vector2(origin.X - pad, origin.Y));
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad, pad));
+            flags |= ImGuiWindowFlags.AlwaysUseWindowPadding;
+            visible = ImGui.BeginChild(id, new Vector2(outerW + pad * 2f, outerH), false, flags);
+        } else {
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            visible = ImGui.BeginChild(id, new Vector2(outerW, outerH), false, flags);
+        }
+
+        var maxScroll = visible ? ImGui.GetScrollMaxY() : 0f;
+        var needed = maxScroll > 1.5f;
+        entry.Anim.Step(needed, entry.WasHovered || entry.Anim.Dragging, DeltaTime);
+        var reserve = entry.Anim.ReservedWidth(MathF.Round(12f * s));
+        var prevRightPad = CurrentRightPad;
+        CurrentRightPad = prevRightPad + reserve;
+        innerWidth = MathF.Floor(InnerAvailWidth);
+
+        ScrollAreaStack.Push(new ScrollAreaFrame(entry, origin, outerW, pad, cardBg, prevRightPad, visible));
+        return visible;
+    }
+
+    public static void EndScrollArea() {
+        if(ScrollAreaStack.Count == 0) return;
+        var f = ScrollAreaStack.Pop();
+        var s = Scale;
+        var trackTop = 0f;
+        var trackBot = 0f;
+        var trackRight = 0f;
+        var thumbY = 0f;
+        var thumbH = 0f;
+
+        if(f.Visible) {
+            var winPos = ImGui.GetWindowPos();
+            var winSize = ImGui.GetWindowSize();
+            var scrollY = ImGui.GetScrollY();
+            var maxScroll = ImGui.GetScrollMaxY();
+            var padY = f.ShadowPad > 0f ? f.ShadowPad : MathF.Round(4f * s);
+            trackTop = winPos.Y + padY;
+            trackBot = winPos.Y + winSize.Y - padY;
+            var trackH = MathF.Max(16f * s, trackBot - trackTop);
+            trackRight = f.ShadowPad > 0f
+                ? f.Origin.X + f.OuterW + MathF.Round(MathF.Min(4f * s, f.ShadowPad * 0.45f))
+                : winPos.X + winSize.X - MathF.Round(3f * s);
+            var viewportH = MathF.Max(1f, winSize.Y);
+            thumbH = maxScroll > 0.5f ? Math.Clamp(trackH * (viewportH / (viewportH + maxScroll)), 24f * s, trackH) : trackH;
+            var ratio = maxScroll > 0.5f ? Math.Clamp(scrollY / maxScroll, 0f, 1f) : 0f;
+            thumbY = trackTop + (trackH - thumbH) * ratio;
+
+            var canInteract = f.Entry.Anim.Needed && !AnyComboVisible && !AnyPopupOpen && !Overlay.IsContextMenuOpen;
+            if(canInteract) {
+                var mouse = ImGui.GetMousePos();
+                var inHit = mouse.X >= trackRight - 13f * s && mouse.X <= trackRight + 3f * s &&
+                            mouse.Y >= trackTop && mouse.Y <= trackBot;
+                var childHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem | ImGuiHoveredFlags.ChildWindows);
+                f.Entry.WasHovered = inHit && (childHovered || f.Entry.Anim.Dragging);
+
+                if(f.Entry.WasHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
+                    if(mouse.Y >= thumbY && mouse.Y <= thumbY + thumbH) {
+                        f.Entry.Anim.Dragging = true;
+                        f.Entry.Anim.DragStartMouseY = mouse.Y;
+                        f.Entry.Anim.DragStartScrollY = scrollY;
+                    } else {
+                        var clickRatio = Math.Clamp((mouse.Y - trackTop - thumbH * 0.5f) / MathF.Max(1f, trackH - thumbH), 0f, 1f);
+                        var targetScroll = clickRatio * maxScroll;
+                        ImGui.SetScrollY(targetScroll);
+                        scrollY = targetScroll;
+                        f.Entry.Anim.Dragging = true;
+                        f.Entry.Anim.DragStartMouseY = mouse.Y;
+                        f.Entry.Anim.DragStartScrollY = targetScroll;
+                    }
+                }
+                if(f.Entry.Anim.Dragging) {
+                    if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
+                        f.Entry.Anim.Dragging = false;
+                    } else {
+                        var denom = MathF.Max(1f, trackH - thumbH);
+                        var nextScroll = Math.Clamp(f.Entry.Anim.DragStartScrollY + ((mouse.Y - f.Entry.Anim.DragStartMouseY) / denom) * maxScroll, 0f, maxScroll);
+                        ImGui.SetScrollY(nextScroll);
+                        scrollY = nextScroll;
+                    }
+                }
+                ratio = maxScroll > 0.5f ? Math.Clamp(scrollY / maxScroll, 0f, 1f) : 0f;
+                thumbY = trackTop + (trackH - thumbH) * ratio;
+            } else {
+                f.Entry.WasHovered = false;
+                if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) f.Entry.Anim.Dragging = false;
+            }
+        }
+
+        ImGui.EndChild();
+        if(f.CardBg) {
+            ImGui.PopStyleVar(2);
+            ImGui.PopStyleColor(2);
+        } else if(f.ShadowPad > 0f) {
+            ImGui.PopStyleVar();
+            ImGui.PopStyleColor();
+            ImGui.SetCursorScreenPos(new Vector2(f.Origin.X, ImGui.GetCursorScreenPos().Y));
+        } else {
+            ImGui.PopStyleColor();
+        }
+        CurrentRightPad = f.PrevRightPad;
+
+        if(f.Visible && f.Entry.Anim.Visible && f.Entry.Anim.Presence > 0.01f && trackBot > trackTop + 4f) {
+            var p = f.Entry.Anim.Presence;
+            var h = f.Entry.Anim.Hover;
+            var a = Math.Clamp(p * ImGui.GetStyle().Alpha, 0f, 1f);
+            var slideX = (1f - p) * 8f * s;
+            var barW = float.Lerp(4f * s, 6.5f * s, h);
+            var barX = MathF.Floor(trackRight - barW + slideX);
+            var draw = ImGui.GetWindowDrawList();
+            draw.AddRectFilled(new Vector2(barX, trackTop), new Vector2(barX + barW, trackBot),
+                ImGui.GetColorU32(WithAlpha(ScrollbarBg, (0.25f + 0.42f * h) * a)), barW * 0.5f);
+            var grabCol = Vector4.Lerp(ScrollbarGrab, f.Entry.Anim.Dragging ? Accent : ScrollbarGrabHovered, h);
+            draw.AddRectFilled(new Vector2(barX, MathF.Floor(thumbY)), new Vector2(barX + barW, MathF.Ceiling(thumbY + thumbH)),
+                ImGui.GetColorU32(WithAlpha(grabCol, a)), barW * 0.5f);
+        }
+    }
+
+    // ------------------------------------------------------------------ animated click Popups (with Tooltip -> Popup morphing)
+
+    private sealed class PopupEntry {
+        public readonly AnimatedPopupAnimation Anim = new();
+        public bool JustOpened;
+        public int LastFrame;
+    }
+
+    private readonly record struct PopupFrame(
+        PopupEntry Entry,
+        float MinWidth,
+        float InnerX,
+        float InnerY,
+        bool Closing,
+        bool JustOpened);
+
+    private static readonly Dictionary<uint, PopupEntry> Popups = new();
+    private static readonly Stack<PopupFrame> PopupStack = new();
+
+    public static bool AnyPopupOpen {
+        get {
+            foreach(var p in Popups.Values) if(p.Anim.IsOpen) return true;
+            return false;
+        }
+    }
+
+    public static bool AnyPopupVisible {
+        get {
+            foreach(var p in Popups.Values) if(p.Anim.Visible) return true;
+            return false;
+        }
+    }
+
+    public static bool IsPopupAppearing => PopupStack.Count > 0 && PopupStack.Peek().JustOpened;
+
+    private static void CloseOtherPopups(AnimatedPopupAnimation? except = null) {
+        foreach(var p in Popups.Values)
+            if(!ReferenceEquals(p.Anim, except) && p.Anim.IsOpen) p.Anim.Close();
+    }
+
+    public static void CloseCurrentPopup() {
+        if(PopupStack.Count > 0) PopupStack.Peek().Entry.Anim.Close();
+    }
+
+    public static void OpenPopup(string id, Vector2? anchorPos = null) {
+        var key = ImGui.GetID("##apop_" + id);
+        if(!Popups.TryGetValue(key, out var entry)) Popups[key] = entry = new();
+        if(entry.Anim.IsOpen) {
+            entry.Anim.Close();
+            return;
+        }
+        CloseOtherPopups(entry.Anim);
+        CancelAllCombos();
+        Overlay.CloseContextMenu();
+
+        var prevOverlay = Overlay.CurrentFrame;
+        var hasTip = prevOverlay.Visible && Overlay.Kind == SecondaryOverlayKind.Tooltip && prevOverlay.BgAlpha > 0.02f;
+        var anchor = anchorPos ?? ImGui.GetMousePos() + new Vector2(4f, 6f) * Scale;
+        entry.Anim.Open(anchor, null, hasTip ? prevOverlay.Rect : null, hasTip ? prevOverlay.BgAlpha : 0f);
+        if(hasTip) CancelTooltip();
+        entry.JustOpened = true;
+        entry.LastFrame = ImGui.GetFrameCount();
+    }
+
+    public static bool BeginPopup(string id, float minWidth = 140f) {
+        var key = ImGui.GetID("##apop_" + id);
+        if(!Popups.TryGetValue(key, out var entry) || !entry.Anim.Visible) return false;
+        entry.LastFrame = ImGui.GetFrameCount();
+
+        var justOpened = entry.JustOpened;
+        entry.JustOpened = false;
+
+        if(!entry.Anim.Step(DeltaTime)) return false;
+
+        var rect = entry.Anim.CurrentRect;
+        if(entry.Anim.IsOpen && !justOpened && !AnyComboVisible) {
+            var mouse = ImGui.GetMousePos();
+            var inside = mouse.X >= rect.Min.X && mouse.X <= rect.Max.X &&
+                         mouse.Y >= rect.Min.Y && mouse.Y <= rect.Max.Y;
+            if(ImGui.IsKeyPressed(ImGuiKey.Escape, false) ||
+               ((ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) && !inside)) {
+                entry.Anim.Close();
+            }
+        }
+
+        var s = Scale;
+        var pad = MathF.Round(10f * s);
+        var innerX = MathF.Round(10f * s);
+        var innerY = MathF.Round(8f * s);
+        var closing = !entry.Anim.IsOpen;
+        var bgAlpha = ImGui.GetStyle().Alpha * entry.Anim.BgAlpha;
+        var contentAlpha = ImGui.GetStyle().Alpha * entry.Anim.ContentAlpha;
+        var boxMin = Snap(rect.Min);
+        var boxSz = new Vector2(MathF.Max(16f, MathF.Ceiling(rect.Size.X)), MathF.Max(16f, MathF.Ceiling(rect.Size.Y)));
+
+        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
+                    ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings |
+                    ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBackground;
+        if(closing) flags |= ImGuiWindowFlags.NoInputs;
+
+        // Transparent fullscreen click-catcher behind the open popup so outside clicks only dismiss it
+        // and never leak through to re-trigger the opener or underlying buttons.
+        var display = ImGui.GetIO().DisplaySize;
+        if(!closing && display.X > 0f && display.Y > 0f) {
+            var backdropFlags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground |
+                                ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
+                                ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse |
+                                ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoNav;
+            if(justOpened) ImGui.SetNextWindowFocus();
+            else backdropFlags |= ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus;
+            ImGui.SetNextWindowPos(Vector2.Zero, ImGuiCond.Always);
+            ImGui.SetNextWindowSize(display, ImGuiCond.Always);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+            ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
+            ImGui.Begin("##apop_backdrop", backdropFlags);
+            ImGui.End();
+            ImGui.PopStyleColor(2);
+            ImGui.PopStyleVar(2);
+        }
+
+        ImGui.SetNextWindowPos(boxMin - new Vector2(pad), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(boxSz + new Vector2(pad * 2f), ImGuiCond.Always);
+        if(justOpened) ImGui.SetNextWindowFocus();
+
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad + innerX, pad + innerY));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, contentAlpha);
+        var begun = ImGui.Begin($"##apopw_{key:X8}", flags);
+        if(!begun) {
+            ImGui.End();
+            ImGui.PopStyleVar(3);
+            ImGui.PopStyleColor(2);
+            return false;
+        }
+        var wdl = ImGui.GetWindowDrawList();
+        var rounding = PopupRounding;
+        if(bgAlpha > 0.005f) {
+            DrawSoftShadow(wdl, boxMin, boxSz, rounding, pressed: false, hovered: true, alphaScale: bgAlpha);
+            wdl.AddRectFilled(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * bgAlpha)), rounding);
+            wdl.AddRect(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(Border, Border.W * bgAlpha)), rounding, ImDrawFlags.None, 1f);
+        }
+        wdl.PushClipRect(boxMin + new Vector2(1f, 1f), boxMin + boxSz - new Vector2(1f, 1f), true);
+        if(closing) ImGui.BeginDisabled();
+        ImGui.BeginGroup();
+        PopupStack.Push(new PopupFrame(entry, minWidth, innerX, innerY, closing, justOpened));
+        return true;
+    }
+
+    public static void EndPopup() {
+        if(PopupStack.Count == 0) return;
+        var f = PopupStack.Pop();
+        ImGui.EndGroup();
+        if(!f.Closing) {
+            var measured = ImGui.GetItemRectSize();
+            if(measured.X > 1f || measured.Y > 1f) {
+                var full = new Vector2(MathF.Max(f.MinWidth, measured.X + f.InnerX * 2f), measured.Y + f.InnerY * 2f);
+                f.Entry.Anim.UpdateMeasuredSize(full, ImGui.GetIO().DisplaySize, Scale, DeltaTime);
+            }
+        } else {
+            ImGui.EndDisabled();
+        }
+        ImGui.GetWindowDrawList().PopClipRect();
+        ImGui.End();
+        ImGui.PopStyleVar(3);
+        ImGui.PopStyleColor(2);
+    }
+
+    private static void EndPopupFrame() {
+        var frame = ImGui.GetFrameCount();
+        foreach(var p in Popups.Values)
+            if(p.LastFrame != frame && p.Anim.Visible) p.Anim.Cancel();
     }
 
     // ------------------------------------------------------------------ unified foreground Tooltip <-> ContextMenu
@@ -742,7 +1316,7 @@ internal static partial class UiTheme {
     public static void Hint(string text) {
         if(string.IsNullOrEmpty(text)) return;
         if(!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
-        if(AnyComboVisible || Overlay.IsContextMenuOpen) return;
+        if(AnyComboVisible || AnyPopupOpen || Overlay.IsContextMenuOpen) return;
         requestedTooltipText = text;
         requestedTooltipCursor = ImGui.GetMousePos();
         requestedTooltipFrame = ImGui.GetFrameCount();
@@ -756,6 +1330,7 @@ internal static partial class UiTheme {
 
     public static void CancelAllOverlays(bool clear = false) {
         CancelAllCombos(clear);
+        foreach(var p in Popups.Values) p.Anim.Cancel();
         Overlay.Cancel();
         requestedTooltipText = null;
         requestedTooltipFrame = -1;
@@ -766,19 +1341,23 @@ internal static partial class UiTheme {
             SwitchTweens.Clear();
             SegmentTweens.Clear();
             Collapsibles.Clear();
+            HoverTweens.Clear();
+            ScrollAreas.Clear();
+            Popups.Clear();
         }
     }
 
     /// <summary>Called once per frame after WindowSystem.Draw() to step & render foreground combos/tooltips/context menus.</summary>
     public static void EndFrameOverlays(Action<ImDrawListPtr, RectF, float>? drawMenuContent = null, bool menuAlreadyStepped = false) {
         EndComboFrame();
+        EndPopupFrame();
         var frameCount = ImGui.GetFrameCount();
         foreach(var kv in Collapsibles)
             if(kv.Value.LastFrame != frameCount && !kv.Value.Anim.IsOpen && kv.Value.Anim.Progress > 0f)
                 kv.Value.Anim.Snap(false);
 
         var dt = DeltaTime;
-        var hasTooltip = requestedTooltipFrame == frameCount && requestedTooltipText is { Length: > 0 } && !AnyComboVisible;
+        var hasTooltip = requestedTooltipFrame == frameCount && requestedTooltipText is { Length: > 0 } && !AnyComboVisible && !AnyPopupOpen;
         var nextTip = hasTooltip ? requestedTooltipText! : null;
         requestedTooltipText = null;
 
