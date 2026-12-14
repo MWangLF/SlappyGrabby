@@ -17,9 +17,9 @@ public sealed partial class Plugin {
     internal string testCloneNote = string.Empty;
     internal float TestCloneDistance = 0.6f;
     internal int TestCloneSpot;   // 0 in front facing you, 1 in front facing away, 2 on your left facing you, 3 on your right facing you
-    internal static readonly string[] TestCloneSpots = { "In front, facing you", "In front, back to you", "On your left, facing you", "On your right, facing you" };
+    internal static readonly string[] TestCloneSpots = { "在正前方，面向你", "在正前方，背对你", "在左侧，面向你", "在右侧，面向你" };
     internal int TestCloneLying;   // 0 standing, 1 on its back, 2 on its stomach
-    internal static readonly string[] TestCloneLyings = { "Standing", "On its back", "On its stomach" };
+    internal static readonly string[] TestCloneLyings = { "站立", "仰卧", "俯卧" };
 
     /// <summary>(The bone update, first) the copy laid down as set: its whole model tipped over round its feet and raised
     /// off the floor by its body's thickness - head away from you. Everything else (hands, the skin, the shots) goes by
