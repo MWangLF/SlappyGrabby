@@ -490,17 +490,21 @@ public sealed partial class Plugin {
                         var pad = MathF.Round(8f * s);
                         var closeMin = new Vector2(min.X + colW - pad - closeSide, MathF.Floor(min.Y + (slotH - closeSide) * 0.5f));
 
+                        UiTheme.ToolButtonState? closeBtn = null;
+                        if(line != null) {
+                            ImGui.SetCursorScreenPos(closeMin);
+                            closeBtn = UiTheme.HitToolButton($"off{side}{slot}", $"松开 {plugin.NameOf(line.Actor)} 的牵引绳", closeSide);
+                        }
+
                         ImGui.SetCursorScreenPos(min);
                         var hovKey = ImGui.GetID($"##lslot_{side}_{slot}");
                         var clicked = ImGui.InvisibleButton($"##spot{side}{slot}", sz);
-                        var hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+                        var hovered = ImGui.IsItemHovered();
                         var down = ImGui.IsItemActive();
+                        var rightClicked = ImGui.IsItemClicked(ImGuiMouseButton.Right);
                         spots[(side, slot)] = (min, min + sz);
 
-                        var mouse = ImGui.GetMousePos();
-                        var overClose = line != null &&
-                                        mouse.X >= closeMin.X && mouse.X <= closeMin.X + closeSide &&
-                                        mouse.Y >= closeMin.Y && mouse.Y <= closeMin.Y + closeSide;
+                        var overClose = closeBtn is { Hovered: true } || closeBtn is { Down: true };
                         if(overClose) clicked = false;
 
                         var h = UiTheme.HoverLevel(hovKey, hovered && !overClose, down && !overClose);
@@ -524,17 +528,25 @@ public sealed partial class Plugin {
                             shown, line != null ? UiTheme.Text : UiTheme.TextMuted);
 
                         if(line != null) {
-                            if(dragging == null && !overClose && down && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4)) dragging = line;
-                            if(hovered && !overClose && ImGui.GetIO().MouseWheel is var turn and not 0) {
-                                line.Length = Math.Clamp(line.Length + MathF.Sign(turn) * 0.05f, config.LeashMode == 2 ? 0.1f : 0.3f, 1f);
-                                line.Relocating = true;
-                            }
-                            if(clicked && dragging == null && config.LeashYankOnClick)
-                                plugin.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
                             if(!overClose && dragging == null)
                                 UiTheme.Hint((config.LeashYankOnClick ? "点击：猛拉 · " : string.Empty) + "滚轮：调长度 · 拖动：移位/互换 · 右键：更多设置");
-                            if(!overClose && ImGui.IsItemClicked(ImGuiMouseButton.Right))
-                                UiTheme.OpenPopup($"##leashmenu{side}{slot}");
+
+                            if(closeBtn is { } cb)
+                                UiTheme.DrawToolButton(cb, Dalamud.Interface.FontAwesomeIcon.Times, danger: true);
+
+                            if(closeBtn is { Clicked: true }) {
+                                takeOff = line;
+                            } else {
+                                if(dragging == null && !overClose && down && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4)) dragging = line;
+                                if(hovered && !overClose && ImGui.GetIO().MouseWheel is var turn and not 0) {
+                                    line.Length = Math.Clamp(line.Length + MathF.Sign(turn) * 0.05f, config.LeashMode == 2 ? 0.1f : 0.3f, 1f);
+                                    line.Relocating = true;
+                                }
+                                if(clicked && dragging == null && config.LeashYankOnClick)
+                                    plugin.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
+                                if(!overClose && rightClicked)
+                                    UiTheme.OpenPopup($"##leashmenu{side}{slot}");
+                            }
 
                             if(UiTheme.BeginPopup($"##leashmenu{side}{slot}", 210f * s)) {
                                 ImGui.TextColored(UiTheme.Highlight, plugin.NameOf(line.Actor));
@@ -587,10 +599,6 @@ public sealed partial class Plugin {
                                 }
                                 UiTheme.EndPopup();
                             }
-
-                            ImGui.SetCursorScreenPos(closeMin);
-                            if(UiTheme.ToolButton($"off{side}{slot}", Dalamud.Interface.FontAwesomeIcon.Times, $"松开 {plugin.NameOf(line.Actor)} 的牵引绳", closeSide, danger: true))
-                                takeOff = line;
                         }
                     }
                 }

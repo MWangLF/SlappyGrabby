@@ -2161,7 +2161,12 @@ public sealed partial class Plugin {
                 }
         // ...and look at you (off for now - to be picked up again: see HeadLook.cs)
         if(HeadLookOn) UpdateHeadLooks();
-        if(followed.Count == 0) return;
+        if(followed.Count == 0) {
+            // (nothing posed by us: let go of last frame's list - Customize+ is measured for the hands' owners only.
+            // Kept, it was measured every frame for whoever was held once, long after the hands parted)
+            if(deltaActors.Length > 0) deltaActors = Array.Empty<nint>();
+            return;
+        }
         // the bones as we leave them (the hands' owners, and whoever is held): compared with how they're drawn, for Customize+ & co
         using(Time("hands: C+ record")) foreach(var a in followed) RecordPre(a);
         deltaActors = followed.ToArray();

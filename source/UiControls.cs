@@ -238,7 +238,15 @@ internal static partial class UiTheme {
         draw.AddLine(p1, p2, col, thick);
     }
 
-    public static bool ToolButton(string id, FontAwesomeIcon icon, string tip, float side = 0f, bool active = false, bool danger = false) {
+    public readonly record struct ToolButtonState(
+        uint HoverKey,
+        Vector2 At,
+        Vector2 Size,
+        bool Clicked,
+        bool Hovered,
+        bool Down);
+
+    public static ToolButtonState HitToolButton(string id, string tip, float side = 0f) {
         var s = Scale;
         var at = Snap(ImGui.GetCursorScreenPos());
         var sz = new Vector2(MathF.Round(side > 0f ? side : 26f * s));
@@ -246,25 +254,34 @@ internal static partial class UiTheme {
         var clicked = ImGui.InvisibleButton("##" + id, sz);
         var hovered = ImGui.IsItemHovered();
         var down = ImGui.IsItemActive();
-        var h = HoverLevel(hovKey, hovered, down);
+        Hint(tip);
+        return new ToolButtonState(hovKey, at, sz, clicked, hovered, down);
+    }
+
+    public static void DrawToolButton(ToolButtonState st, FontAwesomeIcon icon, bool active = false, bool danger = false) {
+        var h = HoverLevel(st.HoverKey, st.Hovered, st.Down);
         var draw = ImGui.GetWindowDrawList();
         var r = ControlRounding;
-        if(active || danger || h > 0.01f || down) {
+        if(active || danger || h > 0.01f || st.Down) {
             Vector4 bg;
             if(danger) {
-                bg = down ? Vector4.Lerp(DangerSoft, Danger, 0.28f)
+                bg = st.Down ? Vector4.Lerp(DangerSoft, Danger, 0.28f)
                     : Vector4.Lerp(DangerSoft, Vector4.Lerp(DangerSoft, Danger, 0.16f), h);
             } else {
-                bg = down ? AccentActive : active ? Vector4.Lerp(Accent, AccentHover, h) : WithAlpha(TileHover, TileHover.W * h);
+                bg = st.Down ? AccentActive : active ? Vector4.Lerp(Accent, AccentHover, h) : WithAlpha(TileHover, TileHover.W * h);
             }
             var border = danger ? WithAlpha(Danger, float.Lerp(0.32f, 0.72f, h)) : Vector4.Zero;
-            var p = down ? at + new Vector2(0, 1f) : at;
-            DrawBevelBox(draw, p, p + sz, bg, border, r, down, shadow: active || (danger && h > 0.2f), hovered: hovered);
+            var p = st.Down ? st.At + new Vector2(0, 1f) : st.At;
+            DrawBevelBox(draw, p, p + st.Size, bg, border, r, st.Down, shadow: active || (danger && h > 0.2f), hovered: st.Hovered);
         }
-        var ink = danger ? Danger : active || down ? OnAccent : Vector4.Lerp(TextMuted, Text, h);
-        DrawIcon(draw, icon, at + sz * 0.5f + (down ? new Vector2(0, 1f) : Vector2.Zero), ink);
-        Hint(tip);
-        return clicked;
+        var ink = danger ? Danger : active || st.Down ? OnAccent : Vector4.Lerp(TextMuted, Text, h);
+        DrawIcon(draw, icon, st.At + st.Size * 0.5f + (st.Down ? new Vector2(0, 1f) : Vector2.Zero), ink);
+    }
+
+    public static bool ToolButton(string id, FontAwesomeIcon icon, string tip, float side = 0f, bool active = false, bool danger = false) {
+        var st = HitToolButton(id, tip, side);
+        DrawToolButton(st, icon, active, danger);
+        return st.Clicked;
     }
 
     // ------------------------------------------------------------------ animated Switch & SwitchRow
@@ -352,13 +369,18 @@ internal static partial class UiTheme {
         var border = h > 0.01f ? WithAlpha(BorderActive, BorderActive.W * h) : Vector4.Zero;
         DrawBevelBox(draw, drawPos, drawPos + size, fill, border, r, down, shadow: true, hovered: hovered);
 
-        var text = ImGui.CalcTextSize(label);
-        var iconSpace = icon.HasValue ? MathF.Round(18f * s) : 0f;
-        if(iconSpace + text.X + 8f * s > size.X) iconSpace = 0f;
-        var startX = MathF.Floor(drawPos.X + (size.X - text.X - iconSpace) * 0.5f);
+        var hasText = !string.IsNullOrEmpty(label);
         var midY = MathF.Floor(drawPos.Y + size.Y * 0.5f);
-        if(iconSpace > 0f) DrawIcon(draw, icon!.Value, new Vector2(startX + MathF.Round(6f * s), midY), ink);
-        draw.AddText(new Vector2(startX + iconSpace, MathF.Floor(midY - text.Y * 0.5f)), ImGui.GetColorU32(ink), label);
+        if(icon.HasValue && !hasText) {
+            DrawIcon(draw, icon.Value, drawPos + size * 0.5f, ink);
+        } else {
+            var text = ImGui.CalcTextSize(label);
+            var iconSpace = icon.HasValue ? MathF.Round(18f * s) : 0f;
+            if(iconSpace + text.X + 8f * s > size.X) iconSpace = 0f;
+            var startX = MathF.Floor(drawPos.X + (size.X - text.X - iconSpace) * 0.5f);
+            if(iconSpace > 0f) DrawIcon(draw, icon!.Value, new Vector2(startX + MathF.Round(6f * s), midY), ink);
+            draw.AddText(new Vector2(startX + iconSpace, MathF.Floor(midY - text.Y * 0.5f)), ImGui.GetColorU32(ink), label);
+        }
         return clicked;
     }
 
@@ -366,10 +388,11 @@ internal static partial class UiTheme {
         bool danger = false, bool primary = false) {
         var s = Scale;
         var at = Snap(ImGui.GetCursorScreenPos());
-        var text = ImGui.CalcTextSize(label);
-        var iconSpace = icon.HasValue ? MathF.Round(18f * s) : 0f;
+        var hasText = !string.IsNullOrEmpty(label);
+        var text = hasText ? ImGui.CalcTextSize(label) : Vector2.Zero;
+        var iconSpace = icon.HasValue && hasText ? MathF.Round(18f * s) : 0f;
         var size = new Vector2(
-            MathF.Round(width > 0f ? width : text.X + iconSpace + 20f * s),
+            MathF.Round(width > 0f ? width : hasText ? text.X + iconSpace + 20f * s : 26f * s),
             MathF.Round(height > 0f ? height : 26f * s));
         var hovKey = ImGui.GetID("##soft_" + id);
         var pressed = ImGui.InvisibleButton("##" + id, size);
@@ -396,13 +419,17 @@ internal static partial class UiTheme {
         var drawPos = down ? at + new Vector2(0, 1f) : at;
         DrawBevelBox(draw, drawPos, drawPos + size, bg, border, ControlRounding, down, shadow: true, hovered: hovered);
 
-        if(iconSpace + text.X + 6f * s > size.X) iconSpace = 0f;
-        var left = MathF.Floor(drawPos.X + (size.X - iconSpace - text.X) * 0.5f);
         var midY = MathF.Floor(drawPos.Y + size.Y * 0.5f);
-        if(iconSpace > 0f) DrawIcon(draw, icon!.Value, new Vector2(left + MathF.Round(6f * s), midY), ink);
-        draw.PushClipRect(drawPos + new Vector2(2f, 0f), drawPos + size - new Vector2(2f, 0f), true);
-        draw.AddText(new Vector2(left + iconSpace, MathF.Floor(midY - text.Y * 0.5f)), ImGui.GetColorU32(ink), label);
-        draw.PopClipRect();
+        if(icon.HasValue && !hasText) {
+            DrawIcon(draw, icon.Value, drawPos + size * 0.5f, ink);
+        } else {
+            if(iconSpace + text.X + 6f * s > size.X) iconSpace = 0f;
+            var left = MathF.Floor(drawPos.X + (size.X - iconSpace - text.X) * 0.5f);
+            if(iconSpace > 0f) DrawIcon(draw, icon!.Value, new Vector2(left + MathF.Round(6f * s), midY), ink);
+            draw.PushClipRect(drawPos + new Vector2(2f, 0f), drawPos + size - new Vector2(2f, 0f), true);
+            draw.AddText(new Vector2(left + iconSpace, MathF.Floor(midY - text.Y * 0.5f)), ImGui.GetColorU32(ink), label);
+            draw.PopClipRect();
+        }
         return pressed;
     }
 

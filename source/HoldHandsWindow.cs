@@ -337,20 +337,24 @@ public sealed partial class Plugin {
                 var pad = MathF.Round(10f * s);
                 var draggingThis = dragFrom == side;
 
-                // Main interactive area (exclude top-right close button when occupied)
+                // Submit top-right release button hit first so it never gets occluded by the full card hit box
                 var closeMin = new Vector2(cardMin.X + colW - pad - closeSide, cardMin.Y + MathF.Round(8f * s));
+                UiTheme.ToolButtonState? closeBtn = null;
+                if(who != 0) {
+                    ImGui.SetCursorScreenPos(closeMin);
+                    closeBtn = UiTheme.HitToolButton($"holdgo{side}", $"松开 {plugin.NameOf(who)}", closeSide);
+                }
+
                 ImGui.SetCursorScreenPos(cardMin);
                 var hovKey = ImGui.GetID($"##holdcard_{side}");
                 var clicked = ImGui.InvisibleButton($"##holdslot{side}", cardSize);
-                var cardHovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+                var cardHovered = ImGui.IsItemHovered();
                 var cardDown = ImGui.IsItemActive();
-                if(cardHovered) hovered = side;
+                var rightClicked = ImGui.IsItemClicked(ImGuiMouseButton.Right);
+                var dragTargetHovered = dragFrom >= 0 && dragFrom != side && ImGui.IsMouseHoveringRect(cardMin, cardMin + cardSize);
+                if(cardHovered || dragTargetHovered) hovered = side;
 
-                // If occupied, place an explicit close button on top-right (allow click override via cursor check)
-                var mouse = ImGui.GetMousePos();
-                var overClose = who != 0 &&
-                                mouse.X >= closeMin.X && mouse.X <= closeMin.X + closeSide &&
-                                mouse.Y >= closeMin.Y && mouse.Y <= closeMin.Y + closeSide;
+                var overClose = closeBtn is { Hovered: true } || closeBtn is { Down: true };
                 if(overClose) clicked = false;
 
                 var h = UiTheme.HoverLevel(hovKey, cardHovered && !overClose, cardDown && !overClose);
@@ -363,7 +367,7 @@ public sealed partial class Plugin {
                 UiTheme.DrawBevelBox(draw, cardMin, cardMin + cardSize, bg, border, UiTheme.CardRounding,
                     pressed: cardDown && !overClose, shadow: true, borderWidth: who != 0 || h > 0.2f ? 1.2f : 1f, hovered: cardHovered && !overClose);
 
-                if(dragFrom >= 0 && dragFrom != side && cardHovered)
+                if(dragTargetHovered)
                     UiTheme.DrawGlowBorder(draw, cardMin, cardMin + cardSize, 0.85f, UiTheme.CardRounding);
 
                 // Top meta row: Hand badge (L/R) + pose pill
@@ -402,20 +406,20 @@ public sealed partial class Plugin {
                         : "空闲手位。点击：牵起当前选中的目标。");
                 }
 
-                if(who != 0 && !overClose && cardDown && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * s)) dragFrom = side;
-                if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
-                if(who != 0 && clicked && dragFrom < 0) plugin.NextHoldPose(who);
-                if(who != 0 && !overClose && ImGui.IsItemClicked(ImGuiMouseButton.Right))
-                    UiTheme.OpenPopup($"##holdposes{side}");
+                // Draw release button on top of the card
+                if(closeBtn is { } cb)
+                    UiTheme.DrawToolButton(cb, Dalamud.Interface.FontAwesomeIcon.Times, danger: true);
 
-                // Close / release button on occupied slot
-                if(who != 0) {
-                    ImGui.SetCursorScreenPos(closeMin);
-                    if(UiTheme.ToolButton($"holdgo{side}", Dalamud.Interface.FontAwesomeIcon.Times, $"松开 {plugin.NameOf(who)}", closeSide, danger: true)) {
-                        if(plugin.hands[side] is { Releasing: false } hnd && hnd.Actor == who) hnd.Releasing = true;
-                        else plugin.ReleaseHandsOn(who);
-                        if(people[1 - side] == 0 || people[1 - side] == who) { plugin.holdHandsMode.On = false; plugin.holdHandsCommand = false; }
-                    }
+                if(closeBtn is { Clicked: true }) {
+                    if(plugin.hands[side] is { Releasing: false } hnd && hnd.Actor == who) hnd.Releasing = true;
+                    else plugin.ReleaseHandsOn(who);
+                    if(people[1 - side] == 0 || people[1 - side] == who) { plugin.holdHandsMode.On = false; plugin.holdHandsCommand = false; }
+                } else {
+                    if(who != 0 && !overClose && cardDown && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * s)) dragFrom = side;
+                    if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
+                    if(who != 0 && clicked && dragFrom < 0) plugin.NextHoldPose(who);
+                    if(who != 0 && !overClose && rightClicked)
+                        UiTheme.OpenPopup($"##holdposes{side}");
                 }
 
                 // Animated pose selection popup

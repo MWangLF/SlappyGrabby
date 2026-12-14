@@ -352,16 +352,19 @@ public sealed partial class Plugin {
                 var closeSide = MathF.Round(22f * s);
                 var closeMin = new Vector2(min.X + colW - pad - closeSide, MathF.Floor(min.Y + (slotH - closeSide) * 0.5f));
 
+                UiTheme.ToolButtonState? closeBtn = null;
+                if(one != null) {
+                    ImGui.SetCursorScreenPos(closeMin);
+                    closeBtn = UiTheme.HitToolButton($"down{slot}", $"放下 {one.Name}", closeSide);
+                }
+
                 ImGui.SetCursorScreenPos(min);
                 var hovKey = ImGui.GetID($"##carrycard_{slot}");
                 var clicked = ImGui.InvisibleButton($"##carry{slot}", sz);
                 var hovered = ImGui.IsItemHovered();
                 var active = ImGui.IsItemActive();
 
-                var mouse = ImGui.GetMousePos();
-                var overClose = one != null &&
-                                mouse.X >= closeMin.X && mouse.X <= closeMin.X + closeSide &&
-                                mouse.Y >= closeMin.Y && mouse.Y <= closeMin.Y + closeSide;
+                var overClose = closeBtn is { Hovered: true } || closeBtn is { Down: true };
                 if(overClose) clicked = false;
 
                 var h = UiTheme.HoverLevel(hovKey, hovered && !overClose, active && !overClose);
@@ -398,11 +401,12 @@ public sealed partial class Plugin {
                     UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY - lineH * 0.48f)), textW, whoName, one.On ? UiTheme.Text : UiTheme.Warning);
                     UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY + lineH * 0.55f)), textW, $"{poseName} · 点击换姿", UiTheme.Highlight);
                     if(!overClose) UiTheme.Hint($"{poseName}\n点击：换成下一种抱姿（等同于选中对方后 /slappy cpose）。");
-                    if(clicked) plugin.CarryNext(one);
 
-                    ImGui.SetCursorScreenPos(closeMin);
-                    if(UiTheme.ToolButton($"down{slot}", Dalamud.Interface.FontAwesomeIcon.Times, $"放下 {one.Name}", closeSide, danger: true))
-                        down = one;
+                    if(closeBtn is { } cb)
+                        UiTheme.DrawToolButton(cb, Dalamud.Interface.FontAwesomeIcon.Times, danger: true);
+
+                    if(closeBtn is { Clicked: true }) down = one;
+                    else if(clicked) plugin.CarryNext(one);
                 }
             }
 
