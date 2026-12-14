@@ -225,16 +225,83 @@ public sealed partial class Plugin {
             icon: Dalamud.Interface.FontAwesomeIcon.Camera, defaultSize: new Vector2(440, 680), minSize: new Vector2(320, 280)) {
         }
 
+        private static readonly string[] GposeTabLabels = { "抓取与亲吻", "DPS" };
+
         private nint dpsActorSeen = -1;   // (the actor picked when the DPS tab last showed theirs)
+        private int gposeTab;
+        private int lastDrawnGposeTab = -1;
+        private BezierTween gposeTabSlide;
+        private BezierTween gposePageFade;
+        private bool gposeTabSnapped;
 
         // (the scrollbar belongs to the tab page under the role combo and tabs - not to the window's fixed header)
         protected override bool ScrollBody => false;
 
         private void PageScroll(string id, Action body) {
             var s = UiScale;
+            if(gposeTab != lastDrawnGposeTab) {
+                lastDrawnGposeTab = gposeTab;
+                gposePageFade.ResetFrom(0f, 1f, 0.11f);
+            }
+            var pageAlpha = gposePageFade.Step(1f, UiTheme.DeltaTime, 0.11f, CurveMode.EaseOut);
             var avail = ImGui.GetContentRegionAvail();
-            if(UiTheme.BeginScrollArea(id, new Vector2(avail.X, MathF.Max(20f, avail.Y)), out _, shadowPad: MathF.Round(8f * s))) body();
+            if(UiTheme.BeginScrollArea(id, new Vector2(avail.X, MathF.Max(20f, avail.Y)), out _, shadowPad: MathF.Round(8f * s))) {
+                var pushedFade = pageAlpha < 0.995f;
+                if(pushedFade) {
+                    ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * pageAlpha);
+                    ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Round((1f - pageAlpha) * 4f * s));
+                }
+                body();
+                if(pushedFade) ImGui.PopStyleVar();
+            }
             UiTheme.EndScrollArea();
+        }
+
+        // (two tabs like the settings pages' own: the active pill slides between them, only the inactive one previews
+        // on hover, and its rounded bottom eases into the rule underneath)
+        private void GposeTabs() {
+            var s = UiScale;
+            var origin = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var width = MathF.Floor(ImGui.GetContentRegionAvail().X);
+            var draw = ImGui.GetWindowDrawList();
+            var h = MathF.Round(32f * s);
+            var gap = MathF.Round(4f * s);
+            var padX = MathF.Round(16f * s);
+            var radius = MathF.Round(8f * s);
+            var tabX = new float[2];
+            var tabW = new float[2];
+            var cursor = 0f;
+            for(var i = 0; i < 2; i++) {
+                tabX[i] = cursor;
+                tabW[i] = MathF.Ceiling(ImGui.CalcTextSize(GposeTabLabels[i]).X + padX * 2f);
+                cursor += tabW[i] + gap;
+            }
+            if(!gposeTabSnapped) { gposeTabSnapped = true; gposeTabSlide.Snap(gposeTab); }
+            var slide = Math.Clamp(gposeTabSlide.Step(gposeTab, UiTheme.DeltaTime, 0.16f, CurveMode.EaseOut), 0f, 1f);
+            var indMin = UiTheme.Snap(new Vector2(origin.X + MathF.Round(tabX[0] + (tabX[1] - tabX[0]) * slide), origin.Y));
+            var indMax = indMin + new Vector2(MathF.Round(tabW[0] + (tabW[1] - tabW[0]) * slide), h);
+            var activeBg = UiTheme.CurrentDark ? UiTheme.Accent : UiTheme.AccentSoft;
+            var activeInk = UiTheme.CurrentDark ? UiTheme.OnAccent : UiTheme.Accent;
+            var lineY = origin.Y + h;
+            draw.AddLine(new Vector2(origin.X, lineY), new Vector2(origin.X + width, lineY), ImGui.GetColorU32(UiTheme.Accent), 1f);
+            UiTheme.DrawBevelBox(draw, indMin, indMax, activeBg, Vector4.Zero, radius, pressed: false, shadow: false);
+            for(var i = 0; i < 2; i++) {
+                var pos = UiTheme.Snap(origin + new Vector2(tabX[i], 0f));
+                var tile = new Vector2(tabW[i], h);
+                ImGui.SetCursorScreenPos(pos);
+                if(ImGui.InvisibleButton($"##gposeTab{i}", tile)) gposeTab = i;
+                var active = gposeTab == i;
+                var hovered = ImGui.IsItemHovered();
+                if(!active && hovered)
+                    draw.AddRectFilled(pos, pos + tile, ImGui.GetColorU32(UiTheme.TileHover), radius);
+                var colour = active ? activeInk : UiTheme.Text;
+                var label = GposeTabLabels[i];
+                var labelSz = ImGui.CalcTextSize(label);
+                draw.AddText(UiTheme.Snap(new Vector2(MathF.Floor(pos.X + (tile.X - labelSz.X) * 0.5f), MathF.Floor(pos.Y + (h - labelSz.Y) * 0.5f))),
+                    ImGui.GetColorU32(colour), label);
+            }
+            ImGui.SetCursorScreenPos(origin);
+            ImGui.Dummy(new Vector2(width, h + MathF.Round(4f * s)));
         }
 
         protected override void DrawBody() {
@@ -253,14 +320,14 @@ public sealed partial class Plugin {
             if(UiTheme.Combo("角色##gposeactor", ref curIdx, gposeNames.ToArray(), 240 * UiScale) && curIdx >= 0 && curIdx < gposeActors.Count) {
                 try { Targets.GPoseTarget = gposeActors[curIdx]; } catch(Exception) { }
             }
-            if(!ImGui.BeginTabBar("##gposetabs")) return;
-            if(ImGui.BeginTabItem("抓取与亲吻")) {
-                PageScroll("##gpose_grab_scroll", GrabKiss);
-                ImGui.EndTabItem();
+            if(plugin.gposeShowDps) {
+                plugin.gposeShowDps = false;
+                gposeTab = 1;
             }
-            var showDps = plugin.gposeShowDps;
-            plugin.gposeShowDps = false;
-            if(ImGui.BeginTabItem("DPS", showDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None)) {
+            GposeTabs();
+            if(gposeTab == 0) {
+                PageScroll("##gpose_grab_scroll", GrabKiss);
+            } else {
                 PageScroll("##gpose_dps_scroll", () => {
                     // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
                     // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
@@ -273,9 +340,7 @@ public sealed partial class Plugin {
                     ImGui.TextDisabled(plugin.gposeEditing == 0 ? "你的设置（仅限集体动作——退出时恢复）" : $"{plugin.GposeActorName(plugin.gposeEditing)} 的独立设置（仅限集体动作）");
                     if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.Dps(c))) plugin.Save();   // (who gives / receives at its end)
                 });
-                ImGui.EndTabItem();
             }
-            ImGui.EndTabBar();
         }
 
         private void GrabKiss() {
