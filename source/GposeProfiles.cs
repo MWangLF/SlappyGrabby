@@ -188,11 +188,11 @@ public sealed partial class Plugin {
         var actors = DpsPoseActors();
         string NameHere(nint who) { foreach(var (address, name) in actors) if(address == who) return name; return NameOf(who); }
         if(gposeEditing != 0 && !actors.Any(a => a.Address == gposeEditing)) gposeEditing = 0;
-        ImGui.TextUnformatted("Editing:");
+        ImGui.TextUnformatted("当前编辑：");
         ImGui.SameLine();
         ImGui.SetNextItemWidth(220 * scale);
-        if(ImGui.BeginCombo("##gposeediting", gposeEditing == 0 ? "You" : NameHere(gposeEditing) + (gposeSettings.ContainsKey(gposeEditing) ? "" : " (yours)"))) {
-            if(ImGui.Selectable("You", gposeEditing == 0)) gposeEditing = 0;
+        if(ImGui.BeginCombo("##gposeediting", gposeEditing == 0 ? "你自己" : NameHere(gposeEditing) + (gposeSettings.ContainsKey(gposeEditing) ? "" : "（沿用你的设置）"))) {
+            if(ImGui.Selectable("你自己", gposeEditing == 0)) gposeEditing = 0;
             foreach(var (address, name) in actors)
                 if(ImGui.Selectable($"{name}{(gposeSettings.ContainsKey(address) ? " *" : "")}##gposeactor{address}", gposeEditing == address)) {
                     gposeEditing = address;
@@ -200,11 +200,11 @@ public sealed partial class Plugin {
                 }
             ImGui.EndCombo();
         }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("GPose only: yours and each actor's DPS settings - changes here are put back when GPose ends.\nSave them with the preset bar while they're picked.");
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip("仅限集体动作：为你自己和场上每个角色单独调整 DPS 设置——退出集体动作后会自动恢复。\n选中某角色时，可用上方预设栏保存或载入。");
         if(gposeEditing != 0 && gposeSettings.ContainsKey(gposeEditing)) {
             ImGui.SameLine();
-            if(ImGui.Button("Same as mine##gposereset")) { gposeSettings[gposeEditing] = CopyOfMySettings(); RebuildStyle(gposeEditing); }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("This actor's settings made a copy of yours again.");
+            if(ImGui.Button("恢复与我相同##gposereset")) { gposeSettings[gposeEditing] = CopyOfMySettings(); RebuildStyle(gposeEditing); }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("重新将此角色的设置重置为你当前设置的副本。");
         }
         ImGui.Spacing();
     }

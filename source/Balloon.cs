@@ -29,26 +29,26 @@ public sealed partial class Plugin {
     /// <summary>/slappy balloon: your target made your balloon - on your retractable leash at once, no reaching for them
     /// (already on your leash: up it goes - again: back down). No target: everyone on your leash up, or all back down.</summary>
     internal void BalloonCommand() {
-        if(Client.IsGPosing) { Chat.Print("[Slappy & Grabby] balloon: not in GPose."); return; }
+        if(Client.IsGPosing) { Chat.Print("[Slappy & Grabby] 气球：集体动作中不可用。"); return; }
         var self = SelfActor()?.Address ?? 0;
         var target = Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self ? t.Address : 0;
         if(target != 0) {
             if(LeashLineOf(target) is { } line) {
                 line.Balloon = !line.Balloon;
                 if(line.Balloon) line.Skin = BalloonCord(line.Skin);
-                Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} {(line.Balloon ? "floats above your hand" : "comes back down")}.");
+                Chat.Print($"[Slappy & Grabby] 气球：{NameOf(target)} {(line.Balloon ? "飘在你手上方" : "落回地面")}。");
                 return;
             }
-            if(carries.Count > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
+            if(carries.Count > 0) { Chat.Print("[Slappy & Grabby] 气球：请先把抱着的人放下。"); return; }
             if(leashCarry) { HideMyLeashNow(); leashCarry = false; leashReachTo = 0; }
             AttachLeash(target, -1, BalloonCord(PickedLook()), true);
-            if(LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
+            if(LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] 气球：{NameOf(target)} 已在你牵引绳上——飘起来了。再次对 TA 使用 /slappy balloon：落回地面。");
             return;
         }
-        if(leashLines.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first - they go on your leash and float above your hand."); return; }
+        if(leashLines.Count == 0) { Chat.Print("[Slappy & Grabby] 气球：请先选中目标——对方会拴上你的牵引绳并飘在你手上方。"); return; }
         var anyUp = leashLines.Exists(l => l.Balloon);
         foreach(var line in leashLines) { line.Balloon = !anyUp; if(line.Balloon) line.Skin = BalloonCord(line.Skin); }
-        Chat.Print(anyUp ? "[Slappy & Grabby] balloon: everyone on your leash comes back down." : "[Slappy & Grabby] balloon: everyone on your leash floats above your hand.");
+        Chat.Print(anyUp ? "[Slappy & Grabby] 气球：牵引绳上的所有人都落回地面。" : "[Slappy & Grabby] 气球：牵引绳上的所有人都飘在你手上方。");
     }
 
     private bool leashCarryBalloon;   // (the leash in your hand is a balloon's string: whoever it's clipped on floats)
@@ -56,7 +56,7 @@ public sealed partial class Plugin {
     /// <summary>(The balloons window's + Add Balloon) your target made a balloon - none: a balloon's string in your hand,
     /// to clip on someone as a leash is.</summary>
     internal void BalloonAdd() {
-        if(BalloonTarget() == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first."); return; }
+        if(BalloonTarget() == 0) { Chat.Print("[Slappy & Grabby] 气球：请先选中目标。"); return; }
         BalloonCommand();
     }
 
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         var self = SelfActor()?.Address ?? 0;
         if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self) BalloonCommand();
         else if(leashLines.Exists(l => l.Balloon)) balloonWindow.Toggle();   // (nobody targeted, some up: their window)
-        else Chat.Print("[Slappy & Grabby] balloon: target someone first.");
+        else Chat.Print("[Slappy & Grabby] 气球：请先选中目标。");
     }
 
     /// <summary>A leash's look made a balloon's string: the retractable, in the same colours.</summary>
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
     // (floating: arms, hands, legs, feet and head hang loose - the Floaty style, whatever their own loose limbs are)
     private const int BalloonLoose = LooseArms | LooseHands | LooseLegs | LooseFeet | LooseHead;
     private static readonly float[] BalloonLooseStrength = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
-    private static int BalloonLooseStyle => Array.FindIndex(LooseStyles, s => s.Name == "Floaty");   // (asked when used: the styles are set up after this file's own)
+    private static int BalloonLooseStyle => 0;   // (the first style, Floaty - by index: its name is shown translated; asked when used: the styles are set up after this file's own)
 
     /// <summary>Up in the air (well off the floor): their limbs the balloon's - not their own loose limbs.</summary>
     private bool BalloonDangles(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f;

@@ -128,13 +128,13 @@ public sealed partial class Plugin {
     internal readonly record struct LooseStyle(string Name, string Tip, float Gravity, float Damp, float Reach, float Slump, float Stiff, float Shove, float MaxSpeed);
     internal static readonly LooseStyle[] LooseStyles = {
         // (the first: what everyone has until they pick another)
-        new("Floaty", "Slow drifting, as if underwater.", 0.35f, 2.4f, 1.1f, 0.6f, 0.5f, 0.5f, 1.2f),
-        new("Classic", "As loose limbs first were.", 1f, 1f, 1f, 1f, 1f, 1f, 3f),
-        new("Ragdoll", "Heavy and floppy - swings wide and slumps hard.", 1.3f, 0.55f, 1.25f, 1.5f, 0.6f, 1.2f, 4f),
-        new("Heavy", "Sags fast and barely bounces.", 1.7f, 1.6f, 0.9f, 1.6f, 1.3f, 0.6f, 2f),
-        new("Bouncy", "Springy - keeps swinging after you stop.", 1f, 0.35f, 1f, 1f, 0.7f, 1.8f, 5f),
-        new("Subtle", "Small, stiff movement - barely off the animation.", 1f, 2f, 0.55f, 0.7f, 2.5f, 0.5f, 2f),
-        new("Jelly", "Very wobbly, the short parts most of all.", 0.9f, 0.5f, 1.15f, 1f, 0.35f, 2.2f, 5f),
+        new("漂浮", "缓缓漂移，像在水里一样。", 0.35f, 2.4f, 1.1f, 0.6f, 0.5f, 0.5f, 1.2f),
+        new("经典", "松软肢体最初的样子。", 1f, 1f, 1f, 1f, 1f, 1f, 3f),
+        new("软瘫", "沉重松垮——摆动幅度大，下垂明显。", 1.3f, 0.55f, 1.25f, 1.5f, 0.6f, 1.2f, 4f),
+        new("沉重", "下垂很快，几乎不回弹。", 1.7f, 1.6f, 0.9f, 1.6f, 1.3f, 0.6f, 2f),
+        new("回弹", "有弹性——停下后仍会继续晃动。", 1f, 0.35f, 1f, 1f, 0.7f, 1.8f, 5f),
+        new("轻微", "幅度小、动作僵——几乎不偏离动画。", 1f, 2f, 0.55f, 0.7f, 2.5f, 0.5f, 2f),
+        new("果冻", "晃得很厉害，短部位最明显。", 0.9f, 0.5f, 1.15f, 1f, 0.35f, 2.2f, 5f),
     };
     private static LooseStyle LooseStyleOf(int index) => LooseStyles[Math.Clamp(index, 0, LooseStyles.Length - 1)];
 
@@ -570,7 +570,7 @@ public sealed partial class Plugin {
         {
             var at = Math.Clamp(config.DangleStyle, 0, LooseStyles.Length - 1);
             ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Style");
+            ImGui.TextUnformatted("风格");
             ImGui.SameLine(column * UiScale);
             ImGui.SetNextItemWidth(160 * UiScale);
             if(ImGui.BeginCombo("##danglestyle", LooseStyles[at].Name)) {
@@ -582,16 +582,16 @@ public sealed partial class Plugin {
             }
             ImGui.Spacing();
         }
-        changed |= Part("Head", LooseHead);
-        changed |= Part("Torso", LooseTorso);
-        changed |= Part("Hips", LooseHips);
-        changed |= Part("Arms", LooseArms);
-        changed |= Part("Hands", LooseHands);
-        changed |= Part("Fingers", LooseFingers);
-        changed |= Part("Legs", LooseLegs);
-        changed |= Part("Feet", LooseFeet);
-        changed |= Part("Tail", LooseTail);
-        if(!SelfLalafell) changed |= Part("Penis", LoosePenis);
+        changed |= Part("头部", LooseHead);
+        changed |= Part("躯干", LooseTorso);
+        changed |= Part("髋部", LooseHips);
+        changed |= Part("手臂", LooseArms);
+        changed |= Part("手", LooseHands);
+        changed |= Part("手指", LooseFingers);
+        changed |= Part("腿部", LooseLegs);
+        changed |= Part("脚", LooseFeet);
+        changed |= Part("尾巴", LooseTail);
+        if(!SelfLalafell) changed |= Part("阴茎", LoosePenis);
         return changed;
 
         bool Part(string label, int bit) {
@@ -617,14 +617,14 @@ public sealed partial class Plugin {
 
     private sealed class DangleWindow : ZoomWindow {
 
-        public DangleWindow(Plugin plugin) : base(plugin, "Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+        public DangleWindow(Plugin plugin) : base(plugin, "布娃娃###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
 
         protected override void DrawBody() {
             var changed = plugin.DrawDangleParts();
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("Enable for NPCs (Cutscenes too)##danglenpcs", ref plugin.config.DangleNpcs);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
+            changed |= ImGui.Checkbox("给 NPC 也启用（含过场动画）##danglenpcs", ref plugin.config.DangleNpcs);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("让镜头附近的 NPC 也有同样的松垂肢体——过场动画里则是其中所有人。仅在你的屏幕上。");
             if(changed) plugin.Save();
         }
     }

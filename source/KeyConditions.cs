@@ -25,10 +25,10 @@ public sealed partial class Plugin {
 
     private string KeyJobsLabel() {
         var picked = config.KeybindJobs;
-        if(picked.Count == 0) return "All";
+        if(picked.Count == 0) return "全部";
         var names = new List<string>();
         foreach(var job in KeyJobs()) if(picked.Contains(job.Id)) names.Add(job.Short);
-        if(names.Count == 0) return "All";
+        if(names.Count == 0) return "全部";
         return names.Count <= 5 ? string.Join(", ", names) : string.Join(", ", names.GetRange(0, 5)) + $" +{names.Count - 5}";
     }
 
@@ -55,13 +55,13 @@ public sealed partial class Plugin {
     private bool DrawKeyConditions(float scale) {
         var changed = false;
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("Keybind job/s");
+        ImGui.TextUnformatted("快捷键适用职业");
         ImGui.SameLine();
         ImGui.SetNextItemWidth(230 * scale);
         if(ImGui.BeginCombo("##keyjobs", KeyJobsLabel(), ImGuiComboFlags.HeightLarge)) {
             ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##keyjobfind", "Search...", ref keyJobFind, 32);
-            if(ImGui.Selectable("All", config.KeybindJobs.Count == 0, ImGuiSelectableFlags.DontClosePopups) && config.KeybindJobs.Count > 0) { config.KeybindJobs.Clear(); changed = true; }
+            ImGui.InputTextWithHint("##keyjobfind", "搜索...", ref keyJobFind, 32);
+            if(ImGui.Selectable("全部", config.KeybindJobs.Count == 0, ImGuiSelectableFlags.DontClosePopups) && config.KeybindJobs.Count > 0) { config.KeybindJobs.Clear(); changed = true; }
             foreach(var job in KeyJobs()) {
                 if(keyJobFind.Length > 0 && !job.Name.Contains(keyJobFind, StringComparison.OrdinalIgnoreCase) && !job.Short.Contains(keyJobFind, StringComparison.OrdinalIgnoreCase)) continue;
                 var on = config.KeybindJobs.Contains(job.Id);
@@ -71,10 +71,10 @@ public sealed partial class Plugin {
             }
             ImGui.EndCombo();
         }
-        if(ImGui.Button("Extra conditions")) ImGui.OpenPopup("##keyconditions");
+        if(ImGui.Button("额外条件")) ImGui.OpenPopup("##keyconditions");
         if(ImGui.BeginPopup("##keyconditions")) {
             ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Only work in hudlayout:");
+            ImGui.TextUnformatted("仅在以下界面布局中生效：");
             for(var i = 0; i < 4; i++) {
                 ImGui.SameLine();
                 var on = (config.KeybindHuds & (1 << i)) != 0;
@@ -82,7 +82,7 @@ public sealed partial class Plugin {
                 config.KeybindHuds = on ? config.KeybindHuds | (1 << i) : config.KeybindHuds & ~(1 << i);
                 changed = true;
             }
-            changed |= ImGui.Checkbox("Never work while weapon is out", ref config.KeybindNoWeapon);
+            changed |= ImGui.Checkbox("拔出武器时一律不生效", ref config.KeybindNoWeapon);
             ImGui.EndPopup();
         }
         return changed;

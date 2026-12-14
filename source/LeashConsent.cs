@@ -127,7 +127,7 @@ public sealed partial class Plugin {
             Log.Warning($"[leash] pair {remote.Uid} accepted your leash");
             foreach(var line in leashLines)
                 if(remote.Owner != 0 && RemoteFor(line.Actor) == remote && leashWaitSaid.Remove(line.Actor))
-                    Say($"[Slappy & Grabby] {NameOf(line.Actor)} accepted your leash.");
+                    Say($"[Slappy & Grabby] {NameOf(line.Actor)} 接受了你的牵引绳。");
         }
         remote.LeashAcceptsMe = accepts;
         var denies = Lists(d, "ln", syncUid);
@@ -136,7 +136,7 @@ public sealed partial class Plugin {
             Log.Warning($"[leash] pair {remote.Uid} denied your leash - taking it off");
             foreach(var line in leashLines.ToList())
                 if(RemoteFor(line.Actor) == remote) {
-                    Say($"[Slappy & Grabby] {NameOf(line.Actor)} said no to your leash.");
+                    Say($"[Slappy & Grabby] {NameOf(line.Actor)} 拒绝了你的牵引绳。");
                     TakeLeashOff(line, quiet: true);
                 }
         }
@@ -169,7 +169,7 @@ public sealed partial class Plugin {
     private void DrawLeashPrompt(string mine) {
         if(!remotes.TryGetValue(leashAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        var what = remote.WantedLeashes.FirstOrDefault(w => w.To == mine) is { } w ? LeashTypeName(w.Skin).ToLowerInvariant() : "leash";
+        var what = remote.WantedLeashes.FirstOrDefault(w => w.To == mine) is { } w ? LeashTypeName(w.Skin).ToLowerInvariant() : "牵引绳";
         var balloon = BalloonOnMe(remote, mine);   // (a balloon: asked as carrying is - Carry's tick, Carry's auto-deny)
         if(balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) {
             leashDenied[leashAsking] = DateTime.UtcNow.AddSeconds(15);
@@ -184,14 +184,14 @@ public sealed partial class Plugin {
         if(!ImGui.Begin("##leashprompt", flags)) { ImGui.End(); return; }
         ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
         ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted(balloon ? "wants to make you their balloon - floating above their hand on a string, walked along after them (/slappy unleash slips it off)."
-            : $"wants to put you on their {what} - on it they walk your character (/slappy unleash slips it off).");
+        ImGui.TextUnformatted(balloon ? "想让你当 Ta 的气球——被绳子拴着飘在 Ta 手上方，跟着 Ta 走（/slappy unleash 可以脱离）。"
+            : $"想把你拴在 Ta 的{what}上——被拴住后由对方移动你的角色（/slappy unleash 可以脱离）。");
         ImGui.Spacing();
         var width = 120 * UiScale;
         var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
         var free = ImGui.GetContentRegionAvail().X - row;
         if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("Accept Always", new Vector2(width, 0))) {
+        if(ImGui.Button("始终接受", new Vector2(width, 0))) {
             // (a pair: its Leash tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == leashAsking) is { } pair) { if(balloon) pair.CarryOk = true; else pair.LeashOk = true; }
             else if(AutoPrefMakeForUid(leashAsking, name) is { } auto) { if(balloon) auto.CarryOk = true; else auto.LeashOk = true; }
@@ -201,14 +201,14 @@ public sealed partial class Plugin {
             leashAsking = string.Empty;
         }
         ImGui.SameLine();
-        if(ImGui.Button("Accept Once", new Vector2(width, 0))) {
+        if(ImGui.Button("接受一次", new Vector2(width, 0))) {
             leashOnce.Add(leashAsking);
             leashOnAt[leashAsking] = DateTime.UtcNow;
             Log.Warning($"[leash] {name}: accepted once");
             leashAsking = string.Empty;
         }
         ImGui.SameLine();
-        if(ImGui.Button("Deny", new Vector2(width, 0))) {
+        if(ImGui.Button("拒绝", new Vector2(width, 0))) {
             leashDenied[leashAsking] = DateTime.UtcNow.AddSeconds(15);
             Log.Warning($"[leash] {name}: denied");
             leashAsking = string.Empty;
@@ -219,6 +219,6 @@ public sealed partial class Plugin {
     /// <summary>Your leash just clipped on a pair who hasn't accepted yet: say so.</summary>
     private void SayLeashWaiting(nint who) {
         if(LeashAcceptedBy(who) || RemoteFor(who) == null || !leashWaitSaid.Add(who)) return;
-        Say($"[Slappy & Grabby] asked {NameOf(who)} - waiting for them to accept your leash.");
+        Say($"[Slappy & Grabby] 已询问 {NameOf(who)}——等待对方接受你的牵引绳。");
     }
 }
