@@ -48,7 +48,7 @@ public sealed class Settings : IPluginConfiguration {
     public float Strength = 1f;                 // slap and grab size
     public float PullLimit = 1f;                // how far a grab may drag (times each part's limit)
     public float Bounce = 1f;                   // spring speed, 100% at most (lower = slower, heavier wobble)
-    public bool Butt = true, Breasts = true, Belly = true, Thighs = true, Penis = true, Balls = true, Ears = true, Tail = true;
+    public bool Butt = true, Breasts = true, Belly = true, Thighs = true, Penis = true, Balls = true, Ears = true, Tail = true, Hair = true;
     public bool Self = true, Others = true;
     public bool RueBelly;                      // belly: the iv_fukubu_phys soft bones instead of j_sebo_a
     public bool ThighJiggleBones;              // thighs: the iv_daitai_phys soft bones instead of j_asi_a
@@ -328,6 +328,18 @@ public sealed class Settings : IPluginConfiguration {
     public float[] JiggleStrength = { 1f, 1f, 1f, 3f };      // ...and how strong (1: as it comes)
     public bool DpsShowSpots = true;            // your spots shown on you - while their settings are open in the DPS tab
     public DpsHole[]? DpsHoles;                 // your three spots: pussy, butthole, mouth (Dps.cs)
+    public List<HolePreset>? HolePresets = new();   // saved sets of the three spots by name (HolePresets.cs)
+    // DPS mouth on a penis: the head bobs back and forth along it by itself (Oral.cs)
+    public bool OralBob = true;
+    public float OralBobSpeed = 40f;            // bobs a minute (10-120)...
+    public float OralBobFrom = 0.15f;           // ...from this much of the shaft in (share of its length)...
+    public float OralBobTo = 0.6f;              // ...to this much
+    // DPS mouth on a pussy (no penis showing): the head licks up and down by itself (Oral.cs)
+    public bool OralLick = true;
+    public float OralLickSpeed = 50f;           // licks a minute (10-150)...
+    public float OralLickLength = 0.04f;        // ...each this long (m, 0.01-0.10)
+    public bool OralTongue = true;              // ...the tongue out
+    public float OralLickVolume = 1f;           // ...the licks this loud (0-2)
     public System.Numerics.Vector2? FightBarAt;                 // (the fight bar moved: its corner, as a share of the screen; null: bottom middle)
     public System.Numerics.Vector2? PhoneBarAt;                 // (the phone's bars moved: their corner, as a share of the screen; null: bottom middle)
     public Dictionary<string, System.Numerics.Vector2> PhoneCamRace = new() { ["Lalafell F"] = new(-0.011f, 0.167f), ["Lalafell M"] = new(-0.011f, 0.167f) };   // (the selfie camera per race / body: right (X), up (Y) - as drawn, times your size)
@@ -343,6 +355,7 @@ public sealed class Settings : IPluginConfiguration {
     public int StatSlapsGiven, StatSlapsTaken, StatHandsHeld, StatLeashesClipped, StatTimesLeashed, StatKissesGiven, StatKissesTaken;
     public int StatImpactsGiven, StatImpactsTaken;
     public int StatSucksGiven, StatSucksTaken, StatUndressed, StatKills, StatDeaths, StatHugsGiven, StatHugsTaken, StatStrokesGiven, StatStrokesTaken;   // (DPS impacts - saved now and then, not on each one)
+    public int StatFilled, StatCame, StatClimaxes;   // (filled up by a pair; came yourself (shot); climaxes of any kind)
     public bool PhoneGrid = true;               // the phone's grid (and black outside the shot) in Selfie / Back - the bar's "Grid"
     public bool PhoneRightHand;                 // the phone in the right hand: every mode's setup mirrored
     public int PhoneAimKey = (int)VirtualKey.SHIFT;   // held in Selfie: the phone stays where it's held, the camera turns its view (down over your body); a tap: back on your face. 0 = not set
@@ -415,7 +428,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ZoneOn(ZoneKind kind) => kind switch {
         // (the belly isn't one of the zones any more)
         ZoneKind.Butt => Butt, ZoneKind.Breasts => Breasts, ZoneKind.Belly => false, ZoneKind.Thighs => Thighs || ThighJiggleBones,
-        ZoneKind.Penis => Penis, ZoneKind.Skin or ZoneKind.Hand => UseHands, ZoneKind.Ears => Ears && LooseGrabOn, ZoneKind.Tail => Tail && LooseGrabOn, _ => Balls,
+        ZoneKind.Penis => Penis, ZoneKind.Skin or ZoneKind.Hand => UseHands, ZoneKind.Ears => Ears && LooseGrabOn, ZoneKind.Tail => Tail && LooseGrabOn, ZoneKind.Hair => Hair, _ => Balls,
     };
 }
 
@@ -892,6 +905,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
         Client.Logout += OnLogout;
+        SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenSettings;
         foreach(var name in CommandNames)
@@ -901,6 +915,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
                 else if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) tuningWindow.Toggle(); }
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
+                else if(arg.Equals("climax", StringComparison.OrdinalIgnoreCase)) HeartToggle();
                 else if(arg.Equals("debug", StringComparison.OrdinalIgnoreCase)) {
                     // (anyone: logging on / off - for a bug we can't see ourselves)
                     config.DebugLog = !config.DebugLog;
@@ -1070,6 +1085,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => { foreach(var name in CommandNames) Commands.RemoveHandler(name); });
         Step(() => Interface.UiBuilder.OpenMainUi -= OpenSettings);
         Step(() => Interface.UiBuilder.OpenConfigUi -= OpenSettings);
+        Step(SharpFonts.Stop);
         Step(() => SaveStats(true));
         Step(RestoreLegacyMovement);
         Step(RestoreWalkToggle);   // (your walk / run as it was)
@@ -1181,6 +1197,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("fight", UpdateFight);
         Step("lineup", UpdateLineUp);
         Step("dps", UpdateDps);
+        Step("oral", UpdateOral);
         Step("hand dps", UpdateHandDps);
         Step("gpose settings", UpdateGposeProfiles);
         Step("climax", UpdateClimax);
@@ -1304,7 +1321,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyDripTest(); }   // (in your hands: again - its bones written last, as before)
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); }
             using(Time("faces")) ApplyFaceMoods();
-            using(Time("mouth")) { ApplyMouths(); ApplyHoles(); }
+            using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }
             using(Time("climax")) { ApplyClimax(); ApplyFlood(); ApplyStringDrip(); ApplyPullOut(); TidyDripPools(); ApplyKeptCum(); ApplyCumEyes(); ApplyReceiverClimax(); CaptureFrame(); }   // (last: the bodies as drawn - jiggle and all - for the shots to land on)
             GposeExportFrame();
             WatchSnaps();

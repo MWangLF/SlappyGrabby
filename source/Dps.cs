@@ -142,6 +142,8 @@ public sealed partial class Plugin {
     /// anyone else's as it comes.</summary>
     private DpsHole DpsHoleFor(nint actor, int which) {
         if(DpsHand(which)) return DpsHandSpot;
+        // (GPose: an actor with settings of its own - its own spots)
+        if(Client.IsGPosing && !gposeSettings.IsEmpty && gposeSettings.TryGetValue(actor, out var own)) return HoleIn(own, which);
         if(!Client.IsGPosing) foreach(var link in dpsNow)
             if(link.Local is { } local && DpsHand(link.Which) && link.From == actor)
                 return LocalDpsHole(actor == local.Self, which);
@@ -204,8 +206,11 @@ public sealed partial class Plugin {
     }
     private volatile DpsLink[] dpsNow = Array.Empty<DpsLink>();
     private readonly Dictionary<nint, float> dpsWeight = new();
+    private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m)
     // setting a spot up
     internal int dpsPicking = -1;
+    internal nint dpsPickActor;          // (GPose: whose spot's being clicked...)
+    internal Settings? dpsPickSettings;  // (...and into whose settings)
     private bool dpsMouseWas;
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> dpsScratch = new();
 
@@ -276,9 +281,9 @@ public sealed partial class Plugin {
             local = new LocalDpsPartner(actor, self.Address, self.EntityId);
             if(!LocalDpsReady(local) || (DpsHand(which) && PenisZone < 0)) return;
         } else if(DrawnLalafell(who)) return;
-        // (a hand on a woman with no shaft: fingering her - HandDps.cs)
-        if(!bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && Fingered(self.Address) == true)) { Say("[Slappy & Grabby] 你的身体没有可弯折的柱体骨骼（需要带这些骨骼的身体模型）——/slappy bot 是对方的插入你的。"); return; }
-        if(bottom && !DpsChain(who, out _) && !(DpsHand(which) && Fingered(who) == true)) { Say($"[Slappy & Grabby] {NameOf(who)} 的身体没有可弯折的柱体骨骼——/slappy top 是你的插入对方的。"); return; }
+        // (a hand on a woman with no shaft: fingering her - HandDps.cs; the mouth: no shaft there is a pussy to lick - Oral.cs)
+        if(which != 2 && !bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && Fingered(self.Address) == true)) { Say("[Slappy & Grabby] 你的身体没有可弯折的柱体骨骼（需要带这些骨骼的身体模型）——/slappy bot 是对方的插入你的。"); return; }
+        if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsHand(which) && Fingered(who) == true)) { Say($"[Slappy & Grabby] {NameOf(who)} 的身体没有可弯折的柱体骨骼——/slappy top 是你的插入对方的。"); return; }
         if(local != null) {
             // Align the original locally on the next update, without a peer or a SimpleHeels job.
             DpsBegin(who, string.Empty, which, bottom, local);
@@ -304,6 +309,8 @@ public sealed partial class Plugin {
     private void DpsBegin(nint who, string ident, int which, bool bottom, LocalDpsPartner? local = null) {
         var what = bottom ? $"{NameOf(who)} 的插入你的{DpsNames[which]}" : $"你的插入{NameOf(who)} 的{DpsNames[which]}";
         var me = Objects.LocalPlayer?.Address ?? 0;
+        // (the mouth on one with no shaft: on their pussy)
+        if(which == 2 && OralLickOf(bottom ? who : me)) what = bottom ? $"你的嘴贴在 {NameOf(who)} 的阴部上" : $"{NameOf(who)} 的嘴贴在你的阴部上";
         // (a hand on a pussy: fingering)
         var fingers = DpsHand(which) && FingeredInWords(bottom ? who : me);
         if(fingers) what = bottom ? $"you finger {NameOf(who)} with your {DpsNames[which]}" : $"{NameOf(who)} fingers you with their {DpsNames[which]}";
@@ -577,7 +584,7 @@ public sealed partial class Plugin {
         // (your spots' markers: only while their settings are open in the DPS tab - or one's being clicked)
         var show = small ? 0 : dpsShowMask | (dpsPicking is >= 0 and <= 2 ? 1 << dpsPicking : 0);
         dpsShowMask = 0;
-        if(show != 0) DrawDpsMarkers(self.Address, show);
+        if(show != 0) DrawDpsMarkers(Client.IsGPosing ? HoleActor : self.Address, show, Client.IsGPosing ? EditingSettings : config);
     }
 
     private bool DpsAccepted(string uid) {
@@ -809,6 +816,8 @@ public sealed partial class Plugin {
         foreach(var link in list) {
             var (from, on, which, hole) = link;
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
+            // (a mouth on her pussy: no shaft to bend into it - Oral.cs; its ease starts from nothing if it turns to a bob)
+            if(which == 2 && OralOnPussy(from, on)) { dpsWeight.Remove(from); continue; }
             try {
                 if(link.Local is { } local && (!ReferenceEquals(list, dpsNow) || !LocalDpsReady(local))) continue;
                 DpsBend(from, on, which, hole);
@@ -871,6 +880,9 @@ public sealed partial class Plugin {
         if(dpsTips.TryGetValue(from, out var past) && whichChain < past.Length && past[whichChain] > 0) tip = MathF.Max(tip, past[whichChain] * along[count - 1]);
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
+        // (how long it is, m - for the head bobbing on it: Oral.cs)
+        if(dpsShaftMetres.Count > 64) dpsShaftMetres.Clear();
+        dpsShaftMetres[from] = length * size;
         var baseAt = places[0];
         var toEntry = entry - baseAt;
         var far = toEntry.Length();
@@ -882,16 +894,29 @@ public sealed partial class Plugin {
         dpsWeight[from] = eased;
         var weight = SmoothStep(reach) * SmoothStep(eased);
         JiggleNote(from, on, which, far * size, length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(entry, between) + Vector3.Distance(between, deepest)) * size);
+        var thin = 1f;   // (the mouth: how thick it's kept in it, across, against as it is)
         {
             // (the mouth: the face goes with it - MouthFace.cs; the others: they open round it - HoleOpen.cs. How thick
             // it is: the shaft's middle as scaled, across)
+            // (against the body's own hips, as HoleOpen sizes a body: a body's size (Root's scale) isn't in its bones'
+            // scales - against that, a scaled-up one read thinner than it is)
             var mid = chain[chain.Length / 2];
             var girth = 1f;
             if(mid >= 0 && mid < pose->ModelPose.Length) {
                 var sc = pose->ModelPose[mid].Scale;
-                girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / size, 0.3f, 4f);
+                var hips = BoneIndex(body, pose, "j_kosi");
+                var against = 1f;
+                if(hips >= 0 && hips < pose->ModelPose.Length) {
+                    var hs = pose->ModelPose[hips].Scale;
+                    var mean = (MathF.Abs(hs.X) + MathF.Abs(hs.Y) + MathF.Abs(hs.Z)) / 3f;
+                    if(mean > 0.05f && float.IsFinite(mean)) against = mean;
+                }
+                girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / against, 0.3f, 4f);
             }
-            if(which == 2) MouthNote(on, (length - far) * size, weight, girth);
+            // (the mouth: it goes in thinner - a usual one a hair, a thick one by up to a quarter - and the mouth opens no
+            // wider round it than that)
+            if(which == 2) thin = MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
+            if(which == 2) MouthNote(on, (length - far) * size, weight, girth * thin);
             else HoleNote(on, which, (length - far) * size, weight, girth);
         }
         var keptAll = new float[count];
@@ -963,6 +988,21 @@ public sealed partial class Plugin {
             var knotSpan = Knot(end) - Knot(along[i]);
             if(end > room && knotSpan > 1e-6f) shrunk[i] = MathF.Max(Math.Clamp((Pushed(Knot(end)) - Pushed(Knot(along[i]))) / knotSpan, 0.02f, 1f), DpsSmallest);
         }
+        // (the mouth: each joint thinned across - not along - as far as its skin's in (the middle of its stretch of the
+        // shaft: the last's, of the glans): from a little before the lips, all of it just past them. Which way is along:
+        // toward the next joint, in this one's own axes. Never under what's shrunk all the way past the point)
+        Vector3[]? across = null;
+        if(thin < 0.999f && count > 1) {
+            across = new Vector3[count];
+            for(var i = 0; i < count; i++) {
+                var inside = (Placed(0.5f * (along[i] + (i < count - 1 ? along[i + 1] : along[i] + tip))) - far) * size;
+                var by = 1f + (thin - 1f) * weight * SmoothStep(Math.Clamp((inside + MouthThinBefore) / (MouthThinBefore + MouthThinPast), 0f, 1f));
+                by = MathF.Max(by, MathF.Min(1f, DpsSmallest / MathF.Max(shrunk[i], 1e-3f)));
+                var to = Vector3.Abs(Vector3.Transform(i < count - 1 ? startAt[i + 1] - startAt[i] : startAt[i] - startAt[i - 1], Quaternion.Inverse(startTurn[i])));
+                across[i] = to.X >= to.Y && to.X >= to.Z ? new Vector3(1f, by, by) : to.Y >= to.Z ? new Vector3(by, 1f, by) : new Vector3(by, by, 1f);
+                if(!float.IsFinite(across[i].X + across[i].Y + across[i].Z)) across[i] = Vector3.One;
+            }
+        }
         // as to be written: what comes after us taken back off
         var leftAt = new Vector3[count];
         var leftTurn = new Quaternion[count];
@@ -983,6 +1023,7 @@ public sealed partial class Plugin {
                 at = leftAt[self];
                 turn = leftTurn[self];
                 result.Scale.X *= shrunk[self]; result.Scale.Y *= shrunk[self]; result.Scale.Z *= shrunk[self];
+                if(across != null) { result.Scale.X *= across[self].X; result.Scale.Y *= across[self].Y; result.Scale.Z *= across[self].Z; }
             } else {
                 var above = index;
                 var joint = -1;
@@ -1220,6 +1261,10 @@ public sealed partial class Plugin {
 
     private const float DpsPastStop = 0.08f;   // (what's past the point keeps this much of its length: bunched up just behind it)
     private const float DpsSmallest = 0.2f;    // (and a joint all the way past it shrinks to this)
+    // (in a mouth: as thick across as it's kept - a usual one, and less by this much more for each time as thick again, up
+    // to twice; thinned from this far before the lips to this far past them, m)
+    private const float MouthThinUsual = 0.95f, MouthThinThick = 0.2f;
+    private const float MouthThinBefore = 0.025f, MouthThinPast = 0.005f;
 
     /// <summary>A bone and everything hanging off it moved (model space).</summary>
     private static unsafe void DpsSlide(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
@@ -1237,27 +1282,31 @@ public sealed partial class Plugin {
     /// <summary>Setting one of your spots up: the dot under the mouse on your own body, a click keeps it. True: the
     /// mouse is this's (no grab starts under it).</summary>
     private unsafe bool UpdateDpsPick() {
-        if(dpsPicking is < 0 or > 2 || SelfLalafell) { dpsPicking = -1; dpsMouseWas = true; return false; }
+        if(dpsPicking is < 0 or > 2 || (SelfLalafell && !Client.IsGPosing)) { dpsPicking = -1; dpsMouseWas = true; return false; }
         var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
         var pressed = down && !dpsMouseWas;
         dpsMouseWas = down;
-        if(Objects.LocalPlayer is not { } self || KeyDown(VirtualKey.ESCAPE) || Client.IsGPosing) { dpsPicking = -1; return false; }
+        // (whose: yours - in GPose, the actor picked when it was asked for, into its own settings there)
+        var gpose = Client.IsGPosing;
+        var whoAt = gpose ? dpsPickActor : Objects.LocalPlayer?.Address ?? 0;
+        if(whoAt == 0 || !ObjectAlive(whoAt) || (gpose && (dpsPickSettings == null || DrawnLalafell(whoAt))) || KeyDown(VirtualKey.ESCAPE)) { dpsPicking = -1; return false; }
+        var spots = gpose ? dpsPickSettings! : config;
         var which = dpsPicking;
         var io = ImGui.GetIO();
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        var hint = $"在你自己身上点击{DpsNames[which]}的位置（Esc：取消）";
+        var hint = gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"在 {GposeActorName(whoAt)} 身上点击{DpsNames[which]}的位置（Esc：取消）" : $"在你自己身上点击{DpsNames[which]}的位置（Esc：取消）";
         draw.AddText(mouse + new Vector2(18, 8) + new Vector2(1, 1), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         if(io.WantCaptureMouse) return true;   // (over a window: its own)
-        var pose = Pose(self.Address, out _);
-        if(pose == null || !Root(self.Address, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return true;
-        if(!Read(pose, BoneIndex(HandBody(self.Address), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return true;
+        var pose = Pose(whoAt, out _);
+        if(pose == null || !Root(whoAt, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return true;
+        if(!Read(pose, BoneIndex(HandBody(whoAt), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return true;
         Vector3 ToWorld(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         (Vector3 Model, Vector3 Normal)? pick = null;
         // the skin under the mouse - of the layer nearest the camera, the point nearest the mouse
-        RequestSkin(self.Address);
-        if(skins.TryGetValue(self.Address, out var cloud) && cloud.Done && SkinNow(self.Address, cloud, dpsScratch)) {
+        RequestSkin(whoAt);
+        if(skins.TryGetValue(whoAt, out var cloud) && cloud.Done && SkinNow(whoAt, cloud, dpsScratch)) {
             var wide = 26 * UiScale;
             var nearest = float.MaxValue;
             var candidates = new List<(int Index, float Depth, float Distance)>();
@@ -1297,37 +1346,43 @@ public sealed partial class Plugin {
         if(pressed) {
             // kept against its bone: the place, and the way in (into the skin there)
             var undo = Quaternion.Inverse(boneTurn);
-            var hole = MyHole(which);
+            var hole = HoleIn(spots, which);
             hole.At = Vector3.Transform(hit.Model - boneAt, undo);
             hole.Way = SafeNormal(Vector3.Transform(-hit.Normal, undo), -Vector3.UnitZ);
             hole.Set = true;
             Save();
+            if(gpose && spots != mainConfig && dpsPickActor != 0) RebuildStyle(dpsPickActor);
             dpsPicking = -1;
-            Say($"[Slappy & Grabby] 你的{DpsNames[which]}已设置好。");
+            Say(gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"[Slappy & Grabby] 已设置 {GposeActorName(whoAt)} 的{DpsNames[which]}（仅限集体动作）。" : $"[Slappy & Grabby] 你的{DpsNames[which]}已设置好。");
         }
         return true;
     }
 
     /// <summary>Your spots shown on you: a dot each, and a line the way in.</summary>
-    private void DrawDpsMarkers(nint self, int which) {
+    private void DrawDpsMarkers(nint self, int which, Settings spots) {
+        if(self == 0) return;
         var draw = ImGui.GetForegroundDrawList();
         uint[] colours = { 0xFFB080FF, 0xFF60C0FF, 0xFFFFC060 };
         for(var i = 0; i < 3; i++) {
             if((which & (1 << i)) == 0) continue;
-            if(MyHole(i) is not { Set: true } hole || !DpsHoleWorld(self, i, hole, out var at, out _, out var mid, out var inside)) continue;
-            if(!GameGui.WorldToScreen(at, out var a) || !GameGui.WorldToScreen(inside, out var b) || !GameGui.WorldToScreen(mid, out var m)) continue;
+            if(HoleIn(spots, i) is not { Set: true } hole || !DpsHoleWorld(self, i, hole, out var at, out _, out var mid, out var inside)) continue;
+            // (each point on its own: in front of the camera is enough - zoomed in close, one off the edge of the screen
+            // or behind the camera leaves the others drawn)
+            bool Seen(Vector3 world, out Vector2 screen) => GameGui.WorldToScreen(world, out screen, out _) && float.IsFinite(screen.X + screen.Y);
+            var aSeen = Seen(at, out var a);
+            var mSeen = Seen(mid, out var m);
+            var bSeen = Seen(inside, out var b);
             // (the spot, the line in by the point between - a small dot - and, a ring, where inside the body it heads for)
-            draw.AddLine(a, m, colours[i], 2f);
-            draw.AddLine(m, b, colours[i], 2f);
-            draw.AddCircleFilled(m, 4.5f * UiScale, colours[i]);
-            draw.AddCircle(m, 4.5f * UiScale, 0xFF000000, 12, 1.5f);
-            draw.AddCircle(b, 5 * UiScale, colours[i], 16, 2f);
-            draw.AddCircleFilled(a, 4 * UiScale, colours[i]);
+            if(aSeen && mSeen) draw.AddLine(a, m, colours[i], 2f);
+            if(mSeen && bSeen) draw.AddLine(m, b, colours[i], 2f);
+            if(mSeen) { draw.AddCircleFilled(m, 4.5f * UiScale, colours[i]); draw.AddCircle(m, 4.5f * UiScale, 0xFF000000, 12, 1.5f); }
+            if(bSeen) draw.AddCircle(b, 5 * UiScale, colours[i], 16, 2f);
+            if(aSeen) draw.AddCircleFilled(a, 4 * UiScale, colours[i]);
             // (named: the start - the opening; the middle - as deep as it goes; the end - where it heads for)
             void Name(Vector2 p, string text) { draw.AddText(p + new Vector2(8, -7) + new Vector2(1, 1), 0xE0000000, text); draw.AddText(p + new Vector2(8, -7), colours[i], text); }
-            Name(a, $"{DpsNames[i]}: start");
-            Name(m, "middle");
-            Name(b, "end");
+            if(aSeen) Name(a, $"{DpsNames[i]}: start");
+            if(mSeen) Name(m, "middle");
+            if(bSeen) Name(b, "end");
         }
     }
 }

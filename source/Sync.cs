@@ -114,6 +114,7 @@ public sealed partial class Plugin {
         }
         while(pending-- > 0 && sync.Inbox.TryDequeue(out var message)) HandleSync(message);
         UpdateAutoPairs();
+        RetryAutoHeld();
         UpdateRemotes();
         SendHands();
         // where we are: now and then, and whenever it changes
@@ -329,9 +330,12 @@ public sealed partial class Plugin {
                        (access == PairAccess.Auto && (!byIdent.TryGetValue(ident, out var actor) || !IsLocalAutoPair(ident, actor))) ||
                        PinnedIdent(uid, ident).Length == 0) {
                         ForgetPeer(uid);
+                        if(ident.Length == 24 && ident.All(char.IsAsciiHexDigitUpper)) AutoHold(uid, text, false);
                         break;
                     }
                     var peer = Peer(uid);
+                    // (an auto pair just come in: where you are sent again, so theirs has you too - had yours come too early)
+                    if(!peer.Online && access == PairAccess.Auto) hereAt = hereSentAt = DateTime.MinValue;
                     if(ident != peer.Ident || zone != peer.Zone) {
                         DropRemote(uid);
                         Log.Warning($"[sync] pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
@@ -350,7 +354,7 @@ public sealed partial class Plugin {
                 }
                 case "state": {
                     var uid = Str(root, "from");
-                    if(!TryGetAuthorizedOwner(uid, out var owner)) { DropRemote(uid); break; }
+                    if(!TryGetAuthorizedOwner(uid, out var owner)) { DropRemote(uid); AutoHold(uid, text, true); break; }
                     try { ReceiveState(uid, owner, root); }
                     catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
                         if(badStateSaid.Add(uid)) Log.Warning($"[sync] pair {uid} sent something unreadable - skipped ({ex.Message})");
@@ -369,6 +373,15 @@ public sealed partial class Plugin {
     }
 
     internal float layoutLeft, layoutWidth;
+
+    /// <summary>How wide a pairs table can be from where it starts: to the card's inner right edge (the window's rows end at
+    /// layoutLeft + layoutWidth; the card keeps its padding inside that) - and never past what the window has left.</summary>
+    private float PairsTableWidth(float natural) {
+        var avail = ImGui.GetContentRegionAvail().X;
+        if(layoutWidth <= 0) return MathF.Min(natural, avail);
+        var toEdge = layoutLeft + layoutWidth - ImGui.GetCursorPosX() - 12f * SettingsWindow.Scale;
+        return MathF.Max(MathF.Min(toEdge, avail), 50f);
+    }
 
     private float IconButtonWidth(FontAwesomeIcon icon) {
         ImGui.PushFont(UiBuilder.IconFont);

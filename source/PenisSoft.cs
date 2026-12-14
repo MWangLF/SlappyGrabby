@@ -8,7 +8,7 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 namespace GrabbySlappy;
 
 // Hard and soft: a shaft firms up as it's touched - each stroke and slap (yours or anyone's hand on it), in someone,
-// stroked - and once hard stays that way a good while (4 to 7 minutes) left alone, then goes soft again, slowly. After
+// stroked; and as its owner's turned on (their holes or mouth used, their hand on someone else) - and once hard stays that way a good while (4 to 7 minutes) left alone, then goes soft again, slowly. After
 // coming it goes soft, and only firms again after 30 to 60 s more of it. /slappy soft, /slappy hard set yours. The
 // balls throb as it shoots (Climax.cs' throbs) and draw in after, back over 3 minutes (or a new zone). Yours is worked
 // out here and sent (how soft it is now): the others show yours as you have it. Someone without the plugin: worked out
@@ -52,10 +52,12 @@ public sealed partial class Plugin {
         }
         softNearby = found.OrderBy(f => f.Item2).Take(16).Select(f => f.Item1).ToArray();
     }
+    private const float ArouseTaking = 0.06f, ArouseGiving = 0.035f;   // (turned on: a hole / the mouth used, a hand on someone - a second's worth)
     private const float FirmByStrokes = 0.1f, FirmBySlaps = 0.7f;   // (how fast it firms: strokes and holding it, slaps - against as first made)
     private const float SoftLoose = 2f;          // (soft: how loose it hangs and swings)
     private const float SoftGap = 0.02f;         // (m: kept this far off the balls and legs)
     private const float SoftLength = 0.55f;      // (soft all the way: this long, against hard)
+    private double softLoggedAt;
     private volatile bool penisHeldSoft;         // (/slappy soft: yours kept soft - till /slappy hard)
     private int penisHardCount;                  // (/slappy hard: sent)
     private volatile float penisSoftSent = -1f;  // (yours: how soft it's going - sent, -1 not known yet)
@@ -75,11 +77,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>/slappy soft: yours goes soft now (touched, it firms up again as ever).</summary>
-    internal void PenisGoSoft() { if(SelfActor() is { } me) softSoft.Enqueue(me.Address); }
+    internal void PenisGoSoft() { penisHeldSoft = true; if(SelfActor() is { } me) softSoft.Enqueue(me.Address); }
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softSoft = new();
 
     /// <summary>/slappy penis X: yours this hard now (0 soft - 1 hard) - touched, left alone, it goes on from there.</summary>
-    internal void PenisSetHard(float hard) { if(SelfActor() is { } me) softSet.Enqueue((me.Address, Math.Clamp(hard, 0f, 1f))); }
+    internal void PenisSetHard(float hard) { penisHeldSoft = false; if(SelfActor() is { } me) softSet.Enqueue((me.Address, Math.Clamp(hard, 0f, 1f))); }
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, float Hard)> softSet = new();
 
     /// <summary>/slappy hard: yours firms up now.</summary>
@@ -96,7 +98,13 @@ public sealed partial class Plugin {
 
     private SoftState SoftStateOf(nint actor, double now) {
         if(!softStates.TryGetValue(actor, out var s)) {
-            if(softStates.Count > 32) softStates.Clear();
+            // (too many kept: the ones that are neither you nor a pair let go of - never all at once: with a crowd of pairs
+            // around, clearing the lot every frame dropped yours too, and it showed as its model has it - hard)
+            if(softStates.Count > 96) {
+                var keep = SelfActor()?.Address ?? 0;
+                foreach(var key in softStates.Keys.ToList())
+                    if(key != keep && key != actor && RemoteFor(key) == null) softStates.Remove(key);
+            }
             // (first seen: soft - firms up once touched)
             softStates[actor] = s = new SoftState { TouchedAt = now };
             if(actor == (SelfActor()?.Address ?? 0)) mySoft = s;
@@ -133,7 +141,7 @@ public sealed partial class Plugin {
         // (a hole's DPS - mouth, anus, pussy - starting with theirs, or lining up for one: hard at once, as it'll be
         // lined up and go in by its hard shape. A hand's starts as it is)
         var inHoleNow = new HashSet<nint>();
-        foreach(var (from, _, which, _) in dpsNow) if(!DpsHand(which)) inHoleNow.Add(from);
+        foreach(var (from, on, which, _) in dpsNow) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
         foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) softSnapHard.Enqueue(a);
         softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
         while(softSnapHard.TryDequeue(out var snap)) {
@@ -143,6 +151,7 @@ public sealed partial class Plugin {
         while(softHard.TryDequeue(out var firm)) {
             var f = SoftStateOf(firm, now);
             f.Hard = 1f; f.Spent = false; f.TouchedAt = now; f.Held = false;
+            if(LoggingOn) Log.Warning("[soft] /slappy hard: hard");
         }
         while(softSet.TryDequeue(out var setTo)) {
             var f = SoftStateOf(setTo.Actor, now);
@@ -151,6 +160,7 @@ public sealed partial class Plugin {
         while(softSoft.TryDequeue(out var limp)) {
             var f = SoftStateOf(limp, now);
             f.Hard = 0f; f.Spent = false; f.Held = false; f.Cums = 0;
+            if(LoggingOn) Log.Warning($"[soft] /slappy soft: held soft (dynamic penis {(SettingsFor(limp).PenisRests ? "on" : "off")}, shaft {PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
         }
         // (yours and your pairs': always kept track of - the rest once touched or come)
         if(me != 0) SoftStateOf(me, now).Held = penisHeldSoft;
@@ -175,6 +185,16 @@ public sealed partial class Plugin {
         if(softHands.Count > 16) foreach(var old in softHands.Keys.Where(k => k.Releasing).ToList()) softHands.Remove(old);
         if(softHands.Count > 48) softHands.Clear();
         foreach(var (_, on, _, finger) in handStrokesNow) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
+        // (turned on: their own holes or mouth in use, or their hand on someone else - it firms up too, a bit slower than touched)
+        var aroused = new Dictionary<nint, float>();
+        void Arouse(nint a, float rate) { if(a != 0) aroused[a] = (aroused.TryGetValue(a, out var t) ? t : 0f) + rate * dt; }
+        foreach(var (from, on, which, _) in dpsNow) {
+            if(from == on) continue;
+            if(DpsHand(which)) Arouse(on, ArouseGiving);                                       // (their hand on a shaft)
+            else if(OralLicked(from, on, which)) { Arouse(from, ArouseTaking); Arouse(on, ArouseGiving); }   // (licked / licking)
+            else Arouse(on, ArouseTaking);                                                     // (a hole or the mouth in use)
+        }
+        foreach(var (from, on, _, _) in handStrokesNow) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
         List<nint>? gone = null;
         foreach(var (actor, s) in softStates) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
@@ -190,8 +210,19 @@ public sealed partial class Plugin {
                     inUse = true;
                     if(which == 2 || (holeStates.TryGetValue((on, which), out var h) && now - h.Seen < 0.2 && h.Want > 0.05f)) inside = true;
                 }
-            var touch = (touches.TryGetValue(actor, out var tt) ? tt : 0f) + (inUse ? 0.08f * dt : 0f);
+            var direct = (touches.TryGetValue(actor, out var tt) ? tt : 0f) + (inUse ? 0.08f * dt : 0f);
+            var touch = direct + (aroused.TryGetValue(actor, out var ta) ? ta : 0f);
             if(touch > 0f) s.TouchedAt = now;
+            // (/slappy soft: kept soft - till /slappy hard, or a hand on it / it going in somewhere; being turned on isn't enough)
+            if(actor == me && s.Held && direct > 0f) {
+                penisHeldSoft = false; s.Held = false; if(!inUse) s.Hard = 0f;
+                if(LoggingOn) Log.Warning($"[soft] yours let go of soft: {(inUse ? "it went in somewhere" : "a hand on it")}");
+            }
+            // (yours, now and then: how hard, and why)
+            if(actor == me && LoggingOn && now - softLoggedAt > 2) {
+                softLoggedAt = now;
+                Log.Warning($"[soft] yours: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, held soft {s.Held}, spent {s.Spent}, touched {direct / dt:0.000}/s, turned on {(touch - direct) / dt:0.000}/s, in use {inUse}, dynamic {SettingsFor(actor).PenisRests}, shaft {PenisModeOf(actor)}");
+            }
             if(s.Spent && !softens) s.Spent = false;
             if(s.Spent) {
                 // (just came: soft whatever happens - firms up again only after a while more of it)

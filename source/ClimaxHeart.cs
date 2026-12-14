@@ -26,6 +26,8 @@ public sealed partial class Plugin {
     private double soloAt;
     internal readonly bool[] holeFilled = new bool[2];   // (someone came inside your pussy / anus: push out)
     private int cleanSyncCount;              // (you cleaned yourself: counted - the others' plugins clean you too)
+    internal bool heartForced;               // (/slappy climax: the heart out with nothing going - greyed till something is)
+    internal void HeartToggle() => heartForced = !heartForced;
 
     // (each picture made ahead at several sizes - the one nearest above what's drawn used: shrunk on the fly a lot, glass
     // highlights turn to grit; and where each picture's drawing sits off its middle - put back in it)
@@ -47,7 +49,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(UI) the heart and its buttons - drawn while you stroke yourself, are in a DPS, or it's going.</summary>
-    private void DrawClimaxHeart(nint me, bool inDps) {
+    private void DrawClimaxHeart(nint me, bool inDps, bool idle = false) {
         var now = clock.Elapsed.TotalSeconds;
         var scale = UiScale * Math.Clamp(config.HeartScale, 0.5f, 2f);
         var heart = 96f * scale;          // (the big button)
@@ -106,7 +108,7 @@ public sealed partial class Plugin {
             var beating = ClimaxOn || SequenceOn;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
-            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling ? 0.55f : 1f);
+            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle ? 0.55f : 1f);
             // (the wait after a group climax: a ring going round as it passes)
             if(cooling) {
                 var left = (float)((groupClimaxReadyAt - now) / 15.0);
@@ -126,6 +128,7 @@ public sealed partial class Plugin {
             var penis = MeHasPenis;
             for(var b = 0; b < 4; b++) {
                 if(b == 0 && !penis) continue;   // (Cum: only with a penis on - nothing to come out of)
+                if(idle && b is 1 or 3) continue;   // (nothing going: greyed - its buttons Cum and Clean up only)
                 // (clean up: out by itself while you've cum on you)
                 var open = b == 2 && dirty ? 1f : heartOpen;
                 if(open < 0.02f) continue;
@@ -191,6 +194,7 @@ public sealed partial class Plugin {
         if(ClimaxOn) return;
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in dpsNow) {
+            if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
             if(from == me) { giving = true; if(!DpsHand(which)) givingInHole = true; }
             if(on == me && !DpsHand(which)) taking = true;
         }
@@ -201,6 +205,9 @@ public sealed partial class Plugin {
         soloAt = now;
         soloBeatNext = 0;
     }
+
+    /// <summary>A mouth on her pussy (Oral.cs): she's the one taking it - the licker gives, with no shaft in anything.</summary>
+    private bool OralLicked(nint from, nint on, int which) => which == 2 && OralOnPussy(from, on);
 
     /// <summary>Someone's fingers in you now (fingering - no penis: nothing to shoot, your body comes).</summary>
     private bool FingeredNow(nint me) {

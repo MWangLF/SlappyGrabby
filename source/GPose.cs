@@ -247,8 +247,12 @@ public sealed partial class Plugin {
             if(ImGui.BeginTabItem("DPS")) {
                 // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
                 // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
-                var picked = current?.Address ?? 0;
-                if(picked != dpsActorSeen) { dpsActorSeen = picked; plugin.GposeEditActor(picked); }   // (picked another: theirs shown)
+                // (the actor picked above - or targeted in the game: theirs shown)
+                plugin.FollowGposeTarget();
+                // (their spots: a hole preset - and Configure Holes to set them up by clicking on them)
+                plugin.HolePresetsBar(UiScale);
+                ImGui.SameLine();
+                if(ImGui.Button("配置穴##gposeholes")) plugin.dpsConfigWindow.Toggle();
                 ImGui.TextDisabled(plugin.gposeEditing == 0 ? "你的设置（仅限集体动作——退出时恢复）" : $"{plugin.GposeActorName(plugin.gposeEditing)} 的独立设置（仅限集体动作）");
                 if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.Dps(c))) plugin.Save();   // (who gives / receives at its end)
                 ImGui.EndTabItem();

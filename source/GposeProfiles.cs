@@ -86,6 +86,18 @@ public sealed partial class Plugin {
         if(!gposeSettings.ContainsKey(actor)) { gposeSettings[actor] = CopyOfMySettings(); RebuildStyle(actor); }
     }
 
+    private nint gposeTargetSeen = -1;   // (the GPose target when whose settings are edited last followed it)
+
+    /// <summary>(GPose: the DPS tab, Configure Holes) whose settings are edited follows the actor you target - picked
+    /// by hand in the meantime: kept till the target changes.</summary>
+    internal void FollowGposeTarget() {
+        if(!Client.IsGPosing) { gposeTargetSeen = -1; return; }
+        var picked = Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.ObjectIndex >= 200 ? t.Address : 0;
+        if(picked == gposeTargetSeen) return;
+        gposeTargetSeen = picked;
+        GposeEditActor(picked);
+    }
+
     /// <summary>/slappy test gpose: whose DPS settings are whose, said in chat - each actor, the one being edited, a few
     /// of each one's settings (and which settings object - the same number twice: the same settings).</summary>
     internal void GposeSettingsDebug() {
@@ -141,7 +153,7 @@ public sealed partial class Plugin {
         var saved = config;
         config = own;
         try {
-            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + "}";
+            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + "}";
         } finally { config = saved; }
         try {
             using var doc = JsonDocument.Parse(json);
@@ -152,6 +164,7 @@ public sealed partial class Plugin {
             ReceiveReact(style, d);
             ReceivePlap(style, d);
             ReceiveKnot(style, d);
+            ReceiveTip(style, d);
             ReceiveMoan(style, d);
             ReceiveFaceMood(style, d);
             ReceiveDpsSpeed(style, d);
