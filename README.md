@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> 当前版本 **0.1.1251**，与上游版本号保持一致。
+> 当前版本 **0.1.1273**，与上游版本号保持一致。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -56,9 +56,9 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 卡点位置 / �
 | `/slappy balloon` | 把目标（或牵引绳上所有人）变成气球飘在你手上方；对已飘起的目标再次输入：落回地面 |
 | `/slappy yank` | 猛拉牵引绳（对着目标，或牵引绳上的第一个人） |
 | `/slappy unleash` | 从配对玩家的牵引绳上脱离（30 秒内不会再被拴上） |
-| `/slappy hold`（或 `handhold`） | 与目标牵手；再次输入：松手 |
+| `/slappy hold`（或 `handhold`） | 与目标牵手，再次输入松手。在牵手窗口右键点击名字可选择单手或双手姿势 |
 | `/slappy carry` | 抱起目标（配对玩家或 NPC，最多 4 个）；对着已抱的人再用：放下 |
-| `/slappy carries` | 打开"你抱着谁"面板 |
+| `/slappy carries` | 打开抱起面板，左键点击名字切换抱姿，右键选择抱姿 |
 | `/slappy cpose` | 换姿势：牵引绳姿势、牵手姿势、抱姿的下一种 |
 | `/slappy phone` | 手机（自拍 / 后置 / 看自己拿着） |
 | `/slappy redress`（或 `dress`） | 把脱衣键脱掉的东西穿回（含局部脱衣） |

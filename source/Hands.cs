@@ -84,6 +84,7 @@ public sealed partial class Plugin {
         public Vector3? ClickedRest;        // a paired player's hand: the spot they clicked (rest pose, the part's model space)
         public TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses)
         public int PresetSide, PresetVertex = -2;
+        public Vector3? MeetElbow;   // (a further way, exact: the elbow as posed - own model axes)
         public (string Joint, Quaternion K)[]? MeetShape;   // holding hands one of the further ways (/slappy cpose): its fingers
         public bool MeetOnBody;             // ...an arm round them: the hand on their body (round behind them is where it belongs)
         public bool MeetLead;               // holding hands: this hand leads (the example's smaller character), else it follows (the taller one)
@@ -2172,34 +2173,60 @@ public sealed partial class Plugin {
         return nearest > HandsFullWithin ? 1 : 0;
     }
 
+    // holding hands while kissing: those arms posed after the kiss instead (Kiss.cs) - onto the other as the kiss has bent
+    // them both. Posed before it, the kiss bent the arms off the other's hands (and they snapped back as it let go)
+    private readonly List<(nint Who, HandHold?[] Set, bool Local)> handsAfterKiss = new();
+
+    private bool HandsAfterKissFor(nint actor, HandHold?[] set) {
+        if(!kissWeight.ContainsKey(actor) && !kissStances.ContainsKey(actor)) return false;
+        foreach(var h in set) if(h is { Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != actor) return true;
+        return false;
+    }
+
+    /// <summary>The hand holding put off till after the kiss (see above): posed now, the bodies as the kiss left them.</summary>
+    private void HandsAfterKiss() {
+        if(handsAfterKiss.Count == 0) return;
+        var followed = new List<nint>();
+        foreach(var (who, set, local) in handsAfterKiss)
+            if(ObjectAlive(who)) using(Time("hands: after the kiss")) ApplyHandSet(who, set, local, followed, false, true);
+        handsAfterKiss.Clear();
+        foreach(var who in followed) kissDone.Add(who);   // (noted with the kiss's: KissRecord)
+    }
+
     private unsafe void ApplyHands() {
+        handsAfterKiss.Clear();
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
         handsPosedNow.Clear();
         var followed = new List<nint>();
         if(AnyHand) {
             var self = SelfActor();
             if(self == null) hands[0] = hands[1] = null;
+            else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
             else using(Time("hands: yours")) ApplyHandSet(self.Address, hands, true, followed, true);
         }
         // paired players' hands (sync): the same, on their characters
         // (off the screen or far from the camera: not posed at all; some way off: posed, without the fine work - the
         // fingers wrapped, the hand stuck to the skin's own points. Anything with you in it: always in full)
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail and < 2)
+            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail and < 2) {
+                if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
                 using(Time("hands: pairs'")) {
                     handsCheapNow = detail == 1;
                     try { ApplyHandSet(remote.Owner, remote.Hands, false, followed, true); } finally { handsCheapNow = false; }
                 }
+            }
         // (GPose: the other actors' grabs, kept)
         using(Time("hands: gpose")) ApplyGposeHands(followed);
         // hands being held: their arms come to meet the hand holding them
         using(Time("hands: partners find")) UpdatePartners();
         foreach(var (who, set) in partners)
-            if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail and < 2)
+            if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail and < 2) {
+                if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, false)); continue; }
                 using(Time("hands: held ones' arms")) {
                     handsCheapNow = detail == 1;
                     try { ApplyHandSet(who, set, false, followed); } finally { handsCheapNow = false; }
                 }
+            }
         // ...and look at you (off for now - to be picked up again: see HeadLook.cs)
         if(HeadLookOn) UpdateHeadLooks();
         if(followed.Count == 0) return;
@@ -2210,7 +2237,7 @@ public sealed partial class Plugin {
 
     /// <summary>Poses one character's arms and hands onto what they hold. <paramref name="local"/>: yours (the debug
     /// overlay is drawn for these).</summary>
-    private unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs = false) {
+    private unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = HandBody(actor);
@@ -2233,6 +2260,13 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, upper))) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
+                // (after the kiss: the arm from where the kiss bent it - put back to what the kiss noted as the game's, it
+                // came off the bent shoulder; the game's under it stays what the kiss noted)
+                if(afterKiss) {
+                    starts[index] = *bone;
+                    (crouchBases ??= new())[index] = body.Last.TryGetValue(index, out var kissWrote) && kissWrote.Valid && Same(*bone, kissWrote.Result) ? kissWrote.Base : *bone;
+                    continue;
+                }
                 if(crouchedNow != null) {
                     starts[index] = *bone;
                     (crouchBases ??= new())[index] = crouchedNow.Contains(index) && body.Last.TryGetValue(index, out var crouchWrote) && crouchWrote.Valid ? crouchWrote.Base : *bone;
@@ -2276,6 +2310,9 @@ public sealed partial class Plugin {
                 hold.SlapT += dt;
                 hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
             } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / ReachTime), 0, 1);   // (eased: see the blend)
+            // (held by the neck: the one held does nothing with that hand - left as the game has it)
+            if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
+               HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) continue;
             if(hold.Slap && !hold.SlapHit && hold.SlapT >= SlapWindTime + SlapSwingTime) {
                 hold.SlapHit = true;
                 hold.Releasing = true;
@@ -2547,12 +2584,14 @@ public sealed partial class Plugin {
             var meetFacing = def.Kind == ZoneKind.Hand && FacingPair(actor, hold.Actor);
             var meetKind = def.Kind == ZoneKind.Hand ? HoldKindFor(actor, hold.Actor, meetFacing) : -1;
             (string Joint, Quaternion K)[]? meetShape = null;
+            Vector3? meetElbow = null;
             Vector3 meetPalm = default, meetFace = default, meetFingers = default;
             bool met = false, meetLead = false;
             if(def.Kind == ZoneKind.Hand) {
-                if(meetKind >= 0) met = PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape);
+                if(meetKind >= 0) met = PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
                 if(!met) {
                     meetShape = null;
+                    meetElbow = null;
                     met = meetFacing
                         ? FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead)
                         : HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
@@ -2567,6 +2606,7 @@ public sealed partial class Plugin {
                 onSkin = true;
                 hold.MeetLead = meetLead;
                 hold.MeetShape = meetShape;
+                hold.MeetElbow = meetElbow;
                 hold.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
             }
             if(config.SnapToSkin && !hold.World && (grip || partGrip != null || touch) && skins.TryGetValue(hold.Actor, out var skinCloud) && skinCloud.Done &&
@@ -2823,7 +2863,8 @@ public sealed partial class Plugin {
             }
             // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
             // animation had it - near straight, that can be forward, and the arm looks broken)
-            if(def.Kind == ZoneKind.Hand) elbowWay = (side == 0 ? Vector3.UnitX : -Vector3.UnitX) * 0.35f - Vector3.UnitZ - Vector3.UnitY * 0.25f;
+            if(def.Kind == ZoneKind.Hand && hold.MeetElbow is { } posedElbow) elbowWay = posedElbow;
+            else if(def.Kind == ZoneKind.Hand) elbowWay = (side == 0 ? Vector3.UnitX : -Vector3.UnitX) * 0.35f - Vector3.UnitZ - Vector3.UnitY * 0.25f;
             // steady elbows: how your upper body is turned from its rest (the animation's lean / twist) - the elbow's way
             // is kept against that, so it goes with you as you lean, but an emote's arm swing doesn't drag it about
             var chestTurn = Quaternion.Identity;
@@ -3177,7 +3218,7 @@ public sealed partial class Plugin {
             // (crouched before us: the game's pose under both - the crouch's record kept where we didn't change it)
             var under = crouchBases != null && crouchBases.TryGetValue(index, out var crouchBase) ? crouchBase : start;
             if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = under, Result = *bone };
-            else if(crouchedNow?.Contains(index) != true) body.Last.Remove(index);
+            else if(!afterKiss && crouchedNow?.Contains(index) != true) body.Last.Remove(index);
         }
         // (what the hands posed this frame: the leash's bends and the phone, later in the frame, carry on from it - they
         // used to put the whole upper body back as the game had it first, wiping a grab with the other hand)

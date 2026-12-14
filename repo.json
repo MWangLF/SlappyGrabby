@@ -4,8 +4,8 @@
     "Name": "Slappy & Grabby（中文版）",
     "InternalName": "GrabbySlappy",
     "IconUrl": "https://raw.githubusercontent.com/CandyAppleUwU/SlappyGrabby/main/images/icon.png",
-    "AssemblyVersion": "0.1.1251",
-    "Description": "仅限 18+。\n\n按住抓取键（Alt）并点击角色的身体：轻点是拍打，按住是抓住并拉扯——你的角色会伸手过去，松手时一切都会弹回。\n\n- 双手抓取（Ctrl）：同时抓两瓣臀部或两胸。\n- 手部锁定（L）：松开鼠标后手仍然抓着。\n- 上/下镜像（.）：双手抓取时一侧向上、另一侧向下。\n- 牵着某人走开：对方会跟着你走，NPC 也一样。\n- 牵引绳（/slappy leash）：铁链、锁链、伸缩绳、手铐等——可拴在 NPC、自己的宠物，或允许的配对玩家身上。\n- 抱起（/slappy carry）、牵手（/slappy hold）、手机（/slappy phone）、亲吻与表情手势。\n- 晃动、撞击声与叫声、口交（头部起伏与舔穴）、抓头发、布娃娃（/slappy dangle）、卡点位置（插入时先卡在入口、再挤入）。\n- 穴预设：把三个部位的位置存成预设随时载入；统计窗分 SFW / NSFW 两页。\n- 气球（/slappy balloon）：把目标或牵引绳上的人像气球一样飘在你手上方，配对玩家也能看到；布娃娃新增多种晃动风格。\n\n授权：牵手、牵引绳、抱起、亲吻、脱衣、DPS、触碰都会先征求对方同意——也可以给某人“始终允许”，或在设置里为所有人设定默认授权。\n\n同步：用同步码与好友配对，就能看到彼此的抓取和牵引绳；牵手时是真正一起走，最后移动的一方带着对方。\n\n设置：/slappy",
+    "AssemblyVersion": "0.1.1273",
+    "Description": "仅限 18+。\n\n按住抓取键（Alt）并点击角色的身体：轻点是拍打，按住是抓住并拉扯——你的角色会伸手过去，松手时一切都会弹回。\n\n- 双手抓取（Ctrl）：同时抓两瓣臀部或两胸。\n- 手部锁定（L）：松开鼠标后手仍然抓着。\n- 上/下镜像（.）：双手抓取时一侧向上、另一侧向下。\n- 牵着某人走开：对方会跟着你走，NPC 也一样。\n- 牵引绳（/slappy leash）：铁链、锁链、伸缩绳、手铐等——可拴在 NPC、自己的宠物，或允许的配对玩家身上。\n- 抱起（/slappy carry）、牵手（/slappy hold）、手机（/slappy phone）、亲吻与表情手势。\n- 右键点击名字可选择抱姿或牵手姿势。支持左右臂各抱一人、站在肩上和面对面双手牵握。\n- 晃动、撞击声与叫声、口交（头部起伏与舔穴）、抓头发、布娃娃（/slappy dangle）、卡点位置（插入时先卡在入口、再挤入）。\n- 穴预设：把三个部位的位置存成预设随时载入；统计窗分 SFW / NSFW 两页。\n- 气球（/slappy balloon）：把目标或牵引绳上的人像气球一样飘在你手上方，配对玩家也能看到；布娃娃新增多种晃动风格。\n\n授权：牵手、牵引绳、抱起、亲吻、脱衣、DPS、触碰都会先征求对方同意——也可以给某人“始终允许”，或在设置里为所有人设定默认授权。\n\n同步：用同步码与好友配对，就能看到彼此的抓取和牵引绳；牵手时是真正一起走，最后移动的一方带着对方。\n\n设置：/slappy",
     "ApplicableVersion": "any",
     "Tags": [
       "physics",
@@ -24,12 +24,12 @@
     "Punchline": "用你自己的手抓、拍打、牵手和拴牵引绳——与配对玩家同步（18+）",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/MWangLF/SlappyGrabby",
-    "TestingAssemblyVersion": "0.1.1251",
+    "TestingAssemblyVersion": "0.1.1273",
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/MWangLF/SlappyGrabby/releases/download/latest/latest.zip",
     "DownloadLinkTesting": "https://github.com/MWangLF/SlappyGrabby/releases/download/latest/latest.zip",
     "DownloadLinkUpdate": "https://github.com/MWangLF/SlappyGrabby/releases/download/latest/latest.zip",
-    "LastUpdate": 1797182442,
+    "LastUpdate": 1797292026,
     "DownloadCount": 68
   },
   {

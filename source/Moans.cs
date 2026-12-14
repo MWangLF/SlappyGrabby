@@ -13,9 +13,11 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (the female voices first, then the male ones - a voice sent to pairs is its place in the whole list)
     internal static readonly string[] MoanNames = { "低沉", "淫靡", "撩人", "更撩人", "变态", "日系", "母性", "害羞", "轻柔", "轻笑", "戴口塞",
-        "男性中等呻吟", "男性低沉呻吟", "伪娘呻吟", "伪娘闭嘴呻吟", "柔男呻吟", "柔男闭嘴呻吟", "男性闷哼" };
+        "男性中等呻吟", "男性低沉呻吟", "伪娘呻吟", "伪娘闭嘴呻吟", "柔男呻吟", "柔男闭嘴呻吟", "男性闷哼",
+        "激烈", "浑厚胸音", "更低沉", "喉音", "粗重喘息" };
     private static readonly string[] MoanFamilies = { "moan_deep", "moan_erotic", "moan_sexy2", "moan_sexy3", "moan_kinky", "moan_hentai", "moan_mommy", "moan_shy", "moan_soft", "moan_laughing", "moan_gagged",
-        "moan_male_medium", "moan_male_deep", "moan_femboy", "moan_femboy_closed", "moan_softboy", "moan_softboy_closed", "moan_male_grunt" };
+        "moan_male_medium", "moan_male_deep", "moan_femboy", "moan_femboy_closed", "moan_softboy", "moan_softboy_closed", "moan_male_grunt",
+        "moan_male_aggressive", "moan_male_chest", "moan_male_deeper", "moan_male_guttural", "moan_male_breathing" };
     private const int MoanFemaleCount = 11;
     internal static readonly string[] MoanGenderNames = { "跟随角色", "女性", "男性" };
 
