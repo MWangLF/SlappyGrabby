@@ -253,8 +253,11 @@ public sealed partial class Plugin {
                 changed |= UiTheme.SwitchRow("转向抓取对象", ref config.GrabTwist, "抓取时让身体朝向对方。");
             }
             Title("抓取范围");
-            using(UiTheme.Card("opt_grab_range", config.PurpleTheme, 12f))
-                changed |= UiTheme.SwitchRow("忽略我的头发", ref config.HairOff, "抓取头发时，手会落在下方的头部。");
+            using(UiTheme.Card("opt_grab_range", config.PurpleTheme, 12f)) {
+                changed |= UiTheme.SwitchRow("可抓头发（拉、拍、握住一缕）", ref config.Hair, "关闭后，任何人的头发都抓不到。");
+                Rule();
+                changed |= UiTheme.SwitchRow("忽略我的头发", ref config.HairOff, "别人抓你的头发时，手会落在下方的头部。");
+            }
             return changed;
         }
 

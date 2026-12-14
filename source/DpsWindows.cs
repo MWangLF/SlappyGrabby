@@ -68,7 +68,20 @@ public sealed partial class Plugin {
                 SettingsWindow.DpsHeaderStyle(true);
                 ImGui.PushItemWidth(MathF.Min(200 * s, MathF.Max(120 * s, innerW - 130 * s)));
                 try {
-                    if(plugin.optionsWindow.DpsConfig(plugin.config)) plugin.Save();
+                    // (GPose: the actor picked's own spots - else yours)
+                    var changed = false;
+                    if(Client.IsGPosing) {
+                        ImGui.TextDisabled(plugin.gposeEditing == 0 ? "你的设置（仅限集体动作）" : $"{plugin.GposeActorName(plugin.gposeEditing)} 的独立设置（仅限集体动作）");
+                    }
+                    // (hole presets: the three spots saved under a name - loaded again, saved or deleted here)
+                    changed |= plugin.HolePresetsBar(s, MathF.Min(200f * s, innerW));
+                    ImGui.Spacing();
+                    var target = Client.IsGPosing ? plugin.EditingSettings : plugin.config;
+                    changed |= plugin.optionsWindow.DpsConfig(target);
+                    if(changed) {
+                        if(Client.IsGPosing) { if(plugin.gposeEditing != 0) plugin.RebuildStyle(plugin.gposeEditing); }
+                        else plugin.Save();
+                    }
                 } finally {
                     ImGui.PopItemWidth();
                     SettingsWindow.DpsHeaderStyle(false);

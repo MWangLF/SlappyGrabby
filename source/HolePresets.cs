@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -41,8 +42,8 @@ public sealed partial class Plugin {
         var target = EditingSettings;   // (GPose: the actor picked's own - else yours)
         if(holePresetPicked >= presets.Count) holePresetPicked = -1;
         var changed = false;
-        ImGui.SetNextItemWidth(width * scale);
-        if(ImGui.BeginCombo("##holepresets", holePresetPicked >= 0 ? presets[holePresetPicked].Name : "穴预设")) {
+        var preview = holePresetPicked >= 0 ? presets[holePresetPicked].Name : "穴预设";
+        if(UiTheme.BeginAnimatedCombo("##holepresets", preview, width * scale, maxHeight: 240f, minPopupWidth: MathF.Max(width * scale, 210f * scale))) {
             if(presets.Count == 0) ImGui.TextDisabled("还没有保存过。");
             for(var i = 0; i < presets.Count; i++) {
                 ImGui.PushID(i);
@@ -56,45 +57,46 @@ public sealed partial class Plugin {
                     Save();
                     Say($"[Slappy & Grabby] 已载入穴预设“{presets[i].Name}”{(target != mainConfig ? $"（{GposeActorName(gposeEditing)}）" : string.Empty)}。");
                     changed = true;
+                    UiTheme.CloseCurrentCombo();
                 }
                 ImGui.SameLine();
-                if(ImGui.SmallButton("删除")) { holePresetDelete = i; holePresetDeleteAsk = true; ImGui.CloseCurrentPopup(); }
+                if(ImGui.SmallButton("删除")) { holePresetDelete = i; holePresetDeleteAsk = true; UiTheme.CloseCurrentCombo(); }
                 ImGui.PopID();
             }
-            ImGui.EndCombo();
+            UiTheme.EndAnimatedCombo();
         }
         ImGui.SameLine();
-        if(ImGui.Button("保存##holepresetsave")) { if(holePresetName.Length == 0) holePresetName = $"穴 {presets.Count + 1}"; ImGui.OpenPopup("##holepresetname"); }
-        if(ImGui.BeginPopup("##holepresetname")) {
+        if(ImGui.Button("保存##holepresetsave")) { if(holePresetName.Length == 0) holePresetName = $"穴 {presets.Count + 1}"; UiTheme.OpenPopup("##holepresetname"); }
+        if(UiTheme.BeginPopup("##holepresetname", 240f * scale)) {
             ImGui.TextUnformatted("把这些位置保存为：");
             ImGui.SetNextItemWidth(220 * scale);
-            if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+            if(UiTheme.IsPopupAppearing) ImGui.SetKeyboardFocusHere();
             var enter = ImGui.InputText("##holepresetnameinput", ref holePresetName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
             var name = holePresetName.Trim();
             var existing = presets.FindIndex(p => p.Name == name);
             if(existing >= 0) ImGui.TextDisabled("（这个名字已被占用：会覆盖保存）");
             if(name.Length == 0) ImGui.BeginDisabled();
-            if((ImGui.Button(existing >= 0 ? "覆盖保存" : "保存") || enter) && name.Length > 0) {
+            if((UiTheme.SoftButton("holepreset_save_ok", existing >= 0 ? "覆盖保存" : "保存", primary: true) || enter) && name.Length > 0) {
                 var preset = new HolePreset { Name = name };
                 for(var h = 0; h < 3; h++) preset.Holes[h] = CopyHole(HoleIn(target, h));
                 if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
                 holePresetPicked = existing >= 0 ? existing : presets.Count - 1;
                 Save();
                 Say($"[Slappy & Grabby] 已保存穴预设“{name}”。");
-                ImGui.CloseCurrentPopup();
+                UiTheme.CloseCurrentPopup();
             }
             if(name.Length == 0) ImGui.EndDisabled();
             ImGui.SameLine();
-            if(ImGui.Button("取消##holepresetcancel")) ImGui.CloseCurrentPopup();
-            ImGui.EndPopup();
+            if(UiTheme.SoftButton("holepresetcancel", "取消")) UiTheme.CloseCurrentPopup();
+            UiTheme.EndPopup();
         }
-        if(holePresetDeleteAsk) { holePresetDeleteAsk = false; ImGui.OpenPopup("##holepresetdelete"); }
-        if(ImGui.BeginPopup("##holepresetdelete")) {
-            if(holePresetDelete < 0 || holePresetDelete >= presets.Count) ImGui.CloseCurrentPopup();
+        if(holePresetDeleteAsk) { holePresetDeleteAsk = false; UiTheme.OpenPopup("##holepresetdelete"); }
+        if(UiTheme.BeginPopup("##holepresetdelete", 220f * scale)) {
+            if(holePresetDelete < 0 || holePresetDelete >= presets.Count) UiTheme.CloseCurrentPopup();
             else {
                 ImGui.TextUnformatted($"删除穴预设“{presets[holePresetDelete].Name}”？此操作无法撤销。");
                 ImGui.Spacing();
-                if(ImGui.Button("删除##holepresetyes", new Vector2(90 * scale, 0))) {
+                if(UiTheme.SoftButton("holepresetyes", "删除", width: 90 * scale, danger: true)) {
                     var gone = presets[holePresetDelete].Name;
                     presets.RemoveAt(holePresetDelete);
                     if(holePresetPicked == holePresetDelete) holePresetPicked = -1;
@@ -102,12 +104,12 @@ public sealed partial class Plugin {
                     holePresetDelete = -1;
                     Save();
                     Say($"[Slappy & Grabby] 已删除穴预设“{gone}”。");
-                    ImGui.CloseCurrentPopup();
+                    UiTheme.CloseCurrentPopup();
                 }
                 ImGui.SameLine();
-                if(ImGui.Button("取消##holepresetno", new Vector2(90 * scale, 0))) { holePresetDelete = -1; ImGui.CloseCurrentPopup(); }
+                if(UiTheme.SoftButton("holepresetno", "取消", width: 90 * scale)) { holePresetDelete = -1; UiTheme.CloseCurrentPopup(); }
             }
-            ImGui.EndPopup();
+            UiTheme.EndPopup();
         } else if(!holePresetDeleteAsk) holePresetDelete = -1;
         return changed;
     }

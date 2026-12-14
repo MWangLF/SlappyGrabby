@@ -20,22 +20,31 @@ public sealed partial class Plugin {
             minSize: new Vector2(300, 260)) {
         }
 
+        private int statTab;   // (0: the SFW ones, 1: the NSFW ones)
+
         protected override void DrawBody() {
             var config = plugin.config;
             var s = T.Scale;
-            var rows = new (FontAwesomeIcon Icon, string What, Vector4 Colour, int Given, string GivenLabel, int Taken, string TakenLabel)[] {
+            var sfw = new (FontAwesomeIcon Icon, string What, Vector4 Colour, int Given, string GivenLabel, int Taken, string TakenLabel)[] {
                 (FontAwesomeIcon.HandPaper, "拍打", T.Coral, config.StatSlapsGiven, "发出", config.StatSlapsTaken, "受到"),
                 (FontAwesomeIcon.HandHoldingHeart, "牵手", T.Coral, config.StatHandsHeld, "次数", -1, string.Empty),
                 (FontAwesomeIcon.Link, "牵引绳", T.Teal, config.StatLeashesClipped, "拴上", config.StatTimesLeashed, "被拴次数"),
                 (FontAwesomeIcon.Heart, "亲吻", T.Teal, config.StatKissesGiven, "发出", config.StatKissesTaken, "收到"),
+                (FontAwesomeIcon.Users, "拥抱", T.Coral, config.StatHugsGiven, "发出", config.StatHugsTaken, "收到"),
+                (FontAwesomeIcon.FistRaised, "打斗", T.Teal, config.StatKills, "击败", config.StatDeaths, "倒地"),
+            };
+            var nsfw = new (FontAwesomeIcon Icon, string What, Vector4 Colour, int Given, string GivenLabel, int Taken, string TakenLabel)[] {
                 (FontAwesomeIcon.Fire, "撞击", T.Amber, config.StatImpactsGiven, "发出", config.StatImpactsTaken, "受到"),
                 (FontAwesomeIcon.Kiss, "吮吸", T.Amber, config.StatSucksGiven, "发出", config.StatSucksTaken, "受到"),
-                (FontAwesomeIcon.Tshirt, "被脱衣", T.Coral, config.StatUndressed, "次数", -1, string.Empty),
-                (FontAwesomeIcon.FistRaised, "打斗", T.Teal, config.StatKills, "击败", config.StatDeaths, "倒地"),
-                (FontAwesomeIcon.Users, "拥抱", T.Coral, config.StatHugsGiven, "发出", config.StatHugsTaken, "收到"),
                 (FontAwesomeIcon.HandRock, "撸动", T.Amber, config.StatStrokesGiven, "发出", config.StatStrokesTaken, "收到"),
+                (FontAwesomeIcon.Tshirt, "被脱衣", T.Coral, config.StatUndressed, "次数", -1, string.Empty),
+                (FontAwesomeIcon.Tint, "射精", T.White, config.StatFilled, "被内射", config.StatCame, "射出"),
+                (FontAwesomeIcon.Heart, "高潮", UiTheme.Danger, config.StatClimaxes, "次数", -1, string.Empty),
             };
             var availW = MathF.Max(260f * s, MathF.Floor(UiTheme.InnerAvailWidth));
+            UiTheme.Segments("stats_tabs", new[] { "SFW", "NSFW" }, ref statTab, availW);
+            ImGui.Spacing();
+            var rows = statTab == 0 ? sfw : nsfw;
             var gap = MathF.Round(7f * s);
             var cols = availW >= 580f * s ? 2 : 1;
             var cardW = MathF.Floor((availW - gap * (cols - 1)) / cols);

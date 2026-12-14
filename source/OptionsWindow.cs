@@ -341,6 +341,48 @@ public sealed partial class Plugin {
                 var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
                 if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
                 UiTheme.Hint("音量大小：数值越高越响，越低越轻。");
+                // (the DPS mouth's own moves: Oral.cs - bobbing on a shaft, licking a pussy when there's none showing)
+                ImGui.Spacing();
+                var oralLabelW = 130 * Scale;
+                changed |= ImGui.Checkbox("头部起伏##oralbob", ref config.OralBob);
+                ImGui.SameLine(oralLabelW);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var bobSpeed = config.OralBobSpeed;
+                if(ImGui.SliderFloat("##oralbobspeed", ref bobSpeed, 10f, 120f, "%.0f 次/分")) { config.OralBobSpeed = Math.Clamp(bobSpeed, 10f, 120f); changed = true; }
+                // (its depths: from this much of the shaft in, to this much - two shares of its length)
+                ImGui.SetCursorPosX(oralLabelW);
+                var bobFrom = Math.Clamp(config.OralBobFrom, 0.02f, 0.95f) * 100f;
+                var bobTo = Math.Clamp(config.OralBobTo, 0.02f, 0.95f) * 100f;
+                ImGui.SetNextItemWidth(78 * Scale);
+                if(ImGui.SliderFloat("##oralbobfrom", ref bobFrom, 2f, 95f, "%.0f%%")) { config.OralBobFrom = Math.Clamp(bobFrom / 100f, 0.02f, 0.93f); if(config.OralBobTo < config.OralBobFrom + 0.02f) config.OralBobTo = MathF.Min(config.OralBobFrom + 0.02f, 0.95f); changed = true; }
+                ImGui.SameLine(0, 4 * Scale);
+                ImGui.SetNextItemWidth(78 * Scale);
+                if(ImGui.SliderFloat("##oralbobto", ref bobTo, 2f, 95f, "%.0f%%")) { config.OralBobTo = Math.Clamp(bobTo / 100f, 0.02f, 0.95f); if(config.OralBobFrom > config.OralBobTo - 0.02f) config.OralBobFrom = MathF.Max(config.OralBobTo - 0.02f, 0.02f); changed = true; }
+                ImGui.SameLine(0, 6 * Scale);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(UiTheme.TextSoft, "深度（起 → 入）");
+                UiTheme.Hint("DPS 口部：头部在柱体上来回起伏的次数，以及从柱体多深到多深（各占柱体长度的百分比）。");
+                changed |= ImGui.Checkbox("舔舐##orallick", ref config.OralLick);
+                ImGui.SameLine(oralLabelW);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var lickSpeed = config.OralLickSpeed;
+                if(ImGui.SliderFloat("##orallickspeed", ref lickSpeed, 10f, 150f, "%.0f 次/分")) { config.OralLickSpeed = Math.Clamp(lickSpeed, 10f, 150f); changed = true; }
+                ImGui.SetCursorPosX(oralLabelW);
+                var lickLength = config.OralLickLength * 100f;
+                ImGui.SetNextItemWidth(90 * Scale);
+                if(ImGui.SliderFloat("##orallicklength", ref lickLength, 1f, 10f, "%.1f 厘米")) { config.OralLickLength = Math.Clamp(lickLength / 100f, 0.01f, 0.1f); changed = true; }
+                ImGui.SameLine(0, 6 * Scale);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(UiTheme.TextSoft, "每次滑过的长度");
+                changed |= ImGui.Checkbox("伸舌##oraltongue", ref config.OralTongue);
+                ImGui.SameLine(oralLabelW);
+                ImGui.SetNextItemWidth(90 * Scale);
+                var lickVolume = Math.Clamp(config.OralLickVolume, 0f, 2f) * 100f;
+                if(ImGui.SliderFloat("##orallickvolume", ref lickVolume, 0f, 200f, "%.0f%%")) { config.OralLickVolume = Math.Clamp(lickVolume / 100f, 0f, 2f); changed = true; }
+                ImGui.SameLine(0, 6 * Scale);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(UiTheme.TextSoft, "舔舐音量");
+                UiTheme.Hint("对方没有可见柱体时，DPS 的嘴会贴在其阴部上舔舐：速度、每次滑过的长度和音量。");
                 ImGui.Unindent();
             }
             // (the butthole, the pussy: they open round it - each lit while something's in it)
@@ -636,11 +678,14 @@ public sealed partial class Plugin {
                 if(lit) ImGui.PopStyleColor(2);
                 if(!spotOpen) continue;
                 plugin.dpsShowMask |= 1 << i;   // (open: its points are shown on you)
-                var hole = plugin.MyHole(i);
+                var hole = HoleIn(config, i);
                 ImGui.Indent();
                 var picking = plugin.dpsPicking == i;
-                if(ImGui.Button(picking ? $"在身上点选...（Esc）###dpsset{i}" : $"点选它的位置###dpsset{i}", new Vector2(190 * Scale, 0)))
+                if(ImGui.Button(picking ? $"在身上点选...（Esc）###dpsset{i}" : $"点选它的位置###dpsset{i}", new Vector2(190 * Scale, 0))) {
                     plugin.dpsPicking = picking ? -1 : i;
+                    // (GPose: into the actor picked's own spots - whose body the click lands on)
+                    if(!picking) { plugin.dpsPickActor = plugin.HoleActor; plugin.dpsPickSettings = config; }
+                }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip($"然后在你自己身上点击{DpsNames[i]}的位置：起点就设在那里。");
                 ImGui.SameLine();
                 if(ImGui.Button($"重置##dpsclear{i}")) { config.DpsHoles![i] = DpsDefault(i); hole = config.DpsHoles[i]; changed = true; }

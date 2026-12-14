@@ -73,12 +73,19 @@ public sealed partial class Plugin {
                 var startX = ImGui.GetCursorPosX();
                 var round = MathF.Round(26f * s);
                 var swatchGap = MathF.Round(7f * s);
+                // (the material's name at the right edge of the card, in one line - never wrapped down its side)
+                void RightValue(string text) {
+                    var w = ImGui.CalcTextSize(text).X;
+                    ImGui.SameLine(startX + MathF.Max(0f, inner - w - 1f));
+                    ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + w + 40f * s);
+                    ImGui.TextColored(UiTheme.TextMuted, text);
+                    ImGui.PopTextWrapPos();
+                }
 
                 // Metal row
                 var currentMetal = LeashSkinName(plugin.config.LeashSkin);
                 ImGui.TextColored(UiTheme.Highlight, "金属材质");
-                ImGui.SameLine(startX + MathF.Max(0f, inner - ImGui.CalcTextSize(currentMetal).X));
-                ImGui.TextColored(UiTheme.TextMuted, currentMetal);
+                RightValue(currentMetal);
                 ImGui.Spacing();
 
                 var metalCol = 0;
@@ -116,8 +123,7 @@ public sealed partial class Plugin {
                     }
                 }
                 ImGui.TextColored(UiTheme.Highlight, "握柄 / 皮革");
-                ImGui.SameLine(startX + MathF.Max(0f, inner - ImGui.CalcTextSize(handleLabel).X));
-                ImGui.TextColored(UiTheme.TextMuted, handleLabel);
+                RightValue(handleLabel);
                 ImGui.Spacing();
 
                 for(var i = 0; i < HandleColors.Length; i++) {
