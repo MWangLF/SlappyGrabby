@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         if(holePresetPicked >= presets.Count) holePresetPicked = -1;
         var changed = false;
         var preview = holePresetPicked >= 0 ? presets[holePresetPicked].Name : "穴预设";
-        if(UiTheme.BeginAnimatedCombo("##holepresets", preview, width * scale, maxHeight: 240f, minPopupWidth: MathF.Max(width * scale, 210f * scale))) {
+        if(UiTheme.BeginAnimatedCombo("##holepresets", preview, width * scale, maxHeight: 240f, minPopupWidth: width * scale)) {
             if(presets.Count == 0) ImGui.TextDisabled("还没有保存过。");
             for(var i = 0; i < presets.Count; i++) {
                 ImGui.PushID(i);

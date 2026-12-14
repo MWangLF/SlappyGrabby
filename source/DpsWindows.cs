@@ -74,7 +74,7 @@ public sealed partial class Plugin {
                         ImGui.TextDisabled(plugin.gposeEditing == 0 ? "你的设置（仅限集体动作）" : $"{plugin.GposeActorName(plugin.gposeEditing)} 的独立设置（仅限集体动作）");
                     }
                     // (hole presets: the three spots saved under a name - loaded again, saved or deleted here)
-                    changed |= plugin.HolePresetsBar(s, MathF.Min(200f * s, innerW));
+                    changed |= plugin.HolePresetsBar(s, MathF.Min(200f, innerW / s));
                     ImGui.Spacing();
                     var target = Client.IsGPosing ? plugin.EditingSettings : plugin.config;
                     changed |= plugin.optionsWindow.DpsConfig(target);

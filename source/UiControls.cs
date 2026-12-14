@@ -790,7 +790,8 @@ internal static partial class UiTheme {
                 var trackTop = popupRect.Min.Y + 4f * s;
                 var trackBottom = popupRect.Max.Y - 4f * s;
                 var trackH = MathF.Max(8f * s, trackBottom - trackTop);
-                var thumbH = Math.Clamp(trackH * (fullHeight / contentHeight), 16f * s, trackH);
+                var thumbMin = MathF.Min(trackH, 16f * s);
+                var thumbH = Math.Clamp(trackH * (fullHeight / contentHeight), thumbMin, trackH);
                 var maxScroll = MathF.Max(1f, items.Length * h - MathF.Max(h, fullHeight - padY * 2f));
                 var ratio = Math.Clamp(scrollY / maxScroll, 0f, 1f);
                 var thumbTop = trackTop + (trackH - thumbH) * ratio;
@@ -1029,7 +1030,7 @@ internal static partial class UiTheme {
                 ? f.Origin.X + f.OuterW + MathF.Round(MathF.Min(4f * s, f.ShadowPad * 0.45f))
                 : winPos.X + winSize.X - MathF.Round(3f * s);
             var viewportH = MathF.Max(1f, winSize.Y);
-            thumbH = maxScroll > 0.5f ? Math.Clamp(trackH * (viewportH / (viewportH + maxScroll)), 24f * s, trackH) : trackH;
+                thumbH = maxScroll > 0.5f ? Math.Clamp(trackH * (viewportH / (viewportH + maxScroll)), MathF.Min(trackH, 24f * s), trackH) : trackH;
             var ratio = maxScroll > 0.5f ? Math.Clamp(scrollY / maxScroll, 0f, 1f) : 0f;
             thumbY = trackTop + (trackH - thumbH) * ratio;
 

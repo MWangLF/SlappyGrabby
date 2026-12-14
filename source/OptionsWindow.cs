@@ -130,9 +130,21 @@ public sealed partial class Plugin {
         // GPose also calls this entry point in an auto-sized window. Keep all sections visible there.
         internal bool Dps(Settings config) {
             if(DpsUnavailable()) return false;
-            var changed = InlineSwitch("自动对齐", ref config.AutoAlign);
-            ImGui.SameLine(0, 16 * Scale);
+            var s = Scale;
+            var rowTop = ImGui.GetCursorPosY();
+            var rowX = ImGui.GetCursorPosX();
+            var buttonH = MathF.Round(26f * s);
+            var label = "自动对齐";
+            var labelSize = ImGui.CalcTextSize(label);
+            var swSize = new Vector2(MathF.Round(32f * s), MathF.Round(18f * s));
+            // (the switch and its label centred against the DPS config button beside it)
+            ImGui.SetCursorPos(new Vector2(rowX, rowTop + MathF.Floor((buttonH - labelSize.Y) * 0.5f)));
+            ImGui.TextUnformatted(label);
+            ImGui.SetCursorPos(new Vector2(rowX + labelSize.X + 9f * s, rowTop + MathF.Floor((buttonH - swSize.Y) * 0.5f)));
+            var changed = UiTheme.Switch(label, ref config.AutoAlign);
+            ImGui.SetCursorPos(new Vector2(rowX + labelSize.X + 9f * s + swSize.X + 16f * s, rowTop));
             if(UiTheme.SoftButton("dpsconfig", "DPS 配置", FontAwesomeIcon.Cog)) plugin.dpsConfigWindow.Toggle();
+            ImGui.SetCursorPos(new Vector2(rowX, rowTop + buttonH));
             if(!Client.IsGPosing) DpsTarget();
             changed |= plugin.DpsPresetsBar(Scale);
             changed |= DpsSections(config);
