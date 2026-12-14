@@ -58,7 +58,7 @@ public sealed partial class Plugin {
     /// settings of its own), yours. Anyone else: left as their model has it.</summary>
     private bool GposePenisOn(nint actor) {
         if(gposeSettings.TryGetValue(actor, out var own)) return own.PenisRests || own.PenisPhysicsOn;
-        return GposeSelf(actor) && (mainConfig.PenisRests || mainConfig.PenisPhysicsOn);
+        return mainConfig.PenisRests || mainConfig.PenisPhysicsOn;   // (no settings of its own: yours - every actor posed there)
     }
 
     /// <summary>(GPose) Your own character as posed there (its copy of you).</summary>
@@ -122,13 +122,14 @@ public sealed partial class Plugin {
     private void UpdateGposeProfiles() {
         var posing = Client.IsGPosing;
         if(!posing) {
+            if(gposeProfilesWas) { CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (out of GPose: the fluid there gone - it's not where it was)
             if(gposeProfilesWas || !gposeSettings.IsEmpty) { gposeSettings.Clear(); gposeStyles.Clear(); gposeEditing = 0; }
             // (out of GPose: yours as they were before it)
             if(gposeMineBefore != null) { GposeMineRestore(mainConfig); gposeMineBefore = null; Save(); }
             gposeProfilesWas = false;
             return;
         }
-        if(!gposeProfilesWas) gposeMineBefore = GposeMineSnapshot();   // (into GPose: yours kept as they are)
+        if(!gposeProfilesWas) { gposeMineBefore = GposeMineSnapshot(); CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (into GPose: yours kept as they are - and the fluid lying about gone: its stand-ins showed up there as nameless actors)
         gposeProfilesWas = true;
         if(!gposeSettings.IsEmpty)
             foreach(var gone in gposeSettings.Keys.Where(a => !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); if(gposeEditing == gone) gposeEditing = 0; }

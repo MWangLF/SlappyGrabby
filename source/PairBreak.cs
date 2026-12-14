@@ -70,7 +70,7 @@ public sealed partial class Plugin {
             var real = r.Ident.Length > 0 && byIdent.TryGetValue(r.Ident, out var found) ? found : r.Real;
             var present = false;
             foreach(var o in Objects) if(o.Address == real) { present = true; break; }
-            if(!present || !IsPair(real) || !IsPlayer(real) || IdentOf(real) != r.Ident) continue;
+            if(!present) continue;
             // (already holding hands again - taken by hand, the hold hands key, or their hand on yours: nothing to take back,
             // or it'd be both hands)
             if(IHoldHandOf(real) || (RemoteFor(real) is { } remote && HoldsMyHand(remote, self.Address))) { retakes.RemoveAt(i); continue; }

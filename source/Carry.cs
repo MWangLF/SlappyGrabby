@@ -132,7 +132,6 @@ public sealed partial class Plugin {
     /// <summary>One you carry (or have asked to).</summary>
     private sealed class CarryOne {
         public nint Target;
-        public LocalActor? Local;
         public string To = string.Empty;     // (a pair: their character's hash - empty: an NPC, your test copy)
         public string Name = string.Empty;
         public int Kind, Slot;               // (Slot: their place round you - where their own character keeps, and how late it follows)
@@ -151,9 +150,9 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, DateTime> carryDenied = new();
     private string carryAsking = string.Empty;
 
-    private readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit, LocalActor? Local);
+    private readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
     private CarryPair[] carryNow = Array.Empty<CarryPair>();
-    private sealed class CarryEase { public LocalActor? Local; public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
+    private sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
     private readonly Dictionary<(nint, nint), CarryEase> carryEase = new();
 
     private const float CarryLooseWithin = 18f;   // (metres from the camera)
@@ -184,9 +183,7 @@ public sealed partial class Plugin {
 
     /// <summary>(LeadWalk.cs) The ones you carry: led - their own characters keep round you.</summary>
     private void CarryLed(HashSet<nint> holding) {
-        foreach(var c in carries)
-            if(c.On && (c.Local is { } local ? LocalBodyReady(local) && !NoFollowHere && !SelfRiding() : ObjectAlive(c.Target)))
-                holding.Add(LedKey(c.Target));
+        foreach(var c in carries) if(c.On && ObjectAlive(c.Target)) holding.Add(LedKey(c.Target));
     }
 
     /// <summary>(LeadWalk.cs) Which place round you this led one has, carried by you (-1: not carried).</summary>
@@ -205,7 +202,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) return;
         var who = Targets.Target is { } target && target.Address != self.Address ? (PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
         if(who != 0 && CarryOf(who) is { } held) { CarryStopOne(held, "已放下。"); return; }
-        if(who != 0 && (!WorldSteady() || !ObjectAlive(who) || !HumanPoseReady(who))) { Say("[Slappy & Grabby] 只有身体结构和你相似的人才能被抱起。"); return; }
+        unsafe { if(who != 0 && (IsMinion(who) || Pose(who, out _) == null)) { Say("[Slappy & Grabby] 只有身体结构和你相似的人才能被抱起。"); return; } }
         var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || RemoteFor(who) is { } aimed && aimed.Owner == carriedByOwner);
         if(carriedByOwner != 0 && (onCarrier || (who == 0 && carries.Count == 0)) && RemoteFor(carriedByOwner) is { } by) {
             carryDenied[by.Uid] = DateTime.UtcNow.AddSeconds(20);
@@ -233,9 +230,9 @@ public sealed partial class Plugin {
         }
         // an NPC: just picked up (nobody to ask) - on your screen only, like one led by the hand
         if(!IsPlayer(who)) {
-            if(!TryLocalBody(who, out var local) || !CarryBodyOk(who)) { Say("[Slappy & Grabby] 这个没法抱（需要人形身体）。"); return; }
+            // (a minion drawn as a person: carried - Humanized.cs)
+            if((IsCompanion(who) && !IsHumanizedPet(who)) || !CarryBodyOk(who)) { Say("[Slappy & Grabby] 这个没法抱（需要人形身体）。"); return; }
             var npc = CarryStart(who, string.Empty, wantSlot);
-            npc.Local = local;
             Say($"[Slappy & Grabby] 正抱着 {npc.Name}：{CarryData.Names[npc.Kind]}。/slappy cpose：换一种抱姿。/slappy carry 对对方使用：放下。");
             return;
         }
@@ -534,8 +531,7 @@ public sealed partial class Plugin {
         // yours: each one - gone, or far off for a while: over; a pair: once they've said yes
         foreach(var one in carries.OrderBy(c => c.Slot).ToArray()) {   // (by place: your arms hold the lowest-numbered one)
             one.On = false;
-            if((one.Local is { } local ? !LocalBodyReady(local) || !CarryBodyOk(one.Target) : !ObjectAlive(one.Target)) ||
-               (one.To.Length > 0 && RemoteFor(one.Target) == null)) { CarryStopOne(one, "对方不在了——不再抱着。"); continue; }
+            if(!ObjectAlive(one.Target) || (one.To.Length > 0 && RemoteFor(one.Target) == null)) { CarryStopOne(one, "对方不在了——不再抱着。"); continue; }
             if(Root(self.Address, out var here, out _, out _) && Root(one.Target, out var there, out _, out _)) {
                 if(Vector3.Distance(here, there) > 20f) {
                     if(one.FarSince < 0) one.FarSince = now;
@@ -598,8 +594,7 @@ public sealed partial class Plugin {
         var next = new List<CarryPair>(active.Count);
         foreach(var (carrier, carried, kind, fit) in active) {
             var key = (carrier, carried);
-            var body = carrier == self.Address ? CarryOf(carried)?.Local : null;
-            if(!carryEase.TryGetValue(key, out var e) || e.Local != body) carryEase[key] = e = new CarryEase { Kind = kind, Local = body };
+            if(!carryEase.TryGetValue(key, out var e)) carryEase[key] = e = new CarryEase { Kind = kind };
             e.Fit = fit != null && fit.Kind == kind ? fit : null;
             e.Carrier = CarryShown(carrier);
             e.Carried = CarryShown(carried);
@@ -614,7 +609,7 @@ public sealed partial class Plugin {
                 if(active.Any(x => x.Carrier == key.Item1 && x.Carried == key.Item2)) continue;
                 var e = carryEase[key];
                 e.W -= dt / 0.3f;
-                if(e.W <= 0 || (e.Local is { } local && !LocalBodyReady(local)) || !ObjectAlive(e.Carrier) || !ObjectAlive(e.Carried)) { carryEase.Remove(key); continue; }
+                if(e.W <= 0 || !ObjectAlive(e.Carrier) || !ObjectAlive(e.Carried)) { carryEase.Remove(key); continue; }
                 if(CarryMeasure(e, dt, out var made)) next.Add(made);
             }
         // (for the log, while a carry's hands reach for spots: how far each had to go, every couple of seconds)
@@ -715,7 +710,7 @@ public sealed partial class Plugin {
         }
         // (what hangs loose only swings near the camera - further off, the pose as it is)
         var loose = !CameraPosition(out var camera) || Vector3.Distance(camera, kAt) < CarryLooseWithin;
-        made = new CarryPair(e.Carrier, e.Carried, e.Kind, SmoothStep(e.W), t, kSize, drag, dragAt, dragTurn, loose, e.Fit, e.Local);
+        made = new CarryPair(e.Carrier, e.Carried, e.Kind, SmoothStep(e.W), t, kSize, drag, dragAt, dragTurn, loose, e.Fit);
         return true;
     }
 
@@ -882,6 +877,7 @@ public sealed partial class Plugin {
         public int[] Data = Array.Empty<int>(), Finger = Array.Empty<int>(), Hand = Array.Empty<int>();
         public byte[] Side = Array.Empty<byte>();
         public bool[] Rest = Array.Empty<bool>(), Upper = Array.Empty<bool>(), Head = Array.Empty<bool>(), Spine = Array.Empty<bool>(), Chain = Array.Empty<bool>();
+        public bool[] Tail = Array.Empty<bool>();   // (n_sippo_ / j_sippo_: never posed on the one who carries)
     }
 
     private readonly Dictionary<nint, CarrySkeleton> carrySkeletons = new();
@@ -891,7 +887,7 @@ public sealed partial class Plugin {
         if(carrySkeletons.TryGetValue(key, out var known) && known.Count == count) return known;
         if(carrySkeletons.Count > 32) carrySkeletons.Clear();
         var made = new CarrySkeleton { Count = count, Data = new int[count], Finger = new int[count], Hand = new int[count], Side = new byte[count],
-            Rest = new bool[count], Upper = new bool[count], Head = new bool[count], Spine = new bool[count], Chain = new bool[count] };
+            Rest = new bool[count], Upper = new bool[count], Head = new bool[count], Spine = new bool[count], Chain = new bool[count], Tail = new bool[count] };
         var bones = pose->Skeleton->Bones;
         var parents = pose->Skeleton->ParentIndices;
         var wrists = new[] { -1, -1 };
@@ -911,6 +907,7 @@ public sealed partial class Plugin {
             made.Head[i] = name is "j_kubi" or "j_kao";
             made.Spine[i] = name is "j_sebo_a" or "j_sebo_b" or "j_sebo_c";
             made.Chain[i] = made.Spine[i] || name is "n_hara" or "j_kosi";
+            made.Tail[i] = name.StartsWith("n_sippo_", StringComparison.Ordinal) || name.StartsWith("j_sippo_", StringComparison.Ordinal);
             if(name == "j_sebo_c") made.Chest = i;
         }
         for(var i = 0; i < count; i++) made.Hand[i] = made.Finger[i] >= 0 ? wrists[made.Side[i]] : -1;
@@ -1162,8 +1159,7 @@ public sealed partial class Plugin {
         carryFirstKinds.Clear();
         carryBothArms.Clear();
         foreach(var c in pairs) {
-            if(c.Weight <= 0.001f || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried ||
-               (c.Local is { } local && !LocalBodyReady(local))) continue;
+            if(c.Weight <= 0.001f || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
             if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
             if(Vector3.Distance(kAt, cAt) > 15f) continue;   // (never drawn stretched far off their own spot)
             var same = CarryData.Poses[c.Kind][0];
@@ -1383,8 +1379,7 @@ public sealed partial class Plugin {
         if(moved.Count == 0 || carryNow.Length == 0) return;
         carryAfterKissSeen.Clear();
         foreach(var c in carryNow) {
-            if(c.Weight <= 0.001f || c.Drag || !c.Loose || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried ||
-               (c.Local is { } local && !LocalBodyReady(local))) continue;
+            if(c.Weight <= 0.001f || c.Drag || !c.Loose || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
             var first = carryAfterKissSeen.Add(c.Carrier);   // (carrying more than one: the hands are the first one's)
             if(!moved.Contains(c.Carrier) && !moved.Contains(c.Carried)) continue;
             var fit = c.Fit != null && c.Fit.Kind == c.Kind && CarryData.ByGrab[c.Kind] ? c.Fit : null;

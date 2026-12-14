@@ -64,6 +64,7 @@ public sealed partial class Plugin {
                 ("fight", FontAwesomeIcon.FistRaised, "打斗", plugin.fightOn, () => plugin.FightCommand(string.Empty), "与目标打一场——或打开打斗菜单。（/slappy fight）"),
                 ("phone", FontAwesomeIcon.MobileAlt, "手机", plugin.phoneUp, plugin.PhoneCommand, "手里拿一台手机——自拍、后置摄像头，或看自己拿着它。完成度很低！（/slappy phone）"),
                 ("dangle", FontAwesomeIcon.Feather, "布娃娃", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "选择哪些肢体松垂。（/slappy dangle）"),
+                ("balloon", UiTheme.BalloonIcon, "气球", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "用绳子把你的目标挂在你手上方，像气球一样飘着——可以是 NPC 或配对玩家。\n没有选中目标时：打开气球窗口。（/slappy balloon）"),
             };
             DrawActions(width, "娱乐", fun, false);
         }
@@ -92,7 +93,7 @@ public sealed partial class Plugin {
                 var afterSwitch = ImGui.GetCursorScreenPos();
 
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - cfgBtnW - gap, rowTop.Y));
-                if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.Toggle();
+                if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.OpenDps(true);
                 Tip("打开完整 DPS 窗口——正在进行的、测试玩具、晃动、音效、叫声与预设");
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - cfgBtnW, rowTop.Y));
                 if(UiTheme.SoftButton("open_dps_cfg", "部位设置", width: cfgBtnW, height: btnH)) plugin.dpsConfigWindow.Toggle();
@@ -115,12 +116,7 @@ public sealed partial class Plugin {
                 }
                 ImGui.SetCursorScreenPos(new Vector2(spotsAt.X, spotsAt.Y + tileH + MathF.Round(6f * s)));
 
-                var speedW = MathF.Max(80f * s, inner - ImGui.CalcTextSize("速度").X - ImGui.GetStyle().ItemInnerSpacing.X);
-                ImGui.SetNextItemWidth(speedW);
-                var speedPct = (int)MathF.Round(Math.Clamp(config.DpsSpeed, 0f, 2f) * 100f);
-                if(ImGui.SliderInt("速度##tabdpsspeed", ref speedPct, 0, 200, "%d%%")) { config.DpsSpeed = Math.Clamp(speedPct / 100f, 0f, 2f); changed = true; }
-                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.DpsSpeed = 1f; changed = true; }
-                Tip("你和搭档的动作速度（右键恢复 100%）");
+                changed |= DpsSpeedSlider(inner, "你和搭档的动作速度（右键恢复 100%）");
             }
 
             if(SelfActor() is { } me) {
@@ -153,8 +149,8 @@ public sealed partial class Plugin {
             plugin.LetGoOfEverything("settings button");
             if(plugin.hugOn != 0) plugin.HugRelease();
             if(plugin.phoneUp) plugin.PutPhoneAway();
-            // (the limbs stop hanging loose - the penis's dangle stays as it's set)
-            if((plugin.config.DangleParts & LooseAll & ~LoosePenis) != 0) { plugin.config.DangleParts &= LoosePenis; plugin.Save(); }
+            // (the limbs stop hanging loose - all of them)
+            if((plugin.config.DangleParts & LooseAll) != 0) { plugin.config.DangleParts = 0; plugin.Save(); }
             if(plugin.fightOn) plugin.FightCommand("leave");
             Say("[Slappy & Grabby] 已全部停止。");
         }
@@ -364,6 +360,20 @@ public sealed partial class Plugin {
         /// <summary>A crisp native FontAwesome vector icon drawn centred on a point.</summary>
         internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) =>
             UiTheme.DrawIcon(draw, icon, centre, colour);
+
+        /// <summary>The DPS's speed: 0 to 200% (right-click: 100%).</summary>
+        internal bool DpsSpeedSlider(float width, string tip) {
+            // (yours, always - the same one the heart's wheel turns; not an actor's picked in GPose)
+            var changed = false;
+            ImGui.SetNextItemWidth(width - ImGui.CalcTextSize("速度").X - ImGui.GetStyle().ItemInnerSpacing.X);
+            var speedPercent = (int)MathF.Round(Math.Clamp(plugin.DpsSpeedSet, 0f, 2f) * 100f);
+            if(ImGui.SliderInt("速度##dpsspeed", ref speedPercent, 0, 200, "%d%%")) { plugin.DpsSpeedSet = speedPercent / 100f; changed = true; }
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { plugin.DpsSpeedSet = 1f; changed = true; }
+            // (the wheel over it: as over the heart - 5% a notch)
+            if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) { plugin.DpsSpeedSet = MathF.Round((plugin.DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f; changed = true; }
+            Tip(tip);
+            return changed;
+        }
 
         internal static void Tip(string text) => UiTheme.Hint(text);
 
@@ -739,11 +749,7 @@ public sealed partial class Plugin {
                 var spotRows = (5 + across - 1) / across;
                 ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
                 // (how fast you and your partner go - right-click: back to 100%)
-                ImGui.SetNextItemWidth(MathF.Max(80 * Scale, width - ImGui.CalcTextSize("速度").X - ImGui.GetStyle().ItemInnerSpacing.X));
-                var speedPercent = (int)MathF.Round(Math.Clamp(config.DpsSpeed, 0f, 2f) * 100f);
-                if(ImGui.SliderInt("速度##dpsspeed", ref speedPercent, 0, 200, "%d%%")) { config.DpsSpeed = Math.Clamp(speedPercent / 100f, 0f, 2f); changed = true; }
-                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.DpsSpeed = 1f; changed = true; }
-                Tip("你和搭档的动作速度（右键恢复 100%）");
+                changed |= DpsSpeedSlider(width, "你和搭档的动作速度（右键恢复 100%）");
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
                 DpsSectionLabel("GPOSE");

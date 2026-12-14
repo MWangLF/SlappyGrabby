@@ -23,7 +23,6 @@ public sealed partial class Plugin {
 
     private sealed class Press {
         public Target Target;
-        public LocalActor? Local;
         public Vector2 StartMouse;
         public double StartTime;
         public bool Grabbing;
@@ -71,7 +70,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>In a duty or PvP: nobody moves you there - no following, no leash holding your keys, no /follow, no hops.</summary>
-    private static bool NoFollowHere => InDuty || Client.IsPvP;
+    private static bool NoFollowHere => InDuty;   // (a PvP match is a duty - the PvP lobby, the Wolves' Den, isn't)
+
+    /// <summary>In a PvP match - a duty. Not the PvP areas outside one (the Wolves' Den): the game calls those PvP too.</summary>
+    private static bool InPvPMatch => Client.IsPvP && InDuty;
 
     private static bool InDuty =>
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ||
@@ -115,7 +117,7 @@ public sealed partial class Plugin {
         KissKeyPress(kissKey);
         var held = config.Enabled && renderHook != null && renderHook.IsEnabled && CapturingKey == 0 &&
             Client.IsLoggedIn && (grabOn || group || kissKey) && !(SelfLalafell && kissKey) &&
-            !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !Client.IsPvP &&   // never in combat / PvP
+            !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
             (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {
@@ -253,7 +255,6 @@ public sealed partial class Plugin {
         if((handClicked[0] || handClicked[1]) && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered >= 0 && press == null) {
             press = new Press {
                 Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
-                Local = !Client.IsGPosing && TryLocalActor(targets[hovered].Actor, out var localTarget) ? localTarget : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
                     ? ImGuiMouseButton.Right : ImGuiMouseButton.Left,
                 Vertex = meshVertex,
@@ -279,7 +280,7 @@ public sealed partial class Plugin {
                 press.Grabbing = true;
                 // with hands on: your hand(s) take it, if they reach - otherwise the normal grab
                 // (one part: the hand of the button you clicked with - the other hand stays where it is)
-                press.Hands = (ZoneDef.All[press.Target.Zone].Kind == ZoneKind.Hand ? HoldsHandsWith(press.Target.Actor) : config.UseHands) &&
+                press.Hands = (config.UseHands || (ZoneDef.All[press.Target.Zone].Kind == ZoneKind.Hand && IsPair(press.Target.Actor))) &&
                     TryStartHands(press.Target, press.Pair,
                     press.Pair == null ? (press.Button == ImGuiMouseButton.Right ? 1 : 0) : null, press.Vertex);
                 if(press.Hands) HandsStarted(press);
@@ -406,8 +407,7 @@ public sealed partial class Plugin {
         if(!CameraPosition(out var camera)) return;
         var self = Objects.LocalPlayer;
         foreach(var obj in Objects) {
-            // Mounts and companions can have a human draw object even without an ICharacter wrapper.
-            if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter && !LocalKind(obj.Address)) continue;
+            if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;   // (Lalafell too: only some parts - LalaGuard)
             // in GPose the world's characters stay behind, hidden, under the GPose copies: only the copies count
             if(Client.IsGPosing && obj.ObjectIndex < 200) continue;
             if(HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
@@ -417,8 +417,6 @@ public sealed partial class Plugin {
             if(!isSelf && obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter &&
                !(Client.IsGPosing && obj.ObjectIndex >= 200) && !IsPair(obj.Address) && !StrangersTest && obj.Address != testClone) continue;   // (test: anyone; your test copy)
             if(Vector3.Distance(camera, obj.Position) > config.MaxDistance * 2.5f + 2) continue;
-            if(!isSelf && !Client.IsGPosing && LocalKind(obj.Address) && obj.Address != testClone && CloneOf(obj.Address) == null &&
-               (!AdultHuman(obj.Address) || IsStandIn(obj.Address))) continue;
             pickActors.Add(obj.Address);
             AddTargets(obj.Address, camera, targets);
         }

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System;
-using System.IO;
 using Dalamud.Configuration;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Game.Command;
@@ -131,6 +130,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool HideLockNote, HideMirrorNote;   // the "Hands locked" / "up / down mirrored" note at the top left: not shown
     public int CarryKey, LeashKey;              // pressed: /slappy carry on your target - the leash menu (0 = not set)
     public float[] DangleStrength = { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f, 0.8f };   // ...how limp each one is (arms, legs, -, torso, hips, penis, head, hands, fingers, feet, tail: 0 to 2)
+    public int DangleStyle;                     // loose limbs: how they move (Dangle.cs LooseStyles - 0 Floaty, 1 Classic...)
     public int DangleParts;                     // loose limbs on yourself (/slappy dangle): arms 1, legs 2, torso 8, hips 16, penis 32, head 64, hands 128, fingers 256, feet 512, tail 1024
     public bool DangleNpcs;                     // ...and on the NPCs near the camera - cutscene actors too
     public int HugKey;                          // press: your arms round your target (/slappy hug) - again: let go. 0 = not set
@@ -138,6 +138,7 @@ public sealed class Settings : IPluginConfiguration {
     public int LipKissKey;                      // held: you kiss your target on the lips (nobody targeted: whoever's nearest) - no click. 0 = not set
     public int KissKey;                         // held: the mouse kisses (lips on a spot of skin) - whether kissing mode's on or not. 0 = not set
     public bool KissToggle, LipKissToggle;      // the kiss key: a kiss stays after the mouse lets go (pressed again: it ends) - the target lip kiss key: pressed once on / once off (else held)
+    public bool GposeAutoOpen = true;           // the GPose window opens by itself on going into GPose
     public bool KissCrouch = true;              // a kiss too low for a lean: crouched, down on the knees to it
     public bool GrabCrouchOn;                   // (experimental - off unless ticked) a grab out of the arms' reach: the legs take the body to it; was GrabCrouch
     public int KissSounds = 1;                  // (which kisses are heard: 0 none, 1 regular, 2 wet, 3 suckles)
@@ -223,6 +224,7 @@ public sealed class Settings : IPluginConfiguration {
     public float MoanVolume = 1f;               // ...this loud (up to 2)
     public bool IntroSeen;                      // the introduction (IntroWindow.cs) skipped or done: never shown again
     public HandStroke[] HandStrokes = { new(), new() };
+    public List<HolePreset>? HolePresets = new();   // hole presets: the three spots by name (HolePresets.cs)
     public List<DpsPreset>? DpsPresets = new();   // DPS presets, by name (DpsPresets.cs)   // a hand DPS (HandDps.cs): each hand's own strokes - left, right
     public bool AutoAlign = true;              // Give / Receive: lined up first (SimpleHeels) and the animations started over together - off: neither
     public bool FacesOn = true;                 // reactive faces in a DPS (Faces.cs)...
@@ -290,6 +292,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
+    public float LastWindowZoom = 1f;           // the size last picked for any window: what windows not sized yet open at
     public bool DpsDefaults3;                   // (the pussy's and butthole's defaults moved on once)
     public bool DpsStartNudge;                  // (the spots' tilt / turn put back to none once - nudged instead now)                 // (the mouth's defaults moved on to the new ones once)
     public float ThroatDepthFrom = 0.07f;       // DPS throat: starts to swell with this much of the shaft in the mouth (m)...
@@ -319,6 +322,15 @@ public sealed class Settings : IPluginConfiguration {
     public bool BjGags = true;                  // ...and the gagging ones (yours, as the one with it in their mouth)...
     public float BjVolume = 1f;                 // ...the sucks this loud (up to 2)...
     public float BjGagVolume = 1f;              // ...and the gags this loud
+    public bool OralBob = true;                 // DPS mouth on a penis: the head bobs back and forth along it by itself...
+    public float OralBobSpeed = 40f;            // ...bobs a minute (10-120)...
+    public float OralBobFrom = 0.15f;           // ...from this much of the shaft in (share of its length)...
+    public float OralBobTo = 0.6f;              // ...to this much
+    public bool OralLick = true;                // DPS mouth on a pussy (no penis showing): the head licks up and down by itself...
+    public float OralLickSpeed = 50f;           // ...licks a minute (10-150)...
+    public float OralLickLength = 0.04f;        // ...each this long (m, 0.01-0.10: the lips sweep a quarter of it, across the clit)...
+    public bool OralTongue = true;              // ...the tongue out
+    public float OralLickVolume = 1f;           // ...the licks this loud (0-2)
     public float BellyDepthFrom = 0.02f;        // DPS belly: starts to swell with this much of the shaft in (m)...
     public float BellyDepthTo = 0.15f;          // ...and is all the way out with this much
     public bool DpsDefaults4;                   // (the spots and the test prop's places as they now come: put in once)
@@ -328,18 +340,6 @@ public sealed class Settings : IPluginConfiguration {
     public float[] JiggleStrength = { 1f, 1f, 1f, 3f };      // ...and how strong (1: as it comes)
     public bool DpsShowSpots = true;            // your spots shown on you - while their settings are open in the DPS tab
     public DpsHole[]? DpsHoles;                 // your three spots: pussy, butthole, mouth (Dps.cs)
-    public List<HolePreset>? HolePresets = new();   // saved sets of the three spots by name (HolePresets.cs)
-    // DPS mouth on a penis: the head bobs back and forth along it by itself (Oral.cs)
-    public bool OralBob = true;
-    public float OralBobSpeed = 40f;            // bobs a minute (10-120)...
-    public float OralBobFrom = 0.15f;           // ...from this much of the shaft in (share of its length)...
-    public float OralBobTo = 0.6f;              // ...to this much
-    // DPS mouth on a pussy (no penis showing): the head licks up and down by itself (Oral.cs)
-    public bool OralLick = true;
-    public float OralLickSpeed = 50f;           // licks a minute (10-150)...
-    public float OralLickLength = 0.04f;        // ...each this long (m, 0.01-0.10)
-    public bool OralTongue = true;              // ...the tongue out
-    public float OralLickVolume = 1f;           // ...the licks this loud (0-2)
     public System.Numerics.Vector2? FightBarAt;                 // (the fight bar moved: its corner, as a share of the screen; null: bottom middle)
     public System.Numerics.Vector2? PhoneBarAt;                 // (the phone's bars moved: their corner, as a share of the screen; null: bottom middle)
     public Dictionary<string, System.Numerics.Vector2> PhoneCamRace = new() { ["Lalafell F"] = new(-0.011f, 0.167f), ["Lalafell M"] = new(-0.011f, 0.167f) };   // (the selfie camera per race / body: right (X), up (Y) - as drawn, times your size)
@@ -354,8 +354,8 @@ public sealed class Settings : IPluginConfiguration {
     // (counted on your own game only - never sent)
     public int StatSlapsGiven, StatSlapsTaken, StatHandsHeld, StatLeashesClipped, StatTimesLeashed, StatKissesGiven, StatKissesTaken;
     public int StatImpactsGiven, StatImpactsTaken;
-    public int StatSucksGiven, StatSucksTaken, StatUndressed, StatKills, StatDeaths, StatHugsGiven, StatHugsTaken, StatStrokesGiven, StatStrokesTaken;   // (DPS impacts - saved now and then, not on each one)
     public int StatFilled, StatCame, StatClimaxes;   // (filled up by a pair; came yourself (shot); climaxes of any kind)
+    public int StatSucksGiven, StatSucksTaken, StatUndressed, StatKills, StatDeaths, StatHugsGiven, StatHugsTaken, StatStrokesGiven, StatStrokesTaken;   // (DPS impacts - saved now and then, not on each one)
     public bool PhoneGrid = true;               // the phone's grid (and black outside the shot) in Selfie / Back - the bar's "Grid"
     public bool PhoneRightHand;                 // the phone in the right hand: every mode's setup mirrored
     public int PhoneAimKey = (int)VirtualKey.SHIFT;   // held in Selfie: the phone stays where it's held, the camera turns its view (down over your body); a tap: back on your face. 0 = not set
@@ -474,62 +474,18 @@ public sealed partial class Plugin : IDalamudPlugin {
     [ThreadStatic] private static Settings? configOverride;
     private Settings config { get => configOverride ?? mainConfig; set => configOverride = ReferenceEquals(value, mainConfig) ? null : value; }
     private Settings mainConfig = null!;   // (yours, always)
+    /// <summary>The DPS speed - yours always (the heart's wheel, the slider), even while an actor's settings are being drawn.</summary>
+    internal float DpsSpeedSet { get => mainConfig.DpsSpeed; set { mainConfig.DpsSpeed = Math.Clamp(value, 0f, 2f); Save(); } }
     private readonly WindowSystem windows = new("GrabbySlappy");
     private readonly WindowSystem devWindows = new("GrabbySlappyDev");   // (the dev window: stays with the game's UI hidden)
-    private readonly SettingsWindow settingsWindow;
+    internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
     internal readonly Window tuningWindow;
     private Hook<RenderDelegate>? renderHook;
     private string hookProblem = string.Empty;
 
-    internal static string SharedConfigFile {
-        get {
-            var dir = Interface.ConfigFile.DirectoryName;
-            return string.IsNullOrEmpty(dir) ? Interface.ConfigFile.FullName : Path.Combine(dir, "GrabbySlappy.json");
-        }
-    }
-
-    internal static string SharedConfigDir {
-        get {
-            var dir = Interface.ConfigFile.DirectoryName;
-            return string.IsNullOrEmpty(dir) ? Interface.GetPluginConfigDirectory() : Path.Combine(dir, "GrabbySlappy");
-        }
-    }
-
-    private static Settings LoadSharedConfig() {
-        try {
-            var path = SharedConfigFile;
-            if(File.Exists(path)) {
-                var loaded = Newtonsoft.Json.JsonConvert.DeserializeObject<Settings>(File.ReadAllText(path, System.Text.Encoding.UTF8));
-                if(loaded != null) return loaded;
-            }
-        } catch(Exception ex) {
-            Log.Warning($"Slappy & Grabby: couldn't read shared GrabbySlappy.json ({ex.Message}), falling back to own config.");
-        }
-        return Interface.GetPluginConfig() as Settings ?? new Settings();
-    }
-
-    private static void SaveSharedConfig(Settings cfg) {
-        try {
-            var path = SharedConfigFile;
-            var dir = Path.GetDirectoryName(path);
-            if(!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var obj = Newtonsoft.Json.Linq.JObject.FromObject(cfg);
-            obj.Remove("$type");
-            obj.AddFirst(new Newtonsoft.Json.Linq.JProperty("$type", "GrabbySlappy.Settings, GrabbySlappy"));
-            var json = obj.ToString(Newtonsoft.Json.Formatting.Indented);
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, json, System.Text.Encoding.UTF8);
-            File.Move(tmp, path, true);
-        } catch(Exception ex) {
-            Log.Warning($"Slappy & Grabby: couldn't write shared GrabbySlappy.json ({ex.Message}), saving to own config.");
-            Interface.SavePluginConfig(cfg);
-        }
-    }
-
     public Plugin() {
-        Directory.CreateDirectory(SharedConfigDir);
-        mainConfig = LoadSharedConfig();
+        mainConfig = Interface.GetPluginConfig() as Settings ?? new Settings();
         // (the leash skins: no glow - any tuned with some had it put to 0, once)
         if(!config.LeashGlowCleared) {
             if(config.LeashSkinLooks != null) foreach(var look in config.LeashSkinLooks.Values) if(look != null) look.Glow = 0;
@@ -876,6 +832,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(tuningWindow);
         leashWindow = new LeashWindow(this);
         windows.AddWindow(leashWindow);
+        balloonWindow = new LeashWindow(this, true);
+        windows.AddWindow(balloonWindow);
         carryWindow = new CarryWindow(this);
         windows.AddWindow(carryWindow);
         gposeWindow = new GposeWindow(this);
@@ -902,10 +860,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.DisableGposeUiHide = true;
         Interface.UiBuilder.DisableCutsceneUiHide = true;   // and in cutscenes
         Interface.UiBuilder.DisableUserUiHide = true;       // and with the game's UI hidden (the grabbing still works then)
+        SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
         Client.Logout += OnLogout;
-        SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenSettings;
         foreach(var name in CommandNames)
@@ -915,7 +873,6 @@ public sealed partial class Plugin : IDalamudPlugin {
                 if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
                 else if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) tuningWindow.Toggle(); }
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
-                else if(arg.Equals("climax", StringComparison.OrdinalIgnoreCase)) HeartToggle();
                 else if(arg.Equals("debug", StringComparison.OrdinalIgnoreCase)) {
                     // (anyone: logging on / off - for a bug we can't see ourselves)
                     config.DebugLog = !config.DebugLog;
@@ -929,6 +886,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                     if(config.Enabled != on) { config.Enabled = on; Save(); }
                     Chat.Print($"[Slappy & Grabby] {(on ? "已开启" : "已关闭——输入 /slappy on 可重新开启")}");
                 }
+                else if(arg.Equals("climax", StringComparison.OrdinalIgnoreCase)) HeartToggle();
                 else if(arg.Equals("test floor", StringComparison.OrdinalIgnoreCase)) FloorDebugToggle();
                 else if(arg.Equals("test gpose", StringComparison.OrdinalIgnoreCase)) GposeSettingsDebug();
                 else if(arg.StartsWith("test gape", StringComparison.OrdinalIgnoreCase)) {
@@ -1021,6 +979,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("sync", StringComparison.OrdinalIgnoreCase) || arg.Equals("animsync", StringComparison.OrdinalIgnoreCase) || arg.Equals("animationsync", StringComparison.OrdinalIgnoreCase)) AnimSyncCommand();
                 else if(arg.Equals("kiss target", StringComparison.OrdinalIgnoreCase)) KissTargetCommand();
                 else if(arg.Equals("hug", StringComparison.OrdinalIgnoreCase) || arg.Equals("hug target", StringComparison.OrdinalIgnoreCase)) HugCommand();
+                else if(arg.Equals("balloon", StringComparison.OrdinalIgnoreCase)) BalloonCommand();
                 else if(arg.Equals("carries", StringComparison.OrdinalIgnoreCase)) {
                     if(carries.Count > 0) carryWindow.Toggle();
                     else Say("[Slappy & Grabby] 你没有抱着任何人。");
@@ -1032,9 +991,9 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("settings", StringComparison.OrdinalIgnoreCase) || arg.Equals("config", StringComparison.OrdinalIgnoreCase)) optionsWindow.ShowGeneral();
                 else if(arg.Equals("intro", StringComparison.OrdinalIgnoreCase) || arg.Equals("introduction", StringComparison.OrdinalIgnoreCase)) introWindow.IsOpen = true;
                 else if(arg.Length == 0) settingsWindow.ToggleMain();
-                else Chat.Print("[Slappy & Grabby] /slappy - 设置。/slappy settings（或 config）- 打开设置（通用页）。/slappy on（或 off / toggle）- 整个插件开或关。/slappy intro - 重新打开首次引导。/slappy kiss - 亲吻模式开关；/slappy kiss target - 与目标唇吻几秒。/slappy hold（或 handhold）- 与目标牵手（再次：松手）。/slappy carry - 抱起目标（配对玩家或 NPC；最多 4 个），再次对 TA 使用：放下。/slappy carries - 你抱着谁。/slappy leash [材质] - 手里拿一条牵引绳。/slappy leashes - 谁被拴着。/slappy yank - 猛拉牵引绳。/slappy unleash - 从配对玩家的牵引绳上脱离。/slappy cpose - 换牵引绳 / 牵手 / 抱姿的下一种。/slappy dangle - 布娃娃窗口。/slappy gpose - 集体动作窗口。/slappy phone - 手机。/slappy fight - 邀请目标打一场；/slappy fight leave - 退出。/slappy animsync（或 sync）- 让 DPS 中所有人的动画同步。/slappy top <pussy|butthole|mouth，或 阴部|后庭|口部> - DPS：你的插入目标的；/slappy bot <...> - 对方的插入你的。/slappy dps - DPS 设置；/slappy dps dev - DPS 测试工具。/slappy clean [me] - 清理射精痕迹。/slappy soft | hard | penis 0-100 - 设置柱体硬度。/slappy flood [extreme] [pussy|anus] - 触发排出/涌出。/slappy toys on | off | stop - 玩具开关与急停。/slappy redress - 把脱掉的东西穿回；/slappy dress target - 请求目标重新穿好。/slappy stop（或 letgo）- 松开一切。/slappy debug - 记录日志以便反馈 bug。");
+                else Chat.Print("[Slappy & Grabby] /slappy - 设置。/slappy settings（或 config）- 打开设置（通用页）。/slappy on（或 off / toggle）- 整个插件开或关。/slappy intro - 重新打开首次引导。/slappy kiss - 亲吻模式开关；/slappy kiss target - 与目标唇吻几秒。/slappy hold（或 handhold）- 与目标牵手（再次：松手）。/slappy carry - 抱起目标（配对玩家或 NPC；最多 4 个），再次对 TA 使用：放下。/slappy carries - 你抱着谁。/slappy leash [材质] - 手里拿一条牵引绳。/slappy leashes - 谁被拴着。/slappy balloon - 把目标（或牵引绳上所有人）变成气球飘在你手上方；再次输入：放下。/slappy yank - 猛拉牵引绳。/slappy unleash - 从配对玩家的牵引绳上脱离。/slappy cpose - 换牵引绳 / 牵手 / 抱姿的下一种。/slappy dangle - 布娃娃窗口。/slappy gpose - 集体动作窗口。/slappy phone - 手机。/slappy fight - 邀请目标打一场；/slappy fight leave - 退出。/slappy animsync（或 sync）- 让 DPS 中所有人的动画同步。/slappy top <pussy|butthole|mouth，或 阴部|后庭|口部> - DPS：你的插入目标的；/slappy bot <...> - 对方的插入你的。/slappy dps - DPS 设置。/slappy redress - 把脱掉的东西穿回；/slappy dress target - 请求目标重新穿好。/slappy stop（或 letgo）- 松开一切。/slappy debug - 记录日志以便反馈 bug。");
             }) {
-                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on | off：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy clean [me]：清理痕迹。/slappy soft | hard | penis 0-100：柱体硬度。/slappy flood [extreme] [pussy|anus]：排出。/slappy toys on|off|stop：玩具控制。/slappy unleash：从配对玩家的牵引绳上脱离。",
+                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on（或 off / toggle）：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy unleash：从配对玩家的牵引绳上脱离。",
                 ShowInHelp = name == CommandNames[0],
             });
         try {
@@ -1056,16 +1015,13 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     public void Dispose() {
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
-        try { RestoreCarriedVisibility(); } catch(Exception) { }
+        try { foreach(var who in weaponsHidden) if(ObjectAlive(who)) SetWeaponsShown(who, true); weaponsHidden.Clear(); } catch(Exception) { }
         try { faceRecord?.Dispose(); } catch(Exception) { }
         faceRecord = null;
         objectsGoing = true;   // (unloading: our objects go at once, not queued for a bone update that won't come)
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(() => { renderHook?.Disable(); renderHook?.Dispose(); });
-        Step(() => ClearLocalLooks(restore: true));
-        Step(ClearLocalDps);
-        Step(StopLocalHolds);
         Step(StopIpc);
         Step(() => { if(statsUnsaved) Save(); });
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
@@ -1076,6 +1032,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopPhoneMouse);
         Step(StopCrashTrace);
         Step(() => Interface.UiBuilder.Draw -= OnDraw);
+        Step(SharpFonts.Stop);
         Step(() => Framework.Update -= OnFrameworkUpdate);
         Step(() => Client.Logout -= OnLogout);
         Step(RemoveServerInfoBar);
@@ -1085,7 +1042,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => { foreach(var name in CommandNames) Commands.RemoveHandler(name); });
         Step(() => Interface.UiBuilder.OpenMainUi -= OpenSettings);
         Step(() => Interface.UiBuilder.OpenConfigUi -= OpenSettings);
-        Step(SharpFonts.Stop);
         Step(() => SaveStats(true));
         Step(RestoreLegacyMovement);
         Step(RestoreWalkToggle);   // (your walk / run as it was)
@@ -1114,10 +1070,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(gposeMineBefore != null) {
             var copy = CopyOfMySettings();
             GposeMineRestore(copy);
-            SaveSharedConfig(copy);
+            Interface.SavePluginConfig(copy);
             return;
         }
-        SaveSharedConfig(mainConfig); WriteSyncFile();
+        Interface.SavePluginConfig(mainConfig); WriteSyncFile();
     }
 
     // (each of the frame's steps on its own: one that fails doesn't stop the ones after it - said once every few
@@ -1138,9 +1094,6 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>The plugin turned off: everything stops as STOP ALL does - hugs, the phone, a fight too.</summary>
     private void TurnOffEverything() {
-        Step("stop local holds", StopLocalHolds);
-        Step("stop local DPS", ClearLocalDps);
-        Step("restore local outfits", () => ClearLocalLooks(restore: true));
         LetGoOfEverything("plugin turned off");
         try { StopToys(); } catch(Exception) { }
         try { HugRelease(); } catch(Exception) { }
@@ -1171,19 +1124,12 @@ public sealed partial class Plugin : IDalamudPlugin {
             else if(sync != null) StopSync();
         } else {
         offAt = default;
-        if(WorldSteady()) {
-            Step("local holds", () => TidyLocalHolds(false));
-            Step("local outfits", UpdateLocalLooks);
-        } else {
-            Step("stop local holds", StopLocalHolds);
-            Step("stop local DPS", ClearLocalDps);
-            Step("forget local outfits", () => ClearLocalLooks(restore: false));
-        }
         Step("freeze test", UpdateFreezeTest);
         Step("floor probe", UpdateFloorProbe);
         Step("sync", UpdateSync);
         Step("hand consent", UpdateHandConsent);
         Step("leash consent", UpdateLeashConsent);
+        Step("balloons off", DespawnFloatedOff);
         Step("lead", () => {
             heldWriting = true;
             try { UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
@@ -1265,9 +1211,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// them are there any more, and after logging in again an old address could be someone else.</summary>
     private void OnLogout(int type, int code) {
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
-        Try(StopLocalHolds);
-        Try(ClearLocalDps);
-        Try(() => ClearLocalLooks(restore: false));
         Try(() => LetGoOfEverything("logged out"));
         Try(StopToys);
         Try(HugRelease);
@@ -1297,6 +1240,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             FaceRecordFrame();
             LegTrace("start");
             LayTestClone();
+            using(Time("balloon")) ApplyBalloons();   // (first: everything after poses the body where it's drawn)
             using(Time("lineup")) LineUpRender();
             using(Time("dangle")) ApplyDangle(true);
             using(Time("physics")) StepAndApply();

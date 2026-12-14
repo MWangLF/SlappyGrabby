@@ -199,7 +199,7 @@ public sealed partial class Plugin {
             if(UiTheme.SoftButton("dpsstop", "停止", FontAwesomeIcon.Stop, danger: true)) plugin.DpsStopAll();
             Tip("结束你和其他人正在进行的动作。也可用 /slappy stop，或走开 5 米。");
             ImGui.SameLine();
-            ImGui.TextColored(UiTheme.TextMuted, "选中配对玩家或本地人形目标。玩家需授权。");
+            ImGui.TextColored(UiTheme.TextMuted, "选中目标后使用；配对玩家需授权。");
         }
 
         // The main DPS window calls the one-argument overload. Its section set never depends on the options tab.
@@ -777,12 +777,19 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("攻方的插入受方的部位。一个受方可以接多个攻方，一个攻方也可以同时是别人的受方——\n但一个攻方自己同时只能插入一处（重复添加即改到别处）。");
             ImGui.SameLine();
             if(ImGui.Button("全部清除##dpspose")) plugin.dpsPose.Clear();
+            // (every DPS posed here at this speed - under Add, over the list)
+            plugin.settingsWindow.DpsSpeedSlider(ImGui.GetContentRegionAvail().X, "这里所有 DPS 的动作速度（右键恢复 100%）");
             var remove = -1;
             for(var i = 0; i < plugin.dpsPose.Count; i++) {
                 var (giver, receiver, spot) = plugin.dpsPose[i];
                 if(ImGui.SmallButton($"x##dpsposex{i}")) remove = i;
                 ImGui.SameLine();
                 ImGui.TextUnformatted($"{NameOfActor(giver)}  →  {NameOfActor(receiver)} 的 {DpsNames[spot]}");
+                // (how deep it is now: a bar and the centimetres)
+                if(!DpsHand(spot) && plugin.DpsInsideNow(giver, receiver, spot) is { } inside) {
+                    ImGui.SameLine();
+                    ImGui.ProgressBar(Math.Clamp(inside / 0.25f, 0f, 1f), new Vector2(110 * Scale, ImGui.GetTextLineHeight()), $"{(inside * 100f):0.0} 厘米");
+                }
             }
             if(remove >= 0) plugin.dpsPose.RemoveAt(remove);
         }
@@ -878,10 +885,10 @@ public sealed partial class Plugin {
             ImGui.TextColored(UiTheme.TextMuted, $"共 {UndressRows.Length} 个部位");
             ImGui.SameLine(start + width - actions);
             if(UiTheme.SoftButton("dressTarget", "为目标穿好", width: MathF.Floor(actions * 0.46f), height: MathF.Round(28f * s))) plugin.RedressTargetCommand();
-            Tip("只为当前目标穿回衣物。配对玩家按授权处理，人形 NPC、宠物、坐骑和召唤物只在本地恢复。");
+            Tip("只为当前目标穿回衣物（配对玩家按授权处理）。");
             ImGui.SameLine(0, MathF.Round(6f * s));
             if(UiTheme.SoftButton("redress", "重新穿好", FontAwesomeIcon.Redo, width: MathF.Floor(actions * 0.54f - 6f * s), height: MathF.Round(28f * s), primary: true)) plugin.RedressCommand();
-            Tip("为自己和本地人形目标穿回衣物，保留后来手动换过的部位。");
+            Tip("把自己脱下的衣物穿回，保留后来手动换过的部位。");
             return changed;
         }
 

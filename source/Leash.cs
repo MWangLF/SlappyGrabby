@@ -609,6 +609,7 @@ public sealed partial class Plugin {
         public Vector3? SpotRest;     // (a chain / leather / thin / retractable on a player: where its clip goes - a spot on their skin, rest pose. Null: the throat)
         public float SpotOut;         // (...and that much further out of the skin there: Ctrl + the wheel over them)
         public Vector3? NippleRest;   // (nipple chain: where its clamps go - a spot on the left breast's skin, rest pose; the right mirrored. Null: the tips)
+        public bool Balloon;          // (/slappy balloon: the one on it floats above the hand like a balloon - Balloon.cs)
     }
 
     private readonly List<LeashLine> leashLines = new();
@@ -715,9 +716,9 @@ public sealed partial class Plugin {
 
     /// <summary>The spot (0..5: left hand's three, then the right's) - its angle round from behind (radians, toward that
     /// hand's side) and distance.</summary>
-    private (float Angle, float Distance) LeashSpot(int side, int slot) {
+    private (float Angle, float Distance) LeashSpot(int side, int slot, bool balloon = false) {
         var i = Math.Clamp(side, 0, 1) * LeashesPerHand + Math.Clamp(slot, 0, LeashesPerHand - 1);
-        var front = LeashFront;
+        var front = LeashFront && !balloon;   // (a balloon: always pulled along behind)
         var angles = front ? config.LeashFrontAngle : config.LeashSpotAngle;
         var distances = front ? config.LeashFrontDistance : config.LeashSpotDistance;
         var angle = angles is { Length: 6 } ? angles[i] : (front ? 20f + slot * 25f : 28f + slot * 30f);
@@ -726,7 +727,10 @@ public sealed partial class Plugin {
     }
 
     private bool LeashFront => config.LeashMode == 1;
-    private bool LeashFree => config.LeashMode == 2;   // (free: nobody's walked, pulled or slowed - and it stays on however far apart you get)
+    private bool LeashFree => config.LeashMode == 2;
+    // (one leash's own: a balloon's always pulled behind - never in front, never free)
+    private bool FreeFor(LeashLine? line) => LeashFree && line is not { Balloon: true };
+    private bool FrontFor(LeashLine? line) => LeashFront && line is not { Balloon: true };   // (free: nobody's walked, pulled or slowed - and it stays on however far apart you get)
 
     /// <summary>/slappy cpose: the pose of what you're doing changed - on a leash: them pulled along behind you, or walked
     /// in front of you.</summary>
@@ -754,11 +758,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which way from you that spot is (flat, unit) - you at this facing.</summary>
-    private Vector3 LeashSpotWay(float rotation, int side, int slot) {
+    private Vector3 LeashSpotWay(float rotation, int side, int slot, bool balloon = false) {
         var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);
         var left = Vector3.Transform(Vector3.UnitX, yaw);
-        var back = Vector3.Transform(Vector3.UnitZ, yaw) * (LeashFront ? 1 : -1);   // (from straight ahead, walking them in front)
-        var (angle, _) = LeashSpot(side, slot);
+        var back = Vector3.Transform(Vector3.UnitZ, yaw) * (LeashFront && !balloon ? 1 : -1);   // (from straight ahead, walking them in front)
+        var (angle, _) = LeashSpot(side, slot, balloon);
         return Vector3.Normalize(back * MathF.Cos(angle) + left * (MathF.Sin(angle) * (side == 0 ? 1 : -1)));
     }
 
@@ -887,6 +891,7 @@ public sealed partial class Plugin {
         if(leashCarry) {
             HideMyLeashNow();   // (gone first - then the hands let go)
             leashCarry = false;
+            leashCarryBalloon = false;
             leashReachTo = 0;
             Say(leashLines.Count > 0 ? "[Slappy & Grabby] 多余的牵引绳已收起。" : "[Slappy & Grabby] 牵引绳已收起。");
             if(Chainy(TypePart(leashCarrySkin))) PlaySoundOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.7f);
@@ -921,10 +926,11 @@ public sealed partial class Plugin {
 
     /// <summary>A leash clipped onto someone - its handle in the hand with the fewest leashes (the right, if even), or the
     /// one asked for.</summary>
-    private unsafe void AttachLeash(nint who, int side = -1) {
+    private unsafe void AttachLeash(nint who, int side = -1, string? skin = null, bool balloon = false) {
         if(who == 0 || Objects.LocalPlayer is not { } self || LeashLineOf(who) != null) return;
-        if(!IsCompanion(who) && DrawnLalafell(who)) return;   // (left out - like grabs)
-        if(!IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] 你的牵引绳只能拴在宠物身上。"); return; }
+        // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
+        if(!balloon && !IsCompanion(who) && DrawnLalafell(who)) return;   // (left out - like grabs)
+        if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] 你的牵引绳只能拴在宠物身上。"); return; }
         // (other players: your pairs only - the dev test aside; and not one who just said no)
         if(IsPlayer(who) && !IsPair(who) && !StrangersTest) { Say("[Slappy & Grabby] 牵引绳只能拴在你的同步配对玩家身上。"); return; }
         if(RemoteFor(who) is { LeashDeniesMe: true }) { Say($"[Slappy & Grabby] {NameOf(who)} 刚刚拒绝了——稍等一会儿。"); return; }
@@ -933,7 +939,9 @@ public sealed partial class Plugin {
         if(side < 0 || (side == 0 ? left : right) >= LeashesPerHand) side = right <= left ? 1 : 0;
         if((side == 0 ? left : right) >= LeashesPerHand) { Say("[Slappy & Grabby] 两只手最多只能拿六条牵引绳。"); return; }
         foreach(var h in hands) if(h is { Releasing: false }) h.Releasing = true;
-        var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = leashCarry ? leashCarrySkin : PickedLook() };   // (-1: the hand's first free spot)
+        balloon |= leashCarry && leashCarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
+        var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashCarry ? leashCarrySkin : PickedLook()), Balloon = balloon };
+        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); balloonGone.TryRemove(who, out _); }   // (-1: the hand's first free spot)
         // (a nipple chain whose clamps' spot was picked before clipping it on: there)
         if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
         nipplePicked = null;
@@ -947,6 +955,7 @@ public sealed partial class Plugin {
         leashPickWindow.IsOpen = false;   // (the picker's done with: it's on someone)
         RenumberLeashes();
         leashCarry = false;
+        leashCarryBalloon = false;
         if(RemoteFor(who) != null && !LeashAcceptedBy(who)) SayLeashWaiting(who);   // (a pair: asked first - LeashConsent.cs)
         else Say($"[Slappy & Grabby] {NameOf(who)} 已在你的牵引绳上（已拴 {leashLines.Count} 条）——用 /slappy leash 可以再拿一条。");
         SayIfNoLeashMinion(self.Address, who);
@@ -970,7 +979,7 @@ public sealed partial class Plugin {
         foreach(var obj in Objects) {
             // (event NPCs are the game's own client-side objects - their indices are past 200, so no index limit here)
             if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || LeashLineOf(obj.Address) != null) continue;
-            if(obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.EventNpc or ObjectKind.BattleNpc)) continue;
+            if(obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.EventNpc or ObjectKind.BattleNpc) && !IsHumanizedPet(obj.Address)) continue;
             if(Vector3.Distance(obj.Position, self.Position) > LeashClickRange || !Allowed(obj) || !Leashable(obj)) continue;   // (players: pairs only - LeashConsent.cs)
             if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach) continue;   // (only someone close enough to reach)
             // anywhere on them: over their body (its bones, as thick as the body / the limbs are) - or round the throat
@@ -1037,8 +1046,7 @@ public sealed partial class Plugin {
     private bool LeashedBy(nint actor) {
         if(Objects.LocalPlayer is not { } self || RemoteFor(actor) is not { } remote) return false;
         if(CarriesMe(remote)) return true;   // (carried by them: led just the same - Carry.cs)
-        if(remote.LeashMode == 2) return false;   // (free mode: on it, but not led by it)
-        foreach(var line in remote.LeashLines) if(line.Actor == self.Address) return true;
+        foreach(var line in remote.LeashLines) if(line.Actor == self.Address && (remote.LeashMode != 2 || line.Balloon)) return true;   // (free mode: on it, but not led by it - a balloon always is)
         return false;
     }
 

@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // in front of you, 3 furthest round) - drag one onto another spot to move them there (onto someone: the two swap).
 // Right-click one to unclip them. Opens when you clip a leash on someone, closes when nobody's on one.
 public sealed partial class Plugin {
-    internal Window leashWindow = null!;
+    internal Window leashWindow = null!, balloonWindow = null!;
     internal Window leashPickWindow = null!;
 
     private static bool SameColour(Vector3? a, Vector3? b) => a is { } x && b is { } y ? Vector3.Distance(x, y) < 0.01f : a == null && b == null;
@@ -233,18 +233,23 @@ public sealed partial class Plugin {
         private LeashLine? dragging;
         private readonly Dictionary<(int Side, int Slot), (Vector2 Min, Vector2 Max)> spots = new();
         private static readonly string[] LeashModeNames = { "拉到身后", "走在身前", "自由模式" };
+        // (the same window twice: your leashes - and, apart, your balloons: no modes, no lengths, no types - just colours)
+        private readonly bool balloons;
 
-        public LeashWindow(Plugin plugin) : base(plugin, "牵引绳###GrabbySlappyLeashes",
+        public LeashWindow(Plugin plugin, bool balloons = false) : base(plugin, balloons ? "气球###GrabbySlappyBalloons" : "牵引绳###GrabbySlappyLeashes",
             ImGuiWindowFlags.AlwaysAutoResize,
             icon: Dalamud.Interface.FontAwesomeIcon.Link,
             defaultSize: new Vector2(468, 466),
             minSize: new Vector2(424, 340)) {
+            this.balloons = balloons;
         }
+
+        private bool Mine(LeashLine l) => l.Balloon == balloons;
 
         public override void PreDraw() {
             base.PreDraw();
-            // (nobody on a leash any more: closed)
-            if(plugin.leashLines.Count == 0 && !Client.IsGPosing) { IsOpen = false; dragging = null; }
+            // (nobody on one any more: closed)
+            if(!plugin.leashLines.Exists(Mine) && (balloons || !Client.IsGPosing)) { IsOpen = false; dragging = null; }
         }
 
         // (GPose: who's picked to hold one / to be on it, the hand, and its look)
@@ -385,11 +390,17 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawBody() {
-            if(Client.IsGPosing) { DrawPose(); return; }
+            if(Client.IsGPosing) { if(balloons) ImGui.TextDisabled("集体动作中不能使用气球。"); else DrawPose(); return; }
             var config = plugin.config;
             var s = UiScale;
             var width = MathF.Floor(UiTheme.InnerAvailWidth);
             var draw = ImGui.GetWindowDrawList();
+
+            if(balloons) {
+                DrawBalloonParams(config, s);
+                DrawHandsCard(true);
+                return;
+            }
 
             // Mode & parameters card
             using(UiTheme.Card("leash_params", config.PurpleTheme, 12f)) {
@@ -406,16 +417,17 @@ public sealed partial class Plugin {
                 var labelW = MathF.Ceiling(ImGui.CalcTextSize("与身体的距离").X + 10f * s);
                 var sliderW = MathF.Max(100f * s, inner - labelW);
 
-                if(plugin.leashLines.Count > 0) {
+                if(plugin.leashLines.Find(l => !l.Balloon) is { } firstLeash) {
                     var free = config.LeashMode == 2;
                     var least = free ? 10 : 30;
-                    var length = Math.Max((int)MathF.Round(plugin.leashLines[0].Length * 100), least);
+                    var length = Math.Max((int)MathF.Round(firstLeash.Length * 100), least);
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextColored(UiTheme.TextSoft, "链条长度");
                     ImGui.SameLine(startX + labelW);
                     ImGui.SetNextItemWidth(sliderW);
                     if(ImGui.SliderInt("##leashlen", ref length, least, 100, "%d%%"))
                         foreach(var line in plugin.leashLines) {
+                            if(line.Balloon) continue;   // (a balloon's string is its own length)
                             line.Length = Math.Clamp(length / 100f, least / 100f, 1f);
                             if(!free) line.Relocating = true;
                         }
@@ -465,6 +477,45 @@ public sealed partial class Plugin {
                 UiTheme.Hint("点击牵引绳上的人或下方名字即猛拉一下。\n关闭后点击仍是抓取/拍打（右键名字可猛拉）。");
             }
 
+            DrawHandsCard(false);
+        }
+
+        /// <summary>The balloons' settings: the rope's size, yanking - then who's on which of your hands.</summary>
+        private void DrawBalloonParams(Settings config, float s) {
+            using(UiTheme.Card("balloon_params", config.PurpleTheme, 12f)) {
+                var inner = MathF.Floor(UiTheme.InnerAvailWidth);
+                var startX = ImGui.GetCursorPosX();
+                var labelW = MathF.Ceiling(ImGui.CalcTextSize("绳子粗细").X + 10f * s);
+                var sliderW = MathF.Max(100f * s, inner - labelW);
+                var size = (int)MathF.Round(Math.Clamp(config.LeashChainScale, 0.5f, 2f) * 100);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(UiTheme.TextSoft, "绳子粗细");
+                ImGui.SameLine(startX + labelW);
+                ImGui.SetNextItemWidth(sliderW);
+                if(ImGui.SliderInt("##balloonsize", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
+                if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
+                UiTheme.Hint("绳子更粗或更细。");
+                ImGui.Spacing();
+                if(UiTheme.SwitchRow("点击即猛拉", ref config.LeashYankOnClick)) plugin.Save();
+                UiTheme.Hint("点击气球或下方名字即猛拉绳子。");
+            }
+            ImGui.Spacing();
+        }
+
+        /// <summary>A hand's spot taken by the other kind (a leash in the balloons, a balloon in the leashes): greyed.</summary>
+        private void DrawTakenElsewhere(LeashLine line, Vector2 min, Vector2 sz, float pad) {
+            var draw = ImGui.GetWindowDrawList();
+            UiTheme.DrawBevelBox(draw, min, min + sz, UiTheme.SurfaceBg, UiTheme.Border, UiTheme.ControlRounding, shadow: false, borderWidth: 1f);
+            UiTheme.Label(draw, new Vector2(min.X + pad, MathF.Floor(min.Y + sz.Y * 0.5f)), MathF.Max(14f, sz.X - pad * 2),
+                $"{line.Slot + 1}. {(line.Balloon ? "（气球）" : "（牵引绳）")}", UiTheme.TextMuted);
+        }
+
+        private void DrawHandsCard(bool balloons) {
+            var config = plugin.config;
+            var s = UiScale;
+            var width = MathF.Floor(UiTheme.InnerAvailWidth);
+            var draw = ImGui.GetWindowDrawList();
+
             ImGui.Spacing();
             spots.Clear();
             LeashLine? takeOff = null;
@@ -492,6 +543,8 @@ public sealed partial class Plugin {
                         var sy = gridTop + slot * (slotH + rowGap);
                         var min = new Vector2(sx, sy);
                         var sz = new Vector2(colW, slotH);
+                        var pad0 = MathF.Round(8f * s);
+                        if(line != null && !Mine(line)) { DrawTakenElsewhere(line, min, sz, pad0); continue; }
                         var closeSide = MathF.Round(22f * s);
                         var pad = MathF.Round(8f * s);
                         var closeMin = new Vector2(min.X + colW - pad - closeSide, MathF.Floor(min.Y + (slotH - closeSide) * 0.5f));
@@ -535,7 +588,7 @@ public sealed partial class Plugin {
 
                         if(line != null) {
                             if(!overClose && dragging == null)
-                                UiTheme.Hint((config.LeashYankOnClick ? "点击：猛拉 · " : string.Empty) + "滚轮：调长度 · 拖动：移位/互换 · 右键：更多设置");
+                                UiTheme.Hint((config.LeashYankOnClick ? "点击：猛拉 · " : string.Empty) + (balloons ? "拖动：移位/互换 · 右键：颜色、松手" : "滚轮：调长度 · 拖动：移位/互换 · 右键：更多设置"));
 
                             if(closeBtn is { } cb)
                                 UiTheme.DrawToolButton(cb, Dalamud.Interface.FontAwesomeIcon.Times, danger: true);
@@ -544,7 +597,7 @@ public sealed partial class Plugin {
                                 takeOff = line;
                             } else {
                                 if(dragging == null && !overClose && down && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4)) dragging = line;
-                                if(hovered && !overClose && ImGui.GetIO().MouseWheel is var turn and not 0) {
+                                if(!balloons && hovered && !overClose && ImGui.GetIO().MouseWheel is var turn and not 0) {
                                     line.Length = Math.Clamp(line.Length + MathF.Sign(turn) * 0.05f, config.LeashMode == 2 ? 0.1f : 0.3f, 1f);
                                     line.Relocating = true;
                                 }
@@ -557,10 +610,12 @@ public sealed partial class Plugin {
                             if(UiTheme.BeginPopup($"##leashmenu{side}{slot}", 210f * s)) {
                                 ImGui.TextColored(UiTheme.Highlight, plugin.NameOf(line.Actor));
                                 ImGui.Separator();
-                                var length = (int)MathF.Round(line.Length * 100);
-                                ImGui.SetNextItemWidth(160f * s);
-                                if(ImGui.SliderInt("长度##len", ref length, 30, 100, "%d%%")) { line.Length = length / 100f; line.Relocating = true; }
-                                UiTheme.Hint("他们的挂点伸出多远（也可对着他们按 Ctrl + 滚轮）。");
+                                if(!balloons) {
+                                    var length = (int)MathF.Round(line.Length * 100);
+                                    ImGui.SetNextItemWidth(160f * s);
+                                    if(ImGui.SliderInt("长度##len", ref length, 30, 100, "%d%%")) { line.Length = length / 100f; line.Relocating = true; }
+                                    UiTheme.Hint("他们的挂点伸出多远（也可对着他们按 Ctrl + 滚轮）。");
+                                }
 
                                 var skinNames = new string[LeashSkins.Length];
                                 var skinIdx = 0;
@@ -571,14 +626,16 @@ public sealed partial class Plugin {
                                 if(UiTheme.Combo("材质##lskin", ref skinIdx, skinNames, 130f * s))
                                     line.Skin = KnownSkin(LookKey(TypePart(line.Skin), LeashSkins[skinIdx].Id, HandlePart(line.Skin)));
 
-                                var typeNames = new string[LeashTypes.Length];
-                                var typeIdx = 0;
-                                for(var k = 0; k < LeashTypes.Length; k++) {
-                                    typeNames[k] = LeashTypes[k].Name;
-                                    if(LeashTypes[k].Id == TypePart(line.Skin)) typeIdx = k;
+                                if(!balloons) {
+                                    var typeNames = new string[LeashTypes.Length];
+                                    var typeIdx = 0;
+                                    for(var k = 0; k < LeashTypes.Length; k++) {
+                                        typeNames[k] = LeashTypes[k].Name;
+                                        if(LeashTypes[k].Id == TypePart(line.Skin)) typeIdx = k;
+                                    }
+                                    if(UiTheme.Combo("类型##ltype", ref typeIdx, typeNames, 130f * s))
+                                        line.Skin = KnownSkin(LookKey(LeashTypes[typeIdx].Id, SkinPart(line.Skin), HandlePart(line.Skin)));
                                 }
-                                if(UiTheme.Combo("类型##ltype", ref typeIdx, typeNames, 130f * s))
-                                    line.Skin = KnownSkin(LookKey(LeashTypes[typeIdx].Id, SkinPart(line.Skin), HandlePart(line.Skin)));
 
                                 var handleNames = new string[HandleColors.Length];
                                 var handleIdx = 0;
@@ -599,7 +656,7 @@ public sealed partial class Plugin {
                                     line.SpotOut = 0;
                                     UiTheme.CloseCurrentPopup();
                                 }
-                                if(UiTheme.SoftButton("lunclip", "解开牵引绳", Dalamud.Interface.FontAwesomeIcon.Times, width: 190f * s, danger: true)) {
+                                if(UiTheme.SoftButton("lunclip", balloons ? "松手" : "解开牵引绳", Dalamud.Interface.FontAwesomeIcon.Times, width: 190f * s, danger: true)) {
                                     takeOff = line;
                                     UiTheme.CloseCurrentPopup();
                                 }
@@ -616,11 +673,14 @@ public sealed partial class Plugin {
 
             ImGui.Spacing();
             var full = plugin.leashLines.Count >= LeashesPerHand * 2;
-            ImGui.BeginDisabled(full || plugin.leashCarry);
-            if(UiTheme.SoftButton("add_leash_btn", "添加牵引绳", Dalamud.Interface.FontAwesomeIcon.Plus, width: width, height: MathF.Round(28f * s), primary: true))
-                plugin.LeashCommand(null);
+            var noTarget = balloons && plugin.BalloonTarget() == 0;
+            ImGui.BeginDisabled(full || plugin.leashCarry || noTarget);
+            if(UiTheme.SoftButton("add_leash_btn", balloons ? "添加气球" : "添加牵引绳", Dalamud.Interface.FontAwesomeIcon.Plus, width: width, height: MathF.Round(28f * s), primary: true)) {
+                if(balloons) plugin.BalloonAdd(); else plugin.LeashCommand(null);
+            }
             ImGui.EndDisabled();
-            UiTheme.Hint(full ? "两只手最多只能拿六条牵引绳。" : plugin.leashCarry ? "你已经拿出来一条了——把它扣到别人身上吧。" : "再拿一条牵引绳出来（用来扣在别人身上）。");
+            UiTheme.Hint(full ? "两只手最多只能拿六个。" : plugin.leashCarry ? "你已经拿出来一条了——把它扣到别人身上吧。"
+                : balloons ? (noTarget ? "请先选中目标。" : "把你的目标变成气球。") : "再拿一条牵引绳出来（用来扣在别人身上）。");
 
             if(dragging != null) {
                 var mouse = ImGui.GetMousePos();
@@ -646,10 +706,13 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI): the leashes window opened when someone's first clipped on.</summary>
     private void UpdateLeashWindow() {
         UpdatePoseLeashes();
-        var empty = leashLines.Count == 0;
+        var empty = !leashLines.Exists(l => !l.Balloon);
         if(!empty && leashWindowWasEmpty && config.LeashWindow) leashWindow.IsOpen = true;
         leashWindowWasEmpty = empty;
+        var noBalloons = !leashLines.Exists(l => l.Balloon);
+        if(!noBalloons && balloonWindowWasEmpty) balloonWindow.IsOpen = true;
+        balloonWindowWasEmpty = noBalloons;
     }
 
-    private bool leashWindowWasEmpty = true;
+    private bool leashWindowWasEmpty = true, balloonWindowWasEmpty = true;
 }

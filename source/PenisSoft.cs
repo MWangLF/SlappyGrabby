@@ -47,6 +47,7 @@ public sealed partial class Plugin {
         var found = new List<(nint, float)>();
         foreach(var obj in Objects) {
             if(obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || obj.Address == 0) continue;
+            if(Client.IsGPosing && (obj.ObjectIndex < 200 || IsStandIn(obj.Address))) continue;   // (GPose: the actors posed there - not the world's hidden behind it)
             var far = Vector3.Distance(camera, obj.Position);
             if(far < PosedWithin) found.Add((obj.Address, far));
         }
@@ -107,7 +108,7 @@ public sealed partial class Plugin {
             }
             // (first seen: soft - firms up once touched)
             softStates[actor] = s = new SoftState { TouchedAt = now };
-            if(actor == (SelfActor()?.Address ?? 0)) mySoft = s;
+            if(actor == (SelfActor()?.Address ?? 0) && !GposePuppetOn) mySoft = s;
         }
         return s;
     }
@@ -124,7 +125,8 @@ public sealed partial class Plugin {
             softStates.Clear();
             softHands.Clear();
         }
-        if(me != 0 && mySoft != null && (!softStates.TryGetValue(me, out var mine) || mine != mySoft)) {
+        // (GPose with someone targeted: "you" is whoever's targeted - yours not handed on to each of them in turn)
+        if(me != 0 && mySoft != null && !GposePuppetOn && (!softStates.TryGetValue(me, out var mine) || mine != mySoft)) {
             mySoft.ChainOn = false; mySoft.HipsOn = false;
             softStates[me] = mySoft;
         }
@@ -244,7 +246,7 @@ public sealed partial class Plugin {
                 if(SettingsFor(actor).PenisRests && idle > Math.Clamp(SettingsFor(actor).PenisStaysHard, 0.5f, 60f) * 60f) s.Hard = MathF.Max(0f, s.Hard - dt / RestsOver);
             }
             var want = s.Held ? 1f : 1f - s.Hard;
-            if(actor == me) { if(!OnlyLocalDps(me)) penisSoftSent = want; }
+            if(actor == me) penisSoftSent = want;
             // (a pair's own, sent: shown as they have it)
             else if(RemoteFor(actor) is { PenisSoftNow: { } theirs }) {
                 want = theirs;

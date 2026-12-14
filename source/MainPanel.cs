@@ -27,6 +27,7 @@ public sealed partial class Plugin {
         private RectF? lastMainRect, lastMiniRect;
         private Vector2? pendingMiniPos, pendingMainPos, pendingMainSize;
         private bool focusMain, focusMini, focusTransition;
+        private bool mainAnyOpenLast;
         private readonly List<Activity> activities = new();
         private readonly record struct Activity(string Id, string Title, string Detail, string End, Action Release);
         private readonly record struct SharedTransitionLayout(
@@ -105,12 +106,16 @@ public sealed partial class Plugin {
                 }
             }
 
-            if(!IsOpen && !Mini.IsOpen && !Transition.IsOpen) {
+            var anyOpen = IsOpen || Mini.IsOpen || Transition.IsOpen;
+            if(!anyOpen && !plugin.optionsWindow.IsOpen) {
                 if(activeBindMenu != null) activeBindMenu = null;
-                if(!plugin.optionsWindow.IsOpen) UiTheme.CancelAllOverlays();
+                // (only as the main panel closes: cancelling every frame while it's shut took the popups of every other window
+                // down with it - the GPose window's, the DPS window's, the spots' - so they opened and shut at once)
+                if(mainAnyOpenLast) UiTheme.CancelAllOverlays();
             } else if(activeBindMenu != null && !UiTheme.IsContextMenuVisible) {
                 activeBindMenu = null;
             }
+            mainAnyOpenLast = anyOpen;
         }
 
         internal void SwitchToMini() {

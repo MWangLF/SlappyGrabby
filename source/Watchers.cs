@@ -23,7 +23,7 @@ public sealed partial class Plugin {
                 foreach(var w in watching) {
                     if((now - w.At).TotalSeconds > 1.5 || float.IsNaN(w.Leader.X)) continue;
                     if(!byIdent.TryGetValue(w.To, out var follower) || follower == 0 || follower == self.Address) continue;
-                    if(follower == leaderReal || !IsPair(follower) || !IsPlayer(follower) || !IsPair(leaderReal) || !IsPlayer(leaderReal)) continue;
+                    if(!ObjectAlive(follower) || follower == leaderReal) continue;
                     links.Add((remote, leaderReal, follower, w));
                 }
             }
@@ -101,7 +101,8 @@ public sealed partial class Plugin {
                 StartRotation = obj->Rotation, Facing = obj->Rotation, UsePosition = false,
             };
             led[key] = l;
-            if(config.RealPairs && HoldReal(real)) { l.UsePosition = true; CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - their real character"); }
+            if((IsHumanizedPet(real) || config.RealPairs) && HoldReal(real)) { l.UsePosition = true; CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - their real character"); }
+            else if(IsPetKind(real)) { }   // (a pet: never a copy)
             else { CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - a copy of them"); StartClone(real, true); }
         }
         watchedNow.Add(real);
@@ -113,7 +114,7 @@ public sealed partial class Plugin {
         if(!hasCopy && DateTime.UtcNow > l.WatchRetryAt) {
             l.WatchRetryAt = DateTime.UtcNow.AddSeconds(1);
             cloneTried.Remove(real);
-            if(config.RealPairs && HoldReal(real)) l.UsePosition = true; else StartClone(real, true);
+            if((IsHumanizedPet(real) || config.RealPairs) && HoldReal(real)) l.UsePosition = true; else if(!IsPetKind(real)) StartClone(real, true);
         }
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         // (it comes ~10 times a second: eased there every frame, not jumped)

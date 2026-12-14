@@ -29,6 +29,9 @@ public sealed partial class Plugin {
     internal bool heartForced;               // (/slappy climax: the heart out with nothing going - greyed till something is)
     internal void HeartToggle() => heartForced = !heartForced;
 
+    /// <summary>GPose, and fluid about - lying anywhere, on anyone, or still flying.</summary>
+    private bool GposeFluid => Client.IsGPosing && (KeptCount > 0 || clock.Elapsed.TotalSeconds < cumShotUntil);
+
     // (each picture made ahead at several sizes - the one nearest above what's drawn used: shrunk on the fly a lot, glass
     // highlights turn to grit; and where each picture's drawing sits off its middle - put back in it)
     private static readonly int[] HeartSizes = { 32, 48, 64, 96, 128, 192, 256, 384 };
@@ -96,15 +99,14 @@ public sealed partial class Plugin {
             var playing = SequenceOn || ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
                 if(heartDragged) Save();
-                else if(inDps) { if(!playing && !cooling) { SequenceStart(); if(!OnlyLocalDps(me)) climaxSyncCount++; } }
-                else ClimaxStart();
+                else if(idle) { }   // (nothing going: greyed - its buttons only)
+                else if(inDps) { if(!playing && !cooling) { SequenceStart(); climaxSyncCount++; } }
+                else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
                 heartDragged = false;
             }
             // (the wheel over it: the DPS speed)
-            if(hovered && inDps && ImGui.GetIO().MouseWheel != 0) {
-                config.DpsSpeed = Math.Clamp(MathF.Round((config.DpsSpeed + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f, 0f, 2f);
-                Save();
-            }
+            if(hovered && inDps && ImGui.GetIO().MouseWheel != 0)
+                DpsSpeedSet = MathF.Round((DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f;
             var beating = ClimaxOn || SequenceOn;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
@@ -122,13 +124,15 @@ public sealed partial class Plugin {
                 draw.AddText(centre + new Vector2(-size.X / 2, heart * 0.5f + 2f * scale), ImGui.GetColorU32(Vector4.One), text);
             }
             // the little ones - out of the heart, each to its corner
-            var dirty = KeptCount > 0 && CumOnMe(me);
-            var filled = holeFilled[0] || holeFilled[1];
+            var dirty = Client.IsGPosing ? GposeFluid : KeptCount > 0 && CumOnMe(me);   // (GPose: any fluid at all - all of it cleaned up)
+            // (GPose, an actor targeted: its Push out and Cum are theirs)
+            var actor = HeartGposeActor();
+            var filled = Client.IsGPosing ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) };
-            var penis = MeHasPenis;
+            var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
             for(var b = 0; b < 4; b++) {
                 if(b == 0 && !penis) continue;   // (Cum: only with a penis on - nothing to come out of)
-                if(idle && b is 1 or 3) continue;   // (nothing going: greyed - its buttons Cum and Clean up only)
+                if(idle && (b == 1 || (b == 3 && !filled))) continue;   // (greyed: Cum and Clean up only - Push out too while full)
                 // (clean up: out by itself while you've cum on you)
                 var open = b == 2 && dirty ? 1f : heartOpen;
                 if(open < 0.02f) continue;
@@ -177,13 +181,14 @@ public sealed partial class Plugin {
 
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
-            case 0: SoloClimax(me, now); break;
-            case 1: dpsWindow.Toggle(); break;
-            case 2: CleanSelfCum(); cleanSyncCount++; break;
+            case 0: if(HeartGposeActor() is var actor and not 0 && actor != me) GposeActorClimax(actor); else SoloClimax(me, now); break;
+            case 1: OpenDps(true); break;
+            case 2: if(Client.IsGPosing) CleanUpCum(); else { CleanSelfCum(); cleanSyncCount++; } break;   // (GPose: every bit of it, everywhere)
             case 3:
+                if(HeartGposeActor() is var pushed and not 0) { GposeActorPushOut(pushed); break; }
                 // (pushed out: the filled one - the anus first, if both)
                 var hole = holeFilled[1] ? 1 : 0;
-                if(FloodStart(hole)) holeFilled[hole] = false;
+                if(FloodStart(hole)) { holeFilled[hole] = false; FillDripStop(SelfActor()?.Address ?? 0, hole); }
                 break;
         }
     }

@@ -16,26 +16,20 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (Vector3 At, Quaternion Turn, Vector3 BaseAt, Quaternion BaseTurn)> weaponWritten = new();
 
     // (NPCs being carried: their weapons out of sight - put back once they're down)
-    private readonly Dictionary<nint, LocalActor?> weaponsHidden = new();
-
-    private void RestoreCarriedVisibility(Dictionary<nint, LocalActor?>? keep = null) {
-        foreach(var (who, local) in weaponsHidden)
-            if(keep?.ContainsKey(who) != true && (local is { } body ? SameLocalActor(body) : ObjectAlive(who)))
-                SetWeaponsShown(who, true);
-        weaponsHidden.Clear();
-    }
+    private readonly HashSet<nint> weaponsHidden = new();
 
     private unsafe void HideCarriedWeapons() {
-        var now = new Dictionary<nint, LocalActor?>();
+        var now = new HashSet<nint>();
         foreach(var c in carryNow) {
             var who = c.Carried;
-            if(who == 0 || (c.Local is { } local ? who != local.Address || !LocalBodyReady(local) : !ObjectAlive(who))) continue;
+            if(who == 0 || !ObjectAlive(who)) continue;
             if(((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) continue;
-            now[who] = c.Local;
+            now.Add(who);
             SetWeaponsShown(who, false);
         }
-        RestoreCarriedVisibility(now);
-        foreach(var (who, local) in now) weaponsHidden[who] = local;
+        foreach(var who in weaponsHidden) if(!now.Contains(who) && ObjectAlive(who)) SetWeaponsShown(who, true);
+        weaponsHidden.Clear();
+        weaponsHidden.UnionWith(now);
     }
 
     private static unsafe void SetWeaponsShown(nint actor, bool shown) {

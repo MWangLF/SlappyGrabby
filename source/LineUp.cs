@@ -39,47 +39,75 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> lineUpFrozenActors = new();       // (whose they are - let go of once it's over)
 
     // (a DPS with you that's just kicked in: both your animations started over together, on your screen - theirs does the same)
-    private readonly HashSet<(nint From, nint On)> dpsWereOn = new();
+    // (each DPS pair, when last seen: gone a moment - redrawn, a frame unresolved - isn't new when it's back)
+    private readonly Dictionary<(nint From, nint On), double> dpsWereOn = new();
+    // (each one in a DPS: their model, last seen - a new one is a redraw (Mare, Glamourer: on your screen only), their
+    // animation started again with it; their chain started over together a moment later, once it's drawn)
+    private readonly Dictionary<nint, (nint Draw, double Seen)> dpsDraws = new();
+    private readonly Dictionary<nint, double> dpsRedrawSyncAt = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
 
+    // Every DPS chain on your screen kept in step: a chain started, someone new in it, or one come into view - all of it
+    // (only that chain: any other going near it left as it is) started over together. A pair switching spot isn't new.
     private void WatchDpsStarts() {
         var me = SelfActor()?.Address ?? 0;
-        // (by the two of them, whichever spot: switched to another spot - not started over)
+        // (by the two of them, whichever spot)
         var now = new HashSet<(nint, nint)>();
-        foreach(var link in dpsNow) {
-            if(link.Local != null) continue;   // Local actors keep their own animations and current pose.
-            var (from, on, which, _) = link;
-            if(me == 0 || (from != me && on != me)) continue;
+        var fresh = new List<nint>();
+        var at = clock.Elapsed.TotalSeconds;
+        foreach(var (from, on, which, _) in dpsNow) {
             if(!now.Add((from, on))) continue;
-            if(dpsWereOn.Contains((from, on))) continue;
-            // (a GPose pair another plugin put there - IPC: its timing is that plugin's, not started over here)
-            if(lineUp == null && config.AutoAlign && !dpsPoseByIpc.Contains((from, on))) {
-                // (you and everyone in a DPS with you started over together - nobody else's)
-                // (you in a pair the other plugin put there too: your timing is its, so only the new partner starts over)
-                if(!dpsPoseByIpc.Any(k => k.Giver == me || k.Receiver == me)) animSyncs.Enqueue((me, 0));
-                foreach(var other in dpsNow) {
-                    if(other.Local != null) continue;
-                    var (a, b, _, _) = other;
-                    if(dpsPoseByIpc.Contains((a, b))) continue;   // (nor the other plugin's partners)
-                    if(a == me && b != me) animSyncs.Enqueue((b, 0));
-                    else if(b == me && a != me) animSyncs.Enqueue((a, 0));
-                }
-            }
+            var seen = dpsWereOn.TryGetValue((from, on), out var last) && at - last < 2;
+            dpsWereOn[(from, on)] = at;
+            if(seen) continue;
+            fresh.Add(from);
             // (theirs into your mouth, just started: your target dropped - your head stays as the animation has it)
             if(which == 2 && on == me && Objects.LocalPlayer?.Address == me) Targets.Target = null;
         }
-        dpsWereOn.Clear();
-        dpsWereOn.UnionWith(now);
+        foreach(var gone in dpsWereOn.Where(e => at - e.Value >= 2).Select(e => e.Key).ToList()) dpsWereOn.Remove(gone);
+        // (redrawn: their chain started over half a second on - the new model playing by then)
+        foreach(var (from, on) in now)
+            foreach(var actor in new[] { from, on }) {
+                var draw = DrawOf(actor);
+                if(draw == 0) continue;   // (mid redraw: the old one kept till the new one's there)
+                if(dpsDraws.TryGetValue(actor, out var was) && was.Draw != draw && at - was.Seen < 2) {
+                    dpsRedrawSyncAt[actor] = at + 0.5;
+                    if(LoggingOn) Log.Warning($"[animsync] {NameOf(actor)} redrawn - their DPS chain started over in a moment");
+                }
+                dpsDraws[actor] = (draw, at);
+            }
+        foreach(var actor in dpsRedrawSyncAt.Where(e => at >= e.Value).Select(e => e.Key).ToList()) {
+            dpsRedrawSyncAt.Remove(actor);
+            if(ObjectAlive(actor)) fresh.Add(actor);
+        }
+        foreach(var gone in dpsDraws.Where(e => at - e.Value.Seen >= 2).Select(e => e.Key).ToList()) dpsDraws.Remove(gone);
+        if(fresh.Count == 0 || lineUp != null || !config.AutoAlign) return;
+        // (a chain the climax sequence is playing: left to it)
+        var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
+        var synced = new HashSet<nint>();
+        foreach(var start in fresh) {
+            if(synced.Contains(start)) continue;
+            var chain = DpsChainOf(start, withSelf: true);
+            if(sequenced != null && chain.Exists(sequenced.Contains)) { synced.UnionWith(chain); continue; }
+            // (a GPose pair another plugin put there - IPC: its timing is that plugin's, not started over here)
+            var started = 0;
+            foreach(var actor in chain) {
+                if(!synced.Add(actor)) continue;
+                if(dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor)) continue;
+                animSyncs.Enqueue((actor, 0));
+                started++;
+            }
+            if(LoggingOn && started > 0) Log.Warning($"[animsync] a DPS chain of {chain.Count} started over together");
+        }
     }
+
+    /// <summary>Their model drawn now (0: none).</summary>
+    private static unsafe nint DrawOf(nint actor) => actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject;
 
     /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
     internal void AnimSyncCommand() {
         var who = new HashSet<nint>();
-        foreach(var link in dpsNow) {
-            if(link.Local != null) continue;
-            who.Add(link.From);
-            who.Add(link.On);
-        }
+        foreach(var (from, on, _, _) in dpsNow) { who.Add(from); who.Add(on); }
         if(who.Count == 0) { Say("[Slappy & Grabby] 你周围没有人在进行 DPS。"); return; }
         foreach(var actor in who) animSyncs.Enqueue((actor, 0));
         Say($"[Slappy & Grabby] 已同步：{who.Count} 人的 DPS 一起重新开始。");
@@ -113,49 +141,6 @@ public sealed partial class Plugin {
 
     private static bool Heels(string command) {
         try { return Commands.ProcessCommand(command); } catch(Exception) { return false; }
-    }
-
-    // A local target is aligned once relative to the standing player. Keep it there, so walking away still ends
-    // the session. The ordinary lead/carry path always takes precedence over alignment.
-    private unsafe void AlignLocalDps(MyDps session, LocalDpsPartner partner) {
-        var target = partner.Actor.Address;
-        if(!config.AutoAlign || DpsHand(session.Hole) || led.ContainsKey(target) || CarryOf(target) != null ||
-           IHoldHandOf(target) || held.ContainsKey(target) || session.AlignAttempts >= 3 || !LocalDpsReady(partner)) return;
-        session.AlignAttempts++;
-        var me = partner.Self;
-        var which = session.Hole;
-        var giver = session.Bottom ? target : me;
-        var other = session.Bottom ? me : target;
-        if(!BonesCenter(giver, LineUpShaft(which), out var point, out var giverYaw)) return;
-        if(!BonesCenter(other, LineUpHole(which), out var spot, out var otherYaw)) {
-            if(!DpsHoleWorld(other, which, LocalDpsHole(session.Bottom, which), out spot, out _) ||
-               !Root(other, out _, out var rotation, out _)) return;
-            var forward = Vector3.Transform(Vector3.UnitZ, rotation);
-            otherYaw = MathF.Atan2(forward.X, forward.Z);
-        }
-        var yaw = session.Bottom ? otherYaw : giverYaw;
-        var turn = AngleDelta(yaw, session.Bottom ? giverYaw : otherYaw);
-        var offset = which == 2 ? Vector3.Transform(LineUpMouthOffset, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)) : Vector3.Zero;
-        var wanted = session.Bottom ? spot - offset : point + offset;
-        var obj = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)target;
-        if(!float.IsFinite(obj->Rotation)) return;
-        var facing = WrapAngle(obj->Rotation + turn);
-        if(!LocalPlacement(obj->Position, session.Bottom ? point : spot, wanted, turn, out var at) ||
-           !HoldReal(target, partner.Actor)) return;
-        var state = held[target];
-        state.Alignment = session;
-        state.Facing = facing;
-        setRotationHook!.Original(obj, facing);
-        setPositionHook!.Original(obj, at.X, at.Y, at.Z);
-    }
-
-    private static bool LocalPlacement(Vector3 origin, Vector3 anchor, Vector3 wanted, float turn, out Vector3 at) {
-        at = wanted - Vector3.Transform(anchor - origin, Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn));
-        return Vector3.DistanceSquared(origin, at) <= 16f;
-    }
-
-    private void EndLocalAlignment(MyDps session) {
-        if(held.TryGetValue(session.Target, out var state) && state.Alignment == session) LetGoReal(session.Target);
     }
 
     /// <summary>(A Give / Receive) lined up first - then the DPS. Without SimpleHeels: straight to the DPS.</summary>
@@ -304,7 +289,7 @@ public sealed partial class Plugin {
     private void UpdateLineUp() {
         // (the DPS it was for: over - the offset goes)
         WatchDpsStarts();
-        if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Local == null && m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom))
+        if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom))
             ResetLineUpOffset();
         if(lineUp is not { } job) return;
         var me = Objects.LocalPlayer;

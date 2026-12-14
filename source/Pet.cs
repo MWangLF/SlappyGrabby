@@ -21,7 +21,9 @@ public sealed partial class Plugin {
     private float petLevel;             // (how far down you've gone for it - more while the hand can't reach)
     private bool petHasTarget;
 
-    private static unsafe bool IsMinion(nint actor) => IsCompanion(actor) && DrawnHuman(actor) == null;
+    // (a minion drawn as a person isn't one any more: kissed on the lips, held, carried like anyone - Humanized.cs)
+    private static unsafe bool IsMinion(nint actor) =>
+        actor != 0 && ((GameObjectStruct*)actor)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion && !IsHumanizedPet(actor);
 
     /// <summary>The top of a minion's head (world): its highest bones, and a little above. (Its model's no human one -
     /// its skeleton read as it is.)</summary>
@@ -63,7 +65,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) { petMinion = 0; return; }
         if(petMinion != 0) {
             // (held: on - let go, or it's wandered off: over)
-            if(!handDown[petSide] || !ObjectAlive(petMinion) || !IsMinion(petMinion) || Vector3.Distance(self.Position, ((GameObjectStruct*)petMinion)->Position) > 2.5f) petMinion = 0;
+            if(!handDown[petSide] || !ObjectAlive(petMinion) || Vector3.Distance(self.Position, ((GameObjectStruct*)petMinion)->Position) > 2.5f) petMinion = 0;
             return;
         }
         // (the mouse over a minion: anywhere on it - near any of its bones as seen, or its head's mark)
@@ -127,7 +129,6 @@ public sealed partial class Plugin {
     private unsafe void ApplyPet() {
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         var minion = petMinion;
-        if(minion != 0 && (!ObjectAlive(minion) || !IsMinion(minion))) minion = petMinion = 0;
         petW = Math.Clamp(petW + (minion != 0 ? dt : -dt) / 0.3f, 0f, 1f);
         if(minion != 0 && MinionTop(minion, out var top)) { petTarget = top; petHasTarget = true; }
         // (down to it: crouched by as much as it's low - your own crouch back once it's over)

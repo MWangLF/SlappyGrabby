@@ -44,7 +44,15 @@ public sealed partial class Plugin {
     private bool LeashWhitelisted(string uid) => ConsentFor(uid, static p => p.LeashOk, static a => a.LeashOk, config.DefLeashOk);
 
     /// <summary>You accept being on this pair's leash (always, or this once).</summary>
-    private bool IAcceptLeash(string uid) => !LeashSlipped(uid) && (LeashWhitelisted(uid) || leashOnce.Contains(uid));
+    private bool IAcceptLeash(string uid) {
+        if(LeashSlipped(uid)) return false;
+        // (a balloon's string: as carrying is agreed - your Carry tick, or a "once" - not the leash's)
+        if(remotes.TryGetValue(uid, out var r) && BalloonOnMe(r, MyIdent())) return CarryAccepted(uid) || leashOnce.Contains(uid);
+        return LeashWhitelisted(uid) || leashOnce.Contains(uid);
+    }
+
+    /// <summary>What they want on you is a balloon's string (Balloon.cs).</summary>
+    private static bool BalloonOnMe(RemotePlayer remote, string mine) => mine.Length > 0 && remote.WantedLeashes.Exists(w => w.To == mine && w.Balloon);
 
     // (slipped off: you let go - their leash isn't taken again for a while, whitelisted or not, whatever their side does)
     private readonly Dictionary<string, DateTime> leashSlipped = new();
@@ -161,8 +169,9 @@ public sealed partial class Plugin {
     private void DrawLeashPrompt(string mine) {
         if(!remotes.TryGetValue(leashAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        var what = remote.WantedLeashes.FirstOrDefault(w => w.To == mine) is { } w ? LeashTypeName(w.Skin).ToLowerInvariant() : "leash";
-        if(config.AutoDenyLeash && !config.DefLeashOk) {
+        var what = remote.WantedLeashes.FirstOrDefault(w => w.To == mine) is { } w ? LeashTypeName(w.Skin).ToLowerInvariant() : "牵引绳";
+        var balloon = BalloonOnMe(remote, mine);   // (a balloon: asked as carrying is - Carry's tick, Carry's auto-deny)
+        if(balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) {
             leashDenied[leashAsking] = DateTime.UtcNow.AddSeconds(15);
             if(LoggingOn) Log.Warning($"[leash] {name}: denied (auto)");
             leashAsking = string.Empty;
@@ -172,11 +181,11 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
-        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##leashprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(UiTheme.Violet, name);
+        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
         ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted($"想把你拴在 Ta 的{what}上——被拴住后由对方移动你的角色（/slappy unleash 可以脱离）。");
+        ImGui.TextUnformatted(balloon ? "想让你当 Ta 的气球——被绳子拴着飘在 Ta 手上方，跟着 Ta 走（/slappy unleash 可以脱离）。"
+            : $"想把你拴在 Ta 的{what}上——被拴住后由对方移动你的角色（/slappy unleash 可以脱离）。");
         ImGui.Spacing();
         var width = 120 * UiScale;
         var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
@@ -184,8 +193,8 @@ public sealed partial class Plugin {
         if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
         if(ImGui.Button("始终接受", new Vector2(width, 0))) {
             // (a pair: its Leash tick; an auto pair: theirs - in the Auto-Pairs list)
-            if(config.SyncPairs.FirstOrDefault(p => p.Uid == leashAsking) is { } pair) pair.LeashOk = true;
-            else if(AutoPrefMakeForUid(leashAsking, name) is { } auto) auto.LeashOk = true;
+            if(config.SyncPairs.FirstOrDefault(p => p.Uid == leashAsking) is { } pair) { if(balloon) pair.CarryOk = true; else pair.LeashOk = true; }
+            else if(AutoPrefMakeForUid(leashAsking, name) is { } auto) { if(balloon) auto.CarryOk = true; else auto.LeashOk = true; }
             else leashOnce.Add(leashAsking);
             Save();
             Log.Warning($"[leash] {name}: accepted always");

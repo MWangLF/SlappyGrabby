@@ -25,7 +25,7 @@ public sealed partial class Plugin {
     internal readonly List<(string End, Vector3 At)> captureTargets = new();   // (where the hands and feet were held to, this frame)
 
     internal bool CaptureOn => captureWriter != null;
-    private string CaptureFile => Path.Combine(SharedConfigDir, "climax_capture.jsonl");
+    private string CaptureFile => Path.Combine(Interface.GetPluginConfigDirectory(), "climax_capture.jsonl");
 
     private readonly HashSet<nint> captureFaceNamed = new();
 

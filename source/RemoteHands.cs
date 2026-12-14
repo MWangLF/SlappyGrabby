@@ -51,6 +51,7 @@ public sealed partial class Plugin {
         public float Length = 1;
         public Vector3? Spot;
         public float SpotOut;
+        public bool Balloon;
     }
 
     private sealed class RemotePlayer {
@@ -136,6 +137,7 @@ public sealed partial class Plugin {
         public float? React;                                 // (how strongly their body takes an impact - React.cs)
         public int[]? JiggleStyle;                           // (how each part of theirs jiggles - Jiggle.cs's styles; null: not sent)
         public float[]? Jiggle;                              // (how strong each part of theirs jiggles - Jiggle.cs; null: not sent)
+        public int DangleStyle;                              // (how their loose parts move - Dangle.cs LooseStyles)
         public int Dangle;                                   // (which of their parts hang loose - Dangle.cs)
         public float Crouch;                                 // (how far down they've crouched by hand - Crouch.cs)
         public bool GrabCrouch;                              // (they crouch and kneel to reach what they grab - their own setting)
@@ -229,7 +231,7 @@ public sealed partial class Plugin {
         var first = true;
         if(self != null && !Client.IsGPosing)
             foreach(var hold in hands) {
-                if(hold == null || hold.Releasing || hold.Test || hold.World || hold.Local != null) continue;
+                if(hold == null || hold.Releasing || hold.Test || hold.World) continue;   // (a hand on a wall: yours only, for now)
                 if(hold.Actor == dpsPropHandActor || PropShaftOf(hold.Actor) != null) continue;   // (on the test toy: your screen only)
                 var to = hold.Actor == self.Address ? "self" : IdentOf(hold.Actor);
                 if(to.Length == 0) continue;
@@ -276,6 +278,7 @@ public sealed partial class Plugin {
                 text.Append("{\"to\":\"").Append(to).Append("\",\"s\":").Append(line.Side).Append(",\"n\":").Append(line.Slot)
                     .Append(",\"k\":\"").Append(line.Skin).Append('"');
                 if(line.CuffFront) text.Append(",\"cf\":1");
+                if(line.Balloon) text.Append(",\"bl\":1");
                 if(line.Length < 0.995f) text.Append(FormattableString.Invariant($",\"len\":{line.Length:0.##}"));
                 if(to != "mself" && LeashAcceptedBy(line.Actor)) text.Append(",\"ok\":1");   // (they said yes: the others see it on them)
                 if(to == "mself" && line.MinionRest is { } ms)
@@ -436,7 +439,7 @@ public sealed partial class Plugin {
                 if(to.Length == 0) continue;
                 leashes.Add(new WantedLeash {
                     To = to, Side = Math.Clamp(Int(l, "s", 1), 0, 1), Slot = Math.Clamp(Int(l, "n", 0), 0, LeashesPerHand - 1), Skin = KnownSkin(Str(l, "k")),
-                    CuffFront = Int(l, "cf", 0) == 1, Crotch = Int(l, "cr", 0) == 1, Ok = Int(l, "ok", 0) == 1, Nipple = Spot(l, "np"), Minion = Spot(l, "ms"),
+                    CuffFront = Int(l, "cf", 0) == 1, Balloon = Int(l, "bl", 0) == 1, Crotch = Int(l, "cr", 0) == 1, Ok = Int(l, "ok", 0) == 1, Nipple = Spot(l, "np"), Minion = Spot(l, "ms"),
                     NippleOut = l.TryGetProperty("no", out var no) && no.TryGetSingle(out var noValue) && float.IsFinite(noValue) ? Math.Clamp(noValue, -0.03f, 0.06f) : 0f,
                     Spot = Spot(l, "sp"),
                     SpotOut = l.TryGetProperty("so", out var so) && so.TryGetSingle(out var soValue) && float.IsFinite(soValue) ? Math.Clamp(soValue, -0.3f, 0.3f) : 0f,
@@ -620,9 +623,9 @@ public sealed partial class Plugin {
                     else if(w.To == "self") on = remote.Owner;
                     else on = byIdent.TryGetValue(w.To, out var found) ? found : 0;
                     if(on == 0 || on == remote.Owner) continue;
-                    if(w.To != "mself" && (DrawnLalafell(on) || (owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends)
+                    if(w.To != "mself" && !w.Balloon && (DrawnLalafell(on) || (owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends; a balloon: Lalafell too)
                     if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid) : !w.Ok)) continue;
-                    lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
+                    lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, Balloon = w.Balloon, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
                         Crotch = w.Crotch, MinionRest = w.To == "mself" ? w.Minion : null });
                 }
             remote.LeashLines = lines;

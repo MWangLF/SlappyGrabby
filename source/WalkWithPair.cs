@@ -464,7 +464,7 @@ public sealed partial class Plugin {
         FreeCamOffWhileHoldingHands(holdingHand);
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
-        if(!LeashFree) foreach(var line in leashLines) if(ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
+        foreach(var line in leashLines) if(!FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
         // (carrying someone: slow-walking too - and on standard movement, like the one being led; Carry.cs)
         var carrying = CarryingNow;
         carryingStandard = carrying;
@@ -710,7 +710,6 @@ public sealed partial class Plugin {
     private unsafe void LeaderCopy(nint owner, LeadInfo lead, Vector3 me) {
         if(float.IsNaN(lead.Leader.X)) return;
         var realLeader = PairOfCopy(owner) is var r and not 0 ? r : owner;
-        if(!IsPair(realLeader) || !IsPlayer(realLeader)) return;
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         // (what's set now is drawn next frame: where you'll be by then)
         var meStep = Horizontal(me - leaderCopyLastMe);
@@ -740,11 +739,10 @@ public sealed partial class Plugin {
                 StartRotation = obj->Rotation, Facing = obj->Rotation, UsePosition = false,
             };
             led[owner] = l;
-            if(config.RealPairs && HoldReal(realLeader)) { l.UsePosition = true; CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
+            if((IsHumanizedPet(realLeader) || config.RealPairs) && HoldReal(realLeader)) { l.UsePosition = true; CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
+            else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else { CloneSay($"being led by object {obj->ObjectIndex} - a copy of them walks with you"); StartClone(realLeader, true); }
         }
-        l.Watch = false;
-        l.WatchEased = null;
         l.External = true;
         l.Releasing = false;
         // (their copy gone - let go of in a lead swap, a zone, Mare redrawing them: made again)
@@ -753,7 +751,8 @@ public sealed partial class Plugin {
         if(!hasCopy && DateTime.UtcNow > copyRetryAt) {
             copyRetryAt = DateTime.UtcNow.AddSeconds(1);
             cloneTried.Remove(realLeader);
-            if(config.RealPairs && HoldReal(realLeader)) l.UsePosition = true;
+            if((IsHumanizedPet(realLeader) || config.RealPairs) && HoldReal(realLeader)) l.UsePosition = true;
+            else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else {
                 CloneSay($"being led by object {((GameObjectStruct*)realLeader)->ObjectIndex} - their copy was missing, making it again");
                 StartClone(realLeader, true);
@@ -1026,7 +1025,7 @@ public sealed partial class Plugin {
                 .Append(calling ? ",\"c\":1}" : "}");
         }
         foreach(var (who, l) in led) {
-            if(l.Releasing || l.External || l.Body != null) continue;   // local bodies have no sync identity
+            if(l.Releasing || l.External) continue;   // (the one leading you, as a copy: not yours to lead)
             if(!IsPair(who)) {
                 // (a player who isn't your pair: they can't be told - but your pairs watching are, so on their screens
                 // they walk with you too, as on yours)

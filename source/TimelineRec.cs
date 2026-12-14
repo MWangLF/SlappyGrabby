@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     }
 
     private Dictionary<string, TimelineRecording>? timelineRecordings;
-    private string TimelineFile => Path.Combine(SharedConfigDir, "timeline_recordings.json");
+    private string TimelineFile => Path.Combine(Interface.GetPluginConfigDirectory(), "timeline_recordings.json");
     private readonly Dictionary<nint, float> timelinePaused = new();   // (each animation held: its speed before)
     internal bool timelineTarget;                                      // (the target's animation, not yours)
     internal bool timelineWithPartner = true;
@@ -104,12 +104,10 @@ public sealed partial class Plugin {
     /// <summary>The ones held with them: them, and whoever's in a DPS with them (the partner - so the two stay together).</summary>
     private List<nint> TimelineGroup(nint who) {
         var group = new List<nint> { who };
-        if(timelineWithPartner) {
-            foreach(var (from, on, _, _) in dpsNow) {
-                if(from == who && !group.Contains(on)) group.Add(on);
-                if(on == who && !group.Contains(from)) group.Add(from);
-            }
-            if(testClone != 0 && !group.Contains(testClone)) group.Add(testClone);
+        if(timelineWithPartner || (SequenceWatching && who == seqLead)) {
+            // (the whole chain - everyone in a DPS with them, and on through those: a climax speeds them all up together)
+            foreach(var a in DpsChainOf(who, withSelf: true)) if(!group.Contains(a)) group.Add(a);
+            if(testClone != 0 && !group.Contains(testClone) && !(SequenceWatching && who == seqLead)) group.Add(testClone);
         }
         return group;
     }

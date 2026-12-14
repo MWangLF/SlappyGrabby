@@ -16,36 +16,11 @@ public sealed partial class Plugin {
     private int dpsSpeedSeq;
     private float dpsSpeedSeen = 1f;
     private bool dpsSpeedInGroup;
-    // The existing slider changes config.DpsSpeed. Keep its public value fixed while only local poses use it.
-    private float? speedBeforeLocalDps;
-    private readonly Dictionary<nint, (LocalDpsPartner Partner, nint Actor, nint Animation, float Last)> localDpsControls = new();
-
-    private unsafe void ReleaseLocalDpsControl(nint pointer) {
-        if(!localDpsControls.Remove(pointer, out var saved) || !dpsSpeedOwn.Remove(pointer, out var original) || !WorldSteady()) return;
-        if(saved.Actor == saved.Partner.Self) {
-            if(Objects.LocalPlayer is not { } me || me.Address != saved.Actor || me.EntityId != saved.Partner.SelfEntity) return;
-        } else if(!SameLocalActor(saved.Partner.Actor)) return;
-        // A redraw can replace a control while leaving both the actor and its address unchanged.
-        if(!AnimationControls(saved.Actor).Contains(pointer)) return;
-        var control = (hkaDefaultAnimationControl*)pointer;
-        if((nint)control->hkaAnimationControl.Binding.ptr->Animation.ptr == saved.Animation && control->PlaybackSpeed == saved.Last)
-            control->PlaybackSpeed = original;
-    }
-
-    private void ResetLocalDpsSpeed(nint onlyActor = 0) {
-        if(onlyActor == 0 && speedBeforeLocalDps is { } shared) {
-            speedBeforeLocalDps = null;
-            config.DpsSpeed = shared;
-        }
-        if(localDpsControls.Count == 0) return;
-        foreach(var pointer in new List<nint>(localDpsControls.Keys))
-            if(onlyActor == 0 || localDpsControls[pointer].Actor == onlyActor) ReleaseLocalDpsControl(pointer);
-    }
 
     /// <summary>The speed the DPS goes at now: yours - or, left at 100%, a partner's who set one.</summary>
     private float DpsSpeedNow(List<nint> group) {
         var mine = Math.Clamp(config.DpsSpeed, 0f, 2f);
-        if(MathF.Abs(mine - 1f) > 0.005f) return mine;
+        if(MathF.Abs(mine - 1f) > 0.005f || Client.IsGPosing) return mine;   // (GPose: the slider's, for every DPS posed there)
         foreach(var actor in group)
             if(StyleFor(actor) is { } remote && MathF.Abs(remote.DpsSpeed - 1f) > 0.005f) return remote.DpsSpeed;
         return 1f;
@@ -56,22 +31,41 @@ public sealed partial class Plugin {
         var group = new List<nint>();
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return group;
-        foreach(var link in dpsNow) {
-            // Local actors are added only for playback below, never to the shared speed or sequence group.
-            if(link.Local != null) continue;
-            var (from, on, _, _) = link;
-            if(from != me && on != me) continue;
-            if(!group.Contains(from)) group.Add(from);
-            if(!group.Contains(on)) group.Add(on);
+        if(Client.IsGPosing) {   // (GPose: every DPS posed there - yours or not)
+            foreach(var (from, on, _, _) in dpsNow) {
+                if(!group.Contains(from)) group.Add(from);
+                if(!group.Contains(on)) group.Add(on);
+            }
+            return group;
         }
+        return DpsChainOf(me, withSelf: false);
+    }
+
+    /// <summary>Everyone in a DPS chain with this one - in them, them in, and on through whoever those are in or have in
+    /// them (two in one, one of them in a third: all three). Empty: in none.</summary>
+    private List<nint> DpsChainOf(nint who, bool withSelf) {
+        var group = new List<nint>();
+        if(who == 0) return group;
+        var queue = new Queue<nint>();
+        queue.Enqueue(who);
+        var seen = new HashSet<nint> { who };
+        while(queue.Count > 0) {
+            var at = queue.Dequeue();
+            foreach(var (from, on, _, _) in dpsNow) {
+                var other = from == at ? on : on == at ? from : 0;
+                if(other == 0 || !seen.Add(other)) continue;
+                queue.Enqueue(other);
+            }
+        }
+        if(seen.Count == 1 && !withSelf) return group;
+        group.Add(who);
+        foreach(var a in seen) if(a != who) group.Add(a);
         return group;
     }
 
     /// <summary>(Every frame, UI - after the sequence) the DPS played at the speed set; back as it was when it's over.</summary>
     private unsafe void UpdateDpsSpeed() {
         var group = config.Enabled ? DpsSpeedGroup() : new List<nint>();
-        var localOnly = config.Enabled && group.Count == 0 && myDps.Exists(m => m.Local != null);
-        if(!localOnly && speedBeforeLocalDps.HasValue) ResetLocalDpsSpeed();
         // (a DPS started or over: 100% again)
         if((group.Count > 0) != dpsSpeedInGroup) {
             dpsSpeedInGroup = group.Count > 0;
@@ -79,63 +73,65 @@ public sealed partial class Plugin {
             dpsSpeedSeen = 1f;
             foreach(var r in remotes.Values) r.DpsSpeedSeqSeen = r.DpsSpeedSeq;   // (their changes before this: not taken on)
         }
-        if(localOnly && !speedBeforeLocalDps.HasValue) {
-            speedBeforeLocalDps = config.DpsSpeed;
-            config.DpsSpeed = 1f;
-        }
         // (changed here - the slider, the heart's wheel: counted, sent)
-        if(!localOnly && MathF.Abs(config.DpsSpeed - dpsSpeedSeen) > 0.0001f) { dpsSpeedSeq++; dpsSpeedSeen = config.DpsSpeed; }
+        if(MathF.Abs(config.DpsSpeed - dpsSpeedSeen) > 0.0001f) { dpsSpeedSeq++; dpsSpeedSeen = config.DpsSpeed; }
         // (a pair in it with you changed it since: theirs taken on - shown here too)
         foreach(var actor in group)
             if(RemoteFor(actor) is { DpsSpeedSeq: >= 0 } r && r.DpsSpeedSeq != r.DpsSpeedSeqSeen) {
                 r.DpsSpeedSeqSeen = r.DpsSpeedSeq;
                 if(MathF.Abs(config.DpsSpeed - r.DpsSpeed) > 0.0001f) { config.DpsSpeed = r.DpsSpeed; dpsSpeedSeen = r.DpsSpeed; }
             }
-        if(SequenceOn) return;   // (the sequence has the speed - it starts from this one)
-        var speed = localOnly ? Math.Clamp(config.DpsSpeed, 0f, 2f) : group.Count > 0 ? DpsSpeedNow(group) : 1f;
-        // With a real pair present the shared group retains control of the slider. Local actors follow it only here.
-        Dictionary<nint, LocalDpsPartner>? locals = null;
-        foreach(var link in dpsNow) {
-            if(link.Local is not { } local || !LocalDpsReady(local)) continue;
-            locals ??= new();
-            if(localOnly && locals.TryAdd(local.Self, local)) group.Add(local.Self);
-            if(locals.TryAdd(local.Actor.Address, local)) group.Add(local.Actor.Address);
-        }
-        var controls = new Dictionary<nint, nint>();   // control -> owner
+        // each DPS chain on your screen at its speed: yours - and, near you, others' (pairs': the speed they're going at,
+        // as they see it). One the sequence has: left to it
+        var wanted = new Dictionary<nint, float>();
         var live = new HashSet<nint>();
-        foreach(var actor in group) {
-            var lead = TimelineBase(actor, out _, out var leadLength);
-            foreach(var pointer in AnimationControls(actor)) {
-                live.Add(pointer);
-                var c = (hkaDefaultAnimationControl*)pointer;
-                if(lead != null && MathF.Abs(c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration - leadLength) < 0.05f) controls[pointer] = actor;
+        var done = new HashSet<nint>();
+        var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
+        void Chain(List<nint> chain, float speed) {
+            foreach(var actor in chain) { done.Add(actor); live.UnionWith(AnimationControls(actor)); }
+            if(sequenced != null && chain.Exists(sequenced.Contains)) return;
+            foreach(var actor in chain) {
+                var lead = TimelineBase(actor, out _, out var leadLength);
+                if(lead == null) continue;
+                foreach(var pointer in AnimationControls(actor)) {
+                    var c = (hkaDefaultAnimationControl*)pointer;
+                    if(MathF.Abs(c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration - leadLength) < 0.05f) wanted[pointer] = speed;
+                }
             }
         }
-        // (the ones no longer playing - or the speed back to 100%: their own speed back)
+        if(group.Count > 0) Chain(group, DpsSpeedNow(group));
+        if(config.Enabled && !Client.IsGPosing)
+            foreach(var (from, _, _, _) in dpsNow) {
+                if(done.Contains(from)) continue;
+                var chain = DpsChainOf(from, withSelf: true);
+                var speed = 1f;
+                foreach(var actor in chain)
+                    if(RemoteFor(actor) is { } r && MathF.Abs(r.DpsSpeed - 1f) > 0.005f) { speed = r.DpsSpeed; break; }
+                Chain(chain, speed);
+            }
+        // (the ones no longer playing - or back to 100%: their own speed back)
         foreach(var pointer in new List<nint>(dpsSpeedOwn.Keys)) {
-            var keep = controls.TryGetValue(pointer, out var actor) && MathF.Abs(speed - 1f) > 0.005f;
-            if(localDpsControls.TryGetValue(pointer, out var saved)) {
-                if(keep && saved.Actor == actor && locals != null && locals.TryGetValue(actor, out var current) &&
-                   (current == saved.Partner || (actor == current.Self && actor == saved.Partner.Self && current.SelfEntity == saved.Partner.SelfEntity)) &&
-                   (nint)((hkaDefaultAnimationControl*)pointer)->hkaAnimationControl.Binding.ptr->Animation.ptr == saved.Animation) continue;
-                ReleaseLocalDpsControl(pointer);
-            } else if(!keep) {
-                if(live.Contains(pointer)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = dpsSpeedOwn[pointer];
-                dpsSpeedOwn.Remove(pointer);
-            }
+            if(wanted.TryGetValue(pointer, out var keep) && MathF.Abs(keep - 1f) > 0.005f) continue;
+            if(sequenced != null && seqSpeeds.ContainsKey(pointer)) continue;   // (the sequence's now - it puts them back)
+            if(live.Contains(pointer)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = dpsSpeedOwn[pointer];
+            dpsSpeedOwn.Remove(pointer);
         }
-        if(MathF.Abs(speed - 1f) <= 0.005f) return;
-        foreach(var (pointer, actor) in controls) {
+        foreach(var (pointer, speed) in wanted) {
+            if(MathF.Abs(speed - 1f) <= 0.005f) continue;
             var c = (hkaDefaultAnimationControl*)pointer;
             if(!dpsSpeedOwn.TryGetValue(pointer, out var own)) {
-                if(locals != null && locals.ContainsKey(actor) && (!float.IsFinite(c->PlaybackSpeed) || c->PlaybackSpeed <= 0)) continue;
                 own = float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0 ? c->PlaybackSpeed : 1f;
                 dpsSpeedOwn[pointer] = own;
             }
-            if(locals != null && locals.TryGetValue(actor, out var partner))
-                localDpsControls[pointer] = (partner, actor, (nint)c->hkaAnimationControl.Binding.ptr->Animation.ptr, own * speed);
             c->PlaybackSpeed = own * speed;
         }
+    }
+
+    /// <summary>A DPS chain near you that you're not in: the speed a pair in it goes at.</summary>
+    private float WatchedSpeed(nint who) {
+        foreach(var actor in DpsChainOf(who, withSelf: true))
+            if(RemoteFor(actor) is { } r && MathF.Abs(r.DpsSpeed - 1f) > 0.005f) return r.DpsSpeed;
+        return 1f;
     }
 
     /// <summary>An animation's own speed - not ours on top of it (the sequence goes from this).</summary>
@@ -147,12 +143,9 @@ public sealed partial class Plugin {
         return group.Count > 0 ? DpsSpeedNow(group) : 1f;
     }
 
-    private string DpsSpeedState() {
-        if(!config.DpsOn) return string.Empty;
-        var shared = speedBeforeLocalDps ?? config.DpsSpeed;
-        return (MathF.Abs(shared - 1f) <= 0.005f ? string.Empty : FormattableString.Invariant($",\"dsp\":{Math.Clamp(shared, 0f, 2f):0.##}")) +
-            FormattableString.Invariant($",\"dsq\":{dpsSpeedSeq}");
-    }
+    private string DpsSpeedState() => !config.DpsOn ? string.Empty :
+        (MathF.Abs(config.DpsSpeed - 1f) <= 0.005f ? string.Empty : FormattableString.Invariant($",\"dsp\":{Math.Clamp(config.DpsSpeed, 0f, 2f):0.##}")) +
+        FormattableString.Invariant($",\"dsq\":{dpsSpeedSeq}");
 
     private static void ReceiveDpsSpeed(RemotePlayer remote, JsonElement d) {
         remote.DpsSpeed = d.TryGetProperty("dsp", out var s) && s.TryGetSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 2f) : 1f;

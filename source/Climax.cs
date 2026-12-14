@@ -295,16 +295,6 @@ public sealed partial class Plugin {
 
     private bool heartDragged;
     private int climaxSyncCount;   // (the heart pressed in a DPS: counted - the pair's plugins play it too)
-
-    private bool OnlyLocalDps(nint me) {
-        var local = false;
-        foreach(var link in dpsNow) {
-            if(link.From != me && link.On != me) continue;
-            if(link.Local == null) return false;
-            local = true;
-        }
-        return local;
-    }
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
@@ -365,12 +355,24 @@ public sealed partial class Plugin {
         while(remoteClimaxes.TryDequeue(out var came))
             if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) OtherClimaxStart(came.Remote.Owner, came.Inside);
         while(climaxAsked.TryDequeue(out var asker))
-            if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) { Log.Warning("[climax] the pair pressed the heart - the sequence"); SequenceStart(); }
+            if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
+                Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
+                SequenceStart();
+                climaxSyncCount++;   // (passed on: whoever's in the chain with you but not paired with them starts too - already going, it's not taken again)
+            }
+            // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
+            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
+                    && !FarFromCamera(asker.Owner, KissShownWithin * 2)) {
+                if(LoggingOn) Log.Warning($"[climax] {NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
+                SequenceStart(asker.Owner);
+            }
         var inDps = DpsSpeedGroup().Count > 0;
         var going = stroking || inDps || (ClimaxOn && cumSource == 0) || SequenceOn;
-        if(!going && !heartForced) return;
+        // (GPose with any fluid about: the heart out - its Clean up there for all of it)
+        var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
+        if(!going && !heartForced && !gposeFluid) return;
         // (hidden with the game's own UI; /slappy climax or a heart button: shown even with the Climax UI off)
-        if(!GameGui.GameUiHidden && (config.ClimaxUi || heartForced)) DrawClimaxHeart(self.Address, inDps, idle: !going);
+        if(!GameGui.GameUiHidden && (config.ClimaxUi || heartForced || gposeFluid)) DrawClimaxHeart(self.Address, inDps, idle: !going);
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
@@ -379,11 +381,9 @@ public sealed partial class Plugin {
         Count(ref config.StatCame);
         cumSource = 0;
         climaxInside = inside;
-        if(!OnlyLocalDps(SelfActor()?.Address ?? 0)) {
-            climaxStartCount++;
-            climaxStartInside = inside;
-        }
-        if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) holeCameIn.Enqueue(self.Address); }
+        climaxStartCount++;
+        climaxStartInside = inside;
+        if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { holeCameIn.Enqueue(self.Address); MarkGposeFilled(self.Address); } }
         if(!inside) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
@@ -407,15 +407,16 @@ public sealed partial class Plugin {
     internal void OtherClimaxStart(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
         // (coming inside your pussy or anus: it's full - push out)
-        if(inside && SelfActor() is { } me) {
+        if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - GposeHeart.cs)
             var filledMe = false;
             foreach(var (from, on, which, _) in dpsNow) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
-                if(which is 0 or 1) { holeFilled[which] = true; if(which == 1) BellyFillAdd(); }
+                if(which is 0 or 1) { holeFilled[which] = true; FillDripStart(me.Address, which); if(which == 1) BellyFillAdd(); }   // (and it drips out a while)
             }
             if(filledMe) Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }
+        if(inside) MarkGposeFilled(actor);   // (GPose: the actor it's in - full, to push out)
         if(inside) holeCameIn.Enqueue(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
         else RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
