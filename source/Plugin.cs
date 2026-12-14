@@ -865,7 +865,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Framework.Update += OnFrameworkUpdate;
         Client.Logout += OnLogout;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
-        Interface.UiBuilder.OpenConfigUi += OpenSettings;
+        Interface.UiBuilder.OpenConfigUi += OpenConfigSettings;
         foreach(var name in CommandNames)
             Commands.AddHandler(name, new CommandInfo((_, args) => {
                 var arg = args.Trim();
@@ -1041,7 +1041,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(RemovePhoneLight);
         Step(() => { foreach(var name in CommandNames) Commands.RemoveHandler(name); });
         Step(() => Interface.UiBuilder.OpenMainUi -= OpenSettings);
-        Step(() => Interface.UiBuilder.OpenConfigUi -= OpenSettings);
+        Step(() => Interface.UiBuilder.OpenConfigUi -= OpenConfigSettings);
         Step(() => SaveStats(true));
         Step(RestoreLegacyMovement);
         Step(RestoreWalkToggle);   // (your walk / run as it was)
@@ -1065,6 +1065,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private void OpenSettings() => settingsWindow.OpenMain();
+    private void OpenConfigSettings() => optionsWindow.ShowGeneral();   // (「插件设置」: the settings window, on its General page)
     internal void Save() {
         // (in GPose: your DPS settings as they were before it saved - what's changed there is GPose's only)
         if(gposeMineBefore != null) {

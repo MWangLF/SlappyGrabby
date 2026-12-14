@@ -976,6 +976,10 @@ internal static partial class UiTheme {
         var pad = shadowPad > 0f ? MathF.Round(shadowPad) : 0f;
         var flags = ImGuiWindowFlags.NoScrollbar;
         bool visible;
+        // (the scrollbar's space: the content is narrowed by it (from the animation) so everything -
+        // native headers and bars too - squeezes in beside the bar, with the same easing)
+        var trackSpace = MathF.Round(12f * s);
+        var squeeze = cardBg ? 0f : entry.Anim.ReservedWidth(trackSpace);
 
         if(cardBg) {
             DrawSoftShadow(ImGui.GetWindowDrawList(), origin, new Vector2(outerW, outerH), CardRounding);
@@ -989,18 +993,18 @@ internal static partial class UiTheme {
             ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad, pad));
             flags |= ImGuiWindowFlags.AlwaysUseWindowPadding;
-            visible = ImGui.BeginChild(id, new Vector2(outerW + pad * 2f, outerH), false, flags);
+            visible = ImGui.BeginChild(id, new Vector2(MathF.Max(20f, outerW + pad * 2f - squeeze), outerH), false, flags);
         } else {
             ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-            visible = ImGui.BeginChild(id, new Vector2(outerW, outerH), false, flags);
+            visible = ImGui.BeginChild(id, new Vector2(MathF.Max(20f, outerW - squeeze), outerH), false, flags);
         }
 
         var maxScroll = visible ? ImGui.GetScrollMaxY() : 0f;
         var needed = maxScroll > 1.5f;
         entry.Anim.Step(needed, entry.WasHovered || entry.Anim.Dragging, DeltaTime);
-        var reserve = entry.Anim.ReservedWidth(MathF.Round(12f * s));
+        var reserve = entry.Anim.ReservedWidth(trackSpace);
         var prevRightPad = CurrentRightPad;
-        CurrentRightPad = prevRightPad + reserve;
+        CurrentRightPad = prevRightPad + (cardBg ? reserve : 0f);
         innerWidth = MathF.Floor(InnerAvailWidth);
 
         ScrollAreaStack.Push(new ScrollAreaFrame(entry, origin, outerW, pad, cardBg, prevRightPad, visible));

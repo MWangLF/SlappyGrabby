@@ -144,7 +144,7 @@ public sealed partial class Plugin {
             var changed = UiTheme.Switch(label, ref config.AutoAlign);
             ImGui.SetCursorPos(new Vector2(rowX + labelSize.X + 9f * s + swSize.X + 16f * s, rowTop));
             if(UiTheme.SoftButton("dpsconfig", "DPS 配置", FontAwesomeIcon.Cog)) plugin.dpsConfigWindow.Toggle();
-            ImGui.SetCursorPos(new Vector2(rowX, rowTop + buttonH));
+            ImGui.SetCursorPos(new Vector2(rowX, rowTop + buttonH + ImGui.GetStyle().ItemSpacing.Y));
             if(!Client.IsGPosing) DpsTarget();
             changed |= plugin.DpsPresetsBar(Scale);
             changed |= DpsSections(config);
