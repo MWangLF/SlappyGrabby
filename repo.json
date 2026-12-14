@@ -37,8 +37,8 @@
     "Name": "Slappy & Grabby（中文版 · UI重做版）",
     "InternalName": "GrabbySlappyUI",
     "IconUrl": "https://raw.githubusercontent.com/MWangLF/SlappyGrabby/refs/heads/ui-purple/images/peach-cat.png",
-    "AssemblyVersion": "0.1.1215",
-    "Description": "【UI 重做版 · ui-purple 分支】仅限 18+。采用立体扁平化圆角 UI 与平滑过渡动效：点击左上角小猫切换活力雾紫与白桃粉主题，主窗与迷你工具条平滑过渡，设置改为左侧分组导航（右下角可打开使用引导），支持本地人形目标互动。与原版共享配置与同步码，请二选一启用。输入 /slappy 打开。",
+    "AssemblyVersion": "0.1.1252",
+    "Description": "【UI 重做版 · ui-purple 分支】仅限 18+。采用立体扁平化圆角 UI 与平滑过渡动效：点击左上角小猫切换活力雾紫与白桃粉主题，主窗与迷你工具条平滑过渡，设置采用顶部图标分组导航（右下角可打开使用引导）。功能与原版 0.1.1251 对齐，仅界面重做。输入 /slappy 打开。",
     "ApplicableVersion": "any",
     "Tags": [
       "physics",
@@ -55,15 +55,15 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "Punchline": "立体扁平化圆角双主题、丝滑迷你条、左侧分组设置与本地人形互动（18+）",
+    "Punchline": "立体扁平化圆角双主题、丝滑迷你条与分组设置（18+）",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/MWangLF/SlappyGrabby/tree/ui-purple",
-    "TestingAssemblyVersion": "0.1.1215",
+    "TestingAssemblyVersion": "0.1.1252",
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip",
     "DownloadLinkTesting": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip",
     "DownloadLinkUpdate": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip",
-    "LastUpdate": 1797284446,
+    "LastUpdate": 1797291843,
     "DownloadCount": 4
   }
 ]
