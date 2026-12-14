@@ -46,6 +46,9 @@ public sealed partial class Plugin {
         /// <summary>What's in the window.</summary>
         protected abstract void DrawBody();
 
+        /// <summary>Whether the window wraps its whole body in one scroll area (false: the body manages its own scrolling).</summary>
+        protected virtual bool ScrollBody => true;
+
         public sealed override void Draw() {
             var style = ImGui.GetStyle();
             var s = UiScale;
@@ -54,9 +57,13 @@ public sealed partial class Plugin {
             var headerUsed = ImGui.GetCursorPosY();
             var avail = ImGui.GetContentRegionAvail();
             Vector2? measured = null;
-            if(UiTheme.BeginScrollArea("##zoom_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), out _, shadowPad: MathF.Round(8f * s)))
+            if(ScrollBody) {
+                if(UiTheme.BeginScrollArea("##zoom_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), out _, shadowPad: MathF.Round(8f * s)))
+                    measured = zoom.Run(plugin, DrawBody);
+                UiTheme.EndScrollArea();
+            } else {
                 measured = zoom.Run(plugin, DrawBody);
-            UiTheme.EndScrollArea();
+            }
             if(!hasExplicitSize && measured is { } used) {
                 var vp = ImGui.GetMainViewport().Size;
                 var w = Math.Clamp(MathF.Ceiling(used.X + style.WindowPadding.X * 2f + 16f * s), 280f * s, vp.X * 0.75f);

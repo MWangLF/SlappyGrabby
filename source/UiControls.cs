@@ -581,6 +581,8 @@ internal static partial class UiTheme {
         public readonly ComboPopupAnimation Anim = new();
         public float MeasuredHeight;
         public int LastFrame;
+        public bool PendingOpen;
+        public int PendingFrame;
     }
 
     private readonly record struct CustomComboFrame(
@@ -809,7 +811,8 @@ internal static partial class UiTheme {
         var s = Scale;
         var key = ImGui.GetID(label);
         if(!Combos.TryGetValue(key, out var entry)) Combos[key] = entry = new();
-        entry.LastFrame = ImGui.GetFrameCount();
+        var frameNow = ImGui.GetFrameCount();
+        entry.LastFrame = frameNow;
         var anim = entry.Anim;
 
         var visibleEnd = label.IndexOf("##", StringComparison.Ordinal);
@@ -843,27 +846,49 @@ internal static partial class UiTheme {
 
         var justOpened = false;
         var keepHostFocus = false;
-        if(clicked) {
-            if(anim.IsOpen) { anim.Close(); keepHostFocus = true; }
-            else {
+        var measuring = false;
+        if(entry.PendingOpen) {
+            if(entry.PendingFrame == frameNow - 1) {
+                // (its content was measured last frame: now open at the right height)
+                entry.PendingOpen = false;
                 CloseOtherCombos(anim);
                 CancelTooltip();
                 Overlay.CloseContextMenu();
                 anim.Open(anchor, fullH, display.Y);
                 justOpened = true;
+            } else if(entry.PendingFrame == frameNow) measuring = true;   // (the click frame: measure its content invisibly)
+            else entry.PendingOpen = false;                                // (it stopped being drawn before opening)
+        }
+        if(clicked) {
+            if(anim.IsOpen) { anim.Close(); keepHostFocus = true; }
+            else if(!measuring && !entry.PendingOpen) {
+                CloseOtherCombos(anim);
+                CancelTooltip();
+                Overlay.CloseContextMenu();
+                if(entry.MeasuredHeight <= 1f) {
+                    // (first time: measure its content invisibly this frame, then open - no height jump flash)
+                    entry.PendingOpen = true;
+                    entry.PendingFrame = frameNow;
+                    measuring = true;
+                } else {
+                    anim.Open(anchor, fullH, display.Y);
+                    justOpened = true;
+                }
             }
         }
-        if(anim.Visible) {
-            anim.UpdateAnchor(anchor);
-            if(anim.IsOpen && entry.MeasuredHeight > 1f) anim.UpdateFullHeight(fullH);
-            var winPos = ImGui.GetWindowPos();
-            var winMax = winPos + ImGui.GetWindowSize();
-            if(anchor.Max.Y <= winPos.Y || anchor.Min.Y >= winMax.Y) anim.Cancel();
-        }
         var wasOpen = anim.IsOpen;
-        if(!anim.Step(DeltaTime)) {
-            if(keepHostFocus) ImGui.SetWindowFocus();
-            return false;
+        if(!measuring) {
+            if(anim.Visible) {
+                anim.UpdateAnchor(anchor);
+                if(anim.IsOpen && entry.MeasuredHeight > 1f) anim.UpdateFullHeight(fullH);
+                var winPos = ImGui.GetWindowPos();
+                var winMax = winPos + ImGui.GetWindowSize();
+                if(anchor.Max.Y <= winPos.Y || anchor.Min.Y >= winMax.Y) anim.Cancel();
+            }
+            if(!anim.Step(DeltaTime)) {
+                if(keepHostFocus) ImGui.SetWindowFocus();
+                return false;
+            }
         }
 
         var popW = MathF.Ceiling(MathF.Max(size.X, minPopupWidth > 0f ? minPopupWidth : size.X));
@@ -881,15 +906,17 @@ internal static partial class UiTheme {
         var pad = MathF.Round(10f * s);
         var innerX = MathF.Round(7f * s);
         var innerY = MathF.Round(6f * s);
-        var closing = !anim.IsOpen;
+        var closing = !anim.IsOpen && !measuring;
         var alpha = ImGui.GetStyle().Alpha * anim.Alpha;
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings |
                     ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBackground;
-        if(closing) flags |= ImGuiWindowFlags.NoInputs;
+        if(closing || measuring) flags |= ImGuiWindowFlags.NoInputs;
 
-        var boxMin = Snap(popupRect.Min);
-        var boxSz = new Vector2(MathF.Max(8f, MathF.Ceiling(popupRect.Size.X)), MathF.Max(8f, MathF.Ceiling(popupRect.Size.Y)));
+        var boxMin = Snap(measuring ? anchor.Min : popupRect.Min);
+        var boxSz = measuring
+            ? new Vector2(MathF.Ceiling(popW), MathF.Min(maxH, display.Y > 0f ? MathF.Max(20f, display.Y - 20f) : maxH))
+            : new Vector2(MathF.Max(8f, MathF.Ceiling(popupRect.Size.X)), MathF.Max(8f, MathF.Ceiling(popupRect.Size.Y)));
         ImGui.SetNextWindowPos(boxMin - new Vector2(pad), ImGuiCond.Always);
         ImGui.SetNextWindowSize(boxSz + new Vector2(pad * 2f), ImGuiCond.Always);
         if(justOpened) ImGui.SetNextWindowFocus();
@@ -898,7 +925,7 @@ internal static partial class UiTheme {
         ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad + innerX, pad + innerY));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, alpha);
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, measuring ? 0f : alpha);
         var begun = ImGui.Begin($"##acust_{key:X8}", flags);
         if(!begun) {
             ImGui.End();
@@ -908,9 +935,11 @@ internal static partial class UiTheme {
         }
         var wdl = ImGui.GetWindowDrawList();
         var rounding = PopupRounding;
-        DrawSoftShadow(wdl, boxMin, boxSz, rounding, pressed: false, hovered: true, alphaScale: alpha);
-        wdl.AddRectFilled(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * alpha)), rounding);
-        wdl.AddRect(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(Border, Border.W * alpha)), rounding, ImDrawFlags.None, 1f);
+        if(!measuring) {
+            DrawSoftShadow(wdl, boxMin, boxSz, rounding, pressed: false, hovered: true, alphaScale: alpha);
+            wdl.AddRectFilled(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * alpha)), rounding);
+            wdl.AddRect(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(Border, Border.W * alpha)), rounding, ImDrawFlags.None, 1f);
+        }
 
         var bodyW = MathF.Max(4f, boxSz.X - innerX * 2f);
         var bodyH = MathF.Max(1f, boxSz.Y - innerY * 2f);

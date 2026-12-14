@@ -222,10 +222,20 @@ public sealed partial class Plugin {
 
         public GposeWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - GPose###GrabbySlappyGpose",
             ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse,
-            icon: Dalamud.Interface.FontAwesomeIcon.Camera) {
+            icon: Dalamud.Interface.FontAwesomeIcon.Camera, defaultSize: new Vector2(440, 680), minSize: new Vector2(320, 280)) {
         }
 
         private nint dpsActorSeen = -1;   // (the actor picked when the DPS tab last showed theirs)
+
+        // (the scrollbar belongs to the tab page under the role combo and tabs - not to the window's fixed header)
+        protected override bool ScrollBody => false;
+
+        private void PageScroll(string id, Action body) {
+            var s = UiScale;
+            var avail = ImGui.GetContentRegionAvail();
+            if(UiTheme.BeginScrollArea(id, new Vector2(avail.X, MathF.Max(20f, avail.Y)), out _, shadowPad: MathF.Round(8f * s))) body();
+            UiTheme.EndScrollArea();
+        }
 
         protected override void DrawBody() {
             if(!Client.IsGPosing) { ImGui.TextDisabled("仅在集体动作中可用。"); dpsActorSeen = -1; return; }
@@ -244,20 +254,25 @@ public sealed partial class Plugin {
                 try { Targets.GPoseTarget = gposeActors[curIdx]; } catch(Exception) { }
             }
             if(!ImGui.BeginTabBar("##gposetabs")) return;
-            if(ImGui.BeginTabItem("抓取与亲吻")) { GrabKiss(); ImGui.EndTabItem(); }
+            if(ImGui.BeginTabItem("抓取与亲吻")) {
+                PageScroll("##gpose_grab_scroll", GrabKiss);
+                ImGui.EndTabItem();
+            }
             var showDps = plugin.gposeShowDps;
             plugin.gposeShowDps = false;
             if(ImGui.BeginTabItem("DPS", showDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None)) {
-                // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
-                // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
-                // (the actor picked above - or targeted in the game: theirs shown)
-                plugin.FollowGposeTarget();
-                // (their spots: a hole preset - and Configure Holes to set them up by clicking on them)
-                plugin.HolePresetsBar(UiScale);
-                ImGui.SameLine();
-                if(ImGui.Button("配置穴##gposeholes")) plugin.dpsConfigWindow.Toggle();
-                ImGui.TextDisabled(plugin.gposeEditing == 0 ? "你的设置（仅限集体动作——退出时恢复）" : $"{plugin.GposeActorName(plugin.gposeEditing)} 的独立设置（仅限集体动作）");
-                if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.Dps(c))) plugin.Save();   // (who gives / receives at its end)
+                PageScroll("##gpose_dps_scroll", () => {
+                    // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
+                    // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
+                    // (the actor picked above - or targeted in the game: theirs shown)
+                    plugin.FollowGposeTarget();
+                    // (their spots: a hole preset - and Configure Holes to set them up by clicking on them)
+                    plugin.HolePresetsBar(UiScale);
+                    ImGui.SameLine();
+                    if(ImGui.Button("配置穴##gposeholes")) plugin.dpsConfigWindow.Toggle();
+                    ImGui.TextDisabled(plugin.gposeEditing == 0 ? "你的设置（仅限集体动作——退出时恢复）" : $"{plugin.GposeActorName(plugin.gposeEditing)} 的独立设置（仅限集体动作）");
+                    if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.Dps(c))) plugin.Save();   // (who gives / receives at its end)
+                });
                 ImGui.EndTabItem();
             }
             ImGui.EndTabBar();

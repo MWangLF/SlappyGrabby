@@ -463,7 +463,13 @@ public sealed partial class Plugin {
                 ImGui.PushStyleColor(ImGuiCol.Header, Vector4.Lerp(UiTheme.CardBg, colour, 0.25f));
                 ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Vector4.Lerp(UiTheme.CardBg, colour, 0.36f));
             }
+            // (the native header draws a little outside the content padding on its left: nudge it in so its left
+            // edge lines up with the dropdowns and cards beside it)
+            var headerShift = MathF.Max(0f, MathF.Floor(ImGui.GetStyle().WindowPadding.X * 0.5f - 0.5f));
+            var headerX = ImGui.GetCursorPosX();
+            if(headerShift > 0f) ImGui.SetCursorPosX(headerX + headerShift);
             var open = ImGui.CollapsingHeader(label);
+            if(headerShift > 0f) ImGui.SetCursorPosX(headerX);
             if(lit) ImGui.PopStyleColor(2);
             // (new: rounded accent pill at the bar's far right)
             if(isNew) {
