@@ -28,8 +28,8 @@ public sealed partial class Plugin {
         "AutoAlign", "PlapOn", "PlapBoost", "PlapSound", "RoomEcho", "JiggleOn", "JiggleStrength", "JigglePartStyle", "ReactOn", "ReactStrength",
         "BellyDepthFrom", "BellyDepthTo", "MouthOpens", "MouthJaw", "ThroatOn", "ThroatStrength", "ThroatDepthFrom", "ThroatDepthTo",
         "BjSucks", "BjGags", "BjVolume", "BjGagVolume", "BjSuckSound", "BjGagSound", "ButtholeOpens", "ButtholeStrength", "PussyOpens", "PussyStrength", "PussyGapes", "ButtholeGapes", "BellyFills", "PenisSoftens", "PenisRests", "PenisPhysicsOn", "BallPhysics", "BallDroop", "BallDroopMost", "BallLower", "PenisStaysHard", "PenisSoftAfterCums", "BallsShrink", "PenisSwingUp", "PenisSwingDown",
-        "FacesOn", "FaceStrength", "MoanOn", "MoanVoice", "MoanVoiceMale", "MoanGender", "MoanVolume", "MoanRate",
         "OralBob", "OralBobSpeed", "OralBobFrom", "OralBobTo", "OralLick", "OralLickSpeed", "OralLickLength", "OralTongue", "OralLickVolume",
+        "FacesOn", "FaceStrength", "MoanOn", "MoanVoice", "MoanVoiceMale", "MoanGender", "MoanVolume", "MoanRate",
         "KnotOn", "KnotAtCm", "KnotGiveCm", "DangleParts", "DangleStrength", "DangleStyle", "HandStrokes", "DpsHoles",
         "CumColor", "CumGlow", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumDistanceMin", "CumDistanceMax", "CumEyeClose", "CumDroplets", "CumAmount", "CumSpread", "DpsSpeed",
     };
@@ -37,8 +37,7 @@ public sealed partial class Plugin {
 
     private string dpsPresetName = string.Empty;
     private int dpsPresetPicked = -1;
-    private int dpsPresetDelete = -1;
-    private bool dpsPresetDeleteAsk;
+    private DpsPreset? pendingDpsPresetDelete;
 
     private string DpsPresetSave() {
         var values = new Dictionary<string, object?>();
@@ -81,6 +80,7 @@ public sealed partial class Plugin {
         // (yours - kept in your settings even while a GPose actor's are being edited)
         mainConfig.DpsPresets ??= new List<DpsPreset>();
         var presets = mainConfig.DpsPresets;
+        var askDelete = false;
         if(dpsPresetPicked >= presets.Count) dpsPresetPicked = -1;
         var changed = false;
         if(UiTheme.BeginAnimatedCombo("##dpspresets", dpsPresetPicked >= 0 ? presets[dpsPresetPicked].Name : "预设", width * scale, maxHeight: 240f, minPopupWidth: MathF.Max(width * scale, 210f * scale))) {
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
                     UiTheme.CloseCurrentCombo();
                 }
                 ImGui.SameLine();
-                if(ImGui.SmallButton("删除")) { dpsPresetDelete = i; dpsPresetDeleteAsk = true; UiTheme.CloseCurrentCombo(); }
+                if(ImGui.SmallButton("删除")) { pendingDpsPresetDelete = presets[i]; askDelete = true; UiTheme.CloseCurrentCombo(); }
                 ImGui.PopID();
             }
             UiTheme.EndAnimatedCombo();
@@ -132,9 +132,11 @@ public sealed partial class Plugin {
             UiTheme.EndPopup();
         }
         // deleting one: asked first
-        if(dpsPresetDeleteAsk) { dpsPresetDeleteAsk = false; UiTheme.OpenPopup("##dpspresetdelete"); }
+        if(askDelete) UiTheme.OpenPopup("##dpspresetdelete");
         if(UiTheme.BeginPopup("##dpspresetdelete", 220f * scale)) {
-            if(dpsPresetDelete < 0 || dpsPresetDelete >= presets.Count) UiTheme.CloseCurrentPopup();
+            // Multiple windows can draw this bar. Only the open confirmation owns the selection.
+            var dpsPresetDelete = pendingDpsPresetDelete == null ? -1 : presets.IndexOf(pendingDpsPresetDelete);
+            if(dpsPresetDelete < 0) UiTheme.CloseCurrentPopup();
             else {
                 ImGui.TextUnformatted($"删除预设 \"{presets[dpsPresetDelete].Name}\"？无法撤销。");
                 ImGui.Spacing();
@@ -143,16 +145,17 @@ public sealed partial class Plugin {
                     presets.RemoveAt(dpsPresetDelete);
                     if(dpsPresetPicked == dpsPresetDelete) dpsPresetPicked = -1;
                     else if(dpsPresetPicked > dpsPresetDelete) dpsPresetPicked--;
-                    dpsPresetDelete = -1;
+                    pendingDpsPresetDelete = null;
                     Save();
                     Say($"[Slappy & Grabby] 已删除 DPS 预设 \"{gone}\"。");
                     UiTheme.CloseCurrentPopup();
                 }
                 ImGui.SameLine();
-                if(UiTheme.SoftButton("dpspresetno", "取消", width: 90 * scale)) { dpsPresetDelete = -1; UiTheme.CloseCurrentPopup(); }
+                if(UiTheme.SoftButton("dpspresetno", "取消", width: 90 * scale)) { pendingDpsPresetDelete = null; UiTheme.CloseCurrentPopup(); }
             }
             UiTheme.EndPopup();
-        } else if(!dpsPresetDeleteAsk) dpsPresetDelete = -1;   // (clicked away: not deleted)
+        }
+        if(!UiTheme.AnyPopupVisible) pendingDpsPresetDelete = null;
         return changed;
     }
 }

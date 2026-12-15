@@ -569,12 +569,20 @@ public sealed partial class Plugin {
         // (the way they move: Default, or one of the others to try)
         {
             var at = Math.Clamp(config.DangleStyle, 0, LooseStyles.Length - 1);
-            var styleNames = new string[LooseStyles.Length];
-            for(var i = 0; i < LooseStyles.Length; i++) styleNames[i] = LooseStyles[i].Name;
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(UiTheme.TextSoft, "风格");
             ImGui.SameLine(column * UiScale);
-            if(UiTheme.Combo("##danglestyle", ref at, styleNames, 160 * UiScale)) { config.DangleStyle = at; changed = true; }
+            if(UiTheme.BeginAnimatedCombo("##danglestyle", LooseStyles[at].Name, MathF.Min(160 * UiScale, UiTheme.InnerAvailWidth))) {
+                for(var i = 0; i < LooseStyles.Length; i++) {
+                    if(ImGui.Selectable(LooseStyles[i].Name, i == at)) {
+                        config.DangleStyle = i;
+                        changed = true;
+                        UiTheme.CloseCurrentCombo();
+                    }
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(LooseStyles[i].Tip);
+                }
+                UiTheme.EndAnimatedCombo();
+            }
             UiTheme.Hint(LooseStyles[at].Tip);
             ImGui.Spacing();
         }

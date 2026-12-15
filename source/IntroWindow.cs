@@ -42,7 +42,7 @@ public sealed partial class Plugin {
             var s = T.Scale;
             var now = plugin.clock.Elapsed.TotalSeconds;
             if(openedAt < 0) openedAt = now;
-            UiTheme.SubWindowHeader("欢迎使用 Slappy & Grabby", Finish, FontAwesomeIcon.QuestionCircle);
+            UiTheme.SubWindowHeader("欢迎使用 Slappy & Grabby", () => IsOpen = false, FontAwesomeIcon.QuestionCircle);
             UiTheme.PanelRule();
             var draw = ImGui.GetWindowDrawList();
             var width = ImGui.GetContentRegionAvail().X;

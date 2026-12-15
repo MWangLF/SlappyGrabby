@@ -27,6 +27,9 @@ public sealed partial class Plugin {
         ("白色", new Vector3(0.92f, 0.92f, 0.90f)),
     };
 
+    private static readonly string[] HandleNames = Array.ConvertAll(HandleColors, c => c.Name);
+    private static readonly string[] CustomHandleNames = [.. HandleNames, "自定义颜色"];
+
     // The leash picker: /slappy leash - which leash to take out (its look); picked: out it comes.
     private sealed class LeashPickWindow : ZoomWindow {
         private Vector3? customDraft;   // (the any-colour picker being dragged about: its colour, not taken yet)
@@ -597,17 +600,17 @@ public sealed partial class Plugin {
                                 takeOff = line;
                             } else {
                                 if(dragging == null && !overClose && down && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4)) dragging = line;
-                                if(!balloons && hovered && !overClose && ImGui.GetIO().MouseWheel is var turn and not 0) {
+                                if(!balloons && hovered && !overClose && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel is var turn and not 0) {
                                     line.Length = Math.Clamp(line.Length + MathF.Sign(turn) * 0.05f, config.LeashMode == 2 ? 0.1f : 0.3f, 1f);
                                     line.Relocating = true;
                                 }
                                 if(clicked && dragging == null && config.LeashYankOnClick)
                                     plugin.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
                                 if(!overClose && rightClicked)
-                                    UiTheme.OpenPopup($"##leashmenu{side}{slot}");
+                                    UiTheme.OpenPopup($"##leashmenu{side}{slot}_{line.Actor}");
                             }
 
-                            if(UiTheme.BeginPopup($"##leashmenu{side}{slot}", 210f * s)) {
+                            if(UiTheme.BeginPopup($"##leashmenu{side}{slot}_{line.Actor}", 210f * s)) {
                                 ImGui.TextColored(UiTheme.Highlight, plugin.NameOf(line.Actor));
                                 ImGui.Separator();
                                 if(!balloons) {
@@ -637,13 +640,14 @@ public sealed partial class Plugin {
                                         line.Skin = KnownSkin(LookKey(LeashTypes[typeIdx].Id, SkinPart(line.Skin), HandlePart(line.Skin)));
                                 }
 
-                                var handleNames = new string[HandleColors.Length];
-                                var handleIdx = 0;
-                                for(var k = 0; k < HandleColors.Length; k++) {
-                                    handleNames[k] = HandleColors[k].Name;
-                                    if(SameColour(HandlePart(line.Skin), HandleColors[k].Colour)) handleIdx = k;
+                                var handle = HandlePart(line.Skin);
+                                var handleIdx = Array.FindIndex(HandleColors, c => SameColour(handle, c.Colour));
+                                var handleNames = HandleNames;
+                                if(handleIdx < 0) {
+                                    handleIdx = HandleColors.Length;
+                                    handleNames = CustomHandleNames;
                                 }
-                                if(UiTheme.Combo("握柄##lhandle", ref handleIdx, handleNames, 130f * s))
+                                if(UiTheme.Combo("握柄##lhandle", ref handleIdx, handleNames, 130f * s) && handleIdx < HandleColors.Length)
                                     line.Skin = KnownSkin(LookKey(TypePart(line.Skin), SkinPart(line.Skin), HandleColors[handleIdx].Colour));
 
                                 ImGui.Separator();

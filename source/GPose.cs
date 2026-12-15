@@ -227,7 +227,6 @@ public sealed partial class Plugin {
 
         private static readonly string[] GposeTabLabels = { "抓取与亲吻", "DPS" };
 
-        private nint dpsActorSeen = -1;   // (the actor picked when the DPS tab last showed theirs)
         private int gposeTab;
         private int lastDrawnGposeTab = -1;
         private BezierTween gposeTabSlide;
@@ -305,19 +304,27 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawBody() {
-            if(!Client.IsGPosing) { ImGui.TextDisabled("仅在集体动作中可用。"); dpsActorSeen = -1; return; }
-            // which actor: picked here, they're your GPose target (who grabs and kisses)
+            if(!Client.IsGPosing) { ImGui.TextDisabled("仅在集体动作中可用。"); return; }
+            // Keep the DPS list's duplicate-name suffixes without rescanning Objects for every actor.
+            var names = new Dictionary<nint, string>();
+            foreach(var (address, name) in plugin.DpsPoseActors()) names[address] = name;
             var current = Targets.GPoseTarget is ICharacter t && t.ObjectIndex >= 200 ? t : null;
             var gposeActors = new List<IGameObject>();
             var gposeNames = new List<string>();
             var curIdx = -1;
             foreach(var obj in Objects) {
-                if(obj.ObjectIndex < 200 || obj is not ICharacter || plugin.IsStandIn(obj.Address)) continue;   // (our own stand-ins - fluid, leashes: not actors)
+                if(obj.ObjectIndex < 200 || obj is not ICharacter || plugin.IsStandIn(obj.Address)) continue;
                 if(current != null && current.Address == obj.Address) curIdx = gposeActors.Count;
                 gposeActors.Add(obj);
-                gposeNames.Add(plugin.GposeActorName(obj.Address));
+                if(!names.TryGetValue(obj.Address, out var label)) {
+                    label = obj.Name.TextValue;
+                    if(label.Length == 0) label = $"Actor {obj.ObjectIndex}";
+                    names[obj.Address] = label;
+                }
+                gposeNames.Add(label);
             }
-            if(UiTheme.Combo("角色##gposeactor", ref curIdx, gposeNames.ToArray(), 240 * UiScale) && curIdx >= 0 && curIdx < gposeActors.Count) {
+            var actorWidth = MathF.Min(240 * UiScale, UiTheme.InnerAvailWidth - ImGui.CalcTextSize("角色").X - ImGui.GetStyle().ItemInnerSpacing.X);
+            if(UiTheme.Combo("角色##gposeactor", ref curIdx, gposeNames.ToArray(), actorWidth) && curIdx >= 0 && curIdx < gposeActors.Count) {
                 try { Targets.GPoseTarget = gposeActors[curIdx]; } catch(Exception) { }
             }
             if(plugin.gposeShowDps) {
@@ -329,16 +336,13 @@ public sealed partial class Plugin {
                 PageScroll("##gpose_grab_scroll", GrabKiss);
             } else {
                 PageScroll("##gpose_dps_scroll", () => {
-                    // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
-                    // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
-                    // (the actor picked above - or targeted in the game: theirs shown)
                     plugin.FollowGposeTarget();
-                    // (their spots: a hole preset - and Configure Holes to set them up by clicking on them)
-                    plugin.HolePresetsBar(UiScale);
-                    ImGui.SameLine();
-                    if(ImGui.Button("配置穴##gposeholes")) plugin.dpsConfigWindow.Toggle();
-                    ImGui.TextDisabled(plugin.gposeEditing == 0 ? "你的设置（仅限集体动作——退出时恢复）" : $"{plugin.GposeActorName(plugin.gposeEditing)} 的独立设置（仅限集体动作）");
-                    if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.Dps(c))) plugin.Save();   // (who gives / receives at its end)
+                    plugin.DrawHolePresetsRow(UiScale, showConfigure: true);
+                    var editing = plugin.gposeEditing;
+                    ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + UiTheme.InnerAvailWidth);
+                    ImGui.TextDisabled(editing == 0 ? "你的设置（仅限集体动作——退出时恢复）" : $"{names.GetValueOrDefault(editing, "-")} 的独立设置（仅限集体动作）");
+                    ImGui.PopTextWrapPos();
+                    if(plugin.DrawDpsSettingsFor(plugin.optionsWindow.Dps)) plugin.Save();
                 });
             }
         }

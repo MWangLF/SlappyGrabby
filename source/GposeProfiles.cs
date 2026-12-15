@@ -79,11 +79,20 @@ public sealed partial class Plugin {
         return "-";
     }
 
-    /// <summary>(The GPose window) whose DPS settings it shows: the actor picked there - your own character, or none: yours.</summary>
+    // A pending click is bound to both the actor and the settings instance it started with.
+    private void CancelHolePick() {
+        dpsPicking = -1;
+        dpsPickActor = 0;
+        dpsPickSettings = null;
+    }
+
     internal void GposeEditActor(nint actor) {
-        if(actor == 0) { gposeEditing = 0; return; }   // (every actor picked has its own - the one you pose as too)
+        if(gposeEditing != actor) CancelHolePick();
         gposeEditing = actor;
-        if(!gposeSettings.ContainsKey(actor)) { gposeSettings[actor] = CopyOfMySettings(); RebuildStyle(actor); }
+        if(actor != 0 && !gposeSettings.ContainsKey(actor)) {
+            gposeSettings[actor] = CopyOfMySettings();
+            RebuildStyle(actor);
+        }
     }
 
     private nint gposeTargetSeen = -1;   // (the GPose target when whose settings are edited last followed it)
@@ -122,18 +131,24 @@ public sealed partial class Plugin {
     private void UpdateGposeProfiles() {
         var posing = Client.IsGPosing;
         if(!posing) {
-            if(gposeProfilesWas) { CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (out of GPose: the fluid there gone - it's not where it was)
+            gposeTargetSeen = -1;
+            if(gposeProfilesWas) { CancelHolePick(); CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (out of GPose: the fluid there gone - it's not where it was)
             if(gposeProfilesWas || !gposeSettings.IsEmpty) { gposeSettings.Clear(); gposeStyles.Clear(); gposeEditing = 0; }
             // (out of GPose: yours as they were before it)
             if(gposeMineBefore != null) { GposeMineRestore(mainConfig); gposeMineBefore = null; Save(); }
             gposeProfilesWas = false;
             return;
         }
-        if(!gposeProfilesWas) { gposeMineBefore = GposeMineSnapshot(); CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (into GPose: yours kept as they are - and the fluid lying about gone: its stand-ins showed up there as nameless actors)
+        if(!gposeProfilesWas) { CancelHolePick(); gposeMineBefore = GposeMineSnapshot(); CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (into GPose: yours kept as they are - and the fluid lying about gone: its stand-ins showed up there as nameless actors)
         gposeProfilesWas = true;
         if(!gposeSettings.IsEmpty)
-            foreach(var gone in gposeSettings.Keys.Where(a => !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); if(gposeEditing == gone) gposeEditing = 0; }
-        if(gposeEditing != 0 && !ObjectAlive(gposeEditing)) gposeEditing = 0;
+            foreach(var gone in gposeSettings.Keys.Where(a => !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); if(gposeEditing == gone) GposeEditActor(0); }
+        if(gposeEditing != 0 && !ObjectAlive(gposeEditing)) GposeEditActor(0);
+        // World clicks are processed before the windows draw, including on a target change.
+        if(dpsPicking >= 0) {
+            FollowGposeTarget();
+            if(dpsPickActor != HoleActor || dpsPickSettings != EditingSettings) CancelHolePick();
+        }
     }
 
     /// <summary>A copy of your settings, for an actor to start from.</summary>
@@ -184,29 +199,36 @@ public sealed partial class Plugin {
     /// <summary>(The DPS settings window, in GPose) whose settings it shows: yours, or one of the actors' here.</summary>
     internal void DrawGposeProfilePicker(float scale) {
         if(!Client.IsGPosing) return;
-        var me = SelfActor()?.Address ?? 0;
         var actors = DpsPoseActors();
-        string NameHere(nint who) { foreach(var (address, name) in actors) if(address == who) return name; return NameOf(who); }
-        if(gposeEditing != 0 && !actors.Any(a => a.Address == gposeEditing)) gposeEditing = 0;
+        var selected = actors.FindIndex(a => a.Address == gposeEditing);
+        if(gposeEditing != 0 && selected < 0) GposeEditActor(0);
         ImGui.AlignTextToFramePadding();
-        ImGui.TextColored(UiTheme.CurrentDark ? UiTheme.TextMuted : new Vector4(0.66f, 0.62f, 0.6f, 1f), "当前编辑：");
+        ImGui.TextColored(UiTheme.TextMuted, "当前编辑：");
         ImGui.SameLine();
-        var comboW = MathF.Min(220f * scale, MathF.Max(110f * scale, ImGui.GetContentRegionAvail().X - (gposeEditing != 0 && gposeSettings.ContainsKey(gposeEditing) ? 110f * scale : 0f)));
-        var preview = gposeEditing == 0 ? "你自己" : NameHere(gposeEditing) + (gposeSettings.ContainsKey(gposeEditing) ? "" : "（沿用你的设置）");
-        if(UiTheme.BeginAnimatedCombo("##gposeediting", preview, comboW, maxHeight: 220f)) {
-            if(ImGui.Selectable("你自己", gposeEditing == 0)) { gposeEditing = 0; UiTheme.CloseCurrentCombo(); }
+        const string reset = "恢复与我相同";
+        var resetWidth = MathF.Ceiling(ImGui.CalcTextSize(reset).X + 20f * scale);
+        var room = UiTheme.InnerAvailWidth;
+        var withReset = room - resetWidth - ImGui.GetStyle().ItemSpacing.X;
+        var inline = gposeEditing != 0 && withReset >= 110f * scale;
+        var comboW = MathF.Floor(MathF.Min(220f * scale, inline ? withReset : room));
+        var preview = gposeEditing == 0 ? "你自己" : actors[selected].Name;
+        if(UiTheme.BeginAnimatedCombo("##gposeediting", preview, comboW, maxHeight: 220f, minPopupWidth: 220f * scale)) {
+            if(ImGui.Selectable("你自己", gposeEditing == 0)) { GposeEditActor(0); UiTheme.CloseCurrentCombo(); }
             foreach(var (address, name) in actors)
                 if(ImGui.Selectable($"{name}{(gposeSettings.ContainsKey(address) ? " *" : "")}##gposeactor{address}", gposeEditing == address)) {
-                    gposeEditing = address;
-                    if(!gposeSettings.ContainsKey(address)) { gposeSettings[address] = CopyOfMySettings(); RebuildStyle(address); }
+                    GposeEditActor(address);
                     UiTheme.CloseCurrentCombo();
                 }
             UiTheme.EndAnimatedCombo();
         }
-        UiTheme.Hint("仅限集体动作：为你自己和场上每个角色单独调整 DPS 设置——退出集体动作后会自动恢复。\n选中某角色时，可用上方预设栏保存或载入。");
+        UiTheme.Hint("仅限集体动作：为你自己和场上每个角色单独调整 DPS 设置——退出集体动作后会自动恢复。\n选中某角色时，可用预设栏保存或载入。");
         if(gposeEditing != 0 && gposeSettings.ContainsKey(gposeEditing)) {
-            ImGui.SameLine();
-            if(UiTheme.SoftButton("gposereset", "恢复与我相同")) { gposeSettings[gposeEditing] = CopyOfMySettings(); RebuildStyle(gposeEditing); }
+            if(inline) ImGui.SameLine();
+            if(UiTheme.SoftButton("gposereset", reset, width: resetWidth)) {
+                CancelHolePick();
+                gposeSettings[gposeEditing] = CopyOfMySettings();
+                RebuildStyle(gposeEditing);
+            }
             UiTheme.Hint("重新将此角色的设置重置为你当前设置的副本。");
         }
         ImGui.Spacing();

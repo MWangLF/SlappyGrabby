@@ -41,6 +41,21 @@ public sealed partial class Plugin {
         }
     }
 
+    // HolePresetsBar draws its own Save button and takes an unscaled combo width.
+    private void DrawHolePresetsRow(float scale, bool showConfigure) {
+        var style = ImGui.GetStyle();
+        var gap = style.ItemSpacing.X;
+        var padding = style.FramePadding.X * 2f;
+        var space = MathF.Floor(UiTheme.InnerAvailWidth - ImGui.CalcTextSize("保存").X - padding - gap);
+        var configureWidth = MathF.Ceiling(ImGui.CalcTextSize("配置穴").X + padding + gap);
+        var inline = showConfigure && space - configureWidth >= 110f * scale;
+        var comboWidth = MathF.Floor(space - (inline ? configureWidth : 0f));
+        HolePresetsBar(scale, Math.Clamp(comboWidth / scale, 1f, 200f));
+        if(!showConfigure) return;
+        if(inline) ImGui.SameLine();
+        if(ImGui.Button("配置穴##gposeholes")) dpsConfigWindow.Toggle();
+    }
+
     // Your spots' setup: freely resizable window with crisp native fonts and scrolling.
     private sealed class DpsConfigWindow : Window {
         private readonly Plugin plugin;
@@ -68,20 +83,13 @@ public sealed partial class Plugin {
                 SettingsWindow.DpsHeaderStyle(true);
                 ImGui.PushItemWidth(MathF.Min(200 * s, MathF.Max(120 * s, innerW - 130 * s)));
                 try {
-                    // (GPose: the actor picked's own spots - else yours)
-                    var changed = false;
-                    if(Client.IsGPosing) {
-                        ImGui.TextDisabled(plugin.gposeEditing == 0 ? "你的设置（仅限集体动作）" : $"{plugin.GposeActorName(plugin.gposeEditing)} 的独立设置（仅限集体动作）");
+                    plugin.FollowGposeTarget();
+                    plugin.DrawGposeProfilePicker(s);
+                    if(!SelfLalafell || Client.IsGPosing) {
+                        plugin.DrawHolePresetsRow(s, showConfigure: false);
+                        ImGui.Spacing();
                     }
-                    // (hole presets: the three spots saved under a name - loaded again, saved or deleted here)
-                    changed |= plugin.HolePresetsBar(s, MathF.Min(200f, innerW / s));
-                    ImGui.Spacing();
-                    var target = Client.IsGPosing ? plugin.EditingSettings : plugin.config;
-                    changed |= plugin.optionsWindow.DpsConfig(target);
-                    if(changed) {
-                        if(Client.IsGPosing) { if(plugin.gposeEditing != 0) plugin.RebuildStyle(plugin.gposeEditing); }
-                        else plugin.Save();
-                    }
+                    if(plugin.DrawDpsSettingsFor(plugin.optionsWindow.DpsConfig)) plugin.Save();
                 } finally {
                     ImGui.PopItemWidth();
                     SettingsWindow.DpsHeaderStyle(false);

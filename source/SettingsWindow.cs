@@ -82,15 +82,13 @@ public sealed partial class Plugin {
                 var btnH = MathF.Round(26f * s);
                 var openBtnW = MathF.Round(ImGui.CalcTextSize("完整 DPS").X + 22f * s);
                 var cfgBtnW = MathF.Round(ImGui.CalcTextSize("部位设置").X + 18f * s);
-                var switchW = MathF.Floor(MathF.Max(140f * s, inner - openBtnW - cfgBtnW - gap * 2f));
-
-                var roleIdx = config.CompactBottom ? 1 : 0;
-                if(UiTheme.Segments("tab_dps_role", new[] { "给予（攻）", "接受（受）" }, ref roleIdx, switchW)) {
-                    config.CompactBottom = roleIdx == 1;
-                    changed = true;
-                }
+                var switchW = MathF.Floor(inner - openBtnW - cfgBtnW - gap * 2f);
+                var wrap = switchW < 2f * ImGui.CalcTextSize("给予").X + 24f * s;
+                if(wrap) switchW = inner;
+                changed |= DpsRoleSwitch(switchW, mainTab: true);
                 var bottom = config.CompactBottom;
                 var afterSwitch = ImGui.GetCursorScreenPos();
+                if(wrap) rowTop.Y = afterSwitch.Y;
 
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - cfgBtnW - gap, rowTop.Y));
                 if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.OpenDps(true);
@@ -116,7 +114,7 @@ public sealed partial class Plugin {
                 }
                 ImGui.SetCursorScreenPos(new Vector2(spotsAt.X, spotsAt.Y + tileH + MathF.Round(6f * s)));
 
-                changed |= DpsSpeedSlider(inner, "你和搭档的动作速度（右键恢复 100%）");
+                changed |= DpsSpeedAndHeart(inner);
             }
 
             if(SelfActor() is { } me) {
@@ -361,6 +359,18 @@ public sealed partial class Plugin {
         internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) =>
             UiTheme.DrawIcon(draw, icon, centre, colour);
 
+        // The main DPS tab and the standalone window share this row. GPose has its own speed slider.
+        private bool DpsSpeedAndHeart(float width) {
+            var side = MathF.Round(ImGui.GetFrameHeight());
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var lit = plugin.heartForced;
+            if(UiTheme.ToolButton("dpsheart", FontAwesomeIcon.Heart,
+                lit ? "收起心形悬浮面板（/slappy climax）" : "显示心形悬浮面板（/slappy climax）", side, active: lit))
+                plugin.HeartToggle();
+            ImGui.SameLine(0, gap);
+            return DpsSpeedSlider(width - side - gap, "你和搭档的动作速度（右键恢复 100%）");
+        }
+
         /// <summary>The DPS's speed: 0 to 200% (right-click: 100%).</summary>
         internal bool DpsSpeedSlider(float width, string tip) {
             // (yours, always - the same one the heart's wheel turns; not an actor's picked in GPose)
@@ -550,13 +560,14 @@ public sealed partial class Plugin {
             return open;
         }
 
-        /// <summary>Give or receive: one switch, both words (what TOP / BOT mean, said plainly) - drawn where the cursor is;
-        /// its width out. Shared by the DPS window and the main window's DPS.</summary>
-        private bool DpsRoleSwitch(float most, out float totalWidth) {
+        private static readonly string[] ShortRoles = { "给予", "接受" };
+        private static readonly string[] FullRoles = { "给予（攻）", "接受（受）" };
+
+        private bool DpsRoleSwitch(float width, bool mainTab = false) {
             var config = plugin.config;
-            totalWidth = MathF.Floor(MathF.Min(196f * Scale, most));
+            var labels = mainTab && width >= 2f * ImGui.CalcTextSize(FullRoles[0]).X + 24f * Scale ? FullRoles : ShortRoles;
             var idx = config.CompactBottom ? 1 : 0;
-            if(!UiTheme.Segments("dpswin_role", new[] { "给予", "接受" }, ref idx, totalWidth)) return false;
+            if(!UiTheme.Segments(mainTab ? "tab_dps_role" : "dpswin_role", labels, ref idx, width)) return false;
             config.CompactBottom = idx == 1;
             return true;
         }
@@ -712,26 +723,24 @@ public sealed partial class Plugin {
 
             // ---------------------------------------------------------------- START
             if(!Client.IsGPosing) {
-                // (give or receive on the left - Auto align on the right, the same line)
-                var bottom = config.CompactBottom;
                 var segAt = ImGui.GetCursorScreenPos();
-                changed |= DpsRoleSwitch(width, out var segmentWidth);
-                bottom = config.CompactBottom;
-                var segment = new Vector2(segmentWidth / 2 - 2 * Scale, ImGui.GetFrameHeight() + 2 * Scale);
-                var afterSwitch = ImGui.GetCursorScreenPos();
-                changed |= DpsSwitch("dpsautoalign", "自动对齐", ref config.AutoAlign, new Vector2(left + width, segAt.Y + (segment.Y - 18 * Scale) / 2));
+                var stopSize = new Vector2(ImGui.CalcTextSize("全部停止").X + 20 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
+                var alignWidth = ImGui.CalcTextSize("自动对齐").X + 44 * Scale;
+                var roleRoom = width - alignWidth - 8 * Scale - (rows.Count > 0 ? stopSize.X + 14 * Scale : 0f);
+                var wrap = roleRoom < 2f * ImGui.CalcTextSize(ShortRoles[0]).X + 24f * Scale;
+                changed |= DpsRoleSwitch(wrap ? width : MathF.Min(196f * Scale, roleRoom));
+                var bottom = config.CompactBottom;
+                var rowY = wrap ? ImGui.GetCursorScreenPos().Y : segAt.Y;
+                var rowH = MathF.Max(ImGui.GetItemRectSize().Y, stopSize.Y);
+                changed |= DpsSwitch("dpsautoalign", "自动对齐", ref config.AutoAlign, new Vector2(left + width, rowY + (rowH - 18 * Scale) / 2));
                 Tip("开始前先与对方对齐——SimpleHeels 会移动你，动画也会与对方同步。");
                 if(rows.Count > 0) {
-                    // (Stop all: between the switch and Auto align - only while something's going on)
-                    var stopSize = new Vector2(ImGui.CalcTextSize("全部停止").X + 20 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
-                    var alignWidth = ImGui.CalcTextSize("自动对齐").X + 8 * Scale + 36 * Scale;
-                    var stopX = MathF.Max(segAt.X + segmentWidth + 8 * Scale, left + width - alignWidth - 14 * Scale - stopSize.X);
-                    ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
+                    var stopX = left + width - alignWidth - 14 * Scale - stopSize.X;
+                    ImGui.SetCursorScreenPos(new Vector2(stopX, rowY + (rowH - stopSize.Y) / 2));
                     if(DpsPill("dpsstopall", "全部停止", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
                     Tip("结束所有与你有关的进行中项目——你的，以及别人在你身上的。");
                 }
-                ImGui.SetCursorScreenPos(afterSwitch);
-                ImGui.SetCursorScreenPos(new Vector2(left, segAt.Y + segment.Y + gap));
+                ImGui.SetCursorScreenPos(new Vector2(left, rowY + rowH + gap));
                 // (the spots: words, as many across as fit - the rest wrap)
                 var least = 74 * Scale;
                 var across = Math.Clamp((int)MathF.Floor((width + gap) / (least + gap)), 1, 5);
@@ -749,7 +758,7 @@ public sealed partial class Plugin {
                 var spotRows = (5 + across - 1) / across;
                 ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
                 // (how fast you and your partner go - right-click: back to 100%)
-                changed |= DpsSpeedSlider(width, "你和搭档的动作速度（右键恢复 100%）");
+                changed |= DpsSpeedAndHeart(width);
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
                 DpsSectionLabel("GPOSE");
@@ -778,6 +787,7 @@ public sealed partial class Plugin {
                 Tip("DPS 开始时自动打开此窗口");
                 ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
                 if(!open) return changed;   // (folded: just its name)
+                if(Client.IsGPosing) plugin.FollowGposeTarget();
                 // (one row: the presets and Save on the left - the test toy and your spots' setup on the right; the toy lit while
                 // it's out - its settings then a dropdown of their own, first among the rest)
                 {

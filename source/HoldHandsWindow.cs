@@ -68,10 +68,11 @@ public sealed partial class Plugin {
     // one to has it (theirs, set as you're placed by them, turned round to you placed by you)
     private double holdNudgeAt;   // (when you last moved it: unix seconds)
 
-    // (three of them: your left hand's one, your right hand's one, and both hands face to face)
-    private Vector3 HoldNudge(int slot) {
+    // (three of them: your left hand's one, your right hand's one, and both hands face to face - for the plain way first,
+    // then three more for each further way: each way its own)
+    private Vector3 HoldNudge(int slot, int kind = -1) {
         var kept = config.HoldNudges;
-        var at = slot * 3;
+        var at = (slot + 3 * (kind + 1)) * 3;
         if(kept == null || kept.Length < at + 3) return Vector3.Zero;
         var v = new Vector3(kept[at], 0, kept[at + 2]);
         return float.IsFinite(v.X) && float.IsFinite(v.Z) ? HoldClamp(slot, v) : Vector3.Zero;
@@ -100,7 +101,7 @@ public sealed partial class Plugin {
     internal Vector3 HoldNudgeFor(nint who, bool facing) {
         var side = HoldSideOf(who);
         var slot = facing ? 2 : side < 0 ? 0 : side;
-        var mine = HoldNudge(slot);
+        var mine = HoldNudge(slot, NudgeKind(who, facing));
         var real = PairOfCopy(who) is var r and not 0 ? r : who;
         if(RemoteFor(real) is { HoldNudges: { Length: 6 } theirs } remote && remote.HoldNudgeAt > holdNudgeAt) {
             // (theirs for you: in their other hand to yours - you on their left, they're on your right)
@@ -112,25 +113,45 @@ public sealed partial class Plugin {
         return mine;
     }
 
-    private void SetHoldNudge(int slot, Vector3 v) {
-        if(config.HoldNudges == null || config.HoldNudges.Length < 9) {
-            var grown = new float[9];
-            if(config.HoldNudges != null) Array.Copy(config.HoldNudges, grown, Math.Min(config.HoldNudges.Length, 3));
+    private int NudgeKind(nint who, bool facing) => who != 0 && SelfActor() is { } self ? HoldKindFor(self.Address, who, facing) : -1;
+
+    private void SetHoldNudge(int slot, Vector3 v, nint who = 0, bool facing = false) {
+        var size = 9 * (HoldKinds.Length + 1);
+        if(config.HoldNudges == null || config.HoldNudges.Length < size) {
+            var grown = new float[size];
+            if(config.HoldNudges != null) Array.Copy(config.HoldNudges, grown, Math.Min(config.HoldNudges.Length, size));
             config.HoldNudges = grown;
         }
-        var at = slot * 3;
+        var at = (slot + 3 * (NudgeKind(who, facing) + 1)) * 3;
         config.HoldNudges[at] = v.X; config.HoldNudges[at + 1] = 0; config.HoldNudges[at + 2] = v.Z;
         holdNudgeAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
     }
 
     private string HoldNudgeState() {
         if(holdNudgeAt <= 0) return string.Empty;
-        Vector3 left = HoldNudge(0), right = HoldNudge(1), face = HoldNudge(2);
+        // (as for the one you hold hands with now - the way you two hold them)
+        var partner = HandPartner();
+        int sideKind = NudgeKind(partner, false), faceKind = NudgeKind(partner, true);
+        Vector3 left = HoldNudge(0, sideKind), right = HoldNudge(1, sideKind), face = HoldNudge(2, faceKind);
         return FormattableString.Invariant($",\"hn\":[{left.X:0.###},{left.Z:0.###},{right.X:0.###},{right.Z:0.###},{face.X:0.###},{face.Z:0.###},{holdNudgeAt:0.###}]");
     }
 
     private static void ReceiveHoldNudge(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        if(!d.TryGetProperty("hn", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() != 7) { remote.HoldNudges = null; remote.HoldNudgeAt = 0; return; }
+        // 1273 may send both offsets and a denial list under "hn". TryGetProperty sees only
+        // the last one. Leave consent handling untouched and look for the numeric array here.
+        static bool IsOffset(System.Text.Json.JsonElement value) {
+            if(value.ValueKind != System.Text.Json.JsonValueKind.Array || value.GetArrayLength() != 7) return false;
+            foreach(var part in value.EnumerateArray()) if(part.ValueKind != System.Text.Json.JsonValueKind.Number) return false;
+            return true;
+        }
+        remote.HoldNudges = null;
+        remote.HoldNudgeAt = 0;
+        if(!d.TryGetProperty("hn", out var list)) return;
+        if(!IsOffset(list)) {
+            foreach(var property in d.EnumerateObject())
+                if(property.NameEquals("hn") && IsOffset(property.Value)) list = property.Value;
+            if(!IsOffset(list)) return;
+        }
         var v = new float[6];
         for(var i = 0; i < 6; i++) v[i] = list[i].ValueKind == System.Text.Json.JsonValueKind.Number && list[i].TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, -2f, 2f) : 0f;
         remote.HoldNudges = v;
@@ -380,9 +401,8 @@ public sealed partial class Plugin {
                 draw.AddText(UiTheme.Snap(badgeMin + (badgeSz - badgeTextSz) * 0.5f),
                     ImGui.GetColorU32(who != 0 ? UiTheme.Highlight : UiTheme.TextMuted), badgeText);
 
-                var poseLabel = who != 0
-                    ? (plugin.FacingPair(self.Address, who) ? "双手" : HoldName(plugin.HoldKindFor(self.Address, who, false), false))
-                    : "空位";
+                var faceToFace = who != 0 && plugin.FacingPair(self.Address, who);
+                var poseLabel = who != 0 ? HoldName(plugin.HoldKindFor(self.Address, who, faceToFace), faceToFace) : "空位";
                 var poseX = badgeMin.X + badgeSz.X + MathF.Round(6f * s);
                 var poseRight = who != 0 ? closeMin.X - MathF.Round(6f * s) : cardMin.X + colW - pad;
                 UiTheme.Label(draw, new Vector2(poseX, badgeMin.Y + badgeSz.Y * 0.5f), MathF.Max(10f, poseRight - poseX),
@@ -419,11 +439,11 @@ public sealed partial class Plugin {
                     if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
                     if(who != 0 && clicked && dragFrom < 0) plugin.NextHoldPose(who);
                     if(who != 0 && !overClose && rightClicked)
-                        UiTheme.OpenPopup($"##holdposes{side}");
+                        UiTheme.OpenPopup($"##holdposes{side}_{who}");
                 }
 
                 // Animated pose selection popup
-                if(who != 0 && UiTheme.BeginPopup($"##holdposes{side}", 148f * s)) {
+                if(who != 0 && UiTheme.BeginPopup($"##holdposes{side}_{who}", 148f * s)) {
                     PosesMenu(self.Address, who, people);
                     UiTheme.EndPopup();
                 }
@@ -462,10 +482,10 @@ public sealed partial class Plugin {
                     var x = nudge.X;
                     var (xMin, xMax) = HoldXRange(slot);
                     ImGui.SetNextItemWidth(sliderW);
-                    if(ImGui.SliderFloat($"##holdx{idTag}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.SetHoldNudge(slot, nudge); }
+                    if(ImGui.SliderFloat($"##holdx{idTag}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.SetHoldNudge(slot, nudge, who, bothSame); }
                     keep |= ImGui.IsItemDeactivatedAfterEdit();
                     ImGui.SameLine(0f, itemGap);
-                    if(UiTheme.ToolButton($"holdresetx{idTag}", Dalamud.Interface.FontAwesomeIcon.Redo, "重置左右偏移", resetSide)) { nudge.X = 0; plugin.SetHoldNudge(slot, nudge); keep = true; }
+                    if(UiTheme.ToolButton($"holdresetx{idTag}", Dalamud.Interface.FontAwesomeIcon.Redo, "重置左右偏移", resetSide)) { nudge.X = 0; plugin.SetHoldNudge(slot, nudge, who, bothSame); keep = true; }
 
                     // Forward / Back slider row
                     ImGui.SetCursorPosX(startX);
@@ -474,10 +494,10 @@ public sealed partial class Plugin {
                     ImGui.SameLine(startX + labelW);
                     var z = nudge.Z;
                     ImGui.SetNextItemWidth(sliderW);
-                    if(ImGui.SliderFloat($"##holdz{idTag}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.SetHoldNudge(slot, nudge); }
+                    if(ImGui.SliderFloat($"##holdz{idTag}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.SetHoldNudge(slot, nudge, who, bothSame); }
                     keep |= ImGui.IsItemDeactivatedAfterEdit();
                     ImGui.SameLine(0f, itemGap);
-                    if(UiTheme.ToolButton($"holdresetz{idTag}", Dalamud.Interface.FontAwesomeIcon.Redo, "重置前后偏移", resetSide)) { nudge.Z = 0; plugin.SetHoldNudge(slot, nudge); keep = true; }
+                    if(UiTheme.ToolButton($"holdresetz{idTag}", Dalamud.Interface.FontAwesomeIcon.Redo, "重置前后偏移", resetSide)) { nudge.Z = 0; plugin.SetHoldNudge(slot, nudge, who, bothSame); keep = true; }
                 }
 
                 if(bothSame) {
@@ -511,22 +531,23 @@ public sealed partial class Plugin {
         private void PosesMenu(nint me, nint who, nint[] people) {
             var s = UiScale;
             var facing = plugin.FacingPair(me, who);
-            var current = facing ? -2 : plugin.HoldKindFor(me, who, false);
-            ImGui.TextColored(UiTheme.Highlight, "牵手姿势");
-            ImGui.Separator();
-            for(var i = 0; i < SideKinds.Length; i++) {
-                var selected = !facing && SideKinds[i] == current;
-                if(ImGui.Selectable($"{HoldName(SideKinds[i], false)}##holdkind{i}", selected, ImGuiSelectableFlags.None, new Vector2(130f * s, 0f))) {
-                    if(facing || SideKinds[i] != current) {
-                        if(!facing || plugin.SetBothHands(who, false)) plugin.SetHoldPose(who, i, false);
-                    }
+            var current = plugin.HoldKindFor(me, who, facing);
+            void Group(bool both) {
+                var kinds = both ? FaceKinds : SideKinds;
+                ImGui.TextColored(UiTheme.Highlight, both ? "面对面 · 双手" : "单手姿势");
+                ImGui.Separator();
+                for(var i = 0; i < kinds.Length; i++) {
+                    var selected = facing == both && kinds[i] == current;
+                    if(!ImGui.Selectable($"{HoldName(kinds[i], both)}##holdkind{both}_{i}", selected, ImGuiSelectableFlags.None, new Vector2(130f * s, 0f))) continue;
+                    // Send the position in this group, not the global pose id.
+                    if(!selected && (facing == both || plugin.SetBothHands(who, both))) plugin.SetHoldPose(who, i, both);
                     UiTheme.CloseCurrentPopup();
                 }
             }
-            var one = people[0] == 0 || people[1] == 0 || people[0] == people[1];
-            if(one && ImGui.Selectable("双手##holdboth", facing, ImGuiSelectableFlags.None, new Vector2(130f * s, 0f))) {
-                if(!facing) plugin.SetBothHands(who, true);
-                UiTheme.CloseCurrentPopup();
+            Group(false);
+            if(people[0] == 0 || people[1] == 0 || people[0] == people[1]) {
+                ImGui.Spacing();
+                Group(true);
             }
         }
     }

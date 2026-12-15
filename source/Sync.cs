@@ -721,9 +721,21 @@ public sealed partial class Plugin {
                     }
                 }
                 UiTheme.Collapsible("auto_perm_" + row.Ident, expandedPair == row.Ident, () => {
-                    var pref = AutoPrefMake(row.Ident, row.Name);
-                    changed |= DrawPairPermissions(row.Name, ref pref.HandsOk, ref pref.CarryOk, ref pref.KissOk, ref pref.LeashOk,
-                        ref pref.TouchOk, ref pref.UndressOk, ref pref.DpsOk);
+                    // Drawing (including the closing animation) must not pin a copy of the defaults.
+                    var pref = AutoPrefFor(row.Ident);
+                    var hands = pref?.HandsOk ?? config.DefHandsOk;
+                    var carry = pref?.CarryOk ?? config.DefCarryOk;
+                    var kiss = pref?.KissOk ?? config.DefKissOk;
+                    var leash = pref?.LeashOk ?? config.DefLeashOk;
+                    var touch = pref?.TouchOk ?? config.DefTouchOk;
+                    var undress = pref?.UndressOk ?? config.DefUndressOk;
+                    var dps = pref?.DpsOk ?? config.DefDpsOk;
+                    if(!DrawPairPermissions(row.Name, ref hands, ref carry, ref kiss, ref leash, ref touch, ref undress, ref dps)
+                       || expandedPair != row.Ident) return;
+                    pref = AutoPrefMake(row.Ident, row.Name);
+                    pref.HandsOk = hands; pref.CarryOk = carry; pref.KissOk = kiss; pref.LeashOk = leash;
+                    pref.TouchOk = touch; pref.UndressOk = undress; pref.DpsOk = dps;
+                    changed = true;
                 });
             }
         }

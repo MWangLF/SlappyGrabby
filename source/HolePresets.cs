@@ -16,8 +16,7 @@ public sealed class HolePreset {
 public sealed partial class Plugin {
     private string holePresetName = string.Empty;
     private int holePresetPicked = -1;
-    private int holePresetDelete = -1;
-    private bool holePresetDeleteAsk;
+    private HolePreset? pendingHolePresetDelete;
 
     private static DpsHole CopyHole(DpsHole h) => new() {
         Set = h.Set, At = h.At, Way = h.Way, InOut = h.InOut, Tilt = h.Tilt, Turn = h.Turn, StartBy = h.StartBy,
@@ -39,6 +38,7 @@ public sealed partial class Plugin {
     internal bool HolePresetsBar(float scale, float width = 200f) {
         mainConfig.HolePresets ??= new List<HolePreset>();
         var presets = mainConfig.HolePresets;
+        var askDelete = false;
         var target = EditingSettings;   // (GPose: the actor picked's own - else yours)
         if(holePresetPicked >= presets.Count) holePresetPicked = -1;
         var changed = false;
@@ -60,7 +60,7 @@ public sealed partial class Plugin {
                     UiTheme.CloseCurrentCombo();
                 }
                 ImGui.SameLine();
-                if(ImGui.SmallButton("删除")) { holePresetDelete = i; holePresetDeleteAsk = true; UiTheme.CloseCurrentCombo(); }
+                if(ImGui.SmallButton("删除")) { pendingHolePresetDelete = presets[i]; askDelete = true; UiTheme.CloseCurrentCombo(); }
                 ImGui.PopID();
             }
             UiTheme.EndAnimatedCombo();
@@ -90,9 +90,11 @@ public sealed partial class Plugin {
             if(UiTheme.SoftButton("holepresetcancel", "取消")) UiTheme.CloseCurrentPopup();
             UiTheme.EndPopup();
         }
-        if(holePresetDeleteAsk) { holePresetDeleteAsk = false; UiTheme.OpenPopup("##holepresetdelete"); }
+        if(askDelete) UiTheme.OpenPopup("##holepresetdelete");
         if(UiTheme.BeginPopup("##holepresetdelete", 220f * scale)) {
-            if(holePresetDelete < 0 || holePresetDelete >= presets.Count) UiTheme.CloseCurrentPopup();
+            // Multiple windows can draw this bar. Only the open confirmation owns the selection.
+            var holePresetDelete = pendingHolePresetDelete == null ? -1 : presets.IndexOf(pendingHolePresetDelete);
+            if(holePresetDelete < 0) UiTheme.CloseCurrentPopup();
             else {
                 ImGui.TextUnformatted($"删除穴预设“{presets[holePresetDelete].Name}”？此操作无法撤销。");
                 ImGui.Spacing();
@@ -101,16 +103,17 @@ public sealed partial class Plugin {
                     presets.RemoveAt(holePresetDelete);
                     if(holePresetPicked == holePresetDelete) holePresetPicked = -1;
                     else if(holePresetPicked > holePresetDelete) holePresetPicked--;
-                    holePresetDelete = -1;
+                    pendingHolePresetDelete = null;
                     Save();
                     Say($"[Slappy & Grabby] 已删除穴预设“{gone}”。");
                     UiTheme.CloseCurrentPopup();
                 }
                 ImGui.SameLine();
-                if(UiTheme.SoftButton("holepresetno", "取消", width: 90 * scale)) { holePresetDelete = -1; UiTheme.CloseCurrentPopup(); }
+                if(UiTheme.SoftButton("holepresetno", "取消", width: 90 * scale)) { pendingHolePresetDelete = null; UiTheme.CloseCurrentPopup(); }
             }
             UiTheme.EndPopup();
-        } else if(!holePresetDeleteAsk) holePresetDelete = -1;
+        }
+        if(!UiTheme.AnyPopupVisible) pendingHolePresetDelete = null;
         return changed;
     }
 }

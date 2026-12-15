@@ -622,17 +622,23 @@ internal static partial class UiTheme {
     public static void EndComboFrame() {
         var frame = ImGui.GetFrameCount();
         foreach(var e in Combos.Values)
-            if(e.LastFrame != frame && e.Anim.Visible) e.Anim.Cancel();
+            if(e.LastFrame != frame) {
+                e.PendingOpen = false;
+                if(e.Anim.Visible) e.Anim.Cancel();
+            }
     }
 
     public static void CancelAllCombos(bool clear = false) {
-        foreach(var e in Combos.Values) e.Anim.Cancel();
+        foreach(var e in Combos.Values) { e.PendingOpen = false; e.Anim.Cancel(); }
         if(clear) Combos.Clear();
     }
 
     private static void CloseOtherCombos(ComboPopupAnimation active) {
         foreach(var e in Combos.Values)
-            if(!ReferenceEquals(e.Anim, active) && e.Anim.IsOpen) e.Anim.Close();
+            if(!ReferenceEquals(e.Anim, active)) {
+                e.PendingOpen = false;
+                if(e.Anim.IsOpen) e.Anim.Close();
+            }
     }
 
     public static bool Combo(string label, ref int index, string[] items, float width, bool highlight = false) {
@@ -911,7 +917,7 @@ internal static partial class UiTheme {
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings |
                     ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBackground;
-        if(closing || measuring) flags |= ImGuiWindowFlags.NoInputs;
+        if(closing || measuring) flags |= ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoFocusOnAppearing;
 
         var boxMin = Snap(measuring ? anchor.Min : popupRect.Min);
         var boxSz = measuring
@@ -925,7 +931,8 @@ internal static partial class UiTheme {
         ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad + innerX, pad + innerY));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, measuring ? 0f : alpha);
+        // ImGui skips layout at zero alpha. This still rounds to zero in the 8-bit draw colours.
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, measuring ? 0.0001f : alpha);
         var begun = ImGui.Begin($"##acust_{key:X8}", flags);
         if(!begun) {
             ImGui.End();
@@ -944,7 +951,9 @@ internal static partial class UiTheme {
         var bodyW = MathF.Max(4f, boxSz.X - innerX * 2f);
         var bodyH = MathF.Max(1f, boxSz.Y - innerY * 2f);
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        var childVis = ImGui.BeginChild("##acbody", new Vector2(bodyW, bodyH), false, ImGuiWindowFlags.NoBackground);
+        var bodyFlags = ImGuiWindowFlags.NoBackground;
+        if(closing || measuring) bodyFlags |= ImGuiWindowFlags.NoInputs;
+        var childVis = ImGui.BeginChild("##acbody", new Vector2(bodyW, bodyH), false, bodyFlags);
         ImGui.PopStyleColor();
         if(closing) ImGui.BeginDisabled();
         ImGui.BeginGroup();
@@ -980,7 +989,8 @@ internal static partial class UiTheme {
     private readonly record struct ScrollAreaFrame(
         ScrollAreaEntry Entry,
         Vector2 Origin,
-        float OuterW,
+        float TrackRight,
+        bool GutterHovered,
         float ShadowPad,
         bool CardBg,
         float PrevRightPad,
@@ -989,6 +999,10 @@ internal static partial class UiTheme {
     private static readonly Dictionary<uint, ScrollAreaEntry> ScrollAreas = new();
     private static readonly Stack<ScrollAreaFrame> ScrollAreaStack = new();
 
+    // A popup blocks the page behind it, but its own list (e.g. the dye picker) still scrolls.
+    private static bool CanDragScrollBar => !AnyComboVisible && !Overlay.IsContextMenuOpen &&
+        (PopupStack.TryPeek(out var popup) ? popup.Entry.Anim.IsOpen : !AnyPopupOpen);
+
     public static bool BeginScrollArea(string id, Vector2 size, float shadowPad = 0f, bool cardBg = false, Vector2? innerPadding = null) =>
         BeginScrollArea(id, size, out _, shadowPad, cardBg, innerPadding);
 
@@ -996,7 +1010,12 @@ internal static partial class UiTheme {
         var s = Scale;
         var key = ImGui.GetID("##sa_" + id);
         if(!ScrollAreas.TryGetValue(key, out var entry)) ScrollAreas[key] = entry = new();
-        entry.LastFrame = ImGui.GetFrameCount();
+        var frame = ImGui.GetFrameCount();
+        if(entry.LastFrame < frame - 1) {
+            entry.Anim.Dragging = false;
+            entry.WasHovered = false;
+        }
+        entry.LastFrame = frame;
 
         var origin = Snap(ImGui.GetCursorScreenPos());
         var avail = ImGui.GetContentRegionAvail();
@@ -1009,6 +1028,17 @@ internal static partial class UiTheme {
         // native headers and bars too - squeezes in beside the bar, with the same easing)
         var trackSpace = MathF.Round(12f * s);
         var squeeze = cardBg ? 0f : entry.Anim.ReservedWidth(trackSpace);
+        var trackRight = origin.X + outerW + (pad > 0f ? MathF.Round(MathF.Min(4f * s, pad * 0.45f)) : -MathF.Round(3f * s));
+        var gutterHovered = false;
+        // The track stays fixed when the child shrinks. Capture the exposed part in the parent
+        // so dragging it cannot start moving the window. The child handles the part it covers.
+        if(!cardBg && entry.Anim.Needed && CanDragScrollBar) {
+            var inset = pad > 0f ? pad : MathF.Round(4f * s);
+            ImGui.SetCursorScreenPos(new Vector2(trackRight - 13f * s, origin.Y + inset));
+            ImGui.InvisibleButton("##scrolltrack_" + id, new Vector2(16f * s, MathF.Max(1f, outerH - 2f * inset)));
+            gutterHovered = ImGui.IsItemHovered();
+            ImGui.SetCursorScreenPos(origin);
+        }
 
         if(cardBg) {
             DrawSoftShadow(ImGui.GetWindowDrawList(), origin, new Vector2(outerW, outerH), CardRounding);
@@ -1036,7 +1066,7 @@ internal static partial class UiTheme {
         CurrentRightPad = prevRightPad + (cardBg ? reserve : 0f);
         innerWidth = MathF.Floor(InnerAvailWidth);
 
-        ScrollAreaStack.Push(new ScrollAreaFrame(entry, origin, outerW, pad, cardBg, prevRightPad, visible));
+        ScrollAreaStack.Push(new ScrollAreaFrame(entry, origin, trackRight, gutterHovered, pad, cardBg, prevRightPad, visible));
         return visible;
     }
 
@@ -1046,7 +1076,7 @@ internal static partial class UiTheme {
         var s = Scale;
         var trackTop = 0f;
         var trackBot = 0f;
-        var trackRight = 0f;
+        var trackRight = f.TrackRight;
         var thumbY = 0f;
         var thumbH = 0f;
 
@@ -1059,21 +1089,18 @@ internal static partial class UiTheme {
             trackTop = winPos.Y + padY;
             trackBot = winPos.Y + winSize.Y - padY;
             var trackH = MathF.Max(16f * s, trackBot - trackTop);
-            trackRight = f.ShadowPad > 0f
-                ? f.Origin.X + f.OuterW + MathF.Round(MathF.Min(4f * s, f.ShadowPad * 0.45f))
-                : winPos.X + winSize.X - MathF.Round(3f * s);
             var viewportH = MathF.Max(1f, winSize.Y);
-                thumbH = maxScroll > 0.5f ? Math.Clamp(trackH * (viewportH / (viewportH + maxScroll)), MathF.Min(trackH, 24f * s), trackH) : trackH;
+            thumbH = maxScroll > 0.5f ? Math.Clamp(trackH * (viewportH / (viewportH + maxScroll)), MathF.Min(trackH, 24f * s), trackH) : trackH;
             var ratio = maxScroll > 0.5f ? Math.Clamp(scrollY / maxScroll, 0f, 1f) : 0f;
             thumbY = trackTop + (trackH - thumbH) * ratio;
 
-            var canInteract = f.Entry.Anim.Needed && !AnyComboVisible && !AnyPopupOpen && !Overlay.IsContextMenuOpen;
+            var canInteract = f.Entry.Anim.Needed && CanDragScrollBar;
             if(canInteract) {
                 var mouse = ImGui.GetMousePos();
                 var inHit = mouse.X >= trackRight - 13f * s && mouse.X <= trackRight + 3f * s &&
                             mouse.Y >= trackTop && mouse.Y <= trackBot;
                 var childHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem | ImGuiHoveredFlags.ChildWindows);
-                f.Entry.WasHovered = inHit && (childHovered || f.Entry.Anim.Dragging);
+                f.Entry.WasHovered = inHit && (f.GutterHovered || childHovered || f.Entry.Anim.Dragging);
 
                 if(f.Entry.WasHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
                     if(mouse.Y >= thumbY && mouse.Y <= thumbY + thumbH) {
@@ -1104,7 +1131,7 @@ internal static partial class UiTheme {
                 thumbY = trackTop + (trackH - thumbH) * ratio;
             } else {
                 f.Entry.WasHovered = false;
-                if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) f.Entry.Anim.Dragging = false;
+                f.Entry.Anim.Dragging = false;
             }
         }
 

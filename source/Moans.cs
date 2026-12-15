@@ -13,10 +13,14 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (the female voices first, then the male ones - a voice sent to pairs is its place in the whole list)
     internal static readonly string[] MoanNames = { "低沉", "淫靡", "撩人", "更撩人", "变态", "日系", "母性", "害羞", "轻柔", "轻笑", "戴口塞",
-        "男性中等呻吟", "男性低沉呻吟", "伪娘呻吟", "伪娘闭嘴呻吟", "柔男呻吟", "柔男闭嘴呻吟", "男性闷哼" };
+        "男性中等呻吟", "男性低沉呻吟", "伪娘呻吟", "伪娘闭嘴呻吟", "柔男呻吟", "柔男闭嘴呻吟", "男性闷哼",
+        "激烈", "浑厚胸音", "更低沉", "喉音", "粗重喘息" };
     private static readonly string[] MoanFamilies = { "moan_deep", "moan_erotic", "moan_sexy2", "moan_sexy3", "moan_kinky", "moan_hentai", "moan_mommy", "moan_shy", "moan_soft", "moan_laughing", "moan_gagged",
-        "moan_male_medium", "moan_male_deep", "moan_femboy", "moan_femboy_closed", "moan_softboy", "moan_softboy_closed", "moan_male_grunt" };
+        "moan_male_medium", "moan_male_deep", "moan_femboy", "moan_femboy_closed", "moan_softboy", "moan_softboy_closed", "moan_male_grunt",
+        "moan_male_aggressive", "moan_male_chest", "moan_male_deeper", "moan_male_guttural", "moan_male_breathing" };
     private const int MoanFemaleCount = 11;
+    private static readonly string[] FemaleVoiceNames = MoanNames[..MoanFemaleCount];
+    private static readonly string[] MaleVoiceNames = MoanNames[MoanFemaleCount..];
     internal static readonly string[] MoanGenderNames = { "跟随角色", "女性", "男性" };
 
     /// <summary>Whether someone's body is a woman's (as drawn).</summary>
@@ -156,38 +160,33 @@ public sealed partial class Plugin {
         var changed = false;
         var scale = UiScale;
         const string tip = "你在 DPS 中的叫声——无论攻受：时不时会叫，撞击越猛叫得越多。\n从你头部发出；配对玩家也能听到。";
-        changed |= ImGui.Checkbox("##moanon", ref config.MoanOn);
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
-        ImGui.SameLine();
-        if(!config.MoanOn) ImGui.BeginDisabled();
-        // (whose voice: as your character is - or the one you've said)
-        ImGui.SetNextItemWidth(160 * scale);
+        changed |= UiTheme.SwitchRow("启用叫声", ref config.MoanOn);
+        UiTheme.Hint(tip);
+        ImGui.BeginDisabled(!config.MoanOn);
+        var width = MathF.Max(32f * scale, MathF.Min(200f * scale, UiTheme.InnerAvailWidth - ImGui.CalcTextSize("性别").X - ImGui.GetStyle().ItemInnerSpacing.X));
         var gender = Math.Clamp(config.MoanGender, 0, 2);
-        if(ImGui.Combo("性别##moangender", ref gender, MoanGenderNames, MoanGenderNames.Length)) { config.MoanGender = gender; changed = true; }
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
-        ImGui.SetNextItemWidth(160 * scale);
+        if(UiTheme.Combo("性别##moangender", ref gender, MoanGenderNames, width)) { config.MoanGender = gender; changed = true; }
         var male = MyVoiceMale();
-        var names = male ? MoanNames[MoanFemaleCount..] : MoanNames[..MoanFemaleCount];
-        var voice = male ? Math.Clamp(config.MoanVoiceMale, 0, names.Length - 1) : Math.Clamp(config.MoanVoice, 0, names.Length - 1);
-        if(ImGui.Combo("声线##moanvoice", ref voice, names, names.Length)) { if(male) config.MoanVoiceMale = voice; else config.MoanVoice = voice; changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(tip);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(110 * scale);
+        var names = male ? MaleVoiceNames : FemaleVoiceNames;
+        var voice = Math.Clamp(male ? config.MoanVoiceMale : config.MoanVoice, 0, names.Length - 1);
+        if(UiTheme.Combo(male ? "声线##moanvoice_m" : "声线##moanvoice_f", ref voice, names, width)) {
+            if(male) config.MoanVoiceMale = voice; else config.MoanVoice = voice;
+            changed = true;
+        }
+        UiTheme.Hint(tip);
+        ImGui.SetNextItemWidth(width);
         var percent = Math.Clamp(config.MoanVolume, 0f, 2f) * 100f;
-        if(ImGui.SliderFloat("##moanvolume", ref percent, 0f, 200f, "%.0f%%")) { config.MoanVolume = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("音量。");
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
-        ImGui.SetNextItemWidth(160 * scale);
+        if(ImGui.SliderFloat("音量##moanvolume", ref percent, 0f, 200f, "%.0f%%")) { config.MoanVolume = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
+        ImGui.SetNextItemWidth(width);
         var often = Math.Clamp(config.MoanRate, 0.1f, 2f) * 100f;
         if(ImGui.SliderFloat("频率##moanrate", ref often, 10f, 200f, "%.0f%%")) { config.MoanRate = Math.Clamp(often / 100f, 0.1f, 2f); changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("数值越高：叫声越频繁；越低：越少。");
-        ImGui.SameLine();
-        if(ImGui.Button("试听一条##moantry") && SelfActor() is { } me) {
+        UiTheme.Hint("数值越高，叫声越频繁。");
+        if(UiTheme.SoftButton("moantry", "试听一条", Dalamud.Interface.FontAwesomeIcon.VolumeUp) && SelfActor() is { } me) {
             var family = MoanFamilies[MyMoanVoice()];
             var takes = MoanTakes(family);
             if(takes > 0) PlaySound($"{family}_{random.Next(1, takes + 1)}", HeadWorld(me.Address), Math.Clamp(config.MoanVolume, 0f, 2f), fx: config.RoomEcho, voice: true);
         }
-        if(!config.MoanOn) ImGui.EndDisabled();
+        ImGui.EndDisabled();
         return changed;
     }
 }

@@ -90,7 +90,12 @@ public sealed partial class Plugin {
     /// <summary>Your carry's hands, fitted (again when the way of carrying, the sizes or the bodies change - and till both
     /// skins have been read).</summary>
     private void CarryFitUpdate(CarryOne one, CarryEase e) {
-        if(!CarryData.ByGrab[one.Kind]) { one.Fit = null; return; }
+        // (a way with no hands on the other: nothing to fit - kept only for where the carried one's moved to, the sliders)
+        if(!CarryData.ByGrab[one.Kind]) {
+            if(one.Fit == null || one.Fit.Kind != one.Kind || one.Fit.Carrier != e.Carrier || one.Fit.Carried != e.Carried)
+                one.Fit = new CarryFit { Kind = one.Kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = Environment.TickCount64, Snapped = true };
+            return;
+        }
         var fit = one.Fit;
         var now = Environment.TickCount64;
         var stale = fit == null || fit.Kind != one.Kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried || MathF.Abs(fit.T - e.T) > 0.12f;
@@ -282,6 +287,13 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>(The carry window's right click) straight to this way of carrying.</summary>
+    private void CarrySetKind(CarryOne one, int kind) {
+        if(kind < 0 || kind >= CarryData.Poses.Length || kind == one.Kind) return;
+        one.Kind = kind;
+        Say($"[Slappy & Grabby] {one.Name}：{CarryData.Names[one.Kind]}。");
+    }
+
     private void CarryNext(CarryOne one) {
         var place = Array.IndexOf(CarryData.Order, one.Kind);
         one.Kind = CarryData.Order[(place + 1) % CarryData.Order.Length];
@@ -396,8 +408,22 @@ public sealed partial class Plugin {
                     var whoName = (one.Name.Length > 0 ? one.Name : "?") + (one.On ? string.Empty : "（询问中）");
                     var poseName = CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)];
                     UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY - lineH * 0.48f)), textW, whoName, one.On ? UiTheme.Text : UiTheme.Warning);
-                    UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY + lineH * 0.55f)), textW, $"{poseName} · 点击换姿", UiTheme.Highlight);
-                    if(!overClose) UiTheme.Hint($"{poseName}\n点击：换成下一种抱姿（等同于选中对方后 /slappy cpose）。");
+                    UiTheme.Label(draw, new Vector2(textX, MathF.Floor(midY + lineH * 0.55f)), textW, poseName, UiTheme.Highlight);
+                    var menu = $"##carrykinds{slot}_{one.Target}";
+                    if(!overClose) {
+                        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) UiTheme.OpenPopup(menu);
+                        UiTheme.Hint($"{poseName}\n左键切换到下一种抱姿，右键选择抱姿。");
+                    }
+                    if(UiTheme.BeginPopup(menu, 180f * s)) {
+                        ImGui.TextColored(UiTheme.Highlight, "选择抱姿");
+                        ImGui.Separator();
+                        foreach(var kind in CarryData.Order) {
+                            if(!ImGui.Selectable($"{CarryData.Names[kind]}##carrykind{kind}", kind == one.Kind, ImGuiSelectableFlags.None, new Vector2(160f * s, 0f))) continue;
+                            plugin.CarrySetKind(one, kind);
+                            UiTheme.CloseCurrentPopup();
+                        }
+                        UiTheme.EndPopup();
+                    }
 
                     if(closeBtn is { } cb)
                         UiTheme.DrawToolButton(cb, Dalamud.Interface.FontAwesomeIcon.Times, danger: true);
@@ -418,21 +444,27 @@ public sealed partial class Plugin {
         }
     }
 
-    // (dev: the carried one moved off where a way of carrying has them - metres, to the carrier's left / up / forward of the
-    // carrier; on this screen only, never sent, gone on a reload - for finding what each build of body needs)
-    private Vector3[]? carryNudges;   // (X: left, Y: up, Z: forward - per way of carrying; kept in your settings, sent with what you carry)
-    private Vector3[] CarryNudges {
-        get {
-            if(carryNudges != null) return carryNudges;
-            carryNudges = new Vector3[CarryMost * CarryData.Poses.Length];   // (by place round you, then by way of carrying)
-            var kept = config.CarryNudges;
-            if(kept != null)
-                for(var i = 0; i < carryNudges.Length && i * 3 + 2 < kept.Length; i++) {
-                    var v = new Vector3(kept[i * 3], kept[i * 3 + 1], kept[i * 3 + 2]);
-                    if(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)) carryNudges[i] = Vector3.Clamp(v, new Vector3(-2f), new Vector3(2f));
-                }
-            return carryNudges;
+    private Vector3[]? carryNudges;
+    private Vector3[] CarryNudges => carryNudges ??= ReadCarryNudges(config.CarryNudges);
+
+    // Saved per slot, then per pose. Builds before 1273 saved nine poses per slot.
+    // Leave the stored array untouched until the next explicit edit.
+    private static Vector3[] ReadCarryNudges(float[]? kept) {
+        var poses = CarryData.Poses.Length;
+        var result = new Vector3[CarryMost * poses];
+        if(kept == null) return result;
+        const int previousPoses = 9;
+        var stride = kept.Length == CarryMost * previousPoses * 3 ? previousPoses : poses;
+        for(var slot = 0; slot < CarryMost; slot++) {
+            for(var kind = 0; kind < Math.Min(stride, poses); kind++) {
+                var at = (slot * stride + kind) * 3;
+                if(at + 2 >= kept.Length) return result;
+                var v = new Vector3(kept[at], kept[at + 1], kept[at + 2]);
+                if(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z))
+                    result[slot * poses + kind] = Vector3.Clamp(v, new Vector3(-2f), new Vector3(2f));
+            }
         }
+        return result;
     }
 
     private static int CarryNudgeAt(int slot, int kind) => slot >= 0 && slot < CarryMost && kind >= 0 && kind < CarryData.Poses.Length ? slot * CarryData.Poses.Length + kind : -1;
@@ -976,15 +1008,23 @@ public sealed partial class Plugin {
         DangleTail,
         // under the left arm: as under the right
         Join(Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, Both("j_asi_a", "j_asi_b", 55f, 3.5f, 22f), Both("j_asi_b", "j_asi_d", 34f, 2.5f, 35f), DangleTail),
+        // on the left arm, on the right arm: the lower legs swing a little over the front, the tail hangs
+        Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
+        Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
+        // on the shoulders, hands free: only the tail hangs
+        DangleTail,
     };
 
     // What of the carried one's body each way of carrying leaves to the game (bone names starting so): the head where
     // it should still turn to look at a target; sat on the shoulders, the neck, arms and hands too.
     private static readonly string[] FreeHead = { "j_kao" };
+    private static readonly string[] FreeHeadNeck = { "j_kao", "j_kubi" };   // (sat on an arm: head and neck the game's)
     private static readonly string[][] CarryFree = {
         FreeHead, FreeHead, FreeHead, Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(),
         new[] { "j_kao", "j_kubi", "j_sako_", "j_ude_", "j_te_", "n_hkata_", "n_hhiji_", "n_hte_" },
         Array.Empty<string>(),
+        FreeHeadNeck, FreeHeadNeck,
+        new[] { "j_kao", "j_kubi", "j_sako_", "j_ude_", "j_te_", "n_hkata_", "n_hhiji_", "n_hte_" },
     };
 
     /// <summary>Which bones this way of carrying leaves alone on the carried one (by bone).</summary>
@@ -1003,10 +1043,19 @@ public sealed partial class Plugin {
 
     private static readonly string[] LeftArm = { "j_sako_l", "j_ude_a_l", "j_ude_b_l", "j_te_l", "n_hkata_l", "n_hhiji_l", "n_hte_l" };
 
+    /// <summary>The one arm a way of carrying uses (0 left, 1 right) - one under each arm, or sat on each, or one of
+    /// each, go together: the second takes the arm the first leaves free. -1: both arms, or none.</summary>
+    private static int CarryArmSide(int kind) => kind switch {
+        CarryData.UnderArm or CarryData.ShoulderSitRight => 1,
+        CarryData.UnderArmLeft or CarryData.ShoulderSit => 0,
+        _ => -1,
+    };
+
     /// <summary>The carrier's bones a way of carrying leaves to the game: under the arm, the left arm - it holds nothing.</summary>
     private unsafe bool[]? CarryCarrierFreeOf(hkaPose* pose, CarrySkeleton info, int kind, int count) {
-        if(kind != CarryData.UnderArm && kind != CarryData.UnderArmLeft) return null;
-        var right = kind == CarryData.UnderArmLeft;   // (held under the left: the right arm's the free one)
+        if(kind is not (CarryData.UnderArm or CarryData.UnderArmLeft or CarryData.ShoulderSit or CarryData.ShoulderSitRight)) return null;
+        // (held under the left, or sat on the left arm: the right arm's the free one - to hold someone's hand with, say)
+        var right = kind is CarryData.UnderArmLeft or CarryData.ShoulderSit;
         var free = right ? info.FreeRightArm : info.FreeLeftArm;
         if(free != null && free.Length == count) return free;
         free = new bool[count];
@@ -1119,6 +1168,8 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> carryCarriers = new();   // (posed as a carrier already this frame: their arms hold the first one they carry)
 
     private readonly Dictionary<nint, int> carryFirstKinds = new();   // (how each carrier carries the first one - the one their pose is for)
+    private readonly HashSet<nint> carryTwoArmed = new();
+    private readonly Dictionary<nint, int> carryArmsUsed = new();
     private readonly HashSet<nint> carryBothArms = new();             // (one under each arm: the second arm's taken too)
 
     /// <summary>One arm of a body, shoulder to fingertips (by bone).</summary>
@@ -1158,12 +1209,23 @@ public sealed partial class Plugin {
         carryCarriers.Clear();
         carryFirstKinds.Clear();
         carryBothArms.Clear();
+        // (carrying with both arms - one on or under each: stood straight, not leant to whichever came first)
+        carryTwoArmed.Clear();
+        carryArmsUsed.Clear();
+        foreach(var c in pairs) {
+            var side = CarryArmSide(c.Kind);
+            if(c.Drag || c.Weight <= 0.001f || side < 0) continue;
+            carryArmsUsed.TryGetValue(c.Carrier, out var used);
+            carryArmsUsed[c.Carrier] = used | (1 << side);
+            if((used | (1 << side)) == 3) carryTwoArmed.Add(c.Carrier);
+        }
         foreach(var c in pairs) {
             if(c.Weight <= 0.001f || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
             if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
             if(Vector3.Distance(kAt, cAt) > 15f) continue;   // (never drawn stretched far off their own spot)
-            var same = CarryData.Poses[c.Kind][0];
-            var tall = CarryData.Poses[c.Kind][1];
+            var poses = carryTwoArmed.Contains(c.Carrier) ? CarryData.Straight : CarryData.Poses;
+            var same = poses[c.Kind][0];
+            var tall = poses[c.Kind][1];
             var t = c.T;
             Vector3 hipsWorld;
             Quaternion turnWorld;
@@ -1185,6 +1247,12 @@ public sealed partial class Plugin {
             var astride = false;
             Vector3 astrideNeck = default, astrideHips = default;
             var astrideChest = -1;
+            var seated = false;
+            // (stood on the shoulders: between the carrier's two shoulders, as they are now)
+            var standing = false;
+            Vector3 standOn = default;
+            Vector3 seatOn = default;
+            var seatTurn = Quaternion.Identity;
             if(c.Drag) {
                 // (dragged: the carrier strides on as animated - the carried one lies where they've been pulled to)
                 hipsWorld = c.DragAt;
@@ -1196,14 +1264,14 @@ public sealed partial class Plugin {
                 if(!more) carryFirstKinds[c.Carrier] = c.Kind;
                 // (someone under one arm already, and this one goes under the other: that arm - free till now - holds them)
                 var otherArm = more && carryFirstKinds.TryGetValue(c.Carrier, out var firstKind) &&
-                    ((firstKind == CarryData.UnderArm && c.Kind == CarryData.UnderArmLeft) || (firstKind == CarryData.UnderArmLeft && c.Kind == CarryData.UnderArm)) && carryBothArms.Add(c.Carrier);
+                    CarryArmSide(firstKind) is >= 0 and var firstArm && CarryArmSide(c.Kind) is >= 0 and var thisArm && firstArm != thisArm && carryBothArms.Add(c.Carrier);
                 var kPhone = CarryPhoneSide(c.Carrier);
-                if(otherArm && kPhone == (c.Kind == CarryData.UnderArmLeft ? 0 : 1)) otherArm = false;   // (that arm's got the phone)
-                if(!CarryPrepare(c.Carrier, k, out kPose, out kBody, out kCount, out kInfo, again || more, kPhone)) continue;
+                if(otherArm && kPhone == CarryArmSide(c.Kind)) otherArm = false;   // (that arm's got the phone)
+                if(!CarryPrepare(c.Carrier, k, out kPose, out kBody, out kCount, out kInfo, again || more, kPhone, true)) continue;
                 kFirst = !again && !more;
                 if(kInfo.Hara < 0 || kInfo.Kosi < 0) continue;
                 CarryApply(kPose, k, kInfo, kCount, true, same, tall, t, c.Weight, default, Quaternion.Identity, null, more, CarryCarrierFreeOf(kPose, kInfo, c.Kind, kCount),
-                    otherArm ? CarryArmOf(kPose, kInfo, c.Kind == CarryData.UnderArmLeft ? 0 : 1, kCount) : null);
+                    otherArm ? CarryArmOf(kPose, kInfo, CarryArmSide(c.Kind), kCount) : null);
                 if(!more) CarryFinish(c.Carrier, kPose, kBody, k, kCount, again);
                 else if(otherArm) CarryFinish(c.Carrier, kPose, kBody, k, kCount, true);
                 kMore = more;
@@ -1240,6 +1308,16 @@ public sealed partial class Plugin {
                     trunkTo = kAt + Vector3.Transform(k.NewAt[kHead] * kScale, kTurn);
                     seatTo = kAt + Vector3.Transform((k.NewAt[kInfo.Kosi] - Vector3.UnitY * 0.45f * c.Size) * kScale, kTurn);
                 }
+                if(c.Kind == CarryData.StandOn && kInfo.Named.TryGetValue("j_ude_a_l", out var kShoulderL) && kInfo.Named.TryGetValue("j_ude_a_r", out var kShoulderR) && kShoulderL < kCount && kShoulderR < kCount) {
+                    standOn = (k.NewAt[kShoulderL] + k.NewAt[kShoulderR]) * 0.5f;
+                    standing = true;
+                }
+                // (sat on the carrier's arm: that upper arm as it's posed now - where the hips go, below)
+                if(same.SeatJoint.Length > 0 && kInfo.Named.TryGetValue(same.SeatJoint, out var seatBone) && seatBone < kCount) {
+                    seatOn = k.NewAt[seatBone];
+                    seatTurn = k.NewDelta[seatBone];
+                    seated = true;
+                }
                 if(!more && CarryData.ByContact[c.Kind]) {   // (kMore, a line up)
                     for(var side = 0; side < 2; side++) {
                         if(!kInfo.Named.TryGetValue("j_te_" + SideName[side], out var wrist) || !kInfo.Named.TryGetValue("j_naka_a_" + SideName[side], out var knuckle) || wrist >= kCount || knuckle >= kCount) continue;
@@ -1262,6 +1340,21 @@ public sealed partial class Plugin {
                 var mix = kWide > 0.01f ? Math.Clamp((0.3f * kWide + 0.7f * dWide) / kWide, 0.4f, 1.6f) : 1f;
                 var back = Quaternion.Inverse(k.PureDelta[astrideChest]);
                 var model = k.NewAt[astrideChest] + Vector3.Transform(Vector3.Transform(astrideNeck + (astrideHips - astrideNeck) * mix - k.PureAt[astrideChest], back), k.NewDelta[astrideChest]);
+                if(float.IsFinite(model.X) && float.IsFinite(model.Y) && float.IsFinite(model.Z)) hipsWorld = kAt + Vector3.Transform(model * kScale, kTurn);
+            }
+            // stood on the shoulders: the soles on the top of them - the hips the rider's own standing height above, upright,
+            // facing the way the carrier does
+            if(standing) {
+                var model = standOn + Vector3.UnitY * 0.04f * c.Size;   // (the shoulder joints: a little under the top of the shoulders)
+                var feetUp = dPose->Skeleton->ReferencePose[dInfo.Hara].Translation.Y * cScale.Y;
+                var world = kAt + Vector3.Transform(model * kScale, kTurn) + Vector3.UnitY * feetUp;
+                if(float.IsFinite(world.X) && float.IsFinite(world.Y) && float.IsFinite(world.Z)) { hipsWorld = world; turnWorld = kTurn; hipsTurn = Quaternion.Normalize(toModel * turnWorld); }
+            }
+            // sat on the carrier's arm: on that upper arm, as it is now - how far off it, mostly the rider's own seat
+            if(seated) {
+                var kWide = c.Size * kScale.Y;
+                var mix = kWide > 0.01f ? Math.Clamp((0.3f * kWide + 0.7f * dWide) / kWide, 0.4f, 1.6f) : 1f;
+                var model = seatOn + Vector3.Transform(Vector3.Lerp(same.SeatAt, tall.SeatAt, t) * c.Size * mix, seatTurn);
                 if(float.IsFinite(model.X) && float.IsFinite(model.Y) && float.IsFinite(model.Z)) hipsWorld = kAt + Vector3.Transform(model * kScale, kTurn);
             }
             // by where they're held: put so the spots the carrier's hands hold are on those hands - the carrier's part
@@ -1310,8 +1403,8 @@ public sealed partial class Plugin {
                     neckWorld += push;
                 }
             }
-            if(!c.Drag && fit != null && fit.Nudge != default) {
-                var nudge = Vector3.Transform(fit.Nudge, kTurn);
+            if(!c.Drag && c.Fit != null && c.Fit.Kind == c.Kind && c.Fit.Nudge != default) {
+                var nudge = Vector3.Transform(c.Fit.Nudge, kTurn);
                 hipsWorld += nudge;
                 neckWorld += nudge;
             }
@@ -1606,7 +1699,7 @@ public sealed partial class Plugin {
 
     /// <summary>A body about to be posed: every bone back as the game has it (not as we left it last frame), and each
     /// one's turn from its rest worked out.</summary>
-    private unsafe bool CarryPrepare(nint actor, CarryScratch s, out hkaPose* pose, out Body body, out int count, out CarrySkeleton info, bool again = false, int keepSide = -1) {
+    private unsafe bool CarryPrepare(nint actor, CarryScratch s, out hkaPose* pose, out Body body, out int count, out CarrySkeleton info, bool again = false, int keepSide = -1, bool carrier = false) {
         body = null!; count = 0; info = null!;
         s.Kept = null; s.KeptHand = -1;
         pose = Pose(actor, out _);
@@ -1618,12 +1711,16 @@ public sealed partial class Plugin {
         s.Ensure(count);
         s.Before.Clear();
         s.Touched.Clear();
+        // (the carrier's hips and legs - never posed by the carry: as they are, not put back to what something else
+        // posed them from - that, every other frame, moved the hips under the legs and shook them)
+        var ownLegs = carrier ? CarrySkeletonOf(pose, count) : null;
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
             // (posed once already this frame - carried, and now carrying: from that pose, as it is)
             s.Was[i] = *bone;
-            s.Starts[i] = again ? *bone : StartOf(body, i, *bone);
+            var leftAlone = ownLegs != null && i < ownLegs.Upper.Length && !ownLegs.Upper[i] && i != ownLegs.Kosi;
+            s.Starts[i] = again || leftAlone ? *bone : StartOf(body, i, *bone);
             *bone = s.Starts[i];
             // (what the game had - posed once already: still that, not the first pose. The face's and hair's skeletons are
             // moved from there to where the bone ends up; from the first pose, they were left behind by it)
@@ -1687,12 +1784,15 @@ public sealed partial class Plugin {
                 if(i == info.Hara) { s.PureDelta[i] = lean; s.PureAt[i] = startAt; }
                 else if(info.Chain[parent]) {
                     var own = info.Data[i];
-                    var poseTurn = info.Spine[i] && own >= 0 && own < data0.Length && own < data1.Length ? Quaternion.Slerp(data0[own], data1[own], t) : Quaternion.Identity;
+                    // (a spine joint the pose leaves to the game - NaN: as it stands, not bent)
+                    var poseTurn = info.Spine[i] && own >= 0 && own < data0.Length && own < data1.Length && !float.IsNaN(data0[own].W) && !float.IsNaN(data1[own].W) ? Quaternion.Slerp(data0[own], data1[own], t) : Quaternion.Identity;
                     s.PureDelta[i] = Quaternion.Normalize(s.PureDelta[parent] * poseTurn);
                     var along = Vector3.Transform(startAt - ToVector(s.Starts[parent].Translation), Quaternion.Inverse(s.StartTurn[parent]));
                     s.PureAt[i] = s.PureAt[parent] + Vector3.Transform(along, Quaternion.Normalize(s.PureDelta[parent] * s.Rest[parent]));
                 } else s.PureOk = false;
             }
+            // (the carrier's tail: the game's alone - posed against a carried body the game animates itself, it shook)
+            if(carrier && i < info.Tail.Length && info.Tail[i]) continue;
             if(measureOnly && !(only != null && i < only.Length && only[i])) continue;   // (posed already: only where things are - but for the one arm that's still to hold someone)
             // (the arm with the phone: as it is against what it hangs on - carried along, nothing more)
             if(s.Kept != null && i < s.Kept.Length && s.Kept[i]) {
@@ -1727,6 +1827,8 @@ public sealed partial class Plugin {
                 // (the carrier's spine: still moving as it's animated - breathing, the sway of a walk - the pose's lean on top)
                 if(carrier && info.Spine[i]) to = Quaternion.Normalize(from * to);
             }
+            // (NaN in the pose: the game's, as animated - not the rest pose the joints the poses don't list go to)
+            else if(at >= 0 && at < data0.Length && float.IsNaN(data0[at].W)) to = from;
             else to = info.Rest[i] && info.Finger[i] < 0 ? Quaternion.Identity : from;
             var delta = Quaternion.Normalize(s.NewDelta[parent] * Quaternion.Slerp(from, to, w));
             // (the fingers of a hand that holds on: as the pose has them against that hand)
