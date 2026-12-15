@@ -437,7 +437,7 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        /// <summary>The compact header: the name, the plugin's on/off switch, the round buttons, Discord / Ko-Fi split across.</summary>
+        /// <summary>The compact header: the name, the plugin's on/off switch, the round buttons, Discord over Ko-Fi.</summary>
         private bool CompactHeader(float layout) {
             var config = plugin.config;
             var changed = false;
@@ -448,7 +448,7 @@ public sealed partial class Plugin {
             changed |= OnOffSwitch(top + new Vector2(2 * Scale, (height - 20 * Scale) / 2));
             // (the round buttons and the split link at the right)
             var round = 24 * Scale;
-            var linkWidth = 64 * Scale;
+            var linkWidth = MathF.Max(ImGui.CalcTextSize("Discord").X, ImGui.CalcTextSize("Ko-Fi").X) + 22 * Scale;   // (as wide as the big header's)
             var count = plugin.IsDev() ? 4 : 3;
             ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth - count * (round + 5 * Scale), top.Y + (height - round) / 2));
             if(plugin.IsDev()) {
@@ -464,38 +464,14 @@ public sealed partial class Plugin {
             ImGui.SameLine(0, 5 * Scale);
             if(RoundIcon("settings", FontAwesomeIcon.Cog, round)) plugin.optionsWindow.Toggle();
             Tip("设置");
-            DiagonalLinks(new Vector2(top.X + layout - linkWidth, top.Y), new Vector2(linkWidth, height));
+            // (Discord over Ko-Fi, split across - as the big header's, smaller)
+            ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth, top.Y));
+            SplitLinks(linkWidth, height, 0.72f);
             var lineY = top.Y + height + 6 * Scale;
             draw.AddRectFilledMultiColor(new Vector2(top.X, lineY), new Vector2(top.X + layout, lineY + 2 * Scale),
                 ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
             ImGui.SetCursorScreenPos(new Vector2(top.X, lineY + 8 * Scale));
             return changed;
-        }
-
-        /// <summary>Discord and Ko-Fi in one box split corner to corner - still two buttons.</summary>
-        private static void DiagonalLinks(Vector2 at, Vector2 size) {
-            var draw = ImGui.GetWindowDrawList();
-            var mouse = ImGui.GetMousePos();
-            var inside = mouse.X >= at.X && mouse.Y >= at.Y && mouse.X <= at.X + size.X && mouse.Y <= at.Y + size.Y;
-            // (which half the mouse is over: above the line from bottom left to top right - Discord)
-            var local = (mouse - at) / size;
-            var overDiscord = inside && local.X + local.Y < 1f;
-            var overKofi = inside && !overDiscord;
-            var bl = at + new Vector2(0, size.Y);
-            var tr = at + new Vector2(size.X, 0);
-            var br = at + size;
-            var discord = overDiscord ? DiscordBlue * new Vector4(1.15f, 1.15f, 1.15f, 1f) : DiscordBlue;
-            var kofi = overKofi ? KofiOrange * new Vector4(1.15f, 1.15f, 1.15f, 1f) : KofiOrange;
-            draw.AddTriangleFilled(at, tr, bl, ImGui.GetColorU32(discord));
-            draw.AddTriangleFilled(tr, br, bl, ImGui.GetColorU32(kofi));
-            var small = ImGui.GetFontSize() * 0.75f;
-            draw.AddText(ImGui.GetFont(), small, at + new Vector2(3 * Scale, 1 * Scale), ImGui.GetColorU32(White), "Discord");
-            var kofiSize = ImGui.CalcTextSize("Ko-Fi") * 0.75f;
-            draw.AddText(ImGui.GetFont(), small, br - kofiSize - new Vector2(3 * Scale, 1 * Scale), ImGui.GetColorU32(White), "Ko-Fi");
-            ImGui.SetCursorScreenPos(at);
-            if(ImGui.InvisibleButton("##diaglinks", size)) Dalamud.Utility.Util.OpenLink(overDiscord ? DiscordInvite : KofiLink);
-            if(overDiscord) ImGui.SetTooltip("加入 Discord（会在浏览器中打开）");
-            else if(overKofi) ImGui.SetTooltip(KofiTip);
         }
 
         /// <summary>A compact row's card: its colour, its title - the chevron at the right unfolds it. Returns where its
@@ -1019,7 +995,7 @@ public sealed partial class Plugin {
         internal static readonly Vector4 KofiOrange = new(1f, 0.506f, 0.247f, 1f);
 
         /// <summary>Discord (the top half, blue) over Ko-Fi (the bottom half, orange) - one button split across.</summary>
-        internal static void SplitLinks(float width, float height) {
+        internal static void SplitLinks(float width, float height, float textScale = 0.9f) {
             var at = ImGui.GetCursorScreenPos();
             var half = new Vector2(width, height / 2);
             var draw = ImGui.GetWindowDrawList();
@@ -1034,8 +1010,8 @@ public sealed partial class Plugin {
                 if(ImGui.InvisibleButton("##link" + id, half)) Dalamud.Utility.Util.OpenLink(link);
                 var hovered = ImGui.IsItemHovered();
                 draw.AddRectFilled(corner, corner + half, ImGui.GetColorU32(hovered ? colour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : colour), rounding, corners);
-                var size = ImGui.CalcTextSize(text) * 0.9f;
-                draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.9f, corner + (half - size) / 2, ImGui.GetColorU32(White), text);
+                var size = ImGui.CalcTextSize(text) * textScale;
+                draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * textScale, corner + (half - size) / 2, ImGui.GetColorU32(White), text);
                 if(hovered) ImGui.SetTooltip(tip);
             }
         }
@@ -1257,7 +1233,7 @@ public sealed partial class Plugin {
         private static readonly string[] DpsWindowSpots = { "阴部", "后庭", "口部", "左手", "右手" };
         private static readonly string[] DpsShortSpots = { "阴部", "后庭", "口部", "左手", "右手" };
         private static readonly Vector4 DpsPink = new(1f, 0.55f, 0.78f, 1f);
-        private static readonly Vector4 DpsPinkLit = new(0.72f, 0.28f, 0.52f, 1f);
+        internal static readonly Vector4 DpsPinkLit = new(0.72f, 0.28f, 0.52f, 1f);
 
         /// <summary>The DPS window's insides, at the width it has (DpsWindows.cs sizes and scales it).</summary>
         internal bool DrawDpsWindow(float width) {
@@ -1292,7 +1268,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A rounded button with words - filled in its colour, or quiet.</summary>
-        private static bool DpsPill(string id, string label, Vector2 size, Vector4 fill, bool quiet = false) {
+        internal static bool DpsPill(string id, string label, Vector2 size, Vector4 fill, bool quiet = false) {
             var at = ImGui.GetCursorScreenPos();
             var pressed = ImGui.InvisibleButton("##" + id, size);
             var hovered = ImGui.IsItemHovered();
@@ -1320,7 +1296,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>The test toy's button while it's out: yellow and black like a hazard zone - its word on a clear patch.</summary>
-        private static bool DpsHazardPill(string id, string label, Vector2 size) {
+        internal static bool DpsHazardPill(string id, string label, Vector2 size) {
             var at = ImGui.GetCursorScreenPos();
             var pressed = ImGui.InvisibleButton("##" + id, size);
             var draw = ImGui.GetWindowDrawList();
@@ -1333,7 +1309,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>The test toy's dropdown: yellow, its name in black, hazard stripes past it.</summary>
-        private static bool DpsHazardHeader(string label) {
+        internal static bool DpsHazardHeader(string label) {
             ImGui.PushStyleColor(ImGuiCol.Header, HazardYellow);
             ImGui.PushStyleColor(ImGuiCol.HeaderHovered, HazardYellow * new Vector4(1.08f, 1.08f, 1.08f, 1f));
             ImGui.PushStyleColor(ImGuiCol.HeaderActive, HazardYellow);
@@ -1596,6 +1572,18 @@ public sealed partial class Plugin {
                 // (at the bar's right: whether a DPS starting brings this window up)
                 changed |= DpsSwitch("dpsautoopen", "自动打开", ref config.DpsAutoOpen, new Vector2(left + width, barAt.Y + (barHeight - 18 * Scale) / 2));
                 Tip("DPS 开始时自动打开此窗口");
+                // (between the two: everyone in a DPS around you started over together - as /slappy sync)
+                {
+                    var syncLabel = "同步动画";
+                    var syncSize = new Vector2(ImGui.CalcTextSize(syncLabel).X + 22 * Scale, barHeight);
+                    var from = barAt.X + barWidth + 8 * Scale;
+                    var to = left + width - 36 * Scale - ImGui.CalcTextSize("自动打开").X - 16 * Scale;
+                    if(to - from >= syncSize.X) {
+                        ImGui.SetCursorScreenPos(new Vector2(from + (to - from - syncSize.X) / 2, barAt.Y));
+                        if(DpsPill("dpssyncanims", syncLabel, syncSize, new Vector4(0.30f, 0.30f, 0.35f, 1f), true)) plugin.AnimSyncCommand();
+                        Tip("让附近所有参与 DPS 的角色同时从头播放动画，仅影响你的画面。");
+                    }
+                }
                 ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
                 if(!open) return changed;   // (folded: just its name)
                 // (one row: the presets and Save on the left - the test toy and your spots' setup on the right; the toy lit while

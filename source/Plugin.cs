@@ -275,6 +275,7 @@ public sealed class Settings : IPluginConfiguration {
     public float HeartOpacity = 0.8f;              // (...how solid it's drawn)
     public float HeartScale = 1.2f;               // (the climax heart's size)                  // (the DPS window's Speed: how fast you and your partner go - 0 to 2)             // (...a hole used this long (seconds) drips, and strings out when pulled out of - 0 never)              // (...landing on an eye: that eye shut)
     public bool CumDroplets = true;              // (...droplets with the ropes - off: ropes only)
+    public bool CumOn = true;                    // (off: no cum at all on your screen - yours or anyone's: no shots, gush, drips, puddles, leftovers)
     public float CumSurfaceOffset = -2f;          // (...what someone's lying on, taken as a floor: this much higher / lower - cm)            // (...the drip puddle's widest - cm across)                 // (...settled cum kept till a zone change - drawn near the camera only)
     public float CumAmount = 1f;                 // (...how much: blobs, strands and thickness - 1 as it was)
     public float CumSpread = 0.75f;               // (...how scattered: 0 straight, 1 all over)
@@ -304,6 +305,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ButtholeGapes = true;           // ...your butthole too
     public bool BellyFills = true;              // DPS: come in your butthole: your belly swells with it (till pushed out)
     public bool PenisRests;              // dynamic penis: left alone a while your shaft goes soft (touched: firms up again)...
+    public bool PenisPermaSoft;                  // (yours kept soft always - touched, used, whatever; off unless turned on)
     public bool PenisPhysicsOn;          // the shaft moves as the body does (hard a little, soft a lot)
     public float PenisStaysHard = 5f;           // ...after this long (minutes)
     public bool BallPhysics = true;             // ball physics: they swing and droop...
@@ -1011,6 +1013,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     public void Dispose() {
+        try { HoleSeeThroughOff(); } catch(Exception) { }
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
         try { foreach(var who in weaponsHidden) if(ObjectAlive(who)) SetWeaponsShown(who, true); weaponsHidden.Clear(); } catch(Exception) { }
         try { faceRecord?.Dispose(); } catch(Exception) { }

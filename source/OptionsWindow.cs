@@ -532,6 +532,9 @@ public sealed partial class Plugin {
         /// <summary>The Cum dropdown: its colour, glow, how solid, how thick - and the test, dripping out of a spot.</summary>
         private bool CumSettings(Settings config) {
             var changed = false;
+            changed |= ImGui.Checkbox("显示精液##cumon", ref plugin.mainConfig.CumOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("关闭后隐藏自己和其他人的所有精液效果，仅影响你的画面。");
+            ImGui.BeginDisabled(!plugin.mainConfig.CumOn);
             var colour = cumColourEdit ?? config.CumColor;
             ImGui.SetNextItemWidth(220 * Scale);
             if(ImGui.ColorEdit3("颜色##cum", ref colour, ImGuiColorEditFlags.NoInputs)) cumColourEdit = colour;
@@ -586,6 +589,7 @@ public sealed partial class Plugin {
             ImGui.BeginDisabled(plugin.KeptCount == 0);
             if(ImGui.Button("清理##cum")) plugin.CleanUpCum();
             ImGui.EndDisabled();
+            ImGui.EndDisabled();
             return changed;
         }
 
@@ -596,6 +600,8 @@ public sealed partial class Plugin {
             var changed = false;
             changed |= ImGui.Checkbox("动态软硬##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("无人触碰时逐渐变软，被触碰时重新变硬。");
+            changed |= ImGui.Checkbox("始终保持柔软##penispermasoft", ref plugin.mainConfig.PenisPermaSoft);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("你的柱体始终保持柔软，即使被触碰或使用也不会变硬。");
             changed |= ImGui.Checkbox("柱体物理##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("移动时随身体晃动弹跳——硬时幅度小，软时幅度大。");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
@@ -874,11 +880,10 @@ public sealed partial class Plugin {
             if(spot is >= 0 and <= 3) propEditSpot = spot;
             if(!inHands && propEditSpot == 3) propEditSpot = 0;
             ImGui.Spacing();
-            ImGui.TextUnformatted(propEditSpot == 3 ? "握持位置" : $"调整{(propEditSpot switch { 0 => "阴部", 1 => "后庭", _ => "口部" })}的偏移");
-            if(plugin.dpsPropHole < 0) {
-                ImGui.SameLine();
-                ImGui.TextDisabled("（它现在所在的部位）");
-            }
+            // (its own dropdown in this one - shut till opened; one id whichever spot, so it stays as it was left)
+            var offsetLabel = $"玩具偏移（{(propEditSpot switch { 0 => "阴部", 1 => "后庭", 2 => "口部", _ => "手部" })}）###dpspropoffsetnode";
+            if(!ImGui.TreeNodeEx(offsetLabel, ImGuiTreeNodeFlags.SpanAvailWidth)) return changed;
+            if(plugin.dpsPropHole < 0) ImGui.TextDisabled("（玩具当前所在的部位）");
             var by = plugin.DpsPropOffset(propEditSpot) * 100f;
             var angles = plugin.DpsPropAngles(propEditSpot);
             var moved = false;
@@ -892,6 +897,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("翻滚##dpsproproll", ref angles.Z, -180f, 180f, "%.0f°");
             if(ImGui.Button("重置##dpspropoffset")) { by = Vector3.Zero; angles = Vector3.Zero; moved = true; }
             if(moved) { plugin.SetDpsPropOffset(propEditSpot, by / 100f, angles); changed = true; }
+            ImGui.TreePop();
             return changed;
         }
 

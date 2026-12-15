@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> 当前版本 **0.1.1273**，与上游版本号保持一致。
+> 当前版本 **0.1.1287**，与上游版本号保持一致。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -66,13 +66,13 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 卡点位置 / �
 | `/slappy top [部位]` | DPS：你的插入目标的；部位为 `pussy` / `butthole` / `mouth` / `lhand` / `rhand`（或 `阴部` / `后庭` / `口部` / `左手` / `右手`） |
 | `/slappy bot [部位]`（或 `bottom`） | DPS：目标的插入你的 |
 | `/slappy <部位>` | 只写部位名，等同于 `/slappy top <部位>` |
-| `/slappy dps` | 打开 DPS 设置（集体动作中还可指定谁攻谁受） |
+| `/slappy dps` | 打开 DPS 窗口，可同步动画、微调对齐位置和朝向，集体动作中还可指定谁攻谁受 |
 | `/slappy dps stop` | 停止进行中的 DPS |
 | `/slappy dps log [秒数]` | 把 DPS 过程录下来（默认 3 秒），结果进剪贴板与日志文件 |
 | `/slappy dps dev` | 打开 DPS 测试工具窗（滴落 / 涌出 / 拉丝 / 测试复制体） |
 | `/slappy clean`（或 `clean all`） | 清理周围全部射精痕迹 |
 | `/slappy clean me` | 仅清理自己身上的射精痕迹 |
-| `/slappy soft` / `/slappy hard` | 手动让柱体变软或变硬（仅硬态模型） |
+| `/slappy soft` / `/slappy hard` | 让柱体变软或变硬，不锁定状态（仅硬态模型） |
 | `/slappy penis 0-100` | 手动设定柱体硬度百分比（0 最软，100 最硬） |
 | `/slappy flood [extreme] [pussy\|anus]` | 触发阴部或后庭排出/涌出效果 |
 | `/slappy toys on \| off \| stop` | 开启、关闭或紧急停止所有玩具 |
