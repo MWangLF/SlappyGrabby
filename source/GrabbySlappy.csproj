@@ -11,10 +11,10 @@
 		<RepoUrl>https://github.com/MWangLF/SlappyGrabby/tree/ui-purple</RepoUrl>
 				<Description>【UI 重做版 · ui-purple 分支】仅限 18+。采用立体扁平化圆角 UI 与平滑过渡动效：点击左上角小猫切换活力雾紫与白桃粉主题，主窗与迷你工具条平滑过渡，设置采用顶部图标分组导航（右下角可打开使用引导）。基于原版 0.1.1273，支持右键选择抱姿和牵手姿势。输入 /slappy 打开。</Description>
 				<Punchline>立体扁平化圆角双主题、丝滑迷你条与分组设置（18+）</Punchline>
-				<AssemblyVersion>0.1.1252</AssemblyVersion>
+				<AssemblyVersion>0.1.1274</AssemblyVersion>
 				<Author>CandyApple（中文翻译与UI重做：MWangLF）</Author>
 				<Name>Slappy &amp; Grabby（中文版 · UI重做版）</Name>
-				<Version>0.1.1252</Version>
+				<Version>0.1.1274</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>

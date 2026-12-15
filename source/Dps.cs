@@ -1153,7 +1153,7 @@ public sealed partial class Plugin {
         dpsLog = new System.Text.StringBuilder();
         dpsLog.Append("dps log ").Append(typeof(Plugin).Assembly.GetName().Version).Append(" - R: the bend (render), then each joint as it was / as left; U: the same joints as drawn (after everything else)\n");
         dpsLogUntil = Environment.TickCount64 + (long)(seconds * 1000);
-        Chat.Print($"[Slappy & Grabby] DPS：正在录制 {seconds:0.#} 秒{(dpsLogWho != 0 ? "（你目标的）" : string.Empty)}...");
+        Say($"[Slappy & Grabby] DPS：正在录制 {seconds:0.#} 秒{(dpsLogWho != 0 ? "（你目标的）" : string.Empty)}...");
     }
 
     private void DpsLogTick() {
@@ -1220,7 +1220,7 @@ public sealed partial class Plugin {
         var io = ImGui.GetIO();
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        var hint = gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"Click the {DpsNames[which]} on {GposeActorName(whoAt)} (Esc: cancel)" : $"在你自己身上点击{DpsNames[which]}的位置（Esc：取消）";
+        var hint = gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"在 {GposeActorName(whoAt)} 身上点击{DpsNames[which]}的位置（Esc：取消）" : $"在你自己身上点击{DpsNames[which]}的位置（Esc：取消）";
         draw.AddText(mouse + new Vector2(18, 8) + new Vector2(1, 1), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         if(io.WantCaptureMouse) return true;   // (over a window: its own)
