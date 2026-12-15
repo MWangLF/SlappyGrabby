@@ -337,7 +337,7 @@ public sealed partial class Plugin {
             } else {
                 PageScroll("##gpose_dps_scroll", () => {
                     plugin.FollowGposeTarget();
-                    plugin.DrawHolePresetsRow(UiScale, showConfigure: true);
+                    plugin.DrawHolePresetsRow(UiScale);
                     var editing = plugin.gposeEditing;
                     ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + UiTheme.InnerAvailWidth);
                     ImGui.TextDisabled(editing == 0 ? "你的设置（仅限集体动作——退出时恢复）" : $"{names.GetValueOrDefault(editing, "-")} 的独立设置（仅限集体动作）");

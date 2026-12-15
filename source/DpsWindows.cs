@@ -11,9 +11,7 @@ public sealed partial class Plugin {
     internal Window dpsWindow = null!, dpsConfigWindow = null!;
     private bool dpsWindowWasIn;
 
-    // The DPS window: any shape you drag it to - wider or narrower, taller or shorter, each on its own - at Dalamud's own
-    // size, as other windows are: nothing in it grows or shrinks. What's in it reflows instead: the spots wrap to fit, the
-    // settings scroll in whatever height is left.
+    // Keep five spots on one row. Dalamud scales the minimum with the UI.
     private sealed class DpsWindow : Window {
         private readonly Plugin plugin;
         private IDisposable? themeScope;
@@ -23,7 +21,7 @@ public sealed partial class Plugin {
             this.plugin = plugin;
             Size = new Vector2(540, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 260), MaximumSize = new Vector2(4000, 4000) };
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(440, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
         public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
@@ -42,18 +40,10 @@ public sealed partial class Plugin {
     }
 
     // HolePresetsBar draws its own Save button and takes an unscaled combo width.
-    private void DrawHolePresetsRow(float scale, bool showConfigure) {
+    private void DrawHolePresetsRow(float scale) {
         var style = ImGui.GetStyle();
-        var gap = style.ItemSpacing.X;
-        var padding = style.FramePadding.X * 2f;
-        var space = MathF.Floor(UiTheme.InnerAvailWidth - ImGui.CalcTextSize("保存").X - padding - gap);
-        var configureWidth = MathF.Ceiling(ImGui.CalcTextSize("配置穴").X + padding + gap);
-        var inline = showConfigure && space - configureWidth >= 110f * scale;
-        var comboWidth = MathF.Floor(space - (inline ? configureWidth : 0f));
-        HolePresetsBar(scale, Math.Clamp(comboWidth / scale, 1f, 200f));
-        if(!showConfigure) return;
-        if(inline) ImGui.SameLine();
-        if(ImGui.Button("配置穴##gposeholes")) dpsConfigWindow.Toggle();
+        var space = MathF.Floor(UiTheme.InnerAvailWidth - ImGui.CalcTextSize("保存").X - style.FramePadding.X * 2f - style.ItemSpacing.X);
+        HolePresetsBar(scale, Math.Clamp(space / scale, 1f, 200f));
     }
 
     // Your spots' setup: freely resizable window with crisp native fonts and scrolling.
@@ -73,6 +63,26 @@ public sealed partial class Plugin {
         public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         public override void OnOpen() { plugin.optionsWindow.collapseSpots = true; }
+        public override void OnClose() => plugin.HoleSeeThroughOff();
+
+        private void DrawPreview(float s) {
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var width = UiTheme.InnerAvailWidth;
+            var toy = new Vector2(ImGui.CalcTextSize("测试玩具").X + 22 * s, ImGui.GetFrameHeight());
+            var label = ImGui.CalcTextSize("透明度").X + gap;
+            var inline = width >= label + 90 * s + gap + toy.X;
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("透明度");
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(MathF.Max(1f, width - label - (inline ? toy.X + gap : 0)));
+            var percent = (1f - plugin.holeSeeThrough) * 100f;
+            if(ImGui.SliderFloat("##holeseethrough", ref percent, 0f, 85f, "%.0f%%"))
+                plugin.holeSeeThrough = 1f - Math.Clamp(percent, 0f, 85f) / 100f;
+            UiTheme.Hint("临时调整当前编辑角色的透明度，方便定位。仅在此窗口打开时对你可见。");
+            if(inline) ImGui.SameLine();
+            plugin.settingsWindow.DpsToyButton(toy);
+            if(plugin.settingsWindow.DpsToySection()) plugin.Save();
+        }
 
         public override void Draw() {
             var s = UiScale;
@@ -85,8 +95,9 @@ public sealed partial class Plugin {
                 try {
                     plugin.FollowGposeTarget();
                     plugin.DrawGposeProfilePicker(s);
+                    if(!SelfLalafell && IsOpen) DrawPreview(s);
                     if(!SelfLalafell || Client.IsGPosing) {
-                        plugin.DrawHolePresetsRow(s, showConfigure: false);
+                        plugin.DrawHolePresetsRow(s);
                         ImGui.Spacing();
                     }
                     if(plugin.DrawDpsSettingsFor(plugin.optionsWindow.DpsConfig)) plugin.Save();
@@ -97,6 +108,32 @@ public sealed partial class Plugin {
             }
             UiTheme.EndScrollArea();
         }
+    }
+
+    private float holeSeeThrough = 0.7f;
+    private nint holeSeeThroughOn;
+    private float priorAlpha, appliedAlpha;
+
+    // Use the final picker selection for this frame. Leave another fade alone if it took over.
+    private unsafe void HoleSeeThroughApply() {
+        if(!WorldSteady()) { holeSeeThroughOn = 0; return; }
+        var who = dpsConfigWindow.IsOpen && !GameGui.GameUiHidden && mainConfig.Enabled && !SelfLalafell && holeSeeThrough < 0.999f
+            ? HoleActor : 0;
+        if(holeSeeThroughOn != 0 && holeSeeThroughOn != who) HoleSeeThroughOff();
+        if(who == 0 || !ObjectAlive(who)) { holeSeeThroughOn = 0; return; }
+        var actor = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who;
+        if(holeSeeThroughOn == 0) priorAlpha = actor->Alpha;
+        if(MathF.Abs(actor->Alpha - holeSeeThrough) > 0.005f) actor->Alpha = holeSeeThrough;
+        appliedAlpha = actor->Alpha;
+        holeSeeThroughOn = who;
+    }
+
+    private unsafe void HoleSeeThroughOff() {
+        var who = holeSeeThroughOn;
+        holeSeeThroughOn = 0;
+        if(who == 0 || !WorldSteady() || !ObjectAlive(who)) return;
+        var actor = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who;
+        if(actor->Alpha == appliedAlpha) actor->Alpha = priorAlpha;
     }
 
     /// <summary>Every frame (after the DPS list's made): a DPS you're in just started - the window up.</summary>

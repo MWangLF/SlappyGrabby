@@ -32,7 +32,7 @@ public sealed partial class Plugin {
     private readonly (Actor? LocalPlayer, bool Online) Objects = (new Actor(Me), true);
     private Actor? SelfActor() => Objects.LocalPlayer;
     private (bool IsGPosing, bool IsPvP) Client = (false, false);
-    private readonly (bool Enabled, bool InDuty, bool CorruptionExposure) mainConfig = (true, false, true);
+    private (bool Enabled, bool InDuty, bool CorruptionExposure, bool CumOn) mainConfig = (true, false, true, true);
     private readonly (bool Enabled, float CumDistance, float CumThickness, int StatFilled) defaults = (true, 1, 1, 0);
     private (bool Enabled, float CumDistance, float CumThickness, int StatFilled) config;
     private string? blocked => null;
@@ -69,6 +69,15 @@ public sealed partial class Plugin {
     private void ThrobShaft(nint actor, double t) { }
     private void CumEyeHit(nint target, Vector3 at) { }
     private bool CumStays => false;
+    private sealed class KeptBlob { public Vector3 Centre, Stretch; public Quaternion Turn; }
+    private sealed class KeptGroup { public readonly List<KeptBlob> Blobs = new(); }
+    private readonly Dictionary<string, KeptGroup> keptGroups = new() { ["floor"] = new() };
+    private KeptGroup KeptGroupFor(string key, int owner, Vector3 at) => keptGroups[key];
+    private static string FloorKey(Vector3 at) => "floor";
+    private void KeptAdded(string key, KeptBlob blob) { }
+    private readonly Random dripRandom = new(44);
+    private bool LoggingOn => false;
+    private static class Log { public static void Warning(string line) { } }
     private void KeepStrand(CumStrand strand) => throw new NotSupportedException();
     private void KeepFloorBlob(ShotPiece p, ShotPiece? behind) => throw new NotSupportedException();
     private bool KeepSkinBlob(ShotPiece p, ShotPiece? behind) => throw new NotSupportedException();

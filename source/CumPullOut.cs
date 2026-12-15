@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         var tip = pullRope[^1].At;
         var tipKnown = ObjectAlive(pullGiver) && PenisTipWorld(pullGiver, true, out tip, out _, bare: true);
         if(!tipKnown) { tip = pullRope[^1].At; if(!pullBroken) Break(now); }
-        if(!pullMessDone && now - pullStart > 0.3) { pullMessDone = true; PullMess(me, mouth, outward, now); }
+        if(!pullMessDone && now - pullStart > 0.3) { pullMessDone = true; if(CumOn) PullMess(me, mouth, outward, now); }
         if(dt > 0) {
             if(!pullBroken) {
                 var far = Vector3.Distance(mouth, tip);
@@ -218,6 +218,7 @@ public sealed partial class Plugin {
     /// <summary>The rope on its stand-in: two of the cum model's tubes end to end (after it snaps: one each half) - thick
     /// at the ends, thin where it's drawn out; the rest folded away.</summary>
     private unsafe void DrawPullRope(nint me, Vector3 mouth, float holeFade, float tipFade) {
+        if(!CumOn) return;   // keep timing and pair updates independent of local visibility
         WantLeashActor(me, PullRopeSlot, CumShotLook);
         var actor = LeashActorOf(me, PullRopeSlot);
         if(actor == 0) return;

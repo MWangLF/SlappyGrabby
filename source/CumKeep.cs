@@ -261,10 +261,20 @@ public sealed partial class Plugin {
         keptOwnerAt = found;
     }
 
+    private bool cumWasOn = true;
+    private bool CumOn => mainConfig.CumOn;
+
+    // Hiding effects only clears local visuals, never a user-requested Corruption clean.
+    private bool CumJustHidden() {
+        var was = cumWasOn;
+        cumWasOn = CumOn;
+        return was && !cumWasOn;
+    }
+
     /// <summary>(The bone update, after the climax) the kept cum drawn: the groups near the camera each given stand-ins.</summary>
     private unsafe void ApplyKeptCum() {
         var territory = Client.TerritoryType;
-        if(keptClearAsked || territory != keptTerritory || !config.Enabled) {
+        if(CumJustHidden() || keptClearAsked || territory != keptTerritory || !config.Enabled) {
             keptClearAsked = false;
             ClearCumEyes();
             ClearHoleUse();

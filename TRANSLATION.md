@@ -3,6 +3,16 @@
 本文件记录这个 fork 的翻译方式、同步上游的步骤、校验方法和踩过的坑。
 面向的是"以后还要再同步一次上游"的场景。
 
+## UI 重做版发布
+
+`ui-purple` 和 `main` 各自维护根目录 `latest.zip`，分别更新 `ui-purple` 和 `latest` 两个 Release。每个发布页只保留一个 `latest.zip`，旧包从对应分支的 Git 历史取回。
+
+1. 在 `refs/heads/ui-purple` 工作树中准备 `GrabbySlappyUI` 的 Release 构建。确认项目、`version.txt`、包内清单和 `repo.json` 中 UI 正式及测试版本一致，统一为新的三段版本号。更新 UI 的 `LastUpdate`、三个 `releases/download/ui-purple/latest.zip?v=<版本号>` 链接和 `.github/ui-release.md`。
+2. 仅在发布正式版时替换根目录 `latest.zip`。正常推送 `HEAD:refs/heads/ui-purple` 后，GitHub Actions 校验包和分支，滚动替换同一发布页的附件，核对 SHA-256，再更新 `main/repo.json` 中的 UI 条目。只改源码不会发布。
+3. 核对公开仓库索引及两个正式下载地址，确保普通版 `GrabbySlappy` 与 UI 版 `GrabbySlappyUI` 没有混用。同步主线功能时保留 UI 分支的发布脚本和工作流。
+
+下文的主线同步、版本和推送步骤仅适用于普通中文版。
+
 ## 仓库里有什么
 
 | 路径 | 说明 |

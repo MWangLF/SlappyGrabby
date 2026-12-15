@@ -145,7 +145,7 @@ public sealed partial class Plugin {
 
     /// <summary>(A Give / Receive) lined up first - then the DPS. Without SimpleHeels: straight to the DPS.</summary>
     private void LineUpThenDps(nint who, string ident, int which, bool bottom) {
-        CancelLineUp(false);
+        if(lineUp != null) CancelLineUp(false);
         // (auto align off - or already in a DPS with someone else, lined up for them: straight to it, the offset left as it is)
         var me = Objects.LocalPlayer?.Address ?? 0;
         var another = false;
@@ -158,8 +158,7 @@ public sealed partial class Plugin {
         }
         // (it in your mouth: no target - a target turns the head to it, and the lips with it)
         if(which == 2 && bottom) Targets.Target = null;
-        ResetLineUpOffset();
-        if(!Heels(HeelsReset)) {
+        if(!ResetLineUpOffset(force: true)) {
             if(!lineUpHeelsMissingSaid) { lineUpHeelsMissingSaid = true; Say("[Slappy & Grabby] 没有安装或启用 SimpleHeels——DPS 将在未对齐的情况下开始。"); }
             DpsBegin(who, ident, which, bottom);
             return;
@@ -173,18 +172,55 @@ public sealed partial class Plugin {
         Say($"[Slappy & Grabby] 正在与 {NameOf(who)} 对齐……");
     }
 
-    /// <summary>A line-up going on: stopped (the offset back to none).</summary>
+    // Stop-all also calls this on disable/logout, when there may be no further UpdateLineUp.
     internal void CancelLineUp(bool say = true) {
-        if(lineUp == null) return;
+        var busy = lineUp != null;
         lineUp = null;
-        Heels(HeelsReset);
-        if(say) Say("[Slappy & Grabby] 已停止对齐。");
+        ResetLineUpOffset(force: busy);
+        alignInDpsWas = false;
+        alignNudgeOpen = false;
+        if(busy && say) Say("[Slappy & Grabby] 已停止对齐。");
     }
 
-    private void ResetLineUpOffset() {
-        if(linedUpFor == null) return;
+    private bool ResetLineUpOffset(bool force = false) {
+        var reset = force || linedUpFor != null || alignNudgeOwn;
         linedUpFor = null;
-        Heels(HeelsReset);
+        alignBase = null;
+        alignNudgeOwn = false;
+        alignNudge = Vector3.Zero;
+        alignNudgeTurn = 0f;
+        return !reset || Heels(HeelsReset);
+    }
+
+    private (Vector3 Auto, float Rotation)? alignBase;
+    internal Vector3 alignNudge;   // centimetres, in SimpleHeels' left/up/forward axes
+    internal float alignNudgeTurn; // degrees
+    internal bool alignNudgeOpen;
+    private bool alignNudgeOwn;   // a temporary offset applied without an automatic line-up
+    private bool alignInDpsWas;
+    internal bool AlignNudgeReady => config.Enabled && config.DpsOn && !Client.IsGPosing && lineUp == null && myDps.Count > 0;
+
+    internal void AlignNudgeApply() {
+        if(!AlignNudgeReady) return;
+        alignInDpsWas = true; // The first edit can precede the next UpdateLineUp.
+        if(alignBase == null && alignNudge == Vector3.Zero && MathF.Abs(alignNudgeTurn) <= 0.001f) {
+            if(alignNudgeOwn) ResetLineUpOffset();
+            return;
+        }
+        var (offset, rotation) = alignBase ?? (Vector3.Zero, 0f);
+        if(Heels(HeelsSet(offset + alignNudge / 100f, WrapDegrees(rotation + alignNudgeTurn))))
+            alignNudgeOwn = alignBase == null;
+    }
+
+    private void WatchAlignNudge() {
+        var inDps = myDps.Count > 0 || lineUp != null;
+        if(!inDps && (alignInDpsWas || alignNudgeOwn || linedUpFor != null)) {
+            ResetLineUpOffset();
+            alignNudgeOpen = false;
+        } else if(linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom)) {
+            ResetLineUpOffset();
+        }
+        alignInDpsWas = inDps;
     }
 
     /// <summary>(The render hook, before anything of ours) the two held at their first frame - and their bones read.</summary>
@@ -288,9 +324,9 @@ public sealed partial class Plugin {
     /// <summary>(Every frame) the line-up, a step on: turned to face as they do, then moved till the bones meet.</summary>
     private void UpdateLineUp() {
         // (the DPS it was for: over - the offset goes)
+        if(!config.DpsOn && (lineUp != null || linedUpFor != null || alignNudgeOwn)) CancelLineUp(false);
+        WatchAlignNudge();
         WatchDpsStarts();
-        if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom))
-            ResetLineUpOffset();
         if(lineUp is not { } job) return;
         var me = Objects.LocalPlayer;
         if(me == null || !ObjectAlive(job.Partner) || Client.IsGPosing || NoFollowHere) { Fail("对方不在了。"); return; }
@@ -366,6 +402,10 @@ public sealed partial class Plugin {
             lineUp = null;
             Heels(HeelsSet(j.Auto, j.AutoRotation));
             linedUpFor = (j.Partner, j.Which, j.Bottom);
+            alignBase = (j.Auto, j.AutoRotation);
+            alignNudge = Vector3.Zero;
+            alignNudgeTurn = 0f;
+            alignNudgeOpen = true;
             if(LoggingOn) Log.Debug($"[lineup] done: offset {j.Auto} rotate {j.AutoRotation:0.00} in {j.Passes} passes");
             DpsBegin(j.Partner, j.Ident, j.Which, j.Bottom);
         }

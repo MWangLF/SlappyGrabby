@@ -542,6 +542,7 @@ public sealed partial class Plugin {
         foreach(var key in handDps.Keys) if(key.Side is 0 or 1) used[key.Side] = true;
         var green = UiTheme.Success;
         if(!optionsWindow.DpsSection(0, "手部##handdpshead", used[0] || used[1], green)) return false;
+        ImGui.Indent();
         for(var pick = 0; pick < 2; pick++) {
             if(pick == 1) ImGui.SameLine(0, 4 * scale);
             var colour = used[pick] ? Vector4.Lerp(UiTheme.CardBg, UiTheme.Success, 0.28f)
@@ -561,21 +562,21 @@ public sealed partial class Plugin {
             var amount = set.Amount * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("幅度", ref amount, 10f, 100f, "%.0f%%")) { set.Amount = amount / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("对柱体：撸动覆盖的长度比例。\n对阴部：从表面爱抚（低）到手指深入（高）。");
+            UiTheme.Hint("对柱体：撸动覆盖的长度比例。\n对阴部：从表面爱抚（低）到手指深入（高）。");
             // fingering: the hand moved off her pussy - its own, apart from a shaft's
             ImGui.TextDisabled("指交");
             var fingerLeft = set.FingerLeft * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("左 / 右##finger", ref fingerLeft, -5f, 5f, "%.1f 厘米")) { set.FingerLeft = fingerLeft / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("朝对方左侧（+）或右侧（-）。");
+            UiTheme.Hint("朝对方左侧（+）或右侧（-）。");
             var fingerHigh = set.FingerHigh * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("上 / 下##finger", ref fingerHigh, -5f, 5f, "%.1f 厘米")) { set.FingerHigh = fingerHigh / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("朝身体上方（+）或朝脚部方向（-）。");
+            UiTheme.Hint("朝身体上方（+）或朝脚部方向（-）。");
             var fingerForward = set.FingerForward * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("前 / 后##finger", ref fingerForward, -5f, 5f, "%.1f 厘米")) { set.FingerForward = fingerForward / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("朝身体前方（+）或后方（-）。");
+            UiTheme.Hint("朝身体前方（+）或后方（-）。");
             ImGui.TextDisabled("撸动");
             changed |= UiTheme.Combo("握持起点", ref set.From, HandStrokeFroms, width);
             UiTheme.Hint("仅适用于撸动。");
@@ -590,9 +591,10 @@ public sealed partial class Plugin {
             var thick = set.Thick * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("粗细", ref thick, -2f, 4f, "%+.1f 厘米")) { set.Thick = thick / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("仅适用于撸动。");
+            UiTheme.Hint("仅适用于撸动。");
             ImGui.PopID();
         }
+        ImGui.Unindent();
         return changed;
     }
 }

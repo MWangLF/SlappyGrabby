@@ -559,6 +559,7 @@ internal static partial class UiTheme {
         }
 
         var h = MathF.Max(1f, MathF.Round(entry.Anim.VisibleHeight));
+        var top = ImGui.GetCursorScreenPos().Y;
         var flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav;
         if(!open) flags |= ImGuiWindowFlags.NoInputs;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -573,6 +574,8 @@ internal static partial class UiTheme {
             if(measured > 1f) entry.Anim.RecordHeight(measured);
         }
         ImGui.EndChild();
+        // The measured body already includes its trailing spacing. EndChild adds it a second time.
+        ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, top + h));
     }
 
     // ------------------------------------------------------------------ global animated Combo (DJstudio pattern)

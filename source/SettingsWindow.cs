@@ -81,8 +81,8 @@ public sealed partial class Plugin {
 
                 var btnH = MathF.Round(26f * s);
                 var openBtnW = MathF.Round(ImGui.CalcTextSize("完整 DPS").X + 22f * s);
-                var cfgBtnW = MathF.Round(ImGui.CalcTextSize("部位设置").X + 18f * s);
-                var switchW = MathF.Floor(inner - openBtnW - cfgBtnW - gap * 2f);
+                var syncBtnW = MathF.Round(ImGui.CalcTextSize("同步动画").X + 18f * s);
+                var switchW = MathF.Floor(inner - openBtnW - syncBtnW - gap * 2f);
                 var wrap = switchW < 2f * ImGui.CalcTextSize("给予").X + 24f * s;
                 if(wrap) switchW = inner;
                 changed |= DpsRoleSwitch(switchW, mainTab: true);
@@ -90,12 +90,12 @@ public sealed partial class Plugin {
                 var afterSwitch = ImGui.GetCursorScreenPos();
                 if(wrap) rowTop.Y = afterSwitch.Y;
 
-                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - cfgBtnW - gap, rowTop.Y));
-                if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.OpenDps(true);
-                Tip("打开完整 DPS 窗口——正在进行的、测试玩具、晃动、音效、叫声与预设");
-                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - cfgBtnW, rowTop.Y));
-                if(UiTheme.SoftButton("open_dps_cfg", "部位设置", width: cfgBtnW, height: btnH)) plugin.dpsConfigWindow.Toggle();
-                Tip("打开部位位置与深度设置");
+                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - syncBtnW - gap, rowTop.Y));
+                if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.Toggle();
+                Tip("打开完整 DPS 窗口，展开「设置」可找到「部位设置」。");
+                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - syncBtnW, rowTop.Y));
+                if(UiTheme.SoftButton("dpssyncanims", "同步动画", width: syncBtnW, height: btnH)) plugin.AnimSyncCommand();
+                Tip("让附近所有参与 DPS 的角色同时从头播放动画，仅影响你的画面。");
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X, MathF.Max(afterSwitch.Y, rowTop.Y + btnH + gap)));
 
                 // 5 spot tiles fixed in one single row
@@ -115,6 +115,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(spotsAt.X, spotsAt.Y + tileH + MathF.Round(6f * s)));
 
                 changed |= DpsSpeedAndHeart(inner);
+                if(!Client.IsGPosing) DrawAlignmentSection(inner);
             }
 
             if(SelfActor() is { } me) {
@@ -560,6 +561,17 @@ public sealed partial class Plugin {
             return open;
         }
 
+        internal void DpsToyButton(Vector2 size) {
+            var on = plugin.dpsPropOn;
+            if(on ? DpsHazardPill("dpstoy", "测试玩具", size) : DpsPill("dpstoy", "测试玩具", size, DpsPinkLit, true)) plugin.dpsPropOn = !on;
+            Tip(on ? "收起测试玩具" : "仅在你的屏幕上显示，可用于测试部位、速度和偏移。");
+        }
+
+        internal bool DpsToySection() {
+            if(!plugin.dpsPropOn || !DpsHazardHeader("测试玩具###dpstoysettings")) return false;
+            return plugin.optionsWindow.DpsToySettings(plugin.mainConfig);
+        }
+
         private static readonly string[] ShortRoles = { "给予", "接受" };
         private static readonly string[] FullRoles = { "给予（攻）", "接受（受）" };
 
@@ -741,22 +753,21 @@ public sealed partial class Plugin {
                     Tip("结束所有与你有关的进行中项目——你的，以及别人在你身上的。");
                 }
                 ImGui.SetCursorScreenPos(new Vector2(left, rowY + rowH + gap));
-                // (the spots: words, as many across as fit - the rest wrap)
-                var least = 74 * Scale;
-                var across = Math.Clamp((int)MathF.Floor((width + gap) / (least + gap)), 1, 5);
-                var tile = (width - gap * (across - 1)) / across;
+                // Share rounding across the row, even while the scrollbar animates in.
+                var tileGap = MathF.Round(gap);
+                var count = DpsWindowSpots.Length;
+                var pitch = (width + tileGap) / count;
                 var tileHeight = ImGui.GetFrameHeight() + 8 * Scale;
-                var spotsAt = ImGui.GetCursorScreenPos();
-                for(var which = 0; which < 5; which++) {
-                    var column = which % across;
-                    var row = which / across;
-                    ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
+                var spotsAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+                for(var which = 0; which < count; which++) {
+                    var x = MathF.Round(which * pitch);
+                    var tile = MathF.Max(1f, MathF.Round((which + 1) * pitch) - x - tileGap);
+                    ImGui.SetCursorScreenPos(spotsAt + new Vector2(x, 0));
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
                     if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
-                var spotRows = (5 + across - 1) / across;
-                ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
+                ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + tileHeight + gap + 3 * Scale));
                 // (how fast you and your partner go - right-click: back to 100%)
                 changed |= DpsSpeedAndHeart(width);
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
@@ -786,7 +797,7 @@ public sealed partial class Plugin {
                 changed |= DpsSwitch("dpsautoopen", "自动打开", ref config.DpsAutoOpen, new Vector2(left + width, barAt.Y + (barHeight - 18 * Scale) / 2));
                 Tip("DPS 开始时自动打开此窗口");
                 ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
-                if(!open) return changed;   // (folded: just its name)
+                if(!open) return changed;
                 if(Client.IsGPosing) plugin.FollowGposeTarget();
                 // (one row: the presets and Save on the left - the test toy and your spots' setup on the right; the toy lit while
                 // it's out - its settings then a dropdown of their own, first among the rest)
@@ -800,17 +811,18 @@ public sealed partial class Plugin {
                     var rightWidth = setupSize.X + gap + toySize.X;
                     DpsComboStyle(true);
                     var saveWidth = ImGui.CalcTextSize("保存").X + ImGui.GetStyle().FramePadding.X * 2;
-                    var presetWidth = MathF.Max(90 * Scale, width - rightWidth - gap * 2 - saveWidth - ImGui.GetStyle().ItemSpacing.X);
-                    changed |= plugin.DpsPresetsBar(Scale, presetWidth / Scale, false);
+                    var presetWidth = width - saveWidth - ImGui.GetStyle().ItemSpacing.X;
+                    var wrap = presetWidth - rightWidth - gap * 2 < 90 * Scale;
+                    if(!wrap) presetWidth -= rightWidth + gap * 2;
+                    changed |= plugin.DpsPresetsBar(Scale, MathF.Max(1, presetWidth / Scale), false);
                     DpsComboStyle(false);
                     var presetEnd = ImGui.GetCursorScreenPos();
+                    if(wrap) rowAt.Y = presetEnd.Y + gap;
                     ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X, rowAt.Y));
                     if(DpsPill("dpssetup", setupLabel, setupSize, TileBg, true)) plugin.dpsConfigWindow.Toggle();
                     Tip("你的部位在哪里、如何进入");
                     ImGui.SetCursorScreenPos(new Vector2(left + width - rightWidth, rowAt.Y));
-                    var toyOn = plugin.dpsPropOn;
-                    if(toyOn ? DpsHazardPill("dpstoy", toyLabel, toySize) : DpsPill("dpstoy", toyLabel, toySize, DpsPinkLit, true)) plugin.dpsPropOn = !toyOn;
-                    Tip(toyOn ? "收起测试玩具" : "一根只在你屏幕上出现的粉色玩具，自己进出——你会像对配对玩家那样对它作出反应");
+                    DpsToyButton(toySize);
                     ImGui.SetCursorScreenPos(new Vector2(left, MathF.Max(presetEnd.Y, rowAt.Y + pillHeight + 4 * Scale)));
                 }
                 // (GPose: whose settings the dropdowns below show - yours, or an actor's own)
@@ -822,11 +834,7 @@ public sealed partial class Plugin {
                     DpsHeaderStyle(true);
                     ImGui.PushItemWidth(MathF.Min(200 * Scale, secW - 120 * Scale));
                     // (the test toy out: its settings a dropdown of their own, lit - first)
-                    if(plugin.dpsPropOn && DpsHazardHeader("测试玩具###dpstoysettings")) {
-                        ImGui.Indent();
-                        changed |= plugin.optionsWindow.DpsToySettings(config);
-                        ImGui.Unindent();
-                    }
+                    changed |= DpsToySection();
                     changed |= plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.DpsSections(c));
                     ImGui.PopItemWidth();
                     DpsHeaderStyle(false);

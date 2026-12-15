@@ -11,10 +11,14 @@ interface IWire {
 }
 
 static class Program {
-    static readonly Func<IWire>[] Versions = [() => new Upstream(), () => new OldUI(), () => new NewUI()];
+    static readonly Func<IWire>[] Versions = [
+        () => new Upstream1273(), () => new OldUI1274(),
+        () => new Upstream1287(), () => new Main1287(),
+        () => new UI1275(), () => new NewUI(),
+    ];
 
     // Each series binds a fresh remote. Expected texts and outcomes are independent
-    // of the implementations, including when all three agree on the same mistake.
+    // of the implementations, including when all versions agree on the same mistake.
     static readonly Step[][] Series = [
         [
             new(new(0, 0, true), "", new(0, 0)),
@@ -49,6 +53,7 @@ static class Program {
     ];
 
     static void Main() {
+        int pairs = 0, totalPackets = 0;
         foreach (var makeSender in Versions) {
             var sender = makeSender();
             foreach (var makeReceiver in Versions) {
@@ -65,8 +70,11 @@ static class Program {
                         if (result != step.Expected) throw new Exception($"{context}: expected {step.Expected}, got {result}");
                     }
                 }
+                pairs++;
+                totalPackets += packets;
                 Console.WriteLine($"PASS {sender.GetType()} -> {makeReceiver().GetType()} ({packets} packets)");
             }
         }
+        Console.WriteLine($"PASS {Versions.Length} versions, {pairs} ordered pairs, {totalPackets} packets");
     }
 }

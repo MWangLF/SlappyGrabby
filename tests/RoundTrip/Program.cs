@@ -24,6 +24,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         TypeNameHandling = mode, TypeNameAssemblyFormatHandling = format, Formatting = Formatting.Indented
     };
     private string Common => Path.Combine(root, "GrabbySlappy.json");
+    private string Legacy => Path.Combine(root, "GrabbySlappyUI.json");
     private string Side => Path.Combine(root, "GrabbySlappy", "sync", Owner + ".json");
     private string Extra => Path.Combine(root, "GrabbySlappyUI", "ui-settings.json");
     private string phase = "sample";
@@ -86,23 +87,70 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             : (N.Settings)JsonConvert.DeserializeObject<N.IPluginConfiguration>(text, json)!;
     }
 
-    private void CheckExtension(bool[] expected) {
+    private void CheckExtension(Settings ui, bool[] expected, bool legacy = false) {
         var main = JObject.Parse(File.ReadAllText(Common));
         var expectedType = json.TypeNameAssemblyFormatHandling == TypeNameAssemblyFormatHandling.Full
             ? typeof(N.Settings).AssemblyQualifiedName : "GrabbySlappy.Settings, GrabbySlappy";
         Check(main.Properties().First().Name == "$type" && (string?)main["$type"] == expectedType);
         var side = JObject.Parse(File.ReadAllText(Side));
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
-        Check(!File.Exists(Path.Combine(root, "GrabbySlappyUI.json")));
+        Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
+        foreach(var (name, value) in new[] { (nameof(Settings.CumOn), ui.CumOn), (nameof(Settings.PenisPermaSoft), ui.PenisPermaSoft) }) {
+            Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == value);
+            Check(!data.ContainsKey(name) && !side.ContainsKey(name));
+        }
         for(int i = 0; i < Extras.Length; i++) {
             var token = data[Extras[i]];
             Check(token?.Type == JTokenType.Boolean && (bool)token == expected[i]);
         }
     }
 
-    private void RoundTrip(bool withSide, bool nested = false, bool[]? combination = null) {
+    private void Defaults() {
+        phase = "1287 defaults";
+        Check(new N.Settings() is { CumOn: true, PenisPermaSoft: false });
+        Check(new Settings() is { CumOn: true, PenisPermaSoft: false });
+        var store = new SharedConfigStore(root);
+        var ui = store.Load<Settings>();
+        Check(ui is { CumOn: true, PenisPermaSoft: false });
+        store.Save(ui);
+        Check(ReadNormal() is { CumOn: true, PenisPermaSoft: false });
+    }
+
+    private void MissingSettings(bool? cumOn, bool? permaSoft, bool legacy = false) {
+        phase = "pre-1287 input";
+        var expected = Sample();
+        expected.CumOn = cumOn ?? true;
+        expected.PenisPermaSoft = permaSoft ?? false;
+        var input = JObject.Parse(JsonConvert.SerializeObject(expected, typeof(N.IPluginConfiguration), json));
+        if(cumOn == null) Check(input.Remove(nameof(Settings.CumOn)));
+        if(permaSoft == null) Check(input.Remove(nameof(Settings.PenisPermaSoft)));
+        if(legacy) {
+            input["$type"] = "GrabbySlappy.Settings, GrabbySlappyUI";
+            input["PurpleTheme"] = false;
+        }
+        var text = input.ToString();
+        File.WriteAllText(legacy ? Legacy : Common, text);
+        if(!legacy) Same(expected, ReadNormal());
+
+        phase = "migrate missing settings and save";
+        var store = new SharedConfigStore(root);
+        var ui = store.Load<Settings>();
+        Same(expected, ui);
+        bool[] flags = [!legacy, false, false, false, false];
+        Check(Flags(ui).SequenceEqual(flags));
+        store.Save(ui);
+        CheckExtension(ui, flags, legacy);
+        Same(expected, ReadNormal());
+        var reopened = new SharedConfigStore(root).Load<Settings>();
+        Same(expected, reopened);
+        Check(Flags(reopened).SequenceEqual(flags));
+        if(legacy) Check(File.ReadAllText(Legacy) == text);
+    }
+
+    private void RoundTrip(bool withSide, bool nested = false, bool[]? combination = null, bool cumOn = true, bool permaSoft = false) {
         var original = Sample();
+        (original.CumOn, original.PenisPermaSoft) = (cumOn, permaSoft);
         WriteNormal(original, withSide);
         var input = JObject.Parse(File.ReadAllText(Common));
         if(nested) {
@@ -148,8 +196,9 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         ui.Enabled = false;
         bool[] flags = combination ?? [false, !nested, withSide || nested, !withSide, !withSide && !nested];
         SetFlags(ui, flags);
+        (ui.CumOn, ui.PenisPermaSoft) = (!cumOn, !permaSoft);
         store.Save(ui);
-        CheckExtension(flags);
+        CheckExtension(ui, flags);
         var extension = JObject.Parse(File.ReadAllText(Extra));
         extension["FutureOption"] = new JObject { ["Enabled"] = true };
         File.WriteAllText(Extra, extension.ToString());
@@ -158,6 +207,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         phase = "ordinary reload";
         var ordinary = ReadNormal();
         Same(ui, ordinary);
+        Check((ordinary.CumOn, ordinary.PenisPermaSoft) == (!cumOn, !permaSoft));
         Same(Current(ordinary), NormalSide());
         Check(ordinary.SyncPairs.Count == 2 && ordinary.SyncPairs[1] is { Uid: "keep", HandsOk: false, TouchOk: false, Paused: true });
         Check(ordinary.StatCame == original.StatCame + 3 && ordinary.CodePins.Count == 2 && !ordinary.CodePins.ContainsKey("remove-ui"));
@@ -172,12 +222,14 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         ordinary.AutoPairPrefs.Single().CarryOk = false;
         ordinary.StatSlapsGiven += 7;
         ordinary.ChatMuted = true;
+        (ordinary.CumOn, ordinary.PenisPermaSoft) = (cumOn, permaSoft);
         WriteNormal(ordinary, true);
         Check(savedExtra.SequenceEqual(File.ReadAllBytes(Extra)));
         phase = "second UI load";
         var reopened = new SharedConfigStore(root);
         var loaded = reopened.Load<Settings>();
         Same(ordinary, loaded);
+        Check((loaded.CumOn, loaded.PenisPermaSoft) == (cumOn, permaSoft));
         Same(Current(ordinary), reopened.ReadSync<CharacterSync>(Owner)!);
         Check(loaded.SyncKey == original.SyncKey && loaded.SyncPairs.Single() is { Uid: "keep", KissOk: false, TouchOk: false });
         Check(loaded.AutoPairPrefs.Single() is { Ident: "keep", CarryOk: false, TouchOk: false } && loaded.CodePins.Single().Key == "keep");
@@ -204,7 +256,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         var inverted = flags.Select(v => !v).ToArray();
         SetFlags(loaded, inverted);
         reopened.Save(loaded);
-        CheckExtension(inverted);
+        CheckExtension(loaded, inverted);
         Check(JToken.DeepEquals(extension["FutureOption"], JObject.Parse(File.ReadAllText(Extra))["FutureOption"]));
         Same(loaded, ReadNormal());
         Check(NormalSide().Pairs.Count == 0);
@@ -337,6 +389,15 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             var flags = Enumerable.Range(0, Extras.Length).Select(i => (mask & (1 << i)) != 0).ToArray();
             Run($"UI flags {mask:D2}", TypeNameHandling.Auto, p => p.RoundTrip(true, combination: flags));
         }
+        Run("1287 defaults", TypeNameHandling.Auto, p => p.Defaults());
+        Run("Old ordinary without both settings", TypeNameHandling.Auto, p => p.MissingSettings(null, null));
+        Run("Old UI without both settings", TypeNameHandling.Auto, p => p.MissingSettings(null, null, legacy: true));
+        Run("Missing CumOn only", TypeNameHandling.Auto, p => p.MissingSettings(null, true));
+        Run("Missing PenisPermaSoft only", TypeNameHandling.Auto, p => p.MissingSettings(false, null));
+        foreach(bool cumOn in new[] { false, true })
+            foreach(bool permaSoft in new[] { false, true })
+                Run($"1287 CumOn={cumOn}, PenisPermaSoft={permaSoft}", TypeNameHandling.Auto,
+                    p => p.RoundTrip(false, cumOn: cumOn, permaSoft: permaSoft));
         Console.WriteLine($"Total: {total - failed}/{total} passed");
         return failed == 0 ? 0 : 1;
     }

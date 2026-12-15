@@ -36,6 +36,8 @@ def models(src, *, simulate_normal=False):
                    rf'(?P<indent> *)public sealed class {name}\b[^\n]*\{{\n.*?^(?P=indent)\}}', file + '.cs')
 
     version = one(r'(?<=<AssemblyVersion>)[0-9.]+(?=</AssemblyVersion>)', 'GrabbySlappy.csproj')
+    if src == NORMAL:
+        print(f'Ordinary Settings from fork/source {version}', flush=True)
     declarations = [f'''using System;
 using System.Collections.Generic;
 using System.Numerics;

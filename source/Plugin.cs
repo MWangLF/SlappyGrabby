@@ -279,6 +279,7 @@ public sealed class Settings : IPluginConfiguration {
     public float HeartOpacity = 0.8f;              // (...how solid it's drawn)
     public float HeartScale = 1.2f;               // (the climax heart's size)                  // (the DPS window's Speed: how fast you and your partner go - 0 to 2)             // (...a hole used this long (seconds) drips, and strings out when pulled out of - 0 never)              // (...landing on an eye: that eye shut)
     public bool CumDroplets = true;              // (...droplets with the ropes - off: ropes only)
+    public bool CumOn = true;                    // (off: no cum at all on your screen - yours or anyone's: no shots, gush, drips, puddles, leftovers)
     public float CumSurfaceOffset = -2f;          // (...what someone's lying on, taken as a floor: this much higher / lower - cm)            // (...the drip puddle's widest - cm across)                 // (...settled cum kept till a zone change - drawn near the camera only)
     public float CumAmount = 1f;                 // (...how much: blobs, strands and thickness - 1 as it was)
     public float CumSpread = 0.75f;               // (...how scattered: 0 straight, 1 all over)
@@ -308,6 +309,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ButtholeGapes = true;           // ...your butthole too
     public bool BellyFills = true;              // DPS: come in your butthole: your belly swells with it (till pushed out)
     public bool PenisRests;              // dynamic penis: left alone a while your shaft goes soft (touched: firms up again)...
+    public bool PenisPermaSoft;                  // (yours kept soft always - touched, used, whatever; off unless turned on)
     public bool PenisPhysicsOn;          // the shaft moves as the body does (hard a little, soft a lot)
     public float PenisStaysHard = 5f;           // ...after this long (minutes)
     public bool BallPhysics = true;             // ball physics: they swing and droop...
@@ -1026,7 +1028,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         ResetCorruption();
         corruption?.Dispose();
         corruption = null;
-        try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
+        try { HoleSeeThroughOff(); } catch(Exception) { }
+        try { CancelLineUp(false); if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
         try { foreach(var who in weaponsHidden) if(ObjectAlive(who)) SetWeaponsShown(who, true); weaponsHidden.Clear(); } catch(Exception) { }
         try { faceRecord?.Dispose(); } catch(Exception) { }
         faceRecord = null;
@@ -1071,6 +1074,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         objectsGoing = true;   // (the bone update's off now: anything still waiting goes at once)
         Step(DeleteQueuedObjects);
         Step(() => { SequenceStop(); CaptureStop(); if(TimelinePausedNow) TimelinePause(false); });   // (an animation held on the timeline: played on)
+        Step(StopDpsSpeed);
         Step(() => UiTheme.CancelAllOverlays(clear: true));
         Step(() => windows.RemoveAllWindows());
         Step(() => devWindows.RemoveAllWindows());
@@ -1106,6 +1110,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// <summary>The plugin turned off: everything stops as STOP ALL does - hugs, the phone, a fight too.</summary>
     private void TurnOffEverything() {
         LetGoOfEverything("plugin turned off");
+        Step("restore DPS speed", StopDpsSpeed);
         try { StopToys(); } catch(Exception) { }
         try { HugRelease(); } catch(Exception) { }
         if(phoneUp) PutPhoneAway();
@@ -1209,6 +1214,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         } else {
             UiTheme.CancelAllOverlays();
         }
+        if(dpsConfigWindow.IsOpen || holeSeeThroughOn != 0) Step("spot preview", HoleSeeThroughApply, HoleSeeThroughOff);
         devWindows.Draw();
         try { DrawPhoneScreen(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone screen failed."); PutPhoneAway(); }
         try { DrawPhoneNotice(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone notice failed."); phoneNoticeOpen = false; }
@@ -1224,6 +1230,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// them are there any more, and after logging in again an old address could be someone else.</summary>
     private void OnLogout(int type, int code) {
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
+        Try(HoleSeeThroughOff);
+        Try(StopDpsSpeed);
         Try(InvalidateCorruptionSession);
         Try(() => LetGoOfEverything("logged out"));
         Try(StopToys);

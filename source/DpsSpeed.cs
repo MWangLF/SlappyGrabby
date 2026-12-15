@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // from it - already going fast, it comes on fast.
 public sealed partial class Plugin {
     private readonly Dictionary<nint, float> dpsSpeedOwn = new();   // (each animation's own speed, before ours)
+    private readonly Dictionary<nint, nint> dpsSpeedWhose = new();  // (whose animation each is - to put it back once the DPS is over)
     // (the speed's one for the whole group: whoever changes it last, everyone in it goes by - and sees it. Each change
     // counted and sent; a pair's newer change taken on as yours. Back to 100% as a DPS starts and ends)
     private int dpsSpeedSeq;
@@ -84,16 +85,17 @@ public sealed partial class Plugin {
         // each DPS chain on your screen at its speed: yours - and, near you, others' (pairs': the speed they're going at,
         // as they see it). One the sequence has: left to it
         var wanted = new Dictionary<nint, float>();
-        var live = new HashSet<nint>();
+        var live = new Dictionary<nint, nint>();
         var done = new HashSet<nint>();
         var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
         void Chain(List<nint> chain, float speed) {
-            foreach(var actor in chain) { done.Add(actor); live.UnionWith(AnimationControls(actor)); }
-            if(sequenced != null && chain.Exists(sequenced.Contains)) return;
+            var inSequence = sequenced != null && chain.Exists(sequenced.Contains);
             foreach(var actor in chain) {
-                var lead = TimelineBase(actor, out _, out var leadLength);
-                if(lead == null) continue;
-                foreach(var pointer in AnimationControls(actor)) {
+                done.Add(actor);
+                var controls = AnimationControls(actor);
+                foreach(var pointer in controls) live[pointer] = actor;
+                if(inSequence || TimelineBase(actor, out _, out var leadLength) == null) continue;
+                foreach(var pointer in controls) {
                     var c = (hkaDefaultAnimationControl*)pointer;
                     if(MathF.Abs(c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration - leadLength) < 0.05f) wanted[pointer] = speed;
                 }
@@ -109,22 +111,40 @@ public sealed partial class Plugin {
                     if(RemoteFor(actor) is { } r && MathF.Abs(r.DpsSpeed - 1f) > 0.005f) { speed = r.DpsSpeed; break; }
                 Chain(chain, speed);
             }
-        // (the ones no longer playing - or back to 100%: their own speed back)
-        foreach(var pointer in new List<nint>(dpsSpeedOwn.Keys)) {
-            if(wanted.TryGetValue(pointer, out var keep) && MathF.Abs(keep - 1f) > 0.005f) continue;
-            if(sequenced != null && seqSpeeds.ContainsKey(pointer)) continue;   // (the sequence's now - it puts them back)
-            if(live.Contains(pointer)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = dpsSpeedOwn[pointer];
-            dpsSpeedOwn.Remove(pointer);
-        }
+        RestoreDpsSpeeds(live, wanted, sequenced != null);
         foreach(var (pointer, speed) in wanted) {
             if(MathF.Abs(speed - 1f) <= 0.005f) continue;
             var c = (hkaDefaultAnimationControl*)pointer;
             if(!dpsSpeedOwn.TryGetValue(pointer, out var own)) {
                 own = float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0 ? c->PlaybackSpeed : 1f;
                 dpsSpeedOwn[pointer] = own;
+                dpsSpeedWhose[pointer] = live[pointer];
             }
             c->PlaybackSpeed = own * speed;
         }
+    }
+
+    // A control may outlive its DPS or its address may already belong to another actor.
+    private unsafe void RestoreDpsSpeeds(Dictionary<nint, nint>? live = null, Dictionary<nint, float>? wanted = null, bool sequenced = false) {
+        if(dpsSpeedOwn.Count == 0) return;
+        foreach(var pointer in new List<nint>(dpsSpeedOwn.Keys)) {
+            var owner = dpsSpeedWhose[pointer];
+            var sameOwner = live != null && live.TryGetValue(pointer, out var current)
+                ? current == owner : ObjectAlive(owner) && AnimationControls(owner).Contains(pointer);
+            if(sameOwner) {
+                if(wanted != null && wanted.TryGetValue(pointer, out var keep) && MathF.Abs(keep - 1f) > 0.005f) continue;
+                if(sequenced && seqSpeeds.ContainsKey(pointer)) continue;
+                ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = dpsSpeedOwn[pointer];
+            }
+            dpsSpeedOwn.Remove(pointer);
+            dpsSpeedWhose.Remove(pointer);
+        }
+    }
+
+    private void StopDpsSpeed() {
+        if(WorldSteady()) RestoreDpsSpeeds();
+        dpsSpeedOwn.Clear();
+        dpsSpeedWhose.Clear();
     }
 
     /// <summary>A DPS chain near you that you're not in: the speed a pair in it goes at.</summary>

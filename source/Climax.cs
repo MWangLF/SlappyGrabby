@@ -414,7 +414,8 @@ public sealed partial class Plugin {
             }
         }
         var inDps = DpsSpeedGroup().Count > 0;
-        var going = stroking || inDps || (ClimaxOn && cumSource == 0) || SequenceOn;
+        // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
+        var going = stroking || inDps || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         if(!going && !heartForced && !gposeFluid) return;
@@ -548,6 +549,8 @@ public sealed partial class Plugin {
             if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { EmitPulse(o.Actor, o.PulseNext, false, now, o.Exposure); o.PulseNext++; }
         }
         otherClimaxes.RemoveAll(o => now - o.At > ClimaxLength + 1);
+        // ApplyKeptCum clears the pools later this frame. Don't resolve an old contact first.
+        if(!CumOn) return;
         shooterTips.Clear();
         if(shotsDue.Count > 0) {
             for(var i = 0; i < shotsDue.Count;) {
@@ -811,6 +814,7 @@ public sealed partial class Plugin {
 
     /// <summary>One throb's shots (a strand, a few drops) out of <paramref name="from"/>'s tip - its own aim.</summary>
     private void EmitPulse(nint from, int pulse, bool flood, double now, ExposureBurst? exposure = null) {
+        if(!CumOn) return;   // (cum off: the throbs, nothing out)
         var style = CumStyleOf(from);
         var strength = (flood ? FloodPulseStrength : ClimaxPulseStrength)[pulse];
         var strandLength = (flood ? FloodPulseStrand : ClimaxPulseStrand)[pulse];

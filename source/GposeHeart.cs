@@ -92,7 +92,7 @@ public sealed partial class Plugin {
     private void GposeActorPushOut(nint actor) {
         if(!gposeFilled.TryGetValue(actor, out var f)) return;
         var hole = f[1] ? 1 : 0;
-        if(DpsHoleFor(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] 请先配置好那个穴（配置穴）。"); return; }
+        if(DpsHoleFor(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] 请先在「完整 DPS → 设置 → 部位设置」中配置对应的穴。"); return; }
         floodExtremeNext = false;
         pendingFloodActor = actor;
         floodRestart = hole;

@@ -60,6 +60,26 @@ public sealed partial class Plugin {
             for(var i=0;i<470;i++) { p.Frame(); if(p.Pinned || p.Stuck) p.Drain(1); }
             Check(p.Pinned || p.Stuck,"no pulse contact"); p.Drain(1);
         });
+        Run("hidden effects skip queued contacts and clear once", p => {
+            p.Vertex(Origin); var batch = new ExposureBurst(p.Start());
+            p.Drop(batch); p.Rope(batch); p.mainConfig.CumOn = false; p.Frame();
+            Check(!p.Pinned && !p.Stuck && p.CumJustHidden() && !p.CumJustHidden(), "hidden contact or repeated cleanup");
+            Check(!p.keptClearAsked && !p.keptCleanSelfAsked, "hide requested an explicit clean"); p.Drain(0);
+        });
+        Run("hidden pulses and re-enable", p => {
+            p.mainConfig.CumOn = false; p.CumJustHidden(); p.Vertex(Origin);
+            p.OtherClimaxStart(Sender,false,p.Start());
+            for(var i=0;i<470;i++) p.Frame();
+            Check(!p.Pinned && !p.Stuck && p.shotsDue.Count == 0 && !p.cumStrands.Any(s=>s.On), "emission while hidden");
+            p.mainConfig.CumOn = true; Check(!p.CumJustHidden(), "cleanup on enable"); p.Frame(); p.Drain(0);
+            p.Drop(new(p.Start(2))); p.Frame(); p.Drain(1);
+        });
+        Run("hiding does not end an authorized timer", p => {
+            p.FillDripStart(Me,0,new LinkEvent(p.LinkEpoch,p.clock.TickCount64,LinkKind.Remote,Sender,Me));
+            p.mainConfig.CumOn = false; p.CumJustHidden(); p.Drain(0);
+            p.FillDripStop(Me,0);
+            Check(p.linkEvents.Take(p.clock.TickCount64,false,out var e) && e.Kind==LinkKind.DripEnd,"lost explicit end"); p.Drain(0);
+        });
         Run("pool residue", p => {
             p.Vertex(Origin); var old = new ExposureBurst(p.Start());
             foreach(var slot in p.shotPieces) { slot.Exposure = old; slot.From = Sender; slot.Stage = 2; slot.Since = 10; }
@@ -72,6 +92,20 @@ public sealed partial class Plugin {
             p.cumStrands[0].P[0].TouchedFloor = true; p.Rope(null);
             Check(p.cumStrands[0].Exposure == null && !p.cumStrands[0].P[0].TouchedFloor, "strand reuse");
             p.Frame(); Check(p.Pinned,"strand reuse not exercised"); p.Drain(0);
+        });
+        Run("puddle duration, cap and movement", p => {
+            p.mainConfig.CumOn = false; p.DripIntoPool(0,Origin,1); Check(p.dripPools.Count==0,"hidden puddle");
+            p.mainConfig.CumOn = true; p.DripIntoPool(0,Origin,400);
+            var pool = p.dripPools[0]; Check(pool.Wants == 2.4f, "volume changed initial width");
+            pool.Width = pool.Wants; // start the simulated renderer at the initial width
+            p.clock.TickCount64 += 60000; p.DripIntoPool(0,Origin,1);
+            Check(pool.DripFor == 3,"gap counted as continuous drips");
+            for(var i=2; i<=1201; i++) {
+                p.clock.TickCount64 += 3000; p.DripIntoPool(0,Origin,1);
+                if(i==600) Check(pool.Wants == CumPuddleMost/2,"half hour width");
+            }
+            Check(pool.Wants == CumPuddleMost && pool.Width == 2.4f,"one hour cap or direct width jump");
+            p.DripIntoPool(0,Origin+Vector3.UnitX,1); Check(p.dripPools[0].DripFor==0,"moved puddle reused"); p.Drain(0);
         });
         Run("floor only", p => {
             p.tipAt = Vector3.Zero; var burst = new ExposureBurst(p.Start());

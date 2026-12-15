@@ -11,7 +11,11 @@ ROOT = HERE.parents[1]
 GIT = shutil.which('git')
 if not GIT:
     raise SystemExit('Git is required on PATH for the cross-version wire tests.')
-VERSIONS = [('Upstream', 'b6009f6'), ('OldUI', 'd8f7082'), ('NewUI', None)]
+VERSIONS = [
+    ('Upstream1273', 'b6009f6'), ('OldUI1274', 'd8f7082'),
+    ('Upstream1287', '447d81e'), ('Main1287', '8265d3a'),
+    ('UI1275', 'd86812d'), ('NewUI', None),
+]
 
 
 def git(*args):
