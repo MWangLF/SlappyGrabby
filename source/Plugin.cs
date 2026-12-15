@@ -134,6 +134,9 @@ public sealed class Settings : IPluginConfiguration {
     public int CarryKey, LeashKey;              // pressed: /slappy carry on your target - the leash menu (0 = not set)
     public float[] DangleStrength = { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f, 0.8f };   // ...how limp each one is (arms, legs, -, torso, hips, penis, head, hands, fingers, feet, tail: 0 to 2)
     public int DangleStyle;                     // loose limbs: how they move (Dangle.cs LooseStyles - 0 Floaty, 1 Classic...)
+    public System.Numerics.Vector3 LipsOffset;               // (your lips moved off where they're found: clicked - the head's own axes)
+    public bool LipsOffsetSet;
+    public bool PermaDangle;                    // (the loose limbs stay on - STOP ALL doesn't take them off)
     public int DangleParts;                     // loose limbs on yourself (/slappy dangle): arms 1, legs 2, torso 8, hips 16, penis 32, head 64, hands 128, fingers 256, feet 512, tail 1024
     public bool DangleNpcs;                     // ...and on the NPCs near the camera - cutscene actors too
     public int HugKey;                          // press: your arms round your target (/slappy hug) - again: let go. 0 = not set
@@ -146,6 +149,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool GrabCrouchOn;                   // (experimental - off unless ticked) a grab out of the arms' reach: the legs take the body to it; was GrabCrouch
     public int KissSounds = 1;                  // (which kisses are heard: 0 none, 1 regular, 2 wet, 3 suckles)
     public float[] CarryNudges = System.Array.Empty<float>();
+    public float[] CarryTurns = System.Array.Empty<float>();   // (carried: turned off the pose - degrees, as the nudges)
     public float[] HoldNudges = System.Array.Empty<float>();    // (holding hands: where they stand - left, up, forward of you; hand in hand, then face to face)   // (per way of carrying: the carried one moved left, up, forward - metres)
     public float DelayedFollowSeconds = 1f;   // ...by about this long (a little more or less from one stretch to the next)
     public bool DelayedFollowing;               // following a pair by the hand: after them, a little late and a little off - not with them to the centimetre
@@ -320,6 +324,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool PenisSoftens = true;            // after coming: your shaft goes soft a while (firms up again with more of it)
     public float PenisSwingUp = 40f;            // soft: how far up it may swing off where it'd point hard (deg)...
     public float PenisSwingDown = 120f;         // ...how far down
+    public float PenisSoftOut = 0f, PenisSoftUp = 0f;   // ...soft: moved out from the body (+) / in, and up (+) / down, cm
+    public float PenisSwingSides = 35f;         // ...and how far to either side
     public bool BallsShrink = true;             // after coming: your balls draw in a while (3 minutes)
     public int BjSuckSound;                     // DPS mouth: which sucks (0: picked by the stroke)...
     public int BjGagSound;                      // ...which gags (0: picked by the stroke)
@@ -357,6 +363,7 @@ public sealed class Settings : IPluginConfiguration {
     // (below: the phone's settings from before each mode had its own - read once, into the three above; the camera's,
     // the limits, the guides, the size and the case are still used from here)
     // (counted on your own game only - never sent)
+    public bool StatsOn = true;                 // (counting your stats - off: nothing counted)
     public int StatSlapsGiven, StatSlapsTaken, StatHandsHeld, StatLeashesClipped, StatTimesLeashed, StatKissesGiven, StatKissesTaken;
     public int StatImpactsGiven, StatImpactsTaken;
     public int StatFilled, StatCame, StatClimaxes;   // (filled up by a pair; came yourself (shot); climaxes of any kind)
@@ -895,6 +902,13 @@ public sealed partial class Plugin : IDalamudPlugin {
                     Chat.Print($"[Slappy & Grabby] {(on ? "已开启" : "已关闭——输入 /slappy on 可重新开启")}");
                 }
                 else if(arg.Equals("climax", StringComparison.OrdinalIgnoreCase)) HeartToggle();
+                else if(arg.Equals("cum", StringComparison.OrdinalIgnoreCase)) {
+                    // (the heart's Cum button)
+                    if(SelfActor() is not { } meCum) Chat.Print("[Slappy & Grabby] 当前尚未进入游戏世界。");
+                    else if(!config.Enabled || SelfLalafell) Chat.Print("[Slappy & Grabby] 当前无法使用。");
+                    else if(ClimaxOn) Chat.Print("[Slappy & Grabby] 已处于高潮状态。");
+                    else HeartButton(0, meCum.Address, false, clock.Elapsed.TotalSeconds);
+                }
                 else if(arg.Equals("test floor", StringComparison.OrdinalIgnoreCase)) FloorDebugToggle();
                 else if(arg.Equals("test gpose", StringComparison.OrdinalIgnoreCase)) GposeSettingsDebug();
                 else if(arg.StartsWith("test gape", StringComparison.OrdinalIgnoreCase)) {
@@ -957,6 +971,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("stop", StringComparison.OrdinalIgnoreCase) || arg.Equals("letgo", StringComparison.OrdinalIgnoreCase) || arg.Equals("let go", StringComparison.OrdinalIgnoreCase) ||
                         arg.Equals("let go all", StringComparison.OrdinalIgnoreCase) || arg.Equals("letgoall", StringComparison.OrdinalIgnoreCase)) {
                     LetGoOfEverything("/slappy " + arg.ToLowerInvariant());
+                    StopDangleUnlessKept();
                     Say("[Slappy & Grabby] 已松开一切——手、牵引绳、与任何人的同行。");
                 }
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
@@ -999,9 +1014,9 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("settings", StringComparison.OrdinalIgnoreCase) || arg.Equals("config", StringComparison.OrdinalIgnoreCase)) optionsWindow.ShowGeneral();
                 else if(arg.Equals("intro", StringComparison.OrdinalIgnoreCase) || arg.Equals("introduction", StringComparison.OrdinalIgnoreCase)) introWindow.IsOpen = true;
                 else if(arg.Length == 0) settingsWindow.ToggleMain();
-                else Chat.Print("[Slappy & Grabby] /slappy - 设置。/slappy settings（或 config）- 打开设置（通用页）。/slappy on（或 off / toggle）- 整个插件开或关。/slappy intro - 重新打开首次引导。/slappy kiss - 亲吻模式开关；/slappy kiss target - 与目标唇吻几秒。/slappy hold（或 handhold）- 与目标牵手（再次：松手）。/slappy carry - 抱起目标（配对玩家或 NPC；最多 4 个），再次对 TA 使用：放下。/slappy carries - 你抱着谁。/slappy leash [材质] - 手里拿一条牵引绳。/slappy leashes - 谁被拴着。/slappy balloon - 把目标（或牵引绳上所有人）变成气球飘在你手上方；再次输入：放下。/slappy yank - 猛拉牵引绳。/slappy unleash - 从配对玩家的牵引绳上脱离。/slappy cpose - 换牵引绳 / 牵手 / 抱姿的下一种。/slappy dangle - 布娃娃窗口。/slappy gpose - 集体动作窗口。/slappy phone - 手机。/slappy fight - 邀请目标打一场；/slappy fight leave - 退出。/slappy animsync（或 sync）- 让 DPS 中所有人的动画同步。/slappy top <pussy|butthole|mouth，或 阴部|后庭|口部> - DPS：你的插入目标的；/slappy bot <...> - 对方的插入你的。/slappy dps - DPS 设置。/slappy redress - 把脱掉的东西穿回；/slappy dress target - 请求目标重新穿好。/slappy stop（或 letgo）- 松开一切。/slappy debug - 记录日志以便反馈 bug。");
+                else Chat.Print("[Slappy & Grabby] /slappy - 设置。/slappy settings（或 config）- 打开设置（通用页）。/slappy on（或 off / toggle）- 整个插件开或关。/slappy intro - 重新打开首次引导。/slappy kiss - 亲吻模式开关；/slappy kiss target - 与目标唇吻几秒。/slappy hold（或 handhold）- 与目标牵手（再次：松手）。/slappy carry - 抱起目标（配对玩家或 NPC；最多 4 个），再次对 TA 使用：放下。/slappy carries - 你抱着谁。/slappy leash [材质] - 手里拿一条牵引绳。/slappy leashes - 谁被拴着。/slappy balloon - 把目标（或牵引绳上所有人）变成气球飘在你手上方；再次输入：放下。/slappy yank - 猛拉牵引绳。/slappy unleash - 从配对玩家的牵引绳上脱离。/slappy cpose - 换牵引绳 / 牵手 / 抱姿的下一种。/slappy dangle - 布娃娃窗口。/slappy gpose - 集体动作窗口。/slappy phone - 手机。/slappy fight - 邀请目标打一场；/slappy fight leave - 退出。/slappy animsync（或 sync）- 让 DPS 中所有人的动画同步。/slappy top <pussy|butthole|mouth，或 阴部|后庭|口部> - DPS：你的插入目标的；/slappy bot <...> - 对方的插入你的。/slappy dps - DPS 设置。/slappy cum - 立即触发高潮。/slappy redress - 把脱掉的东西穿回；/slappy dress target - 请求目标重新穿好。/slappy stop（或 letgo）- 松开一切。/slappy debug - 记录日志以便反馈 bug。");
             }) {
-                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on（或 off / toggle）：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy unleash：从配对玩家的牵引绳上脱离。",
+                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on（或 off / toggle）：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy clean（或 clean me）清理全部或自己的精液。/slappy climax 显示或收起心形按钮。/slappy cum 立即触发高潮。/slappy soft、/slappy hard 切换软硬，/slappy penis 0-100 设置硬度。/slappy flood [extreme] [pussy | anus] 触发排出。/slappy unleash：从配对玩家的牵引绳上脱离。",
                 ShowInHelp = name == CommandNames[0],
             });
         try {
@@ -1121,6 +1136,12 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void OnDraw() {
         if(blocked != null || !runtimeStarted) return;
+        UiTheme.BeginThemeFrame(config.PurpleTheme);
+        DrawFrame();
+        Step("theme reveal", UiTheme.EndThemeFrame);
+    }
+
+    private void DrawFrame() {
         Step("frame start", () => {
             PerfFrame();
             { var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport(); viewAt = view.Pos; viewSize = view.Size; }   // (the screen, for what the bone update leaves out when it's off it)
@@ -1201,7 +1222,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("sounds", UpdateSounds);
         Step("leash actors", UpdateLeashActors);
         Step("phone", UpdatePhone);
-        Step("interaction", () => { if(fightMe.Down) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteraction(); }, EndGrab);
+        Step("interaction", () => { if(fightMe.Down) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateLipsPick() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteraction(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
         Step("draw skin dots", DrawSkin);
@@ -1210,7 +1231,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(!GameGui.GameUiHidden) {
             settingsWindow.PollTransition();
             windows.Draw();
-            UiTheme.EndFrameOverlays(settingsWindow.DrawBindContextMenu, menuAlreadyStepped: settingsWindow.IsOpen && UiTheme.IsContextMenuOpen);
         } else {
             UiTheme.CancelAllOverlays();
         }
@@ -1218,6 +1238,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         devWindows.Draw();
         try { DrawPhoneScreen(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone screen failed."); PutPhoneAway(); }
         try { DrawPhoneNotice(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone notice failed."); phoneNoticeOpen = false; }
+        // The phone colour and torch menus also submit hints and popups.
+        if(!GameGui.GameUiHidden) UiTheme.EndFrameOverlays(settingsWindow.DrawBindContextMenu, menuAlreadyStepped: settingsWindow.IsOpen && UiTheme.IsContextMenuOpen);
     }
 
     /// <summary>Characters can be posed this frame: logged in, not logging out, not between areas - while the game's

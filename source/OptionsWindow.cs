@@ -604,11 +604,19 @@ public sealed partial class Plugin {
                     changed |= ImGui.SliderFloat("保持硬度时长##penisstays", ref config.PenisStaysHard, 0.5f, 30f, "%.1f 分钟");
                     Tip("无人触碰超过这段时间后会开始变软。触碰、撸动或拍打会再次变硬。");
                 }
-                ImGui.TextDisabled("软态摆动范围：");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("朝向腹部##penisup", ref config.PenisSwingUp, 0f, 180f, "%.0f\u00b0");
-                Tip("站立或躺下时，相对硬态朝向能向上身方向偏转的最大角度。");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("朝向双腿##penisdown", ref config.PenisSwingDown, 0f, 180f, "%.0f\u00b0");
-                Tip("相对硬态朝向能向双腿方向下垂的最大角度。");
+                ImGui.TextColored(UiTheme.TextMuted, "软态设置");
+                var swingWidth = Math.Clamp(UiTheme.InnerAvailWidth - ImGui.CalcTextSize("向外 / 向内偏移").X - ImGui.GetStyle().ItemInnerSpacing.X, 80 * Scale, 220 * Scale);
+                void SoftSlider(string label, ref float value, string hint, bool offset = false) {
+                    ImGui.SetNextItemWidth(swingWidth);
+                    changed |= ImGui.SliderFloat(label, ref value, offset ? -5f : 0f, offset ? 5f : 180f,
+                        offset ? "%.2f cm" : "%.0f\u00b0", ImGuiSliderFlags.AlwaysClamp);
+                    Tip(hint);
+                }
+                SoftSlider("朝向腹部##penisup", ref config.PenisSwingUp, "站立或躺下时，相对硬态朝向能向上身方向偏转的最大角度。");
+                SoftSlider("朝向双腿##penisdown", ref config.PenisSwingDown, "相对硬态朝向能向双腿方向下垂的最大角度。");
+                SoftSlider("左 / 右##penisside", ref config.PenisSwingSides, "相对硬态朝向能向左或向右摆动的最大角度。");
+                SoftSlider("向外 / 向内偏移##penissoftout", ref config.PenisSoftOut, "软态时，正值向身体外侧偏移，负值向内偏移。按住 Ctrl 点击可输入数值。", true);
+                SoftSlider("向上 / 向下偏移##penissoftup", ref config.PenisSoftUp, "软态时，正值向上偏移，负值向下偏移。按住 Ctrl 点击可输入数值。", true);
             }
             ImGui.Spacing();
             ImGui.TextDisabled("睾丸：");
@@ -628,7 +636,7 @@ public sealed partial class Plugin {
             plugin.penisSettingsSeenAt = Environment.TickCount64;   // (its marker: only while this is open)
             // (the very end: clicked on your model - where drips come out)
             var tipSet = mode == PenisFlaccid ? config.PenisTipSetF : config.PenisTipSet;
-            if(ImGui.Button(plugin.penisTipPicking ? "请在角色身上点击顶端...##picktip" : tipSet ? "重新拾取顶端##picktip" : "拾取顶端##picktip")) plugin.penisTipPicking = !plugin.penisTipPicking;
+            if(ImGui.Button(plugin.penisTipPicking ? "请在角色身上点击顶端...##picktip" : tipSet ? "重新拾取顶端##picktip" : "拾取顶端##picktip")) { plugin.lipsPicking = false; plugin.penisTipPicking = !plugin.penisTipPicking; }
             Tip("在角色模型上点击柱体最前端：滴落液会从此处流出（蓝点）。");
             ImGui.SameLine();
             if(mode == PenisFlaccid) { if(tipSet && ImGui.Button("清除##cleartip")) { config.PenisTipSetF = false; changed = true; } }
@@ -726,7 +734,7 @@ public sealed partial class Plugin {
                 if(ImGui.Button(picking ? $"在身上点选...（Esc）###dpsset{i}" : $"点选它的位置###dpsset{i}", new Vector2(190 * Scale, 0))) {
                     plugin.dpsPicking = picking ? -1 : i;
                     // (GPose: into the actor picked's own spots - whose body the click lands on)
-                    if(!picking) { plugin.dpsPickActor = plugin.HoleActor; plugin.dpsPickSettings = config; }
+                    if(!picking) { plugin.lipsPicking = false; plugin.dpsPickActor = plugin.HoleActor; plugin.dpsPickSettings = config; }
                 }
                 Tip(Client.IsGPosing
                     ? $"然后在目标角色身上点击{DpsNames[i]}的位置：起点就设在那里。"
@@ -981,16 +989,15 @@ public sealed partial class Plugin {
                 ImGui.TextUnformatted(name);
                 ImGui.SameLine(start + nameWidth);
                 if(ItemCombo(slot, piece?.Item ?? 0, itemWidth, out var item)) {
-                    if(item == 0) { wearAs.Remove(slot); piece = null; }
+                    if(item == 0 && (piece == null || piece.Dye1 == 0 && piece.Dye2 == 0)) { wearAs.Remove(slot); piece = null; }
                     else { piece = PieceFor(wearAs, slot); piece.Item = item; }
                     changed = true;
                 }
                 if(slot != UndressFacewear) {
-                    var nothing = piece == null || piece.Item == 0;
                     ImGui.SameLine(dyeX);
-                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, nothing, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
+                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
                     ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
-                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, nothing, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
+                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
                 }
                 if(compact) {
                     ImGui.AlignTextToFramePadding();
@@ -1015,23 +1022,19 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A dye as Glamourer shows it: a square of its colour - click: pick one (with a search), right-click: none.</summary>
-        private bool DyeSquare(string id, byte current, bool disabled, float size, out byte picked) {
+        private bool DyeSquare(string id, byte current, float size, out byte picked) {
             picked = current;
             var done = false;
             var colour = UiTheme.TileBg;
             var shown = "无染色";
             if(current != 0 && plugin.dyes != null) foreach(var d in plugin.dyes) if(d.Id == current) { colour = d.Colour; shown = d.Name; break; }
-            if(disabled) ImGui.BeginDisabled();
             if(ImGui.ColorButton(id, colour, ImGuiColorEditFlags.NoTooltip, new Vector2(size, size))) { dyeFind = string.Empty; UiTheme.OpenPopup(id + "pick"); }
             if(current == 0) {
                 var inset = new Vector2(size * 0.24f, size * 0.76f);
                 ImGui.GetWindowDrawList().AddLine(ImGui.GetItemRectMin() + inset, ImGui.GetItemRectMax() - inset, ImGui.GetColorU32(UiTheme.TextMuted), 1.5f * Scale);
             }
-            if(disabled) ImGui.EndDisabled();
-            else {
-                UiTheme.Hint(shown);
-                if(current != 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) { picked = 0; done = true; }
-            }
+            UiTheme.Hint(shown);
+            if(current != 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) { picked = 0; done = true; }
             if(UiTheme.BeginPopup(id + "pick", 240f * Scale)) {
                 if(UiTheme.IsPopupAppearing) ImGui.SetKeyboardFocusHere();
                 ImGui.SetNextItemWidth(220 * Scale);

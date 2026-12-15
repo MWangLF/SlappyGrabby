@@ -28,7 +28,8 @@ internal static partial class UiTheme {
 
     private static Vector4 Colour(int rgb, byte a = 255) => Rgba((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, a);
     private static Vector4 Pair(int light, int dark, byte lightA = 255, byte darkA = 255)
-        => CurrentDark ? Colour(dark, darkA) : Colour(light, lightA);
+        => Revealing ? RegisterColour(Colour(dark, darkA), Colour(light, lightA))
+            : CurrentDark ? Colour(dark, darkA) : Colour(light, lightA);
 
     // Elevated flat surface ladder: WindowBg < CardBg < TileBg < TileHover (no dark outer tray).
     // Dark keeps a lively misty-violet tone; Light uses clean peach-cream with crisp white elevated cards.
@@ -69,6 +70,7 @@ internal static partial class UiTheme {
     public static Vector4 TableBorderLight => BorderSubtle;
     public static Vector4 TableRowAlt => Text with { W = 0.035f };
 
+    private static Vector4 TextFor(bool dark) => Colour(dark ? 0xF6F4FF : 0x342830);
     public static Vector4 Text => Pair(0x342830, 0xF6F4FF);
     public static Vector4 TextSoft => Pair(0x52414B, 0xDDD9F0);
     public static Vector4 TextMuted => Pair(0x7B6873, 0xABA5C7);
@@ -124,8 +126,9 @@ internal static partial class UiTheme {
         ImGui.PushStyleVar(ImGuiStyleVar.PopupBorderSize, 1f); vars++;
 
         var prevDark = CurrentDark;
-        CurrentDark = darkPurple;
-        LastDark = darkPurple;
+        if(!drawingThemeFrame) ThemeTargetDark = darkPurple;
+        CurrentDark = Revealing || (drawingThemeFrame ? ThemeTargetDark : darkPurple);
+        LastDark = CurrentDark;
         cols = PushColors(floating, mini);
         return new Scope(vars, cols, prevDark);
     }
@@ -288,10 +291,12 @@ internal static partial class UiTheme {
     }
 
     private sealed class Scope(int vars, int cols, bool prevDark) : IDisposable {
+        private readonly int start = drawingThemeFrame ? ImGui.GetCurrentContext().WindowsActiveCount : -1;
         private bool _disposed;
         public void Dispose() {
             if(_disposed) return;
             _disposed = true;
+            if(start >= 0) ThemedWindows.Add((start, ImGui.GetCurrentContext().WindowsActiveCount));
             CurrentDark = prevDark;
             if(cols > 0) ImGui.PopStyleColor(cols);
             if(vars > 0) ImGui.PopStyleVar(vars);

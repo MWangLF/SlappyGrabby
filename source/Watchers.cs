@@ -153,6 +153,7 @@ public sealed partial class Plugin {
     /// and their hold hands key, if it's on, goes off).</summary>
     private void LetGoOfEverything(string why) {
         ResetCorruption();
+        lipsPicking = false;
         if(handLock) Unlock();
         EndKissFromUi();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
         DpsStopAll();

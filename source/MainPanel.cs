@@ -112,7 +112,7 @@ public sealed partial class Plugin {
                 // (only as the main panel closes: cancelling every frame while it's shut took the popups of every other window
                 // down with it - the GPose window's, the DPS window's, the spots' - so they opened and shut at once)
                 if(mainAnyOpenLast) UiTheme.CancelAllOverlays();
-            } else if(activeBindMenu != null && !UiTheme.IsContextMenuVisible) {
+            } else if(activeBindMenu != null && !UiTheme.IsContextMenuVisible && UiTheme.OverlayAnim.CurrentFrame.MenuAlpha <= 0.005f) {
                 activeBindMenu = null;
             }
             mainAnyOpenLast = anyOpen;
@@ -269,8 +269,8 @@ public sealed partial class Plugin {
             var slideX = tabSlide.Step((int)activeTab, UiTheme.DeltaTime, 0.16f, CurveMode.EaseOut);
             var indMin = UiTheme.Snap(at + new Vector2(slideX * (tabW + tabGap), 0f));
             var indMax = indMin + new Vector2(tabW, tabH);
-            var activeTabBg = UiTheme.CurrentDark ? UiTheme.Accent : UiTheme.AccentSoft;
-            var activeTabInk = UiTheme.CurrentDark ? UiTheme.OnAccent : UiTheme.Accent;
+            var activeTabBg = UiTheme.SelectedBackground;
+            var activeTabInk = UiTheme.SelectedText;
             UiTheme.DrawBevelBox(draw, indMin, indMax, activeTabBg, Vector4.Zero,
                 UiTheme.ControlRounding, pressed: false, shadow: true);
 
@@ -381,7 +381,7 @@ public sealed partial class Plugin {
 
         private void StopButton(float width, float height) {
             if(UiTheme.SoftButton("stopAll", "全部停止", FontAwesomeIcon.StopCircle, width, height, danger: true)) StopAll();
-            UiTheme.Hint("松开所有手、牵引绳、拥抱、布娃娃、手机和打斗。（/slappy stop）");
+            UiTheme.Hint("松开所有手、牵引绳和拥抱，收起手机并退出打斗。\n未开启「保持布娃娃」时也会解除布娃娃效果。");
         }
 
         private void CollectActivities() {
@@ -495,15 +495,15 @@ public sealed partial class Plugin {
                 var radius = tall ? UiTheme.CardRounding : UiTheme.ControlRounding;
                 Vector4 bg, border, iconCol, textCol;
                 if(a.Lit) {
-                    bg = down ? UiTheme.AccentActive : Vector4.Lerp(UiTheme.Accent, UiTheme.AccentHover, h);
+                    bg = down ? UiTheme.AccentActive : UiTheme.Mix(UiTheme.Accent, UiTheme.AccentHover, h);
                     border = Vector4.Zero;
                     iconCol = UiTheme.OnAccent;
                     textCol = UiTheme.OnAccent;
                 } else {
-                    bg = down ? UiTheme.AccentSoft : Vector4.Lerp(tall ? UiTheme.CardBg : UiTheme.TileBg, UiTheme.TileHover, h);
-                    border = Vector4.Lerp(UiTheme.BorderSubtle, UiTheme.BorderActive, h);
-                    iconCol = Vector4.Lerp(tall ? UiTheme.Violet : UiTheme.TextSoft, UiTheme.Accent, h);
-                    textCol = Vector4.Lerp(tall ? UiTheme.Text : UiTheme.TextSoft, UiTheme.Text, h);
+                    bg = down ? UiTheme.AccentSoft : UiTheme.Mix(tall ? UiTheme.CardBg : UiTheme.TileBg, UiTheme.TileHover, h);
+                    border = UiTheme.Mix(UiTheme.BorderSubtle, UiTheme.BorderActive, h);
+                    iconCol = UiTheme.Mix(tall ? UiTheme.Violet : UiTheme.TextSoft, UiTheme.Accent, h);
+                    textCol = UiTheme.Mix(tall ? UiTheme.Text : UiTheme.TextSoft, UiTheme.Text, h);
                 }
 
                 var drawPos = down ? pos + new Vector2(0, 1f) : pos;
@@ -537,21 +537,27 @@ public sealed partial class Plugin {
         // ------------------------------------------------------------------ foreground morphing Bind Context Menu
 
         private void OpenBindMenu(string id, string label, int keyId, string command) {
+            if(UiTheme.IsContextMenuOpen && activeBindMenu?.Id == id) {
+                CloseBindMenu();
+                return;
+            }
+            if(activeBindMenu is { } previous && CapturingBinding(previous)) plugin.CapturingKey = 0;
             activeBindMenu = new BindMenuTarget(id, label, keyId, command);
             bindMenuJustOpened = true;
             bindMenuHoveredRow = -1;
             var size = MeasureBindMenuSize(activeBindMenu.Value);
-            var rect = SecondaryOverlayAnimation.PositionNearCursor(ImGui.GetMousePos(), size, ImGui.GetIO().DisplaySize, Scale);
-            UiTheme.OverlayAnim.OpenContextMenu(rect);
+            bindMenuOrigin = SecondaryOverlayAnimation.PositionNearCursor(ImGui.GetMousePos(), size, ImGui.GetIO().DisplaySize, Scale).Min;
+            UiTheme.OverlayAnim.OpenContextMenu(new RectF(bindMenuOrigin, bindMenuOrigin + size));
         }
 
         private void CloseBindMenu() {
-            if(activeBindMenu is { KeyId: > 0 } m && plugin.CapturingKey == m.KeyId) plugin.CapturingKey = 0;
+            if(activeBindMenu is { } m && CapturingBinding(m)) plugin.CapturingKey = 0;
             UiTheme.OverlayAnim.CloseContextMenu();
         }
 
         private int GetKeyBinding(int keyId) => keyId switch {
             5 => plugin.config.HoldHandsKey,
+            8 => plugin.config.KissKey,
             13 => plugin.config.CarryKey,
             15 => plugin.config.LipKissKey,
             16 => plugin.config.HugKey,
@@ -563,6 +569,7 @@ public sealed partial class Plugin {
             var cfg = plugin.config;
             switch(keyId) {
                 case 5: cfg.HoldHandsKey = value; break;
+                case 8: cfg.KissKey = value; break;
                 case 13: cfg.CarryKey = value; break;
                 case 15: cfg.LipKissKey = value; break;
                 case 16: cfg.HugKey = value; break;
@@ -572,31 +579,75 @@ public sealed partial class Plugin {
             plugin.Save();
         }
 
+        private enum BindAction { Bind, Clear, Mode, Sound, Lips, ResetLips, Copy }
+        private readonly record struct BindRow(BindAction Action, int Value, FontAwesomeIcon Icon, string Text, Vector4 Colour, bool Glow = false);
+        private readonly List<BindRow> bindRows = new(12);
+        private Vector2 bindMenuOrigin;
+
+        private bool CapturingBinding(BindMenuTarget m) => plugin.CapturingKey != 0 &&
+            (plugin.CapturingKey == m.KeyId || m.Id == "kiss" && plugin.CapturingKey == 8);
+
+        // One row list for sizing, input and the animated foreground, including optional reset actions.
         private Vector2 MeasureBindMenuSize(BindMenuTarget m) {
             var s = Scale;
-            var rowH = MathF.Round(26f * s);
-            var rows = 1; // header
-            if(m.KeyId != 0) rows += GetKeyBinding(m.KeyId) != 0 ? 2 : 1;
-            if(m.Command.Length > 0) rows += 1;
-            var w = MathF.Round(MathF.Max(204f * s, ImGui.CalcTextSize(m.Command).X + 76f * s));
-            var h = MathF.Round(rows * rowH + 14f * s);
-            return new Vector2(w, h);
+            bindRows.Clear();
+            void Key(int key, string label) {
+                var current = GetKeyBinding(key);
+                var capture = plugin.CapturingKey == key;
+                var text = capture ? (capturingSoFar != 0 ? Plugin.ComboLabel(capturingSoFar) + " + ..." : "请按下按键…（Esc 取消）")
+                    : current == 0 ? $"绑定{label}" : $"{label}：{Plugin.ComboLabel(current)}";
+                bindRows.Add(new(BindAction.Bind, key, FontAwesomeIcon.Keyboard, text, capture ? UiTheme.Highlight : UiTheme.Text, capture));
+                if(current != 0) bindRows.Add(new(BindAction.Clear, key, FontAwesomeIcon.Times, $"清除{label}", UiTheme.Danger));
+            }
+            if(m.Id == "kiss") {
+                Key(15, "目标唇吻");
+                Key(8, "亲吻任意位置");
+                var cfg = plugin.config;
+                bindRows.Add(new(BindAction.Mode, 8, FontAwesomeIcon.HandPaper, cfg.KissToggle ? "任意位置模式：切换" : "任意位置模式：按住", UiTheme.Text));
+                for(var i = 0; i < KissPackLabels.Length; i++) {
+                    var selected = cfg.KissSounds == i;
+                    bindRows.Add(new(BindAction.Sound, i, selected ? FontAwesomeIcon.Check : FontAwesomeIcon.VolumeUp,
+                        "亲吻音效 · " + KissPackLabels[i], selected ? UiTheme.Highlight : UiTheme.Text));
+                }
+                bindRows.Add(new(BindAction.Lips, 0, FontAwesomeIcon.Kiss, plugin.lipsPicking ? "取消嘴唇定位" : "设置嘴唇位置", UiTheme.Highlight));
+                if(cfg.LipsOffsetSet) bindRows.Add(new(BindAction.ResetLips, 0, FontAwesomeIcon.Redo, "重置嘴唇位置", UiTheme.Text));
+            } else if(m.KeyId != 0) Key(m.KeyId, "快捷键");
+            if(m.Command.Length > 0) bindRows.Add(new(BindAction.Copy, 0, FontAwesomeIcon.Copy, $"复制 {m.Command}", UiTheme.TextSoft));
+            var w = MathF.Max(204f * s, ImGui.CalcTextSize(m.Command).X + 76f * s);
+            if(m.Id == "kiss") {
+                w = MathF.Max(w, 264f * s);
+                foreach(var row in bindRows) w = MathF.Max(w, ImGui.CalcTextSize(row.Text).X + 44f * s);
+            }
+            return new Vector2(MathF.Round(w), MathF.Round((1 + bindRows.Count) * MathF.Round(26f * s) + 14f * s));
+        }
+
+        private void ActivateBindRow(BindMenuTarget m, BindRow row) {
+            switch(row.Action) {
+                case BindAction.Bind:
+                    if(plugin.CaptureMouseGuard <= 0) plugin.CapturingKey = plugin.CapturingKey == row.Value ? 0 : row.Value;
+                    return;
+                case BindAction.Clear: SetKeyBinding(row.Value, 0); break;
+                case BindAction.Mode: plugin.config.KissToggle = !plugin.config.KissToggle; plugin.Save(); return;
+                case BindAction.Sound: plugin.PickKissSound(row.Value); return;
+                case BindAction.Lips: plugin.ToggleLipsPick(); break;
+                case BindAction.ResetLips: plugin.ResetLips(); break;
+                case BindAction.Copy: ImGui.SetClipboardText(m.Command); break;
+            }
+            CloseBindMenu();
         }
 
         private void StepBindContextMenuHitLayer() {
             if(!UiTheme.IsContextMenuOpen || activeBindMenu is not { } m) return;
             var dt = UiTheme.DeltaTime;
             var size = MeasureBindMenuSize(m);
-            var frame = UiTheme.OverlayAnim.CurrentFrame;
-            if(frame.Visible) {
-                var target = new RectF(frame.Rect.Min, frame.Rect.Min + size);
-                UiTheme.OverlayAnim.UpdateContextMenuTarget(target);
-            }
+            var pad = new Vector2(6f * Scale);
+            var origin = Vector2.Clamp(bindMenuOrigin, pad, Vector2.Max(pad, ImGui.GetIO().DisplaySize - size - pad));
+            UiTheme.OverlayAnim.UpdateContextMenuTarget(new RectF(origin, origin + size));
             UiTheme.OverlayAnim.StepContextMenu(dt);
-            frame = UiTheme.OverlayAnim.CurrentFrame;
+            var frame = UiTheme.OverlayAnim.CurrentFrame;
             if(!frame.Visible) return;
 
-            var capturing = m.KeyId != 0 && plugin.CapturingKey == m.KeyId;
+            var capturing = CapturingBinding(m);
             if(!bindMenuJustOpened && !capturing) {
                 var mouse = ImGui.GetMousePos();
                 var inside = mouse.X >= frame.Rect.Min.X && mouse.X <= frame.Rect.Max.X &&
@@ -628,27 +679,13 @@ public sealed partial class Plugin {
             if(ImGui.Begin("##slappy_bind_menu_hit", flags)) {
                 var popW = ImGui.GetContentRegionAvail().X;
                 ImGui.Dummy(new Vector2(popW, rowH)); // header slot
-                var rowIdx = 0;
-                if(m.KeyId != 0) {
-                    if(ImGui.InvisibleButton("##bm_bind", new Vector2(popW, rowH)) && plugin.CaptureMouseGuard <= 0)
-                        plugin.CapturingKey = capturing ? 0 : m.KeyId;
-                    if(ImGui.IsItemHovered()) bindMenuHoveredRow = rowIdx;
-                    rowIdx++;
-                    if(GetKeyBinding(m.KeyId) != 0) {
-                        if(ImGui.InvisibleButton("##bm_clear", new Vector2(popW, rowH))) {
-                            SetKeyBinding(m.KeyId, 0);
-                            CloseBindMenu();
-                        }
-                        if(ImGui.IsItemHovered()) bindMenuHoveredRow = rowIdx;
-                        rowIdx++;
-                    }
-                }
-                if(m.Command.Length > 0) {
-                    if(ImGui.InvisibleButton("##bm_copy", new Vector2(popW, rowH))) {
-                        ImGui.SetClipboardText(m.Command);
-                        CloseBindMenu();
-                    }
-                    if(ImGui.IsItemHovered()) bindMenuHoveredRow = rowIdx;
+                for(var i = 0; i < bindRows.Count; i++) {
+                    var row = bindRows[i];
+                    ImGui.PushID(i);
+                    var click = ImGui.InvisibleButton("##bindAction", new Vector2(MathF.Max(1, popW), rowH));
+                    if(ImGui.IsItemHovered()) bindMenuHoveredRow = i;
+                    ImGui.PopID();
+                    if(click && plugin.CaptureMouseGuard <= 0) ActivateBindRow(m, row);
                 }
             }
             ImGui.End();
@@ -681,8 +718,8 @@ public sealed partial class Plugin {
                 bindMenuHasHover = false;
             }
 
-            var rowIdx = 0;
-            void DrawRow(FontAwesomeIcon icon, string text, Vector4 col, bool glow = false) {
+            foreach(var row in bindRows) {
+                var (_, _, icon, text, col, glow) = row;
                 var rMin = new Vector2(rect.Min.X + 4f * s, y + 1f);
                 var rMax = new Vector2(rect.Max.X - 4f * s, y + rowH - 1f);
                 if(glow) {
@@ -692,20 +729,7 @@ public sealed partial class Plugin {
                 UiTheme.DrawIcon(fg, icon, new Vector2(rect.Min.X + 16f * s, y + rowH * 0.5f), UiTheme.WithAlpha(col, alpha));
                 UiTheme.Label(fg, new Vector2(rect.Min.X + 30f * s, y + rowH * 0.5f), w - 38f * s, text, UiTheme.WithAlpha(col, alpha));
                 y += rowH;
-                rowIdx++;
             }
-
-            if(m.KeyId != 0) {
-                var capturing = plugin.CapturingKey == m.KeyId;
-                var curKey = GetKeyBinding(m.KeyId);
-                var bindText = capturing
-                    ? (capturingSoFar != 0 ? Plugin.ComboLabel(capturingSoFar) + " + ..." : "请按下按键…（Esc 取消）")
-                    : curKey == 0 ? "绑定快捷键" : $"快捷键：{Plugin.ComboLabel(curKey)}";
-                DrawRow(FontAwesomeIcon.Keyboard, bindText, capturing ? UiTheme.Highlight : UiTheme.Text, glow: capturing);
-                if(curKey != 0) DrawRow(FontAwesomeIcon.Times, "清除快捷键", UiTheme.Danger);
-            }
-            if(m.Command.Length > 0)
-                DrawRow(FontAwesomeIcon.Copy, $"复制 {m.Command}", UiTheme.TextSoft);
         }
 
         // ------------------------------------------------------------------ MiniWindow & TransitionWindow
@@ -944,7 +968,7 @@ public sealed partial class Plugin {
             var rMin = UiTheme.Snap(rect.Min);
             var rMax = UiTheme.Snap(rect.Max);
             var r = MathF.Round(10f * s);
-            var bg = Vector4.Lerp(UiTheme.WindowBg, UiTheme.MiniBg, k);
+            var bg = UiTheme.Mix(UiTheme.WindowBg, UiTheme.MiniBg, k);
 
             UiTheme.DrawSoftShadow(draw, rMin, rMax - rMin, r);
             draw.AddRectFilled(rMin, rMax, ImGui.GetColorU32(bg), r);
@@ -997,7 +1021,7 @@ public sealed partial class Plugin {
 
             // 2. Shared status dot gliding continuously
             var dotCenter = Vector2.Lerp(mainLayout.DotCenter, miniLayout.DotCenter, k);
-            var dotCol = Vector4.Lerp(mainDotCol, miniDotCol, k);
+            var dotCol = UiTheme.Mix(mainDotCol, miniDotCol, k);
             var dotR = MathF.Round(float.Lerp(3.5f * s, 3f * s, k));
             draw.AddCircleFilled(UiTheme.Snap(dotCenter), dotR, ImGui.GetColorU32(dotCol), 12);
 
@@ -1021,8 +1045,8 @@ public sealed partial class Plugin {
                 var endAlpha = mainLayout.EndBtn.HasValue ? 1f : MotionCurve.EaseOut(Math.Clamp((k - 0.45f) / 0.55f, 0f, 1f));
                 if(endAlpha > 0.01f) {
                     var endRect = RectF.Lerp(fromEnd, miniEnd, k);
-                    var endBg = Vector4.Lerp(UiTheme.CardBg, UiTheme.TileBg, k);
-                    var endInk = Vector4.Lerp(UiTheme.CurrentDark ? UiTheme.Highlight : UiTheme.Accent, UiTheme.TextSoft, k);
+                    var endBg = UiTheme.Mix(UiTheme.CardBg, UiTheme.TileBg, k);
+                    var endInk = UiTheme.Mix(UiTheme.CurrentDark ? UiTheme.Highlight : UiTheme.Accent, UiTheme.TextSoft, k);
                     var endBorder = UiTheme.WithAlpha(UiTheme.BorderSubtle, UiTheme.BorderSubtle.W * k * endAlpha);
                     UiTheme.DrawBevelBox(draw, endRect.Min, endRect.Max, UiTheme.WithAlpha(endBg, endBg.W * endAlpha), endBorder,
                         UiTheme.ControlRounding, shadow: endAlpha > 0.5f);

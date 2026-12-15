@@ -51,6 +51,9 @@ def prepare(listing):
     if manifest['InternalName'] != PLUGIN or manifest['AssemblyVersion'] != version:
         raise ValueError('Unexpected plugin or package version')
     entry = ui_entry(json.loads(Path('repo.json').read_bytes()))
+    icon = entry.get('IconUrl')
+    if not icon or icon != project.findtext('.//IconUrl') or icon != manifest.get('IconUrl'):
+        raise ValueError('UI IconUrl must match in the project, package and listing')
     target = ui_entry(listing)
     if version_key(version) < version_key(target['AssemblyVersion']):
         raise ValueError('Refusing to downgrade the UI listing')

@@ -619,6 +619,12 @@ public sealed partial class Plugin {
         }
     }
 
+    private void StopDangleUnlessKept() {
+        if(config.PermaDangle || (config.DangleParts & LooseAll) == 0) return;
+        config.DangleParts = 0;
+        Save();
+    }
+
     private sealed class DangleWindow : ZoomWindow {
 
         public DangleWindow(Plugin plugin) : base(plugin, "布娃娃###GrabbySlappyDangle",
@@ -653,6 +659,9 @@ public sealed partial class Plugin {
             }
             ImGui.Spacing();
             using(UiTheme.Card("dangle_npc_card", plugin.config.PurpleTheme, 12f)) {
+                changed |= UiTheme.SwitchRow("保持布娃娃##permadangle", ref plugin.config.PermaDangle);
+                UiTheme.Hint("使用「全部停止」或 /slappy stop 时保留当前效果。仍可在此窗口点击「清空」解除。");
+                UiTheme.PanelRule();
                 changed |= UiTheme.SwitchRow("给 NPC 也启用（含过场动画）", ref plugin.config.DangleNpcs, "让镜头附近的 NPC 也有同样的松垂肢体，仅本地可见");
                 UiTheme.Hint("让镜头附近的 NPC 也有同样的松垂肢体——过场动画里则是其中所有人。仅在你的屏幕上。");
             }

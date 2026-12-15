@@ -118,7 +118,7 @@ public sealed partial class Plugin {
             if(ImGui.InvisibleButton("##torch", button)) { config.PhoneLight = !config.PhoneLight; Save(); }
             var hovered = ImGui.IsItemHovered();
             var held = ImGui.IsItemActive();
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##phonelightset");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) UiTheme.OpenPopup("##phonelightset");
             var draw = ImGui.GetWindowDrawList();
             var centre = corner + button / 2;
             var r = MathF.Min(button.X, button.Y) / 2;
@@ -127,10 +127,10 @@ public sealed partial class Plugin {
                           : ImGui.GetStyle().Colors[(int)(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button)];
             draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 32);
             DrawTorchIcon(draw, centre, r * 0.78f, on);
-            if(hovered) ImGui.SetTooltip(phoneLightFailed
+            if(hovered) UiTheme.Hint(phoneLightFailed
                 ? "当前游戏版本无法生成手电筒——已关闭。"
                 : $"手电筒{(on ? "已开" : "已关")}——自拍 / 后置时手机上的光，照亮你的脸（只有你能看到）。\n右键：亮度、照射距离、颜色。");
-            if(ImGui.BeginPopup("##phonelightset")) {
+            if(UiTheme.BeginPopup("##phonelightset", 260f * scale)) {
                 var changed = false;
                 ImGui.SetNextItemWidth(160 * scale);
                 changed |= ImGui.SliderFloat("亮度##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
@@ -151,7 +151,7 @@ public sealed partial class Plugin {
                     changed = true;
                 }
                 if(changed) Save();
-                ImGui.EndPopup();
+                UiTheme.EndPopup();
             }
         }
         ImGui.End();

@@ -14,6 +14,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     private const ulong Owner = 9007199254740993UL;
     private const string Other = "9007199254740994";
     private static readonly string[] Extras = ["PurpleTheme", "CorruptionClimax", "CorruptionBreed", "CorruptionArousal", "CorruptionExposure"];
+    private static readonly string[] Added1297 = [
+        nameof(Settings.LipsOffset), nameof(Settings.LipsOffsetSet), nameof(Settings.PermaDangle), nameof(Settings.CarryTurns),
+        nameof(Settings.PenisSoftOut), nameof(Settings.PenisSoftUp), nameof(Settings.PenisSwingSides), nameof(Settings.StatsOn)
+    ];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -39,6 +43,9 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             SyncOwner = Owner, SyncKey = Convert.ToBase64String(new byte[32]), IntroSeen = true,
             GposeWindowOpens = false, GposeAutoOpen = false, DpsAutoOpen = false,
             WindowZooms = { ["sample"] = 1.25f }, KeybindJobs = [2, 17],
+            LipsOffset = new(0.0125f, -0.02375f, 0.004f), LipsOffsetSet = true, PermaDangle = true,
+            CarryNudges = [0.1f, -0.2f, 0.3f], CarryTurns = [-180f, 12.25f, 0f, 33.5f, -9.75f, 180f],
+            PenisSoftOut = -1.25f, PenisSoftUp = 2.75f, PenisSwingSides = 47.5f, StatsOn = false,
             UndressAs = { [3] = new() { Item = 42, Dye1 = 5 } },
             CharacterSyncs = { [Other] = new() {
                 Key = Convert.ToBase64String(Enumerable.Repeat((byte)1, 32).ToArray()),
@@ -51,9 +58,9 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             s.CodePins.Add(id, new() { Uid = id, Seen = new DateTime(2025, 6, 2, 4, 5, 6, DateTimeKind.Utc) });
         }
         int count = 0;
-        foreach(var field in typeof(N.Settings).GetFields().Where(f => f.Name.StartsWith("Stat", StringComparison.Ordinal)))
+        foreach(var field in typeof(N.Settings).GetFields().Where(f => f.FieldType == typeof(int) && f.Name.StartsWith("Stat", StringComparison.Ordinal)))
             field.SetValue(s, ++count * 10);
-        Check(count > 0 && s.StatCame > 0 && s.StatSlapsGiven > 0);
+        Check(count > 0 && s.StatCame > 0 && s.StatSlapsGiven > 0 && !s.StatsOn);
         return s;
     }
 
@@ -87,19 +94,30 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             : (N.Settings)JsonConvert.DeserializeObject<N.IPluginConfiguration>(text, json)!;
     }
 
-    private void CheckExtension(Settings ui, bool[] expected, bool legacy = false) {
+    private void CheckExtension(Settings ui, bool[] expected, bool legacy = false, string? expectedType = null) {
         var main = JObject.Parse(File.ReadAllText(Common));
-        var expectedType = json.TypeNameAssemblyFormatHandling == TypeNameAssemblyFormatHandling.Full
+        expectedType ??= json.TypeNameAssemblyFormatHandling == TypeNameAssemblyFormatHandling.Full
             ? typeof(N.Settings).AssemblyQualifiedName : "GrabbySlappy.Settings, GrabbySlappy";
         Check(main.Properties().First().Name == "$type" && (string?)main["$type"] == expectedType);
         var side = JObject.Parse(File.ReadAllText(Side));
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var (name, value) in new[] { (nameof(Settings.CumOn), ui.CumOn), (nameof(Settings.PenisPermaSoft), ui.PenisPermaSoft) }) {
-            Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == value);
-            Check(!data.ContainsKey(name) && !side.ContainsKey(name));
-        }
+        foreach(var name in Added1297.Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft)]))
+            Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
+        foreach(var (name, value) in new[] {
+            (nameof(Settings.CumOn), ui.CumOn), (nameof(Settings.PenisPermaSoft), ui.PenisPermaSoft),
+            (nameof(Settings.LipsOffsetSet), ui.LipsOffsetSet), (nameof(Settings.PermaDangle), ui.PermaDangle),
+            (nameof(Settings.StatsOn), ui.StatsOn)
+        }) Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == value);
+        Check(main[nameof(Settings.LipsOffset)] is JObject offset &&
+              (float?)offset["X"] == ui.LipsOffset.X && (float?)offset["Y"] == ui.LipsOffset.Y && (float?)offset["Z"] == ui.LipsOffset.Z);
+        var turns = main[nameof(Settings.CarryTurns)];
+        if(turns is JObject wrapper) turns = wrapper["$values"];
+        Check(turns is JArray angles && angles.Values<float>().SequenceEqual(ui.CarryTurns));
+        Check((float?)main[nameof(Settings.PenisSoftOut)] == ui.PenisSoftOut &&
+              (float?)main[nameof(Settings.PenisSoftUp)] == ui.PenisSoftUp &&
+              (float?)main[nameof(Settings.PenisSwingSides)] == ui.PenisSwingSides);
         for(int i = 0; i < Extras.Length; i++) {
             var token = data[Extras[i]];
             Check(token?.Type == JTokenType.Boolean && (bool)token == expected[i]);
@@ -107,24 +125,38 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     }
 
     private void Defaults() {
-        phase = "1287 defaults";
-        Check(new N.Settings() is { CumOn: true, PenisPermaSoft: false });
-        Check(new Settings() is { CumOn: true, PenisPermaSoft: false });
+        phase = "1287 and 1297 defaults";
+        var defaults = new N.Settings();
+        Check(defaults is { CumOn: true, PenisPermaSoft: false, LipsOffsetSet: false, PermaDangle: false,
+            CarryTurns: { Length: 0 }, PenisSoftOut: 0f, PenisSoftUp: 0f, PenisSwingSides: 35f, StatsOn: true });
+        Check(defaults.LipsOffset == System.Numerics.Vector3.Zero);
+        Same(defaults, new Settings());
         var store = new SharedConfigStore(root);
         var ui = store.Load<Settings>();
-        Check(ui is { CumOn: true, PenisPermaSoft: false });
+        Same(defaults, ui);
         store.Save(ui);
-        Check(ReadNormal() is { CumOn: true, PenisPermaSoft: false });
+        Same(defaults, ReadNormal());
     }
 
-    private void MissingSettings(bool? cumOn, bool? permaSoft, bool legacy = false) {
-        phase = "pre-1287 input";
+    private void MissingSettings(bool? cumOn, bool? permaSoft, bool legacy = false, string[]? missing1297 = null) {
+        phase = "older or partial settings input";
         var expected = Sample();
         expected.CumOn = cumOn ?? true;
         expected.PenisPermaSoft = permaSoft ?? false;
         var input = JObject.Parse(JsonConvert.SerializeObject(expected, typeof(N.IPluginConfiguration), json));
         if(cumOn == null) Check(input.Remove(nameof(Settings.CumOn)));
         if(permaSoft == null) Check(input.Remove(nameof(Settings.PenisPermaSoft)));
+        var defaults = new N.Settings();
+        foreach(var name in missing1297 ?? Added1297) {
+            Check(input.Remove(name));
+            var field = typeof(N.Settings).GetField(name)!;
+            field.SetValue(expected, field.GetValue(defaults));
+        }
+        string? oldType = null;
+        if(!legacy && json.TypeNameAssemblyFormatHandling == TypeNameAssemblyFormatHandling.Full) {
+            oldType = "GrabbySlappy.Settings, GrabbySlappy, Version=0.1.1287.0, Culture=neutral, PublicKeyToken=null";
+            input["$type"] = oldType;
+        }
         if(legacy) {
             input["$type"] = "GrabbySlappy.Settings, GrabbySlappyUI";
             input["PurpleTheme"] = false;
@@ -140,7 +172,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         bool[] flags = [!legacy, false, false, false, false];
         Check(Flags(ui).SequenceEqual(flags));
         store.Save(ui);
-        CheckExtension(ui, flags, legacy);
+        CheckExtension(ui, flags, legacy, oldType);
         Same(expected, ReadNormal());
         var reopened = new SharedConfigStore(root).Load<Settings>();
         Same(expected, reopened);
@@ -197,6 +229,11 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         bool[] flags = combination ?? [false, !nested, withSide || nested, !withSide, !withSide && !nested];
         SetFlags(ui, flags);
         (ui.CumOn, ui.PenisPermaSoft) = (!cumOn, !permaSoft);
+        ui.LipsOffset = new(-0.003f, 0.03125f, -0.017f);
+        ui.LipsOffsetSet = ui.PermaDangle = false;
+        ui.CarryTurns = [6.75f, -12.5f, 90f];
+        (ui.PenisSoftOut, ui.PenisSoftUp, ui.PenisSwingSides) = (3.25f, -0.5f, 19.75f);
+        ui.StatsOn = true;
         store.Save(ui);
         CheckExtension(ui, flags);
         var extension = JObject.Parse(File.ReadAllText(Extra));
@@ -223,6 +260,11 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         ordinary.StatSlapsGiven += 7;
         ordinary.ChatMuted = true;
         (ordinary.CumOn, ordinary.PenisPermaSoft) = (cumOn, permaSoft);
+        ordinary.LipsOffset = new(0.017f, 0f, -0.01f);
+        ordinary.LipsOffsetSet = ordinary.PermaDangle = true;
+        ordinary.CarryTurns = [1f, 2f, 3f, -4f, -5f, -6f, 7f, 8f, 9f];
+        (ordinary.PenisSoftOut, ordinary.PenisSoftUp, ordinary.PenisSwingSides) = (-0.75f, 1.25f, 0f);
+        ordinary.StatsOn = false;
         WriteNormal(ordinary, true);
         Check(savedExtra.SequenceEqual(File.ReadAllBytes(Extra)));
         phase = "second UI load";
@@ -253,6 +295,9 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         loaded.SyncPairs.Clear();
         loaded.CodePins.Clear();
         loaded.AutoPairPrefs.Clear();
+        loaded.LipsOffset = default;
+        loaded.LipsOffsetSet = false;
+        loaded.CarryTurns = [];
         var inverted = flags.Select(v => !v).ToArray();
         SetFlags(loaded, inverted);
         reopened.Save(loaded);
@@ -298,6 +343,9 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         phase = "container round trip";
         Same(original, ui);
         store.Save(ui);
+        var saved = JObject.Parse(File.ReadAllText(Common));
+        Check(JToken.DeepEquals(input[field]!["$type"], saved[field]!["$type"]));
+        if(handling == TypeNameHandling.Arrays) Check(saved[field]!["$values"] is JArray);
         Same(original, ReadNormal());
     }
 
@@ -332,11 +380,19 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         fixture.Enter();
         ui.HeartScale += 1;
         ui.DpsSpeed += 1;
+        ui.PenisSoftOut += 1;
+        ui.PenisSoftUp -= 1;
+        ui.PenisSwingSides += 5;
+        ui.StatsOn = true;
+        ui.CarryTurns = [-11f, 22f, 33f];
         ui.SyncPairs[0].HandsOk = false;
         ui.CorruptionArousal = ui.CorruptionExposure = true;
         store.Save(fixture.Saving());
         var normal = ReadNormal();
         Check(normal.HeartScale == sample.HeartScale && normal.DpsSpeed == sample.DpsSpeed);
+        Check((normal.PenisSoftOut, normal.PenisSoftUp, normal.PenisSwingSides) ==
+              (sample.PenisSoftOut, sample.PenisSoftUp, sample.PenisSwingSides));
+        Check(normal.StatsOn && normal.CarryTurns.SequenceEqual(ui.CarryTurns));
         Check(!normal.SyncPairs[0].HandsOk && !NormalSide().Pairs[0].HandsOk);
         Check(ui.HeartScale != normal.HeartScale && ui.DpsSpeed != normal.DpsSpeed);
         phase = "actual character switch";
@@ -380,20 +436,25 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         var coreFailures = failed;
         foreach(var mode in new[] { TypeNameHandling.Objects, TypeNameHandling.Arrays, TypeNameHandling.All })
             Run(mode.ToString(), mode, p => p.RoundTrip(true));
-        foreach(var field in new[] { "CharacterSyncs", "CodePins", "WindowZooms" })
+        foreach(var field in new[] { "CharacterSyncs", "CodePins", "WindowZooms", nameof(Settings.LipsOffset) })
             Run(field + " $type", TypeNameHandling.Auto, p => p.Container(field, TypeNameHandling.Objects));
-        foreach(var field in new[] { "SyncPairs", "AutoPairPrefs", "KeybindJobs" })
+        foreach(var field in new[] { "SyncPairs", "AutoPairPrefs", "KeybindJobs", nameof(Settings.CarryTurns) })
             Run(field + " $values", TypeNameHandling.Auto, p => p.Container(field, TypeNameHandling.Arrays));
         Console.WriteLine($"Container metadata: {total - core - (failed - coreFailures)}/{total - core} passed");
         for(int mask = 0; mask < (1 << Extras.Length); mask++) {
             var flags = Enumerable.Range(0, Extras.Length).Select(i => (mask & (1 << i)) != 0).ToArray();
             Run($"UI flags {mask:D2}", TypeNameHandling.Auto, p => p.RoundTrip(true, combination: flags));
         }
-        Run("1287 defaults", TypeNameHandling.Auto, p => p.Defaults());
+        Run("1287 and 1297 defaults", TypeNameHandling.Auto, p => p.Defaults());
+        Run("1287 ordinary missing 1297 settings", TypeNameHandling.Auto, p => p.MissingSettings(false, true));
+        Run("1287 ordinary full assembly name", TypeNameHandling.Auto, p => p.MissingSettings(false, true), TypeNameAssemblyFormatHandling.Full);
+        Run("1287 legacy UI missing 1297 settings", TypeNameHandling.Auto, p => p.MissingSettings(false, true, legacy: true));
+        foreach(var field in Added1297)
+            Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing1297: [field]));
         Run("Old ordinary without both settings", TypeNameHandling.Auto, p => p.MissingSettings(null, null));
         Run("Old UI without both settings", TypeNameHandling.Auto, p => p.MissingSettings(null, null, legacy: true));
-        Run("Missing CumOn only", TypeNameHandling.Auto, p => p.MissingSettings(null, true));
-        Run("Missing PenisPermaSoft only", TypeNameHandling.Auto, p => p.MissingSettings(false, null));
+        Run("Missing CumOn only", TypeNameHandling.Auto, p => p.MissingSettings(null, true, missing1297: []));
+        Run("Missing PenisPermaSoft only", TypeNameHandling.Auto, p => p.MissingSettings(false, null, missing1297: []));
         foreach(bool cumOn in new[] { false, true })
             foreach(bool permaSoft in new[] { false, true })
                 Run($"1287 CumOn={cumOn}, PenisPermaSoft={permaSoft}", TypeNameHandling.Auto,

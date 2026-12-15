@@ -132,14 +132,20 @@ internal static partial class UiTheme {
     }
 
     public static void Mascots(Vector2 center, bool banner) {
-        var s = Scale;
+        var clock = banner ? soloClock : pairClock;
+        clock.Place(center, ThemeTargetDark);
+        var draw = ImGui.GetWindowDrawList();
+        if(TryGetMascotAtlas(out var handle)) {
+            DrawMascots(draw, handle, clock, banner);
+            return;
+        }
+
+        // Keep the old sprite visible while Dalamud loads the new sheet.
+        var dark = clock.DarkAmount() >= 0.5f;
         var size = banner ? new Vector2(128f, 62f) : new Vector2(150f, 68f);
-        var uv = banner ? new Vector2(CurrentDark ? 336f : 0f, 690f) : new Vector2(CurrentDark ? 412f : 0f, 490f);
+        var uv = banner ? new Vector2(dark ? 336f : 0f, 690f) : new Vector2(dark ? 412f : 0f, 490f);
         var extent = banner ? new Vector2(320f, 156f) : new Vector2(400f, 180f);
-        if(Sprite(ImGui.GetWindowDrawList(), center, size * s, uv, extent, Vector4.One)) return;
-        var r = (banner ? 15f : 17f) * s;
-        Cat(center - new Vector2(r * 0.85f, 0), r * 1.9f, CurrentDark, false);
-        Cat(center + new Vector2(r * 0.85f, 0), r * 1.9f, false, true);
+        Sprite(draw, center, size * Scale, uv, extent, Vector4.One);
     }
 
     /// <summary>Soft diffused 9-slice Gaussian elevation shadow (with multi-layer feathered fallback).</summary>
@@ -149,9 +155,9 @@ internal static partial class UiTheme {
         var s = Scale;
         var dyOff = (pressed ? 1f : hovered ? 3.5f : 2.2f) * s;
         var mult = (pressed ? 0.45f : hovered ? 1.30f : 1f) * alphaScale;
-        var baseCol = CurrentDark
-            ? new Vector4(0.03f, 0.01f, 0.08f, 0.44f * mult)
-            : new Vector4(0.26f, 0.11f, 0.17f, 0.16f * mult);
+        var night = new Vector4(0.03f, 0.01f, 0.08f, 0.44f * mult);
+        var day = new Vector4(0.26f, 0.11f, 0.17f, 0.16f * mult);
+        var baseCol = Revealing ? RegisterColour(night, day) : CurrentDark ? night : day;
 
         if(TryGetAtlas(out var handle)) {
             var pad = 8f * s;

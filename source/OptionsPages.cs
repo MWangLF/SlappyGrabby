@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     private sealed partial class OptionsWindow {
-        private enum Page { General, Keys, Grab, Consent, Clothing, Dps, Walk, Sound, Toys }
+        private enum Page { General, Keys, Grab, Consent, Clothing, Dps, Toys, Walk, Sound, Stats }
 
         private static readonly (Page Page, string Label, FontAwesomeIcon Icon)[] Tabs = {
             (Page.General, "通用", FontAwesomeIcon.SlidersH),
@@ -17,9 +17,10 @@ public sealed partial class Plugin {
             (Page.Consent, "授权", FontAwesomeIcon.ShieldAlt),
             (Page.Clothing, "脱衣", FontAwesomeIcon.Tshirt),
             (Page.Dps, "DPS", FontAwesomeIcon.Fire),
+            (Page.Toys, "玩具", FontAwesomeIcon.Plug),
             (Page.Walk, "行走", FontAwesomeIcon.Walking),
             (Page.Sound, "音效", FontAwesomeIcon.VolumeUp),
-            (Page.Toys, "玩具", FontAwesomeIcon.Plug),
+            (Page.Stats, "统计", FontAwesomeIcon.ChartBar),
         };
 
         private static readonly Vector2 MinOptionsSize = new(640, 440);
@@ -52,7 +53,10 @@ public sealed partial class Plugin {
             IsOpen = true;
         }
 
-        public override void OnClose() => UiTheme.CancelTooltip();
+        public override void OnClose() {
+            statsResetStep = 0;
+            UiTheme.CancelTooltip();
+        }
 
         public override void Draw() {
             var config = plugin.config;
@@ -61,6 +65,7 @@ public sealed partial class Plugin {
 
             var totalW = MathF.Floor(ImGui.GetContentRegionAvail().X);
             Navigation(totalW);
+            if(page != Page.Stats) statsResetStep = 0;
             UiTheme.PanelRule();
 
             var footerH = MathF.Round(34f * s);
@@ -81,7 +86,7 @@ public sealed partial class Plugin {
                     ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * pageAlpha);
                     ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Round((1f - pageAlpha) * 4f * s));
                 }
-                ImGui.BeginDisabled(page != Page.General && !config.Enabled);
+                ImGui.BeginDisabled(page is not (Page.General or Page.Stats) && !config.Enabled);
                 changed |= page switch {
                     Page.General => General(config),
                     Page.Keys => plugin.settingsWindow.DrawKeys(config),
@@ -92,6 +97,7 @@ public sealed partial class Plugin {
                     Page.Walk => Walking(config),
                     Page.Sound => Sound(config),
                     Page.Toys => plugin.DrawToys(),
+                    Page.Stats => Stats(),
                     _ => false,
                 };
                 ImGui.EndDisabled();
@@ -103,6 +109,40 @@ public sealed partial class Plugin {
             UiTheme.PanelRule();
             Footer(totalW, footerH);
             if(changed) plugin.Save();
+        }
+
+        private int statsResetStep;
+
+        private bool Stats() {
+            Title("本地统计");
+            bool changed;
+            using(UiTheme.Card("opt_stats", UiTheme.CurrentDark)) {
+                changed = UiTheme.SwitchRow("记录统计数据##statson", ref plugin.mainConfig.StatsOn,
+                    "仅保存在本地。关闭后停止计数，保留已有记录。");
+                Rule();
+                if(UiTheme.SoftButton("statsshow", "查看统计", FontAwesomeIcon.ChartBar)) plugin.statsWindow.Toggle();
+            }
+            ImGui.Spacing();
+            Title("重置统计");
+            using(UiTheme.Card("opt_stats_reset", UiTheme.CurrentDark)) {
+                if(statsResetStep == 0) {
+                    ImGui.TextColored(UiTheme.TextMuted, "普通版和 UI 版共用统计数据，清零会同时影响两版。");
+                    if(UiTheme.SoftButton("statsreset", "重置统计", FontAwesomeIcon.Redo, danger: true)) statsResetStep = 1;
+                } else {
+                    var final = statsResetStep == 2;
+                    ImGui.TextColored(final ? UiTheme.Danger : UiTheme.Warning, final ? "确定要清零吗？此操作无法撤销。" : "要将所有统计数据清零吗？");
+                    if(UiTheme.SoftButton(final ? "statsreset2" : "statsreset1", final ? "全部清零" : "是，重置", danger: true)) {
+                        if(final) {
+                            plugin.ResetStats();
+                            statsResetStep = 0;
+                            if(plugin.blocked == null) Say("[Slappy & Grabby] 统计数据已清零。");
+                        } else statsResetStep = 2;
+                    }
+                    ImGui.SameLine();
+                    if(UiTheme.SoftButton("statscancel", "取消")) statsResetStep = 0;
+                }
+            }
+            return changed;
         }
 
         private void Navigation(float width) {
@@ -118,8 +158,8 @@ public sealed partial class Plugin {
             var slideX = navSlide.Step((int)page, UiTheme.DeltaTime, 0.16f, CurveMode.EaseOut);
             var indMin = UiTheme.Snap(origin + new Vector2(slideX * step, 0f));
             var indMax = indMin + new Vector2(tileW, height);
-            var activeBg = UiTheme.CurrentDark ? UiTheme.Accent : UiTheme.AccentSoft;
-            var activeInk = UiTheme.CurrentDark ? UiTheme.OnAccent : UiTheme.Accent;
+            var activeBg = UiTheme.SelectedBackground;
+            var activeInk = UiTheme.SelectedText;
             UiTheme.DrawBevelBox(draw, indMin, indMax, activeBg, Vector4.Zero,
                 UiTheme.ControlRounding, pressed: false, shadow: true);
 
@@ -198,17 +238,17 @@ public sealed partial class Plugin {
             var h = MathF.Round(MathF.Max(68f * s, ImGui.GetTextLineHeight() * 2f + 24f * s));
             var draw = ImGui.GetWindowDrawList();
             if(ImGui.InvisibleButton("##themeBanner", new Vector2(width, h))) {
-                config.PurpleTheme = !config.PurpleTheme;
-                dark = config.PurpleTheme;
+                UiTheme.ToggleTheme(config);
                 changed = true;
             }
             var hovered = ImGui.IsItemHovered();
-            var bannerBg = hovered ? Vector4.Lerp(UiTheme.AccentSoft, UiTheme.Accent, 0.08f) : UiTheme.AccentSoft;
+            var bannerBg = hovered ? UiTheme.Mix(UiTheme.AccentSoft, UiTheme.Accent, 0.08f) : UiTheme.AccentSoft;
             UiTheme.DrawBevelBox(draw, at, at + new Vector2(width, h), bannerBg, hovered ? UiTheme.BorderActive : UiTheme.BorderSubtle,
                 UiTheme.CardRounding, ImGui.IsItemActive(), shadow: true, hovered: hovered);
             var midY = MathF.Floor(at.Y + h * 0.5f);
             var line = ImGui.GetTextLineHeight();
             var textRoom = MathF.Max(160f, width - MathF.Round(160f * s));
+            dark = UiTheme.ThemeDarkAt(new Vector2(at.X + 60f * s, midY));
             UiTheme.Label(draw, new Vector2(at.X + MathF.Round(14f * s), MathF.Floor(midY - line * 0.55f)), textRoom,
                 dark ? "雾紫  ·  暗色" : "白桃粉  ·  亮色", UiTheme.Text);
             UiTheme.Label(draw, new Vector2(at.X + MathF.Round(14f * s), MathF.Floor(midY + line * 0.55f)), textRoom,

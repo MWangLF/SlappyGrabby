@@ -14,8 +14,11 @@ if not GIT:
 VERSIONS = [
     ('Upstream1273', 'b6009f6'), ('OldUI1274', 'd8f7082'),
     ('Upstream1287', '447d81e'), ('Main1287', '8265d3a'),
-    ('UI1275', 'd86812d'), ('NewUI', None),
+    ('UI1275', 'd86812d'), ('UI1288', '71d8995'),
+    ('Upstream1297', '867536e'), ('Main1297', '39d02ab'), ('NewUI', None),
 ]
+WIRE1297 = {'Upstream1297', 'Main1297', 'NewUI'}
+EXPOSURE = {'UI1275', 'UI1288', 'NewUI'}
 
 
 def git(*args):
@@ -37,7 +40,7 @@ def one(text, pattern):
 
 # Supplemental source checks only. Compare sync message constructors and dispatch
 # sites, not translated status text, local IPC JSON, or the contents of observers.
-def network_surface(rev, hands):
+def network_surface(rev, hands, modern):
     # Only string message types, not unrelated numeric timestamps named t.
     pattern = (r'(\bsync\??\.Send\s*\(|\bSendText\s*\(|\bsocket\.SendAsync\s*\('
                r'|\boutbox\.Enqueue\s*\(|\\"t\\"\s*:\s*\\")')
@@ -56,6 +59,16 @@ def network_surface(rev, hands):
     one(receive, r'ReceiveClimaxSync\(remote, d\);')
     fields = re.findall(r'\\"(\w+)\\"\s*:', state)
     builders = re.findall(r'\b(\w+State)\(', state)
+    # Keep the 1273 comparison exact except for the single native insertion.
+    if modern:
+        one(state, r'\.Append\(PenisSoftState\(\)\)\.Append\(LipsState\(\)\)\.Append\(CleanSyncState\(\)\)')
+        builders.remove('LipsState')
+    for method in ('Carry', 'HoldNudge', 'HandConsent', 'PenisSoft'):
+        one(state, rf'\.Append\({method}State\(\)\)')
+    expected = ['ClimaxSync', 'PenisSoft'] + (['Lips'] if modern else []) + ['Carry', 'HoldNudge', 'HandConsent']
+    actual = re.findall(r'\bReceive(ClimaxSync|PenisSoft|Lips|Carry|HoldNudge|HandConsent)\(remote, d\);', receive)
+    if actual != expected:
+        raise ValueError(f'{rev or "worktree"}: unexpected ReceiveState dispatch {actual}')
     return calls, fields, builders
 
 
@@ -73,19 +86,38 @@ def extract(name, rev, work):
         fragment_fields.extend(re.findall(r'\\"(\w+)\\"\s*:', sender))
         members.append(sender)
     members.append(one(climax, r'^    private void ReceiveClimaxSync\(.*?^    \}')[0])
+    modern = name in WIRE1297
+    carry = source(rev, 'Carry')
+    members.append(one(carry, r'^    private const int CarryMost = \d+;')[0])
+    members.append(one(carry, r'^    private sealed class CarrySide \{.*?^    \}')[0])
+    if 'ClampCarryAdjustment(' in carry:
+        members.append(one(carry, r'^    private static Vector3 ClampCarryAdjustment\([^;]+;')[0])
+    codecs = [(carry, 'Carry'), (source(rev, 'HoldHandsWindow'), 'HoldNudge'),
+              (source(rev, 'HandConsent'), 'HandConsent'), (source(rev, 'PenisSoft'), 'PenisSoft')]
+    if modern:
+        codecs.append((source(rev, 'Kiss'), 'Lips'))
+    for text, method in codecs:
+        body = r'=> [^;]+;' if method in ('PenisSoft', 'Lips') else r'\{.*?^    \}'
+        members.append(one(text, rf'^    private string {method}State\(\) {body}')[0])
+        members.append(one(text, rf'^    private (?:static )?void Receive{method}\(.*?^    \}}')[0])
     remote = one(hands, r'^    private sealed class RemotePlayer \{.*?^    \}')[0]
-    counters = [one(remote, rf'^        public int {field}\b[^;\n]*;')[0]
-                for field in ('ClimaxCount', 'ClimaxStarts')]
+    fields = ['ClimaxCount', 'ClimaxStarts', 'Carry', 'HoldNudges', 'HoldNudgeAt', 'AcceptsMe',
+              'AlwaysMe', 'AsksHands', 'PenisSwing', 'Balls', 'PenisPhysicsOn', 'PenisSoftNow',
+              'PenisHeldSoft', 'PenisHardCount', 'PenisSoft']
+    if modern:
+        fields.append('LipsOffset')
+    declarations = [one(remote, rf'^        public [^;\n]+ {field}\b[^;\n]*;')[0] for field in fields]
     send = one(hands, r'^    private void SendHands\(\) \{.*?^    \}')[0]
     envelope = one(send, r'sync\.Send\(([^;\n]+)\);')[1]
     template = (HERE / 'Fixture.cs').read_text('utf-8-sig')
-    generated = (template.replace('class Fixture', 'class ' + name)
-                 .replace('// COUNTERS', '\n'.join(counters))
+    defines = ('#define WIRE1297\n' if modern else '') + ('#define EXPOSURE\n' if name in EXPOSURE else '')
+    generated = (defines + template.replace('class Fixture', 'class ' + name)
+                 .replace('// FIELDS', '\n'.join(declarations))
                  .replace('// MEMBERS', '\n'.join(members))
                  .replace('/* ENVELOPE */', envelope))
     (work / (name + '.cs')).write_text(generated, encoding='utf-8')
     print(f'{name}: {rev or "worktree"}  {members[0].strip()}', flush=True)
-    return (*network_surface(rev, hands), fragment_fields)
+    return (*network_surface(rev, hands, modern), fragment_fields)
 
 
 def newest(parent):

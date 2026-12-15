@@ -110,23 +110,23 @@ internal static partial class UiTheme {
         var hovered = ImGui.IsItemHovered();
         var down = ImGui.IsItemActive();
         var draw = ImGui.GetWindowDrawList();
-        var bg = CurrentDark
-            ? (down ? AccentActive : hovered ? TileHover : AccentSoft)
-            : (down ? AccentActive : hovered ? AccentHover : Accent);
+        var bg = down ? AccentActive : hovered ? Pair(0xC63D62, 0x3F3B5C) : Pair(0xD85075, 0x3A325C);
         var border = hovered ? BorderActive : Vector4.Zero;
         var drawPos = down ? at + new Vector2(0, 1f) : at;
         DrawBevelBox(draw, drawPos, drawPos + sz, bg, border, MathF.Round(8f * Scale), down, shadow: true, hovered: hovered);
-        Cat(drawPos + sz * 0.5f, sz.X * 0.78f, CurrentDark);
-        Hint(CurrentDark ? "当前：雾紫暗色 · 点击切换白桃粉亮色" : "当前：白桃粉亮色 · 点击切换雾紫暗色");
-        if(pressed) config.PurpleTheme = !config.PurpleTheme;
+        var dark = ThemeDarkAt(drawPos + sz * 0.5f);
+        Cat(drawPos + sz * 0.5f, sz.X * 0.78f, dark);
+        Hint(dark ? "当前：雾紫暗色 · 点击切换白桃粉亮色" : "当前：白桃粉亮色 · 点击切换雾紫暗色");
+        if(pressed) ToggleTheme(config);
         return pressed;
     }
 
     public static void DragHandle(Vector2 size) {
         if(size.X < 1f || size.Y < 1f) return;
         ImGui.InvisibleButton("##move", size);
-        if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left))
-            ImGui.SetWindowPos(ImGui.GetWindowPos() + ImGui.GetIO().MouseDelta);
+        // Let ImGui move the window before Begin. Moving it mid-header mixes two origins in one layout.
+        if(ImGui.IsItemActivated() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            ImGuiP.StartMouseMovingWindow(ImGuiP.GetCurrentWindow());
     }
 
     /// <summary>Compact 34px custom header bar with elastic title & drag handle that never crowds on narrow widths.</summary>
@@ -293,16 +293,16 @@ internal static partial class UiTheme {
         if(active || danger || h > 0.01f || st.Down) {
             Vector4 bg;
             if(danger) {
-                bg = st.Down ? Vector4.Lerp(DangerSoft, Danger, 0.28f)
-                    : Vector4.Lerp(DangerSoft, Vector4.Lerp(DangerSoft, Danger, 0.16f), h);
+                bg = st.Down ? Mix(DangerSoft, Danger, 0.28f)
+                    : Mix(DangerSoft, Mix(DangerSoft, Danger, 0.16f), h);
             } else {
-                bg = st.Down ? AccentActive : active ? Vector4.Lerp(Accent, AccentHover, h) : WithAlpha(TileHover, TileHover.W * h);
+                bg = st.Down ? AccentActive : active ? Mix(Accent, AccentHover, h) : WithAlpha(TileHover, TileHover.W * h);
             }
             var border = danger ? WithAlpha(Danger, float.Lerp(0.32f, 0.72f, h)) : Vector4.Zero;
             var p = st.Down ? st.At + new Vector2(0, 1f) : st.At;
             DrawBevelBox(draw, p, p + st.Size, bg, border, r, st.Down, shadow: active || (danger && h > 0.2f), hovered: st.Hovered);
         }
-        var ink = danger ? Danger : active || st.Down ? OnAccent : Vector4.Lerp(TextMuted, Text, h);
+        var ink = danger ? Danger : active || st.Down ? OnAccent : Mix(TextMuted, Text, h);
         DrawIcon(draw, icon, st.At + st.Size * 0.5f + (st.Down ? new Vector2(0, 1f) : Vector2.Zero), ink);
     }
 
@@ -330,10 +330,10 @@ internal static partial class UiTheme {
 
         var hovered = ImGui.IsItemHovered();
         var draw = ImGui.GetWindowDrawList();
-        var offBg = CurrentDark ? Colour(0x46425E) : Colour(0xCFC0C7);
+        var offBg = Pair(0xCFC0C7, 0x46425E);
         var onBg = hovered ? AccentHover : Accent;
-        var trackBg = Vector4.Lerp(hovered ? Vector4.Lerp(offBg, BorderActive, 0.35f) : offBg, onBg, t);
-        var trackBorder = Vector4.Lerp(Border, BorderActive, t);
+        var trackBg = Mix(hovered ? Mix(offBg, BorderActive, 0.35f) : offBg, onBg, t);
+        var trackBorder = Mix(Border, BorderActive, t);
         var r = size.Y * 0.5f;
         draw.AddRectFilled(at, at + size, ImGui.GetColorU32(trackBg), r);
         draw.AddRect(at, at + size, ImGui.GetColorU32(trackBorder), r, ImDrawFlags.None, 1f);
@@ -393,7 +393,7 @@ internal static partial class UiTheme {
 
         var r = MathF.Min(MathF.Round(MathF.Min(radius, 8f * s)), size.Y * 0.5f);
         var drawPos = down ? pos + new Vector2(0, 1f) : pos;
-        var fill = Vector4.Lerp(bg, ink, down ? 0.16f : 0.08f * h);
+        var fill = Mix(bg, ink, down ? 0.16f : 0.08f * h);
         var border = h > 0.01f ? WithAlpha(BorderActive, BorderActive.W * h) : Vector4.Zero;
         DrawBevelBox(draw, drawPos, drawPos + size, fill, border, r, down, shadow: true, hovered: hovered);
 
@@ -431,17 +431,17 @@ internal static partial class UiTheme {
 
         Vector4 bg, ink, border;
         if(primary) {
-            bg = down ? AccentActive : Vector4.Lerp(Accent, AccentHover, h);
+            bg = down ? AccentActive : Mix(Accent, AccentHover, h);
             ink = OnAccent;
             border = Vector4.Zero;
         } else if(danger) {
-            bg = down ? Vector4.Lerp(DangerSoft, Danger, 0.25f) : Vector4.Lerp(DangerSoft, Vector4.Lerp(DangerSoft, Danger, 0.14f), h);
+            bg = down ? Mix(DangerSoft, Danger, 0.25f) : Mix(DangerSoft, Mix(DangerSoft, Danger, 0.14f), h);
             ink = Danger;
             border = WithAlpha(Danger, float.Lerp(0.28f, 0.65f, h));
         } else {
-            bg = down ? AccentSoft : Vector4.Lerp(TileBg, TileHover, h);
-            ink = Vector4.Lerp(TextSoft, Text, h);
-            border = Vector4.Lerp(BorderSubtle, BorderActive, h);
+            bg = down ? AccentSoft : Mix(TileBg, TileHover, h);
+            ink = Mix(TextSoft, Text, h);
+            border = Mix(BorderSubtle, BorderActive, h);
         }
 
         var drawPos = down ? at + new Vector2(0, 1f) : at;
@@ -494,7 +494,7 @@ internal static partial class UiTheme {
             thumbBorder = Vector4.Zero;
         } else {
             var sem = selected == 0 ? Success : selected == 2 ? Danger : Highlight;
-            thumbFill = Vector4.Lerp(CardBg, sem, CurrentDark ? 0.24f : 0.16f);
+            thumbFill = Mix(CardBg, sem, CurrentDark ? 0.24f : 0.16f);
             thumbBorder = WithAlpha(sem, 0.48f);
         }
         DrawBevelBox(draw, thumbMin, thumbMax, thumbFill, thumbBorder, innerR, pressed: false, shadow: true);
@@ -644,17 +644,27 @@ internal static partial class UiTheme {
             }
     }
 
+    private static void OpenCombo(ComboPopupAnimation anim, RectF anchor, float height, float displayHeight) {
+        var tip = Overlay.CurrentFrame;
+        var morph = tip.Kind == SecondaryOverlayKind.Tooltip && tip.BgAlpha > 0.02f;
+        CancelTooltip();
+        Overlay.CloseContextMenu();
+        anim.Open(anchor, height, displayHeight, morph ? tip.Rect : null, tip.BgAlpha);
+    }
+
     public static bool Combo(string label, ref int index, string[] items, float width, bool highlight = false) {
         var key = ImGui.GetID(label);
         if(!Combos.TryGetValue(key, out var entry)) Combos[key] = entry = new();
         entry.LastFrame = ImGui.GetFrameCount();
         var visibleEnd = label.IndexOf("##", StringComparison.Ordinal);
         var visibleLabel = visibleEnd < 0 ? label : label[..visibleEnd];
+        if(visibleLabel.Length > 0) ImGui.BeginGroup();
         var changed = AnimatedCombo(label, key, ref index, items, MathF.Max(1f, width), entry.Anim, DeltaTime, highlight);
         if(visibleLabel.Length > 0) {
             ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(visibleLabel);
+            ImGui.EndGroup();
         }
         return changed;
     }
@@ -700,9 +710,7 @@ internal static partial class UiTheme {
             if(anim.IsOpen) { anim.Close(); keepHostFocus = true; }
             else {
                 CloseOtherCombos(anim);
-                CancelTooltip();
-                Overlay.CloseContextMenu();
-                anim.Open(anchor, fullHeight, display.Y);
+                OpenCombo(anim, anchor, fullHeight, display.Y);
                 justOpened = true;
             }
         } else if(anim.Visible && ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId)) {
@@ -772,15 +780,18 @@ internal static partial class UiTheme {
 
         if(keepHostFocus) ImGui.SetWindowFocus();
 
-        var alpha = ImGui.GetStyle().Alpha * anim.Alpha;
+        var alpha = anim.Alpha;
+        var background = anim.BackgroundAlpha;
+        if(!anim.IsOpen) closingMenu = new(popupRect, background, alpha, null, anim);
         var hoverSlide = anim.StepHoveredRow(anim.IsOpen ? hoveredIndex : -1, dt);
-        if(alpha > 0.005f && popupRect.Size.X > 2f && popupRect.Size.Y > 2f) {
+        if(background > 0.005f && popupRect.Size.X > 2f && popupRect.Size.Y > 2f) {
             var fg = ImGui.GetForegroundDrawList();
+            using var overlayScope = new OverlayScope(fg, popupRect);
             var rounding = PopupRounding;
             var scrollY = scrollable ? anim.ScrollY : 0f;
             var textPadRight = (scrollable ? 14f : 8f) * s;
-            DrawSoftShadow(fg, popupRect.Min, popupRect.Size, rounding, pressed: false, hovered: true, alphaScale: alpha);
-            fg.AddRectFilled(popupRect.Min, popupRect.Max, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * alpha)), rounding);
+            DrawSoftShadow(fg, popupRect.Min, popupRect.Size, rounding, pressed: false, hovered: true, alphaScale: background);
+            fg.AddRectFilled(popupRect.Min, popupRect.Max, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * background)), rounding);
             fg.PushClipRect(popupRect.Min + new Vector2(1f, 1f), popupRect.Max - new Vector2(1f, 1f), false);
             if(hoverSlide >= -0.01f && hoveredIndex != index) {
                 var hoverTop = MathF.Floor(popupRect.Min.Y + padY + hoverSlide * h - scrollY);
@@ -810,7 +821,7 @@ internal static partial class UiTheme {
                     ImGui.GetColorU32(WithAlpha(TextMuted, 0.55f * alpha)), 2f * s);
             }
             fg.PopClipRect();
-            fg.AddRect(popupRect.Min, popupRect.Max, ImGui.GetColorU32(WithAlpha(Border, Border.W * alpha)), rounding, ImDrawFlags.None, 1f);
+            fg.AddRect(popupRect.Min, popupRect.Max, ImGui.GetColorU32(WithAlpha(Border, Border.W * background)), rounding, ImDrawFlags.None, 1f);
         }
         return changed;
     }
@@ -829,6 +840,7 @@ internal static partial class UiTheme {
         var pos = Snap(ImGui.GetCursorScreenPos());
         var h = MathF.Round(ImGui.GetFrameHeight());
         var size = new Vector2(MathF.Round(MathF.Max(1f, width)), h);
+        if(visibleLabel.Length > 0) ImGui.BeginGroup();
         var clicked = ImGui.InvisibleButton(label, size);
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
@@ -846,6 +858,7 @@ internal static partial class UiTheme {
             ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(visibleLabel);
+            ImGui.EndGroup();
         }
 
         var display = ImGui.GetIO().DisplaySize;
@@ -861,9 +874,7 @@ internal static partial class UiTheme {
                 // (its content was measured last frame: now open at the right height)
                 entry.PendingOpen = false;
                 CloseOtherCombos(anim);
-                CancelTooltip();
-                Overlay.CloseContextMenu();
-                anim.Open(anchor, fullH, display.Y);
+                OpenCombo(anim, anchor, fullH, display.Y);
                 justOpened = true;
             } else if(entry.PendingFrame == frameNow) measuring = true;   // (the click frame: measure its content invisibly)
             else entry.PendingOpen = false;                                // (it stopped being drawn before opening)
@@ -872,15 +883,13 @@ internal static partial class UiTheme {
             if(anim.IsOpen) { anim.Close(); keepHostFocus = true; }
             else if(!measuring && !entry.PendingOpen) {
                 CloseOtherCombos(anim);
-                CancelTooltip();
-                Overlay.CloseContextMenu();
                 if(entry.MeasuredHeight <= 1f) {
                     // (first time: measure its content invisibly this frame, then open - no height jump flash)
                     entry.PendingOpen = true;
                     entry.PendingFrame = frameNow;
                     measuring = true;
                 } else {
-                    anim.Open(anchor, fullH, display.Y);
+                    OpenCombo(anim, anchor, fullH, display.Y);
                     justOpened = true;
                 }
             }
@@ -917,6 +926,7 @@ internal static partial class UiTheme {
         var innerY = MathF.Round(6f * s);
         var closing = !anim.IsOpen && !measuring;
         var alpha = ImGui.GetStyle().Alpha * anim.Alpha;
+        var background = anim.BackgroundAlpha;
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings |
                     ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBackground;
@@ -928,37 +938,38 @@ internal static partial class UiTheme {
             : new Vector2(MathF.Max(8f, MathF.Ceiling(popupRect.Size.X)), MathF.Max(8f, MathF.Ceiling(popupRect.Size.Y)));
         ImGui.SetNextWindowPos(boxMin - new Vector2(pad), ImGuiCond.Always);
         ImGui.SetNextWindowSize(boxSz + new Vector2(pad * 2f), ImGuiCond.Always);
+        ImGuiP.SetNextWindowScroll(Vector2.Zero);
         if(justOpened) ImGui.SetNextWindowFocus();
 
         ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad + innerX, pad + innerY));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        // ImGui skips layout at zero alpha. This still rounds to zero in the 8-bit draw colours.
-        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, measuring ? 0.0001f : alpha);
         var begun = ImGui.Begin($"##acust_{key:X8}", flags);
         if(!begun) {
             ImGui.End();
-            ImGui.PopStyleVar(3);
+            ImGui.PopStyleVar(2);
             ImGui.PopStyleColor(2);
             return false;
         }
         var wdl = ImGui.GetWindowDrawList();
         var rounding = PopupRounding;
         if(!measuring) {
-            DrawSoftShadow(wdl, boxMin, boxSz, rounding, pressed: false, hovered: true, alphaScale: alpha);
-            wdl.AddRectFilled(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * alpha)), rounding);
-            wdl.AddRect(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(Border, Border.W * alpha)), rounding, ImDrawFlags.None, 1f);
+            DrawSoftShadow(wdl, boxMin, boxSz, rounding, pressed: false, hovered: true, alphaScale: background);
+            wdl.AddRectFilled(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * background)), rounding);
+            wdl.AddRect(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(Border, Border.W * background)), rounding, ImDrawFlags.None, 1f);
         }
 
-        var bodyW = MathF.Max(4f, boxSz.X - innerX * 2f);
+        // Measure and lay out the contents at their full width throughout the morph.
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, measuring ? 0.0001f : alpha);
+        var bodyW = MathF.Max(4f, popW - innerX * 2f);
         var bodyH = MathF.Max(1f, boxSz.Y - innerY * 2f);
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
         var bodyFlags = ImGuiWindowFlags.NoBackground;
         if(closing || measuring) bodyFlags |= ImGuiWindowFlags.NoInputs;
         var childVis = ImGui.BeginChild("##acbody", new Vector2(bodyW, bodyH), false, bodyFlags);
         ImGui.PopStyleColor();
-        if(closing) ImGui.BeginDisabled();
+        if(closing) BeginClosingContent();
         ImGui.BeginGroup();
         CustomComboStack.Push(new CustomComboFrame(entry, new RectF(boxMin, boxMin + boxSz), innerX, innerY, maxH, closing, keepHostFocus, justOpened, childVis));
         return true;
@@ -972,13 +983,16 @@ internal static partial class UiTheme {
             var contentSz = ImGui.GetItemRectSize();
             if(contentSz.Y > 1f) f.Entry.MeasuredHeight = MathF.Min(f.MaxH, MathF.Ceiling(contentSz.Y + f.InnerY * 2f + 4f));
         } else {
-            ImGui.EndDisabled();
+            EndClosingContent();
         }
         ImGui.EndChild();
+        ImGui.PopStyleVar();
         ImGui.End();
-        ImGui.PopStyleVar(3);
+        ImGui.PopStyleVar(2);
         ImGui.PopStyleColor(2);
         if(f.KeepHostFocus) ImGui.SetWindowFocus();
+        if(!f.Entry.Anim.IsOpen && f.Entry.Anim.Visible)
+            closingMenu = new(f.PopupRect, f.Entry.Anim.BackgroundAlpha, f.Entry.Anim.Alpha, null, f.Entry.Anim);
     }
 
     // ------------------------------------------------------------------ animated custom ScrollArea (slides in & squeezes adjacent UI)
@@ -1161,7 +1175,7 @@ internal static partial class UiTheme {
             var draw = ImGui.GetWindowDrawList();
             draw.AddRectFilled(new Vector2(barX, trackTop), new Vector2(barX + barW, trackBot),
                 ImGui.GetColorU32(WithAlpha(ScrollbarBg, (0.25f + 0.42f * h) * a)), barW * 0.5f);
-            var grabCol = Vector4.Lerp(ScrollbarGrab, f.Entry.Anim.Dragging ? Accent : ScrollbarGrabHovered, h);
+            var grabCol = Mix(ScrollbarGrab, f.Entry.Anim.Dragging ? Accent : ScrollbarGrabHovered, h);
             draw.AddRectFilled(new Vector2(barX, MathF.Floor(thumbY)), new Vector2(barX + barW, MathF.Ceiling(thumbY + thumbH)),
                 ImGui.GetColorU32(WithAlpha(grabCol, a)), barW * 0.5f);
         }
@@ -1225,8 +1239,11 @@ internal static partial class UiTheme {
         var prevOverlay = Overlay.CurrentFrame;
         var hasTip = prevOverlay.Visible && Overlay.Kind == SecondaryOverlayKind.Tooltip && prevOverlay.BgAlpha > 0.02f;
         var anchor = anchorPos ?? ImGui.GetMousePos() + new Vector2(4f, 6f) * Scale;
-        entry.Anim.Open(anchor, null, hasTip ? prevOverlay.Rect : null, hasTip ? prevOverlay.BgAlpha : 0f);
-        if(hasTip) CancelTooltip();
+        if(entry.Anim.Visible)
+            entry.Anim.Open(anchor, null, entry.Anim.CurrentRect, entry.Anim.BgAlpha);
+        else
+            entry.Anim.Open(anchor, null, hasTip ? prevOverlay.Rect : null, hasTip ? prevOverlay.BgAlpha : 0f);
+        CancelTooltip();
         entry.JustOpened = true;
         entry.LastFrame = ImGui.GetFrameCount();
     }
@@ -1242,7 +1259,7 @@ internal static partial class UiTheme {
         if(!entry.Anim.Step(DeltaTime)) return false;
 
         var rect = entry.Anim.CurrentRect;
-        if(entry.Anim.IsOpen && !justOpened && !AnyComboVisible) {
+        if(entry.Anim.IsOpen && !justOpened && !AnyComboVisible && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)) {
             var mouse = ImGui.GetMousePos();
             var inside = mouse.X >= rect.Min.X && mouse.X <= rect.Max.X &&
                          mouse.Y >= rect.Min.Y && mouse.Y <= rect.Max.Y;
@@ -1257,7 +1274,7 @@ internal static partial class UiTheme {
         var innerX = MathF.Round(10f * s);
         var innerY = MathF.Round(8f * s);
         var closing = !entry.Anim.IsOpen;
-        var bgAlpha = ImGui.GetStyle().Alpha * entry.Anim.BgAlpha;
+        var bgAlpha = entry.Anim.BgAlpha;
         var contentAlpha = ImGui.GetStyle().Alpha * entry.Anim.ContentAlpha;
         var boxMin = Snap(rect.Min);
         var boxSz = new Vector2(MathF.Max(16f, MathF.Ceiling(rect.Size.X)), MathF.Max(16f, MathF.Ceiling(rect.Size.Y)));
@@ -1291,17 +1308,21 @@ internal static partial class UiTheme {
 
         ImGui.SetNextWindowPos(boxMin - new Vector2(pad), ImGuiCond.Always);
         ImGui.SetNextWindowSize(boxSz + new Vector2(pad * 2f), ImGuiCond.Always);
+        // Keep the content width stable as the clip expands. A focused search field can otherwise
+        // scroll the whole popup sideways. Lists scroll in their own child windows.
+        var layoutWidth = entry.Anim.HasMeasured ? entry.Anim.TargetRect.Size.X : minWidth;
+        ImGui.SetNextWindowContentSize(new Vector2(MathF.Max(1f, MathF.Round(layoutWidth) - innerX * 2f), 0f));
+        ImGuiP.SetNextWindowScroll(Vector2.Zero);
         if(justOpened) ImGui.SetNextWindowFocus();
 
         ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad + innerX, pad + innerY));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, contentAlpha);
         var begun = ImGui.Begin($"##apopw_{key:X8}", flags);
         if(!begun) {
             ImGui.End();
-            ImGui.PopStyleVar(3);
+            ImGui.PopStyleVar(2);
             ImGui.PopStyleColor(2);
             return false;
         }
@@ -1313,7 +1334,9 @@ internal static partial class UiTheme {
             wdl.AddRect(boxMin, boxMin + boxSz, ImGui.GetColorU32(WithAlpha(Border, Border.W * bgAlpha)), rounding, ImDrawFlags.None, 1f);
         }
         wdl.PushClipRect(boxMin + new Vector2(1f, 1f), boxMin + boxSz - new Vector2(1f, 1f), true);
-        if(closing) ImGui.BeginDisabled();
+        if(closing) closingMenu = new(new RectF(boxMin, boxMin + boxSz), bgAlpha, entry.Anim.ContentAlpha, entry.Anim, null);
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, MathF.Max(0.0001f, contentAlpha));
+        if(closing) BeginClosingContent();
         ImGui.BeginGroup();
         PopupStack.Push(new PopupFrame(entry, minWidth, innerX, innerY, closing, justOpened));
         return true;
@@ -1330,11 +1353,12 @@ internal static partial class UiTheme {
                 f.Entry.Anim.UpdateMeasuredSize(full, ImGui.GetIO().DisplaySize, Scale, DeltaTime);
             }
         } else {
-            ImGui.EndDisabled();
+            EndClosingContent();
         }
         ImGui.GetWindowDrawList().PopClipRect();
+        ImGui.PopStyleVar();
         ImGui.End();
-        ImGui.PopStyleVar(3);
+        ImGui.PopStyleVar(2);
         ImGui.PopStyleColor(2);
     }
 
@@ -1345,6 +1369,21 @@ internal static partial class UiTheme {
     }
 
     // ------------------------------------------------------------------ unified foreground Tooltip <-> ContextMenu
+
+    // Only a menu actually drawn this frame can hand its rectangle to a newly hovered item.
+    private readonly record struct ClosingMenu(RectF Rect, float Alpha, float ContentAlpha, AnimatedPopupAnimation? Popup, ComboPopupAnimation? Combo);
+    private static ClosingMenu? closingMenu;
+
+    // Disable input immediately while leaving opacity entirely to the animation.
+    private static void BeginClosingContent() {
+        ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 1f);
+        ImGui.BeginDisabled();
+    }
+
+    private static void EndClosingContent() {
+        ImGui.EndDisabled();
+        ImGui.PopStyleVar();
+    }
 
     private static readonly SecondaryOverlayAnimation Overlay = new();
     private static string activeTooltipText = "";
@@ -1433,9 +1472,12 @@ internal static partial class UiTheme {
     }
 
     public static void Hint(string text) {
-        if(string.IsNullOrEmpty(text)) return;
         if(!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
-        if(AnyComboVisible || AnyPopupOpen || Overlay.IsContextMenuOpen) return;
+        CursorHint(text);
+    }
+
+    public static void CursorHint(string text) {
+        if(string.IsNullOrEmpty(text) || AnyComboOpen || AnyPopupOpen || Overlay.IsContextMenuOpen) return;
         requestedTooltipText = text;
         requestedTooltipCursor = ImGui.GetMousePos();
         requestedTooltipFrame = ImGui.GetFrameCount();
@@ -1449,6 +1491,7 @@ internal static partial class UiTheme {
 
     public static void CancelAllOverlays(bool clear = false) {
         CancelAllCombos(clear);
+        closingMenu = null;
         foreach(var p in Popups.Values) p.Anim.Cancel();
         Overlay.Cancel();
         requestedTooltipText = null;
@@ -1476,15 +1519,39 @@ internal static partial class UiTheme {
                 kv.Value.Anim.Snap(false);
 
         var dt = DeltaTime;
-        var hasTooltip = requestedTooltipFrame == frameCount && requestedTooltipText is { Length: > 0 } && !AnyComboVisible && !AnyPopupOpen;
+        var closing = closingMenu;
+        closingMenu = null;
+        var hasTooltip = requestedTooltipFrame == frameCount && requestedTooltipText is { Length: > 0 } && !AnyComboOpen && !AnyPopupOpen;
         var nextTip = hasTooltip ? requestedTooltipText! : null;
         requestedTooltipText = null;
 
         if(Overlay.IsContextMenuOpen) {
             if(!menuAlreadyStepped) Overlay.StepContextMenu(dt);
         } else if(nextTip != null) {
+            var target = MeasureTooltipRect(nextTip, requestedTooltipCursor);
+            if(closing is { Alpha: > 0.02f } menu && !Overlay.IsContextMenuVisible) {
+                // The menu already painted the surface. Crossfade the text on that same frame,
+                // then continue from the exact opacity and bounds visible at handoff.
+                var tipAlpha = 1f - menu.ContentAlpha;
+                var fg = ImGui.GetForegroundDrawList();
+                using var handoffScope = new OverlayScope(fg, menu.Rect);
+                var top = Snap(menu.Rect.Min);
+                var bottom = Snap(menu.Rect.Max);
+                if(tipAlpha > 0f && bottom.X > top.X + 2 && bottom.Y > top.Y + 2) {
+                    fg.PushClipRect(top + Vector2.One, bottom - Vector2.One, false);
+                    DrawTooltipText(fg, top + new Vector2(9f, 6f) * Scale, 340f * Scale, nextTip, WithAlpha(TextFor(LastDark), tipAlpha));
+                    fg.PopClipRect();
+                }
+                if(tipAlpha >= 0.5f) {
+                    menu.Popup?.Cancel();
+                    menu.Combo?.FinishClose();
+                    activeTooltipText = nextTip;
+                    Overlay.ReturnToTooltip(menu.Rect, menu.Alpha, target, tipAlpha: tipAlpha);
+                }
+                return;
+            }
             activeTooltipText = nextTip;
-            Overlay.ShowTooltip(MeasureTooltipRect(nextTip, requestedTooltipCursor), dt);
+            Overlay.ShowTooltip(target, dt);
         } else if(Overlay.Kind == SecondaryOverlayKind.ContextMenu) {
             Overlay.StepContextMenu(dt);
         } else {
@@ -1503,6 +1570,7 @@ internal static partial class UiTheme {
         CurrentDark = LastDark;
         try {
             var fg = ImGui.GetForegroundDrawList();
+            using var overlayScope = new OverlayScope(fg, rect);
             var rounding = PopupRounding;
             DrawSoftShadow(fg, rect.Min, rect.Size, rounding, pressed: false, hovered: true, alphaScale: bgAlpha);
             fg.AddRectFilled(rect.Min, rect.Max, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * bgAlpha)), rounding);

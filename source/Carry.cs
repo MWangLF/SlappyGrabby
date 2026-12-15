@@ -66,6 +66,7 @@ public sealed partial class Plugin {
         public float T;
         public nint Carrier, Carried;
         public long TriedAt;
+        public Vector3 Turn;       // pitch, yaw, roll in degrees, about the carried one's hips in the carrier's axes
         public Vector3 Nudge;      // (the carried one moved off where the way of carrying has them: to the carrier's left, up, forward - metres; as the carrier set it)
         public readonly string[] Joint = { string.Empty, string.Empty, string.Empty, string.Empty };
         public readonly Vector3[] At = new Vector3[4], Out = new Vector3[4];
@@ -444,24 +445,31 @@ public sealed partial class Plugin {
         }
     }
 
-    private Vector3[]? carryNudges;
+    private Vector3[]? carryNudges, carryTurns;
     private Vector3[] CarryNudges => carryNudges ??= ReadCarryNudges(config.CarryNudges);
+    private Vector3[] CarryTurns => carryTurns ??= ReadCarryAdjustments(config.CarryTurns, CarryData.Poses.Length, 180f);
 
-    // Saved per slot, then per pose. Builds before 1273 saved nine poses per slot.
-    // Leave the stored array untouched until the next explicit edit.
+    // Only nudges existed before 1273, with nine poses per slot. A short turns array still uses today's stride.
     private static Vector3[] ReadCarryNudges(float[]? kept) {
+        const int previousPoses = 9;
+        var stride = kept?.Length == CarryMost * previousPoses * 3 ? previousPoses : CarryData.Poses.Length;
+        return ReadCarryAdjustments(kept, stride, 2f);
+    }
+
+    private static Vector3 ClampCarryAdjustment(Vector3 v, float limit) =>
+        float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)
+            ? Vector3.Clamp(v, new Vector3(-limit), new Vector3(limit)) : default;
+
+    // Leave the stored arrays untouched until the next explicit edit.
+    private static Vector3[] ReadCarryAdjustments(float[]? kept, int stride, float limit) {
         var poses = CarryData.Poses.Length;
         var result = new Vector3[CarryMost * poses];
         if(kept == null) return result;
-        const int previousPoses = 9;
-        var stride = kept.Length == CarryMost * previousPoses * 3 ? previousPoses : poses;
         for(var slot = 0; slot < CarryMost; slot++) {
             for(var kind = 0; kind < Math.Min(stride, poses); kind++) {
                 var at = (slot * stride + kind) * 3;
                 if(at + 2 >= kept.Length) return result;
-                var v = new Vector3(kept[at], kept[at + 1], kept[at + 2]);
-                if(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z))
-                    result[slot * poses + kind] = Vector3.Clamp(v, new Vector3(-2f), new Vector3(2f));
+                result[slot * poses + kind] = ClampCarryAdjustment(new Vector3(kept[at], kept[at + 1], kept[at + 2]), limit);
             }
         }
         return result;
@@ -470,10 +478,13 @@ public sealed partial class Plugin {
     private static int CarryNudgeAt(int slot, int kind) => slot >= 0 && slot < CarryMost && kind >= 0 && kind < CarryData.Poses.Length ? slot * CarryData.Poses.Length + kind : -1;
 
     private void CarryNudgesKeep() {
-        var all = CarryNudges;
-        var kept = new float[all.Length * 3];
-        for(var i = 0; i < all.Length; i++) { kept[i * 3] = all[i].X; kept[i * 3 + 1] = all[i].Y; kept[i * 3 + 2] = all[i].Z; }
-        config.CarryNudges = kept;
+        static float[] Pack(Vector3[] all) {
+            var kept = new float[all.Length * 3];
+            for(var i = 0; i < all.Length; i++) { kept[i * 3] = all[i].X; kept[i * 3 + 1] = all[i].Y; kept[i * 3 + 2] = all[i].Z; }
+            return kept;
+        }
+        config.CarryNudges = Pack(CarryNudges);
+        config.CarryTurns = Pack(CarryTurns);
         Save();
     }
 
@@ -498,15 +509,18 @@ public sealed partial class Plugin {
         var resetW = MathF.Round(ImGui.CalcTextSize("重置").X + 34f * s);
         var keep = false;
         ref var off = ref CarryNudges[at];
+        ref var turn = ref CarryTurns[at];
 
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextColored(UiTheme.Highlight, $"位置微调 · {(one.Name.Length > 0 ? one.Name : "?")}");
-        ImGui.SameLine(startX + MathF.Max(0f, inner - resetW));
-        if(UiTheme.SoftButton("carrydev", "重置", Dalamud.Interface.FontAwesomeIcon.Redo, resetW, MathF.Round(24f * s))) {
+        var resetH = MathF.Max(ImGui.GetFrameHeight(), MathF.Round(24f * s));
+        UiTheme.Label(ImGui.GetCursorScreenPos() + new Vector2(0, resetH * 0.5f), inner - resetW - 8f * s,
+            $"抱姿微调 · {(one.Name.Length > 0 ? one.Name : "?")}", UiTheme.Highlight);
+        ImGui.SetCursorPosX(startX + MathF.Max(0f, inner - resetW));
+        if(UiTheme.SoftButton("carrydev", "重置", Dalamud.Interface.FontAwesomeIcon.Redo, resetW, resetH)) {
             off = default;
+            turn = default;
             keep = true;
         }
-        UiTheme.Hint("将当前抱姿的位置偏移恢复为默认");
+        UiTheme.Hint("将当前槽位和抱姿的位置、旋转恢复为默认");
 
         if(active.Count > 1) {
             ImGui.Spacing();
@@ -521,23 +535,36 @@ public sealed partial class Plugin {
         }
 
         ImGui.Spacing();
-        var labelW = MathF.Ceiling(ImGui.CalcTextSize("前 / 后").X + 10f * s);
-        var sliderW = MathF.Max(100f * s, inner - labelW);
+        var gap = MathF.Round(16f * s);
+        var moveW = MathF.Ceiling(ImGui.CalcTextSize("前 / 后").X + 8f * s);
+        var turnW = MathF.Ceiling(ImGui.CalcTextSize("前倾 / 后仰").X + 8f * s);
+        var minSlider = MathF.Max(100f * s, ImGui.CalcTextSize("-2.000 m").X + 16f * s);
+        var wide = inner >= moveW + turnW + gap + 2f * minSlider;
+        if(!wide) moveW = turnW;
+        var sliderW = wide ? MathF.Floor((inner - moveW - turnW - gap) * 0.5f) : MathF.Max(1f, inner - turnW);
 
-        void Axis(string label, string id, ref float val) {
-            ImGui.SetCursorPosX(startX);
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(UiTheme.TextSoft, label);
-            ImGui.SameLine(startX + labelW);
+        void Axis(string label, string id, ref float val, float labelW, float limit, string format) {
+            UiTheme.Label(ImGui.GetCursorScreenPos() + new Vector2(0, ImGui.GetFrameHeight() * 0.5f), labelW, label, UiTheme.TextSoft);
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + labelW);
             ImGui.SetNextItemWidth(sliderW);
-            ImGui.SliderFloat(id, ref val, -2f, 2f, "%.3f m");
+            ImGui.SliderFloat(id, ref val, -limit, limit, format, ImGuiSliderFlags.AlwaysClamp);
             keep |= ImGui.IsItemDeactivatedAfterEdit();
         }
 
-        Axis("左 / 右", "##carrydevx", ref off.X);
-        Axis("上 / 下", "##carrydevy", ref off.Y);
-        Axis("前 / 后", "##carrydevz", ref off.Z);
-        off = Vector3.Clamp(off, new Vector3(-2f), new Vector3(2f));
+        ImGui.BeginGroup();
+        Axis("左 / 右", "##carrydevx", ref off.X, moveW, 2f, "%.3f m");
+        Axis("上 / 下", "##carrydevy", ref off.Y, moveW, 2f, "%.3f m");
+        Axis("前 / 后", "##carrydevz", ref off.Z, moveW, 2f, "%.3f m");
+        ImGui.EndGroup();
+        if(wide) ImGui.SameLine(0f, gap);
+        else ImGui.Spacing();
+        ImGui.BeginGroup();
+        Axis("前倾 / 后仰", "##carryrotx", ref turn.X, turnW, 180f, "%.0f\u00b0");
+        Axis("转向", "##carryroty", ref turn.Y, turnW, 180f, "%.0f\u00b0");
+        Axis("侧倾", "##carryrotz", ref turn.Z, turnW, 180f, "%.0f\u00b0");
+        ImGui.EndGroup();
+        off = ClampCarryAdjustment(off, 2f);
+        turn = ClampCarryAdjustment(turn, 180f);
         if(keep) CarryNudgesKeep();
     }
 
@@ -655,7 +682,10 @@ public sealed partial class Plugin {
         foreach(var one in carries)
             if(one.On && carryEase.TryGetValue((self.Address, one.Target), out var mineEase) && mineEase.W > 0) {
                 CarryFitUpdate(one, mineEase);
-                if(one.Fit != null && CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) one.Fit.Nudge = CarryNudges[nudgeAt];
+                if(one.Fit != null && CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) {
+                    one.Fit.Nudge = CarryNudges[nudgeAt];
+                    one.Fit.Turn = CarryTurns[nudgeAt];
+                }
             }
             else if(!one.On) one.Fit = null;
         // (someone carried who carries someone else: posed as carried first - what they carry hangs on them as they end up)
@@ -841,6 +871,15 @@ public sealed partial class Plugin {
             first = false;
         }
         if(!first) text.Append(']');
+        // Keep cys unchanged for older peers. Send turns separately, keyed by character hash.
+        var firstTurn = true;
+        foreach(var c in carries) {
+            if(c.To.Length == 0 || c.Fit is not { } f || f.Kind != c.Kind || f.Turn == default) continue;
+            static string D(float v) => MathF.Round(v, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            text.Append(firstTurn ? ",\"cyr\":[[\"" : ",[\"").Append(c.To).Append("\",").Append(D(f.Turn.X)).Append(',').Append(D(f.Turn.Y)).Append(',').Append(D(f.Turn.Z)).Append(']');
+            firstTurn = false;
+        }
+        if(!firstTurn) text.Append(']');
         var mine = MyIdent();
         var now = DateTime.UtcNow;
         List<string>? yes = null, no = null;
@@ -891,6 +930,14 @@ public sealed partial class Plugin {
             foreach(var one in list.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && into.Count < 8) into.Add(ident);
         }
+        if(d.TryGetProperty("cyr", out var turns) && turns.ValueKind == JsonValueKind.Array)
+            foreach(var tr in turns.EnumerateArray()) {
+                if(tr.ValueKind != JsonValueKind.Array || tr.GetArrayLength() != 4 || tr[0].ValueKind != JsonValueKind.String) continue;
+                if(tr[1].ValueKind != JsonValueKind.Number || tr[2].ValueKind != JsonValueKind.Number || tr[3].ValueKind != JsonValueKind.Number ||
+                   !tr[1].TryGetSingle(out var rx) || !tr[2].TryGetSingle(out var ry) || !tr[3].TryGetSingle(out var rz) || !float.IsFinite(rx + ry + rz)) continue;
+                foreach(var one in side.Carries)
+                    if(one.Fit != null && tr[0].ValueEquals(one.To)) one.Fit.Turn = ClampCarryAdjustment(new Vector3(rx, ry, rz), 180f);
+            }
         Idents(d, "cyk", side.Accepts);
         Idents(d, "cyn", side.Denies);
     }
@@ -1407,6 +1454,19 @@ public sealed partial class Plugin {
                 var nudge = Vector3.Transform(c.Fit.Nudge, kTurn);
                 hipsWorld += nudge;
                 neckWorld += nudge;
+            }
+            // Rotate about the adjusted hips in the carrier's axes, including the neck used for collisions.
+            if(!c.Drag && c.Fit != null && c.Fit.Kind == c.Kind && c.Fit.Turn != default) {
+                const float deg = MathF.PI / 180f;
+                var local = Quaternion.CreateFromAxisAngle(Vector3.UnitY, c.Fit.Turn.Y * deg)
+                          * Quaternion.CreateFromAxisAngle(Vector3.UnitX, c.Fit.Turn.X * deg)
+                          * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, c.Fit.Turn.Z * deg);
+                var spin = Quaternion.Normalize(kTurn * local * Quaternion.Inverse(kTurn));
+                if(float.IsFinite(spin.W)) {
+                    turnWorld = Quaternion.Normalize(spin * turnWorld);
+                    hipsTurn = Quaternion.Normalize(toModel * turnWorld);
+                    neckWorld = hipsWorld + Vector3.Transform(neckWorld - hipsWorld, spin);
+                }
             }
             var hipsAt = Vector3.Transform(hipsWorld - cAt, toModel) / cScale;
             if(!float.IsFinite(hipsAt.X) || !float.IsFinite(hipsAt.Y) || !float.IsFinite(hipsAt.Z) || !float.IsFinite(hipsTurn.W)) continue;

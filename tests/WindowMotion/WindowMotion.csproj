@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SdkPath Condition="'$(DALAMUD_HOME)' == ''">$(AppData)\XIVLauncherCN\addon\Hooks\dev</SdkPath>
+    <SdkPath Condition="'$(DALAMUD_HOME)' != ''">$(DALAMUD_HOME)</SdkPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Dalamud.Bindings.ImGui" HintPath="$(SdkPath)\Dalamud.Bindings.ImGui.dll" />
+    <Reference Include="Dalamud" HintPath="$(SdkPath)\Dalamud.dll" />
+    <Reference Include="HexaGen.Runtime" HintPath="$(SdkPath)\HexaGen.Runtime.dll" />
+    <None Include="$(SdkPath)\cimgui.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../source/UiAnimations.cs;../../source/UiArtwork.cs;../../source/UiControls.cs;../../source/UiTheme.cs;../../source/UiReveal*.cs;../../source/UiMascots.cs" />
+  </ItemGroup>
+</Project>

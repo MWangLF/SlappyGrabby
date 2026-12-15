@@ -176,6 +176,28 @@ public sealed class CollapsibleSectionAnimation {
     }
 }
 
+// The click catcher releases hover one frame after dismissal. Keep the surface opaque
+// through the handoff, including at the maximum 50 ms frame step.
+internal struct MenuFade {
+    private float initialContent, initialBackground, elapsed;
+    private const float Handoff = 0.065f;
+    // Without a returning hint the last part of the menu fades with its surface.
+    public readonly float Content(float duration, bool crossfade = true) =>
+        initialContent * (crossfade ? 1f - 0.8f * Ease(elapsed / Handoff) : 1f) * Surface(duration);
+    public readonly float Background(float duration) => initialBackground * Surface(duration);
+    private readonly float Surface(float duration) => 1f - Ease((elapsed - Handoff) / (duration - Handoff));
+    private static float Ease(float t) {
+        t = Math.Clamp(t, 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+    public void Start(float content, float background) {
+        initialContent = content;
+        initialBackground = background;
+        elapsed = 0f;
+    }
+    public void Step(float dt) => elapsed += dt;
+}
+
 /// <summary>Cubic-Bezier open/close animator for custom dropdown selector popups.</summary>
 public sealed class ComboPopupAnimation {
     public const float OpenDuration = 0.16f;
@@ -185,6 +207,9 @@ public sealed class ComboPopupAnimation {
     private BezierTween tween;
     private BezierTween hoveredRowTween;
     private BezierTween chevronTween;
+    private RectF? fromTooltip;
+    private float fromAlpha, closeFromProgress;
+    private MenuFade closing;
     private bool hasHoveredRow;
 
     public bool IsOpen { get; private set; }
@@ -194,10 +219,15 @@ public sealed class ComboPopupAnimation {
     public float ScrollY { get; set; }
     public float Progress => tween.Current;
     public float ChevronProgress => chevronTween.Current;
-    public float Alpha => Math.Clamp(Progress / 0.55f, 0f, 1f);
+    public float Alpha => IsOpen ? Math.Clamp(Progress / 0.55f, 0f, 1f) : Visible ? closing.Content(CloseDuration) : 0f;
     public bool Visible => IsOpen || tween.Current > 0.002f;
 
-    public void Open(RectF anchorRect, float fullHeight, float displayHeight) {
+    public float BackgroundAlpha => IsOpen ? (fromTooltip.HasValue ? float.Lerp(fromAlpha, 1f, Alpha) : Alpha)
+        : Visible ? closing.Background(CloseDuration) : 0f;
+
+    public void Open(RectF anchorRect, float fullHeight, float displayHeight, RectF? tooltip = null, float alpha = 0f) {
+        fromTooltip = tooltip;
+        fromAlpha = alpha;
         AnchorRect = anchorRect;
         FullHeight = MathF.Max(1f, fullHeight);
         var spaceBelow = displayHeight - anchorRect.Max.Y - 6f;
@@ -210,9 +240,16 @@ public sealed class ComboPopupAnimation {
 
     public void Close() {
         if(!IsOpen) return;
+        closing.Start(Alpha, BackgroundAlpha);
         IsOpen = false;
+        closeFromProgress = Progress;
         hasHoveredRow = false;
         if(tween.Current > 0.002f) tween.ResetFrom(tween.Current, 0f, CloseDuration);
+    }
+
+    // The foreground now owns the closing rectangle. Keep easing the arrow back to rest.
+    public void FinishClose() {
+        if(!IsOpen) tween.Snap(0f);
     }
 
     public void UpdateAnchor(RectF anchorRect) => AnchorRect = anchorRect;
@@ -246,6 +283,7 @@ public sealed class ComboPopupAnimation {
             tween.Snap(0f);
             return false;
         }
+        if(!IsOpen) closing.Step(dt);
         var p = tween.Step(IsOpen ? 1f : 0f, dt, IsOpen ? OpenDuration : CloseDuration,
             IsOpen ? CurveMode.EaseOut : CurveMode.EaseInOut);
         if(!IsOpen && (tween.Settled || p <= 0.002f)) {
@@ -258,12 +296,20 @@ public sealed class ComboPopupAnimation {
 
     public RectF CurrentPopupRect(float minWidth, float displayWidth, float gap = 2f) {
         var width = MathF.Max(minWidth, AnchorRect.Size.X);
-        var height = MathF.Max(1f, FullHeight * Progress);
+        var height = MathF.Max(1f, FullHeight);
         var x = AnchorRect.Min.X;
         if(displayWidth > 0f)
             x = Math.Clamp(x, 4f, MathF.Max(4f, displayWidth - width - 4f));
         var y = OpeningUpward ? AnchorRect.Min.Y - gap - height : AnchorRect.Max.Y + gap;
-        return new(new(x, y), new(x + width, y + height));
+        var rect = new RectF(new(x, y), new(x + width, y + height));
+        if(fromTooltip is { } from) {
+            if(IsOpen) return RectF.Lerp(from, rect, Progress);
+            // A second click can interrupt expansion. Collapse from the last visible bounds.
+            rect = RectF.Lerp(from, rect, closeFromProgress);
+        }
+        var fraction = fromTooltip.HasValue ? Progress / MathF.Max(0.002f, closeFromProgress) : Progress;
+        var shown = new Vector2(rect.Size.X, MathF.Max(1f, rect.Size.Y * fraction));
+        return OpeningUpward ? new(rect.Max - shown, rect.Max) : new(rect.Min, rect.Min + shown);
     }
 }
 
@@ -373,6 +419,8 @@ public sealed class SecondaryOverlayAnimation {
     private BezierTween visibility, morph, tipWidth, tipHeight, tipPosX, tipPosY;
     private RectF menuTargetRect, morphFromRect, closeAnchorRect;
     private float morphFromBgAlpha, morphFromTooltipAlpha, morphFromMenuAlpha;
+    private float closingTipAlpha;
+    private MenuFade contextClose;
     private Frame cachedFrame;
 
     public SecondaryOverlayKind Kind => kind;
@@ -398,33 +446,32 @@ public sealed class SecondaryOverlayAnimation {
         return new(pos, pos + size);
     }
 
+    // Click popups draw their own rows. Only the foreground context menu has rows to crossfade here.
+    public void ReturnToTooltip(RectF from, float background, RectF target, float menuAlpha = 0f, float tipAlpha = 0f) {
+        morphFromKind = menuAlpha > 0f ? SecondaryOverlayKind.ContextMenu : SecondaryOverlayKind.None;
+        morphFromRect = from;
+        morphFromBgAlpha = background;
+        morphFromMenuAlpha = menuAlpha;
+        morphFromTooltipAlpha = tipAlpha;
+        kind = SecondaryOverlayKind.Tooltip;
+        isOpen = true;
+        morphing = true;
+        tipPosX.Snap(target.Min.X);
+        tipPosY.Snap(target.Min.Y);
+        tipWidth.Snap(MathF.Max(1f, target.Size.X));
+        tipHeight.Snap(MathF.Max(1f, target.Size.Y));
+        visibility.Snap(1f);
+        morph.ResetFrom(0f, 1f, MorphDuration);
+        CacheFrame();
+    }
+
     public void ShowTooltip(RectF targetRect, float dt) {
         if(kind == SecondaryOverlayKind.ContextMenu && isOpen) return;
         var w = MathF.Max(1f, targetRect.Size.X);
         var h = MathF.Max(1f, targetRect.Size.Y);
         if(kind == SecondaryOverlayKind.ContextMenu && Visible) {
             var prev = CurrentFrame;
-            morphFromKind = SecondaryOverlayKind.ContextMenu;
-            morphFromRect = prev.Rect;
-            morphFromBgAlpha = prev.BgAlpha;
-            morphFromTooltipAlpha = prev.TooltipAlpha;
-            morphFromMenuAlpha = prev.MenuAlpha;
-            kind = SecondaryOverlayKind.Tooltip;
-            isOpen = true;
-            morphing = true;
-            tipPosX.Snap(targetRect.Min.X);
-            tipPosY.Snap(targetRect.Min.Y);
-            tipWidth.Snap(w);
-            tipHeight.Snap(h);
-            visibility.Snap(1f);
-            morph.ResetFrom(0f, 1f, MorphDuration);
-            morph.Step(1f, dt, MorphDuration, CurveMode.EaseStandard);
-            if(morph.Settled || morph.Current >= 0.998f) {
-                morph.Snap(1f);
-                morphing = false;
-            }
-            CacheFrame();
-            return;
+            ReturnToTooltip(prev.Rect, prev.BgAlpha, targetRect, prev.MenuAlpha, prev.TooltipAlpha);
         }
         if(kind != SecondaryOverlayKind.Tooltip || !Visible) {
             kind = SecondaryOverlayKind.Tooltip;
@@ -459,6 +506,7 @@ public sealed class SecondaryOverlayAnimation {
     public void HideTooltip(float dt) {
         if(kind != SecondaryOverlayKind.Tooltip) return;
         if(isOpen) {
+            closingTipAlpha = CurrentFrame.TooltipAlpha;
             if(morphing) {
                 var snap = CurrentFrame;
                 tipPosX.Snap(snap.Rect.Min.X);
@@ -514,9 +562,11 @@ public sealed class SecondaryOverlayAnimation {
         if(kind != SecondaryOverlayKind.ContextMenu || !isOpen) return;
         var snap = CurrentFrame;
         closeAnchorRect = snap.Rect;
+        contextClose.Start(snap.MenuAlpha, snap.BgAlpha);
+        closingTipAlpha = snap.TooltipAlpha;
         isOpen = false;
         morphing = false;
-        visibility.ResetFrom(MathF.Max(snap.BgAlpha, 0.01f), 0f, MenuCloseDuration);
+        visibility.ResetFrom(1f, 0f, MenuCloseDuration);
         CacheFrame();
     }
 
@@ -533,6 +583,7 @@ public sealed class SecondaryOverlayAnimation {
                 visibility.Step(1f, dt, MenuOpenDuration, CurveMode.EaseOut);
             }
         } else {
+            contextClose.Step(dt);
             var p = visibility.Step(0f, dt, MenuCloseDuration, CurveMode.EaseInOut);
             if(visibility.Settled || p <= 0.002f) {
                 Cancel();
@@ -575,10 +626,9 @@ public sealed class SecondaryOverlayAnimation {
                 var liveTarget = new RectF(liveMin, liveMin + liveSize);
                 var rect = RectF.Lerp(morphFromRect, liveTarget, t);
                 var bgAlpha = float.Lerp(morphFromBgAlpha, 1f, MotionCurve.EaseOut(Math.Clamp(t / 0.40f, 0f, 1f)));
-                var menuAlpha = morphFromKind == SecondaryOverlayKind.ContextMenu
-                    ? morphFromMenuAlpha * (1f - MotionCurve.EaseOut(Math.Clamp(t / 0.35f, 0f, 1f)))
-                    : 0f;
-                var tipAlpha = MotionCurve.EaseOut(Math.Clamp((t - 0.16f) / 0.84f, 0f, 1f));
+                var blend = Math.Clamp(t / 0.72f, 0f, 1f);
+                var menuAlpha = morphFromMenuAlpha * (1f - blend);
+                var tipAlpha = float.Lerp(morphFromTooltipAlpha, 1f, blend);
                 return new(true, SecondaryOverlayKind.Tooltip, rect, bgAlpha, tipAlpha, menuAlpha, true, false);
             }
             var p = visibility.Current;
@@ -590,7 +640,7 @@ public sealed class SecondaryOverlayAnimation {
             var min = new Vector2(liveMin.X, liveMin.Y + offsetY);
             var size = new Vector2(MathF.Max(1f, fullSize.X * scaleX), MathF.Max(1f, fullSize.Y * scaleY));
             var alpha = Math.Clamp(p / 0.65f, 0f, 1f);
-            return new(true, SecondaryOverlayKind.Tooltip, new(min, min + size), alpha, alpha, 0f, false, false);
+            return new(true, SecondaryOverlayKind.Tooltip, new(min, min + size), alpha, isOpen ? alpha : MathF.Min(alpha, closingTipAlpha), 0f, false, false);
         }
 
         if(kind == SecondaryOverlayKind.ContextMenu) {
@@ -620,8 +670,9 @@ public sealed class SecondaryOverlayAnimation {
             var cScaleY = float.Lerp(0.84f, 1f, closeP);
             var cMin = closeAnchorRect.Min;
             var cSize = new Vector2(MathF.Max(1f, closeAnchorRect.Size.X * cScaleX), MathF.Max(1f, closeAnchorRect.Size.Y * cScaleY));
-            var cAlpha = Math.Clamp(closeP / 0.65f, 0f, 1f);
-            return new(true, SecondaryOverlayKind.ContextMenu, new(cMin, cMin + cSize), cAlpha, 0f, cAlpha, false, false);
+            var cAlpha = contextClose.Background(MenuCloseDuration);
+            return new(true, SecondaryOverlayKind.ContextMenu, new(cMin, cMin + cSize), cAlpha,
+                closingTipAlpha * closeP, contextClose.Content(MenuCloseDuration, crossfade: false), false, false);
         }
 
         return default;
@@ -676,6 +727,7 @@ public sealed class AnimatedPopupAnimation {
     private Vector2 anchorPos;
     private RectF targetRect, morphFromRect, closeRect;
     private float morphFromAlpha;
+    private MenuFade closing;
     private bool morphing, hasMeasured;
 
     public bool IsOpen { get; private set; }
@@ -736,10 +788,10 @@ public sealed class AnimatedPopupAnimation {
     public void Close() {
         if(!IsOpen) return;
         closeRect = CurrentRect;
-        var curAlpha = BgAlpha;
+        closing.Start(ContentAlpha, BgAlpha);
         IsOpen = false;
         morphing = false;
-        visibility.ResetFrom(MathF.Max(curAlpha, 0.01f), 0f, CloseDuration);
+        visibility.ResetFrom(1f, 0f, CloseDuration);
     }
 
     public void Cancel() {
@@ -769,6 +821,7 @@ public sealed class AnimatedPopupAnimation {
             }
             return true;
         }
+        closing.Step(dt);
         var p = visibility.Step(0f, dt, CloseDuration, CurveMode.EaseInOut);
         if(visibility.Settled || p <= 0.002f) {
             Cancel();
@@ -780,7 +833,7 @@ public sealed class AnimatedPopupAnimation {
     public RectF CurrentRect {
         get {
             if(IsOpen && morphing)
-                return RectF.Lerp(morphFromRect, targetRect, morph.Current);
+                return hasMeasured ? RectF.Lerp(morphFromRect, targetRect, morph.Current) : morphFromRect;
             if(IsOpen) {
                 var p = visibility.Current;
                 var sx = float.Lerp(0.94f, 1f, p);
@@ -800,8 +853,9 @@ public sealed class AnimatedPopupAnimation {
 
     public float BgAlpha {
         get {
-            if(!hasMeasured && IsOpen) return 0.01f;
-            if(IsOpen && morphing)
+            if(!IsOpen) return Visible ? closing.Background(CloseDuration) : 0f;
+            if(!hasMeasured) return morphing ? morphFromAlpha : 0.01f;
+            if(morphing)
                 return float.Lerp(morphFromAlpha, 1f, MotionCurve.EaseOut(Math.Clamp(morph.Current / 0.42f, 0f, 1f)));
             return Math.Clamp(visibility.Current / 0.60f, 0f, 1f);
         }
@@ -809,8 +863,9 @@ public sealed class AnimatedPopupAnimation {
 
     public float ContentAlpha {
         get {
-            if(!hasMeasured && IsOpen) return 0.01f;
-            if(IsOpen && morphing)
+            if(!IsOpen) return Visible ? closing.Content(CloseDuration) : 0f;
+            if(!hasMeasured) return 0.01f;
+            if(morphing)
                 return MotionCurve.EaseOut(Math.Clamp((morph.Current - 0.15f) / 0.85f, 0f, 1f));
             return Math.Clamp(visibility.Current / 0.65f, 0f, 1f);
         }

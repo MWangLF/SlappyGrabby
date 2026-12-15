@@ -1178,12 +1178,13 @@ public sealed partial class Plugin {
             // the case's colour (put on once you let go of the picker - each colour's a new phone made)
             var colour = phoneCaseDraft ?? config.PhoneCaseColor ?? new Vector3(1f, 0.74545455f, 0.9884299f);
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, swatch / 2);
-            if(ImGui.ColorButton("##phonecase", new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(swatch, swatch))) ImGui.OpenPopup("##phonecasepick");
+            if(ImGui.ColorButton("##phonecase", new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(swatch, swatch))) UiTheme.OpenPopup("##phonecasepick");
             ImGui.PopStyleVar();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("手机壳颜色");
-            if(ImGui.BeginPopup("##phonecasepick")) {
+            UiTheme.Hint("手机壳颜色");
+            if(UiTheme.BeginPopup("##phonecasepick", 230f * scale)) {
+                ImGui.SetNextItemWidth(210f * scale);
                 if(ImGui.ColorPicker3("##phonecasecolour", ref colour, ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoSmallPreview)) phoneCaseDraft = colour;
-                ImGui.EndPopup();
+                UiTheme.EndPopup();
             }
             if(phoneCaseDraft is { } draft && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
                 phoneCaseDraft = null;
