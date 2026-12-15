@@ -100,8 +100,19 @@ public sealed partial class Plugin {
             if(ImGui.IsItemDeactivated()) {
                 if(heartDragged) Save();
                 else if(idle) { }   // (nothing going: greyed - its buttons only)
-                else if(inDps) { if(!playing && !cooling) { SequenceStart(); climaxSyncCount++; } }
-                else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
+                else if(inDps) {
+                    if(!playing && !cooling) {
+                        var epoch = LinkEpoch;
+                        SequenceStart(); climaxSyncCount++;
+                        NoteLiveSequence(epoch);
+                    }
+                }
+                else if(!ClimaxOn) {
+                    var before = climaxStartCount;
+                    ClimaxStart();
+                    if(ClimaxOn) CountClimax();   // (the big heart: a climax for the stats)
+                    NoteLocalClimaxStart(me, before, receiver: null, sequence: false);
+                }
                 heartDragged = false;
             }
             // (the wheel over it: the DPS speed)
@@ -203,12 +214,38 @@ public sealed partial class Plugin {
             if(from == me) { giving = true; if(!DpsHand(which)) givingInHole = true; }
             if(on == me && !DpsHand(which)) taking = true;
         }
-        if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
+        var before = climaxStartCount;
+        var receiver = taking || FingeredNow(me) ? RequestObservedReceiver(me, sequence: false) : null;   // (fingered: your body comes - nothing shot)
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
         else if((taking && MeHasPenis) || (!giving && !taking)) ClimaxStart();
+        NoteLocalClimaxStart(me, before, receiver, sequence: false);
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
         soloAt = now;
         soloBeatNext = 0;
+    }
+
+    private bool LiveInteractionPartner(nint actor) => actor != 0 && actor != testClone && actor != dpsPropActor &&
+        RemoteFor(actor) is { } r && r.Owner == actor && r.BoundActor == actor &&
+        actionOrigins.TryGetValue(r, out var origin) && !origin.Replay;
+
+    private bool ValidClimaxParticipants(nint me, bool sequence) {
+        if(me == 0 || Objects.LocalPlayer?.Address != me || !config.Enabled || Client.IsGPosing || dpsPropOn) return false;
+        var group = DpsSpeedGroup();
+        if(sequence && (!group.Contains(me) || !group.Contains(TimelineWho()))) return false;
+        foreach(var actor in group) if(actor != me && !LiveInteractionPartner(actor)) return false;
+        foreach(var (from, on, _, finger) in handStrokesNow)
+            if(finger && from == me && on != me && !LiveInteractionPartner(on)) return false;
+        return true;
+    }
+
+    private void NoteLocalClimaxStart(nint me, int before, ReceiverObservation? receiver, bool sequence) {
+        var active = climaxStartCount != before;
+        if(!active && receiver == null) return;
+        try {
+            if(LinkEpoch == 0 || (SequenceOn && !LiveSequenceAt(me)) || !ValidClimaxParticipants(me, sequence)) return;
+            if(active) ObserveLocalClimax(me, true, receiver != null, climaxStartInside, sequence);
+            else if(receiver != null) ReceiverStartReady(receiver);
+        } catch(Exception) { }
     }
 
     /// <summary>A mouth on her pussy (Oral.cs): she's the one taking it - the licker gives, with no shaft in anything.</summary>

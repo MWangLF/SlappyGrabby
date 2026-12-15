@@ -82,28 +82,33 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
     private void UpdateSync() {
+        if(blocked != null) return;
+        // Resolve the current character even when disconnected. Never start a session during shutdown.
+        if(!config.Enabled && sync == null) return;
+        // (the code is the character's: none logged in - not connected; another one - their own code and pairs)
+        var character = LocalCharacterId();
+        if(character == 0) { if(sync != null) StopSync(); return; }
+        if(character != syncFileFor) {
+            try {
+                // Resolve the file before changing SyncOwner or saving anything under the new character.
+                var own = store.ReadSync<CharacterSync>(character);
+                if(sync != null) StopSync();
+                SwitchSyncCharacter(character, own);
+                syncFileFor = character;
+                Save();
+            } catch(Exception) { BlockStorage(); }
+            if(blocked != null) return;
+        }
         if(!config.SyncEnabled) {
             if(sync != null) StopSync();
             return;
         }
-        // (the code is the character's: none logged in - not connected; another one - their own code and pairs)
-        var character = LocalCharacterId();
-        if(character == 0) { if(sync != null) StopSync(); return; }
-        if(SwitchSyncCharacter(character) && sync != null) StopSync();
-        if(character != syncFileFor) {
-            // (its own file first: written only by the game this character's logged in on - with the game open twice,
-            // the other one saving the shared settings can't take this one's code away)
-            var before = config.SyncKey;
-            if(ReadSyncFile(character) is { Key.Length: > 0 } own) { config.SyncKey = own.Key; config.SyncPairs = own.Pairs ?? new List<SyncPair>(); }
-            syncFileFor = character;
-            syncFileWritten = string.Empty;
-            WriteSyncFile();
-            if(sync != null && config.SyncKey != before) StopSync();
-        }
         if(sync == null) {
+            if(!config.Enabled) return;
             var endpoint = syncEndpoint;
             if(endpoint == null) return;
             if(string.IsNullOrEmpty(config.SyncKey)) { config.SyncKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)); Save(); }
+            if(blocked != null) return;
             sync = new SyncClient();
             sync.Start(endpoint, config.SyncKey);
         }
@@ -145,53 +150,23 @@ public sealed partial class Plugin {
     }
 
     private ulong syncFileFor;
-    private string syncFileWritten = string.Empty;
-    private string SyncFileOf(ulong character) => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "sync", character.ToString() + ".json");
-    private static readonly JsonSerializerOptions SyncFileJson = new() { IncludeFields = true };
-
-    private CharacterSync? ReadSyncFile(ulong character) {
-        try {
-            var path = SyncFileOf(character);
-            if(!System.IO.File.Exists(path)) return null;
-            return JsonSerializer.Deserialize<CharacterSync>(System.IO.File.ReadAllText(path), SyncFileJson);
-        } catch(Exception ex) { Log.Warning($"[sync] couldn't read this character's sync file: {ex.Message}"); return null; }
-    }
-
-    /// <summary>(With every save) this character's code and pairs in its own file - only when they changed.</summary>
-    private void WriteSyncFile() {
-        if(syncFileFor == 0 || syncFileFor != config.SyncOwner || config.SyncKey.Length == 0) return;
-        try {
-            var text = JsonSerializer.Serialize(new CharacterSync { Key = config.SyncKey, Pairs = config.SyncPairs }, SyncFileJson);
-            if(text == syncFileWritten) return;
-            var path = SyncFileOf(syncFileFor);
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-            var temp = path + ".tmp";
-            System.IO.File.WriteAllText(temp, text);
-            System.IO.File.Move(temp, path, true);
-            syncFileWritten = text;
-        } catch(Exception ex) { Log.Warning($"[sync] couldn't write this character's sync file: {ex.Message}"); }
-    }
-
-    /// <summary>The sync code and pairs of this character in config.SyncKey / SyncPairs (the last one's put away) -
-    /// true if they changed. The first character you log in with keeps the code from before codes were per character.</summary>
-    private bool SwitchSyncCharacter(ulong character) {
-        if(config.SyncOwner == character) return false;
-        if(config.SyncOwner == 0) {
-            config.SyncOwner = character;
-            Save();
-            Log.Warning("[sync] this character keeps the sync code from before (codes are per character now)");
-            return false;
+    private void SwitchSyncCharacter(ulong character, CharacterSync? own) {
+        var cfg = mainConfig;
+        if(cfg.SyncOwner != character && cfg.SyncOwner != 0 && cfg.SyncKey.Length != 0)
+            cfg.CharacterSyncs[cfg.SyncOwner.ToString()] = new CharacterSync { Key = cfg.SyncKey, Pairs = cfg.SyncPairs };
+        cfg.CharacterSyncs.Remove(character.ToString(), out var embedded);
+        var current = own ?? embedded;
+        if(cfg.SyncOwner == 0 && cfg.SyncKey.Length != 0 && current != null &&
+           (cfg.SyncKey != current.Key || JsonSerializer.Serialize(cfg.SyncPairs, PairJson) != JsonSerializer.Serialize(current.Pairs, PairJson)))
+            throw new SharedConfigException("未绑定的同步身份与当前角色冲突。");
+        if(current != null || (cfg.SyncOwner != 0 && cfg.SyncOwner != character)) {
+            cfg.SyncKey = current?.Key ?? string.Empty;
+            cfg.SyncPairs = current?.Pairs ?? new List<SyncPair>();
         }
-        config.CharacterSyncs[config.SyncOwner.ToString()] = new CharacterSync { Key = config.SyncKey, Pairs = config.SyncPairs };
-        var mine = config.CharacterSyncs.TryGetValue(character.ToString(), out var kept) ? kept : new CharacterSync();
-        config.CharacterSyncs.Remove(character.ToString());
-        config.SyncKey = mine.Key;
-        config.SyncPairs = mine.Pairs ?? new List<SyncPair>();
-        config.SyncOwner = character;
-        Save();
-        Log.Warning($"[sync] another character - its own sync code ({config.SyncPairs.Count} pairs)");
-        return true;
+        cfg.SyncOwner = character;
     }
+
+    private static readonly JsonSerializerOptions PairJson = new() { IncludeFields = true };
 
     /// <summary>A pair says they're this character: taken if it's the code first seen on them (or one you added after
     /// removing that one) - else not (someone else claiming to be them), said once.</summary>
@@ -244,6 +219,7 @@ public sealed partial class Plugin {
     }
 
     private void ResetSyncSession() {
+        ResetCorruption();
         syncUid = string.Empty;
         lastHere = lastSentState = string.Empty;
         syncPeers.Clear();

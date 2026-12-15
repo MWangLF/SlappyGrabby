@@ -235,7 +235,16 @@ public sealed partial class Plugin {
                 PlayPlap(on, holeAt, t.Fastest);
                 ToyHitNote(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
                 MoanImpact(on, t.Fastest);
-                if(!prop) { CountImpact(from, on); MoanImpact(from, t.Fastest); }
+                if(!prop) {
+                    CountImpact(from, on);
+                    MoanImpact(from, t.Fastest);
+                    try {
+                        if(LinkEpoch != 0 && which is 0 or 1 && from != on && from != 0 && on != 0 &&
+                           from != testClone && on != testClone && on != dpsPropActor && !Client.IsGPosing &&
+                           Objects.LocalPlayer is { } self && (from == self.Address || on == self.Address) &&
+                           (!SequenceOn || LiveSequenceAt(self.Address))) ObserveCorruptionImpact(from, on, which);
+                    } catch(Exception) { }
+                }
                 if(LoggingOn) Log.Debug($"[jiggle] impact {t.Fastest:0.00} m/s at {deepest:0.000} of {length:0.000}");
             }
             // (the mouth: each stroke back out - the sounds of it, and the one giving's moans)

@@ -1,2 +1,5 @@
 source/bin/
 source/obj/
+artifacts/
+tests/**/bin/
+tests/**/obj/

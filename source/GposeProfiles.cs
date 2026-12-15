@@ -33,12 +33,18 @@ public sealed partial class Plugin {
     /// <summary>Your DPS settings put back as they were going into GPose (into these settings).</summary>
     private void GposeMineRestore(Settings into) {
         if(gposeMineBefore == null) return;
-        try {
-            using var doc = JsonDocument.Parse(gposeMineBefore);
-            foreach(var property in doc.RootElement.EnumerateObject())
-                if(typeof(Settings).GetField(property.Name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance) is { } field)
-                    try { field.SetValue(into, property.Value.Deserialize(field.FieldType, DpsPresetJson)); } catch(Exception) { }
-        } catch(Exception ex) { Log.Warning($"[gpose settings] couldn't put yours back: {ex.Message}"); }
+        using var doc = JsonDocument.Parse(gposeMineBefore);
+        foreach(var property in doc.RootElement.EnumerateObject())
+            if(typeof(Settings).GetField(property.Name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance) is { } field)
+                field.SetValue(into, property.Value.Deserialize(field.FieldType, DpsPresetJson));
+    }
+
+    // Only these fields are replaced. Never fall back to a blank Settings when saving a profile.
+    private Settings PersistentSettings() {
+        if(gposeMineBefore == null) return mainConfig;
+        var copy = mainConfig.ShallowCopy();
+        GposeMineRestore(copy);
+        return copy;
     }
 
     private static readonly Newtonsoft.Json.JsonSerializerSettings ProfileJson = new() {

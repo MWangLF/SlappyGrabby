@@ -76,6 +76,7 @@ public sealed partial class Plugin {
     }
 
     private sealed class ShotPiece {
+        public ExposureBurst? Exposure;
         public int Stage;              // (0 free, 1 flying, 2 on the floor, 3 soaking away, 4 on someone's skin, 5 fading off it, 6 kept - CumKeep.cs)
         public int WasStage;           // (kept: where it was - 2 the floor, 4 skin - for the one ahead of it to line up to)
         public nint OnActor;           // (on skin: whose, which of their skin points - and which way it lies, their model space)
@@ -214,7 +215,7 @@ public sealed partial class Plugin {
     }
 
     // (what's still to come out this throb: each a piece at its moment - a strand's pieces one right after another)
-    private readonly List<(double At, int Strand, int Seg, float Speed, float Size, float Stretch, float Strength, nint From, Vector3 Aim)> shotsDue = new();
+    private readonly List<(double At, int Strand, int Seg, float Speed, float Size, float Stretch, float Strength, nint From, Vector3 Aim, ExposureBurst? Exposure)> shotsDue = new();
     private readonly Dictionary<int, int> strandLast = new();   // (each strand's piece last out - the next one links behind it)
     private int strandIds;
     // (each throb: the strand's length in pieces - 0 none - and the loose drops with it)
@@ -296,23 +297,62 @@ public sealed partial class Plugin {
     private bool heartDragged;
     private int climaxSyncCount;   // (the heart pressed in a DPS: counted - the pair's plugins play it too)
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside, int Serial, long Epoch)> remoteClimaxes = new();
 
     private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
         (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]");
+
+    // An old state can animate a hand or start a sequence after replay ends. Remember its origin per binding.
+    private sealed record SlapOrigin(int Id, long Epoch);
+    private sealed class ActionOrigins {
+        public bool Replay;
+        public Queue<long>? Sequences;
+        public volatile SlapOrigin? Left, Right;
+    }
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<RemotePlayer, ActionOrigins> actionOrigins = new();
+
+    private void NoteActionOrigins(RemotePlayer remote, bool sequence) {
+        var origin = actionOrigins.GetOrCreateValue(remote);
+        origin.Replay = autoReplaying;
+        var epoch = autoReplaying ? 0 : LinkEpoch;
+        if(epoch != 0 && Client.IsGPosing) epoch = 0;
+        if(sequence) {
+            var queue = origin.Sequences ??= new();
+            if(queue.Count < CorruptionEvents.Capacity) queue.Enqueue(epoch);
+        }
+        var wanted = remote.WantedLate ?? remote.Wanted;
+        // A repeated packet cannot rearm the same swing after a lifecycle change.
+        if(wanted[0] is { SlapId: > 0 } left && (autoReplaying || origin.Left?.Id != left.SlapId)) origin.Left = new(left.SlapId, epoch);
+        if(wanted[1] is { SlapId: > 0 } right && (autoReplaying || origin.Right?.Id != right.SlapId)) origin.Right = new(right.SlapId, epoch);
+    }
+
+    private bool LiveSlapOrigin(RemotePlayer remote, HandHold hold) => actionOrigins.TryGetValue(remote, out var origin) &&
+        (hold.Side == 0 ? origin.Left : origin.Right) is { Epoch: not 0 } slap && slap.Id == hold.SlapId && slap.Epoch == LinkEpoch;
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         ReceiveFloodSync(remote, d);
         ReceiveHoleDrip(remote, d);
         var count = d.TryGetProperty("cx", out var cx) && cx.TryGetInt32(out var n) ? n : 0;
+        try { NoteActionOrigins(remote, remote.ClimaxCount >= 0 && count > remote.ClimaxCount); }
+        catch(Exception) { actionOrigins.Remove(remote); }
         if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount) climaxAsked.Enqueue(remote);
         remote.ClimaxCount = count;
         // (they came - their shots shown here too: out of their tip, or, in a hole, its throbs)
-        if(d.TryGetProperty("cl", out var cl) && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
+        var hasCl = d.TryGetProperty("cl", out var cl);
+        if(hasCl && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
            cl[0].TryGetInt32(out var started) && cl[1].TryGetInt32(out var inside)) {
-            if(remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts) remoteClimaxes.Enqueue((remote, inside != 0));
+            if(remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts) remoteClimaxes.Enqueue((remote, inside != 0, started, autoReplaying ? 0 : LinkEpoch));
             remote.ClimaxStarts = started;
-        } else if(remote.ClimaxStarts < 0) remote.ClimaxStarts = 0;
+            // The observer snapshots autoReplaying here. Replays advance its baseline only.
+            if(inside is 0 or 1) {
+                try { ObserveRemoteClimax(remote, started, inside != 0); } catch(Exception) { }
+            }
+        } else if(remote.ClimaxStarts < 0) {
+            remote.ClimaxStarts = 0;
+            if(!hasCl) {   // a zero counter is omitted by the sender
+                try { ObserveRemoteClimax(remote, 0, false); } catch(Exception) { }
+            }
+        }
     }
 
     /// <summary>Your own hand on your own shaft now.</summary>
@@ -352,13 +392,19 @@ public sealed partial class Plugin {
         foreach(var a in DpsSpeedGroup()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for the pair - and theirs, a pair pressing it)
         UpdateRemoteFloods();   // (a pair's push-out: shown here too)
-        while(remoteClimaxes.TryDequeue(out var came))
-            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) OtherClimaxStart(came.Remote.Owner, came.Inside);
-        while(climaxAsked.TryDequeue(out var asker))
+        while(remoteClimaxes.TryDequeue(out var came)) {
+            if(came.Remote.Owner == 0 || !ObjectAlive(came.Remote.Owner)) continue;
+            var source = TakeExposureStart(came.Remote, came.Serial, came.Epoch, came.Inside);
+            OtherClimaxStart(came.Remote.Owner, came.Inside, source);
+        }
+        while(climaxAsked.TryDequeue(out var asker)) {
+            var epoch = actionOrigins.TryGetValue(asker, out var origin) && origin.Sequences is { } requests &&
+                requests.TryDequeue(out var captured) ? captured : 0;
             if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
                 Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
                 SequenceStart();
                 climaxSyncCount++;   // (passed on: whoever's in the chain with you but not paired with them starts too - already going, it's not taken again)
+                NoteLiveSequence(epoch, asker);
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
             else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
@@ -366,6 +412,7 @@ public sealed partial class Plugin {
                 if(LoggingOn) Log.Warning($"[climax] {NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
                 SequenceStart(asker.Owner);
             }
+        }
         var inDps = DpsSpeedGroup().Count > 0;
         var going = stroking || inDps || (ClimaxOn && cumSource == 0) || SequenceOn;
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
@@ -396,15 +443,15 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- everyone else's (a pair's, your copy's)
 
-    private sealed class OtherClimax { public nint Actor; public double At; public int PulseNext; public bool Inside; }
+    private sealed class OtherClimax { public nint Actor; public double At; public int PulseNext; public bool Inside; public ExposureBurst? Exposure; }
     private readonly List<OtherClimax> otherClimaxes = new();   // (the bone update's)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, bool Inside)> otherClimaxAsked = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, bool Inside, ExposureBurst? Exposure)> otherClimaxAsked = new();
     private readonly Dictionary<nint, (bool Known, Vector3 At, Vector3 Dir)> shooterTips = new();   // (this frame's)
     private int climaxStartCount;     // (your climaxes - sent: the others' plugins show yours)
     private bool climaxStartInside;
 
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
-    internal void OtherClimaxStart(nint actor, bool inside) {
+    internal void OtherClimaxStart(nint actor, bool inside, LinkEvent? source = null) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - GposeHeart.cs)
@@ -412,7 +459,7 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in dpsNow) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
-                if(which is 0 or 1) { holeFilled[which] = true; FillDripStart(me.Address, which); if(which == 1) BellyFillAdd(); }   // (and it drips out a while)
+                if(which is 0 or 1) { holeFilled[which] = true; FillDripStart(me.Address, which, source); if(which == 1) BellyFillAdd(); }   // (and it drips out a while)
             }
             if(filledMe) Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }
@@ -422,7 +469,8 @@ public sealed partial class Plugin {
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in ShotTargets()) if(target != 0) RequestSkin(target);
-        otherClimaxAsked.Enqueue((actor, inside));
+        var burst = !inside && source is { Kind: LinkKind.Burst } start ? new ExposureBurst(start) : null;
+        otherClimaxAsked.Enqueue((actor, inside, burst));
     }
 
     /// <summary>Whose a piece is: its shooter - none set, yours.</summary>
@@ -473,7 +521,7 @@ public sealed partial class Plugin {
                 ShrinkForeign(asked.Actor, now);
             }
             otherClimaxes.RemoveAll(o => o.Actor == asked.Actor);
-            otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside });
+            otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside, Exposure = asked.Exposure });
             cumShotUntil = Math.Max(cumShotUntil, now + ClimaxLength + 12);
         }
         if(now > cumShotUntil) return;
@@ -497,7 +545,7 @@ public sealed partial class Plugin {
         foreach(var o in otherClimaxes) {
             var ot = now - o.At;
             if(o.Inside) o.PulseNext = ClimaxPulses.Length;
-            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { EmitPulse(o.Actor, o.PulseNext, false, now); o.PulseNext++; }
+            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { EmitPulse(o.Actor, o.PulseNext, false, now, o.Exposure); o.PulseNext++; }
         }
         otherClimaxes.RemoveAll(o => now - o.At > ClimaxLength + 1);
         shooterTips.Clear();
@@ -523,6 +571,7 @@ public sealed partial class Plugin {
                 piece.Stretch = due.Stretch;
                 piece.Floor = floorHere;
                 piece.From = due.From;
+                piece.Exposure = due.Exposure;
                 piece.Since = now;
                 piece.Strand = due.Strand;
                 piece.Next = -1;
@@ -552,6 +601,7 @@ public sealed partial class Plugin {
                         if(selfShot && ShooterTip(target, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < 0.035f) continue;   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
                         if(ShotHitSkin(target, was, p.At, 0.012f + 0.004f * p.Size, selfShot, out var vertex, out var hitAt, out var hitNormal)) {
                             p.Stage = 4;
+                            NoteSkinContact(p.Exposure, p.From, target, vertex);
                             p.Since = now;
                             p.OnActor = target;
                             CumEyeHit(target, hitAt);
@@ -760,7 +810,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One throb's shots (a strand, a few drops) out of <paramref name="from"/>'s tip - its own aim.</summary>
-    private void EmitPulse(nint from, int pulse, bool flood, double now) {
+    private void EmitPulse(nint from, int pulse, bool flood, double now, ExposureBurst? exposure = null) {
         var style = CumStyleOf(from);
         var strength = (flood ? FloodPulseStrength : ClimaxPulseStrength)[pulse];
         var strandLength = (flood ? FloodPulseStrand : ClimaxPulseStrand)[pulse];
@@ -776,13 +826,13 @@ public sealed partial class Plugin {
         // (ropes only - no droplets: every throb a rope, the weak ones short)
         if(!style.Droplets && !flood && strandLength == 0) { strandLength = strength > 0.2f ? 3 : 2; strandId = ++strandIds; }
         if(amount < 0.6f && strength < 0.7f) strandLength = 0;
-        if(strandLength > 0) StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed, strength, now, aim, from);
+        if(strandLength > 0) StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed, strength, now, aim, from, exposure);
         if(strandLength > 0 && amount >= 1.8f && strength >= 0.6f)
-            StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed * 0.9f, strength * 0.85f, now + 0.05, aim + RandomUnit() * 0.08f, from);
+            StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed * 0.9f, strength * 0.85f, now + 0.05, aim + RandomUnit() * 0.08f, from, exposure);
         var drops = !style.Droplets && !flood ? 0 : (int)MathF.Floor((flood ? FloodPulseDrops : ClimaxPulseDrops)[pulse] * amount + (float)climaxRandom.NextDouble());
         for(var d = 0; d < drops; d++)
             shotsDue.Add((now + 0.03 + climaxRandom.NextDouble() * 0.12, -1, 0, baseSpeed * (0.55f + 0.35f * (float)climaxRandom.NextDouble()),
-                0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim));
+                0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim, exposure));
             }
 
     /// <summary>A shaft throbbing (t: seconds into its climax): tipped up a little at each throb, swelling with it.</summary>
@@ -834,7 +884,14 @@ public sealed partial class Plugin {
     /// <summary>How many of the stand-in's blobs a shot may use - by the Amount: the rest stay folded away, hidden.</summary>
     private int ShotPiecesUsed => Math.Clamp((int)MathF.Round(32f * CumAmountMost()), 12, CumShotPieces);
 
+    // Pull-out residue uses this pool too. Reusing any slot always drops the old observation.
     private int FreeShotPieceIndex() {
+        var index = PickShotPieceIndex();
+        shotPieces[index].Exposure = null;
+        return index;
+    }
+
+    private int PickShotPieceIndex() {
         var oldest = -1;
         var kept = -1;
         var limit = ShotPiecesUsed;

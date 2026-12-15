@@ -78,8 +78,16 @@ public sealed partial class Plugin {
     private int keptMade;   // (how many of each kept stand-in are made - kept while any of it's near)
 
     internal volatile int KeptCount;   // (for the settings: how many kept - counted by the bone update)
-    internal void CleanUpCum() => keptClearAsked = true;
-    internal void CleanSelfCum() => keptCleanSelfAsked = true;
+    internal void CleanUpCum() {
+        var requested = !keptClearAsked && !keptCleanSelfAsked;
+        keptClearAsked = true;
+        if(requested && !gposeProfilesWas) ObserveExposureState(LinkKind.Clean);
+    }
+    internal void CleanSelfCum() {
+        var requested = !keptClearAsked && !keptCleanSelfAsked;
+        keptCleanSelfAsked = true;
+        if(requested) ObserveExposureState(LinkKind.Clean);
+    }
     private volatile bool keptOnMe;   // (some of it kept on your own body)
     private volatile bool keptCleanSelfAsked;
 
@@ -262,8 +270,8 @@ public sealed partial class Plugin {
             ClearHoleUse();
             // (everything of it, not just what's kept: what's still flying or settling, the strands, the drips, the
             // puddles, a flood, the rope, a stringy drip)
-            foreach(var p in shotPieces) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
-            foreach(var s in cumStrands) s.On = false;
+            foreach(var p in shotPieces) { p.Exposure = null; p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
+            foreach(var s in cumStrands) { s.On = false; s.Exposure = null; }
             shotsDue.Clear();
             strandLast.Clear();
             dripPools.Clear();

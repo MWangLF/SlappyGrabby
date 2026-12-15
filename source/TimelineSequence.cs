@@ -53,8 +53,24 @@ public sealed partial class Plugin {
     private nint SequenceLead() => seqLead != 0 ? seqLead : TimelineWho();
     internal string SequencePartName => seqPart >= 0 && seqPart < TestSequence.Length ? TestSequence[seqPart].Name : string.Empty;
 
+    // Only the live heart and a live request from our own chain opt in. The timeline test uses the same animation.
+    private nint observedSequenceSelf;
+    private long observedSequenceEpoch;
+    private bool LiveSequenceAt(nint me) => observedSequenceSelf != 0 && observedSequenceSelf == me && observedSequenceEpoch == LinkEpoch;
+
+    private void NoteLiveSequence(long epoch, RemotePlayer? requester = null) {
+        try {
+            if(epoch == 0 || epoch != LinkEpoch || SequenceWatching || Client.IsGPosing || Objects.LocalPlayer is not { } self) return;
+            if(requester != null && (requester.Owner != requester.BoundActor || RemoteFor(requester.Owner) != requester)) return;
+            if(!ValidClimaxParticipants(self.Address, sequence: true)) return;
+            observedSequenceEpoch = epoch;
+            observedSequenceSelf = self.Address;
+        } catch(Exception) { }
+    }
+
     internal void SequenceStart(nint watch = 0) {
         if(SequenceOn) SequenceStop();
+        observedSequenceSelf = 0;
         seqLead = watch;
         if(watch == 0) CountClimax();   // (the big heart's climax - yours, or a pair's press: one for the stats)
         if(TimelinePausedNow) TimelinePause(false);
@@ -180,9 +196,11 @@ public sealed partial class Plugin {
                     }
                     // (yours in a hole: it throbs, and it stays in there - nothing shot out; in a hand: it shoots; taking
                     // it with one of your own: you shoot, from the moment you come)
+                    var before = climaxStartCount;
                     if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
-                    if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
+                    var receiver = taking || FingeredNow(me) ? RequestObservedReceiver(me, sequence: true) : null;   // (fingered: your body comes - nothing shot)
                     if(taking && !giving && MeHasPenis) ClimaxStart();
+                    if(LiveSequenceAt(me)) NoteLocalClimaxStart(me, before, receiver, sequence: true);
                     // (your copy - it has no plugin of its own: it comes here too - in a hole, throbbing; in a hand, shooting)
                     if(testClone != 0)
                         foreach(var (from, on, which, _) in dpsNow)

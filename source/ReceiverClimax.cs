@@ -27,8 +27,32 @@ public sealed partial class Plugin {
 
     internal bool ReceiverClimaxOn => clock.Elapsed.TotalSeconds - receiverClimaxAt < ReceiverBuild + ReceiverPeak + ReceiverAfter;
 
-    internal bool ReceiverClimaxStart() {
+    // Solo requests can precede the active start. Report a receiver-only start once both
+    // the UI has ruled out a simultaneous active start and the bone update has applied it.
+    private sealed class ReceiverObservation(nint me, bool sequence, long epoch) {
+        internal readonly long Epoch = epoch;
+        internal readonly nint Me = me;
+        internal readonly bool Sequence = sequence;
+        internal int Signals;
+    }
+    private ReceiverObservation? pendingReceiverObservation;
+
+    private void ReceiverStartReady(ReceiverObservation observation) {
+        if(System.Threading.Interlocked.Increment(ref observation.Signals) == 2 && observation.Epoch == LinkEpoch)
+            ObserveLocalClimax(observation.Me, false, true, false, observation.Sequence);
+    }
+
+    private ReceiverObservation? RequestObservedReceiver(nint me, bool sequence) {
+        var epoch = LinkEpoch;
+        var observation = epoch != 0 && (!sequence || LiveSequenceAt(me)) ? new ReceiverObservation(me, sequence, epoch) : null;
+        return ReceiverClimaxStart(observation) ? observation : null;
+    }
+
+    internal bool ReceiverClimaxStart() => ReceiverClimaxStart(null);   // command test, including its delayed shot
+
+    private bool ReceiverClimaxStart(ReceiverObservation? observation) {
         if(SelfLalafell || SelfActor() is null) return false;
+        pendingReceiverObservation = observation;
         receiverClimaxAsked = true;
         return true;
     }
@@ -50,7 +74,11 @@ public sealed partial class Plugin {
     private unsafe void ApplyReceiverClimax() {
         var now = clock.Elapsed.TotalSeconds;
         captureTargets.Clear();
-        if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; receiverWaveNext = 0; }
+        ReceiverObservation? started = null;
+        if(receiverClimaxAsked) {
+            started = System.Threading.Interlocked.Exchange(ref pendingReceiverObservation, null);
+            receiverClimaxAsked = false; receiverClimaxAt = now; receiverWaveNext = 0;
+        }
         var t = now - receiverClimaxAt;
         if(t > ReceiverBuild + ReceiverPeak + ReceiverAfter || t < 0) return;
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
@@ -130,6 +158,9 @@ public sealed partial class Plugin {
             var strength = ReceiverWaveStrength[receiverWaveNext];
             MoanImpact(me, 1.5f + 3f * strength);
             receiverWaveNext++;
+        }
+        if(started != null && started.Me == me) {
+            try { if(!Client.IsGPosing && Objects.LocalPlayer?.Address == me) ReceiverStartReady(started); } catch(Exception) { }
         }
     }
 

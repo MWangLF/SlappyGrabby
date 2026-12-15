@@ -43,13 +43,23 @@ public sealed partial class Plugin {
     private readonly Random fillRandom = new();
 
     /// <summary>A hole just filled: it drips - now, and every few seconds for a minute (till it's pushed out).</summary>
-    private void FillDripStart(nint actor, int hole) {
+    private void FillDripStart(nint actor, int hole, LinkEvent? source = null) {
         if(actor == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         fillDrips[(actor, hole)] = (now + FillDripFor, now + 1.5);
+        if((uint)hole >= observedFill.Length) return;
+        if(source is { Kind: LinkKind.Remote } e && e.Which == hole && e.On == actor)
+            observedFill[hole] = (actor, now + FillDripFor, e.Epoch);
+        else if(observedFill[hole].Actor == actor) observedFill[hole] = default;
     }
 
-    private void FillDripStop(nint actor, int hole) => fillDrips.TryRemove((actor, hole), out _);
+    private readonly (nint Actor, double Until, long Epoch)[] observedFill = new (nint, double, long)[2];
+    private void FillDripStop(nint actor, int hole) {
+        if(!fillDrips.TryRemove((actor, hole), out var drip) || (uint)hole >= observedFill.Length ||
+           observedFill[hole] != (actor, drip.Until, LinkEpoch)) return;
+        observedFill[hole] = default;
+        if(drip.Until > clock.Elapsed.TotalSeconds) ObserveExposureState(LinkKind.DripEnd, hole);
+    }
 
     /// <summary>(The bone update) the filled holes dripping - one drip going at a time, so one started a frame.</summary>
     private void StepFillDrips(double now) {

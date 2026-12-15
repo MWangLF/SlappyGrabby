@@ -677,6 +677,13 @@ public sealed partial class Plugin {
         if(!hold.SlapGroup && partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * HandSlapBoost, random);
         if(hold.SlapGroup && hold.Side == 1) return;   // (a group slap: the left hand's sound is the one)
+        try {
+            if(LinkEpoch != 0 && config.Enabled && !Client.IsGPosing && hold.Slap && hold.SlapHit && hold.SlapId > 0 &&
+               ZoneDef.All[hold.Zone].Kind is (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Balls) &&
+               Objects.LocalPlayer?.Address == hold.Actor && hold.Slapper != hold.Actor && hold.Slapper != 0 &&
+               hold.Slapper == remote.Owner && remote.BoundActor == hold.Slapper && remote.Hands[hold.Side] == hold && LiveSlapOrigin(remote, hold))
+                ObserveCorruptionSlap(remote, hold.Slapper, hold.Actor, hold.SlapId, hold.Zone);
+        } catch(Exception) { }
         var now = DateTime.UtcNow;
         if((now - remote.SlapSoundsFrom).TotalSeconds > 1) { remote.SlapSoundsFrom = now; remote.SlapSounds = 0; }
         if(++remote.SlapSounds > 5) return;

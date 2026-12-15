@@ -25,6 +25,7 @@ public sealed partial class Plugin {
     private sealed class StrandPoint {
         public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)
         public double OutAt;
+        public bool TouchedFloor;
         public Vector3 At, Speed, Normal = Vector3.UnitY;
         public float Width;
         public nint Actor;
@@ -33,6 +34,7 @@ public sealed partial class Plugin {
     }
 
     private sealed class CumStrand {
+        public ExposureBurst? Exposure;
         public bool On;
         public double Born;
         public int Count;
@@ -50,7 +52,7 @@ public sealed partial class Plugin {
 
     /// <summary>A strand out of the tip: its points one after another, the first fastest - each a little slower, so it
     /// draws out as it flies - thicker and thinner along it.</summary>
-    private void StartStrand(int points, float speed, float strength, double now, Vector3 aim, nint from = 0) {
+    private void StartStrand(int points, float speed, float strength, double now, Vector3 aim, nint from = 0, ExposureBurst? exposure = null) {
         // (a free one - or the oldest)
         CumStrand? strand = null;
         var used = StrandsUsed;
@@ -60,6 +62,7 @@ public sealed partial class Plugin {
         var thick = style.Thickness * (0.85f + 0.15f * style.Amount) * RopeThickness(-1, style);
         strand.On = true;
         strand.From = from;
+        strand.Exposure = exposure;
         strand.Born = now;
         strand.Count = Math.Clamp(points, 2, StrandPoints);
         strand.Strength = strength;
@@ -73,6 +76,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < StrandPoints; i++) {
             var p = strand.P[i];
             p.State = 0;
+            p.TouchedFloor = false;
             p.OutAt = now + i * 0.022;
             p.Speed = new Vector3(speed * (1f - 0.07f * i) * (0.97f + 0.06f * (float)climaxRandom.NextDouble()), 0, 0);   // (its speed - the way's set as it comes out)
             var middle = 1f - MathF.Abs(i - (strand.Count - 1) * 0.35f) / strand.Count;
@@ -191,6 +195,7 @@ public sealed partial class Plugin {
                     if(selfShot && tipKnown && Vector3.Distance(p.At, tip) < 0.035f) continue;
                     if(ShotHitSkin(target, before[i], p.At, StrandModelRadius * p.Width + 0.006f, selfShot, out var vertex, out var hitAt, out var hitNormal)) {
                         p.State = 2;
+                        if(!p.TouchedFloor) NoteSkinContact(s.Exposure, s.From, target, vertex);
                         p.Actor = target;
                         CumEyeHit(target, hitAt);
                         p.Vertex = vertex;
@@ -206,6 +211,7 @@ public sealed partial class Plugin {
                 // (the floor)
                 if(!float.IsNaN(s.Floor) && p.At.Y <= s.Floor + StrandModelRadius * p.Width) {
                     p.State = 3;
+                    p.TouchedFloor = true;
                     p.At = new Vector3(p.At.X, s.Floor + StrandModelRadius * p.Width * 0.38f, p.At.Z);
                     if(floorDebugOn) floorLandings.Enqueue(("rope", p.At, s.Floor));
                     p.Normal = Vector3.UnitY;

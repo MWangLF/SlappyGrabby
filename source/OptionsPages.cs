@@ -187,7 +187,7 @@ public sealed partial class Plugin {
 
         private static void Tip(string text) => UiTheme.Hint(text);
 
-        private static bool General(Settings config) {
+        private bool General(Settings config) {
             var dark = config.PurpleTheme;
             var s = Scale;
             var changed = false;
@@ -236,6 +236,22 @@ public sealed partial class Plugin {
                 Rule();
                 changed |= UiTheme.SwitchRow("动态插入系统（18+）", ref config.DpsOn);
                 Tip("关闭后，你不会参与或看到配对玩家的 DPS 互动。");
+            }
+            Title("Corruption 联动", plugin.linkStatus);
+            using(UiTheme.Card("opt_general_corruption", dark, 12f)) {
+                changed |= UiTheme.SwitchRow("同步本人高潮", ref config.CorruptionClimax);
+                Rule();
+                changed |= UiTheme.SwitchRow("允许 Slappy 触发受孕判定", ref config.CorruptionBreed);
+                Tip("仅限已授权的对应互动。Cummy 运行或状态不明时跳过。手动停用 Cummy 后可重新加载 UI 版。完成判定不代表已怀孕。");
+                Rule();
+                changed |= UiTheme.SwitchRow("互动增加兴奋度", ref config.CorruptionArousal);
+                Tip("拍打和撞击合计每 5 秒最多增加 1 点。");
+                Rule();
+                changed |= UiTheme.SwitchRow("向兼容版同步痕迹和滴落", ref config.CorruptionExposure);
+                Tip("痕迹和滴落同步需独立授权，仅对 Corruption 兼容版生效。受孕判定仍由「允许 Slappy 触发受孕判定」单独控制。使用原版时，其他联动保持不变。");
+                Rule();
+                ImGui.TextWrapped("角色级授权  /corr → 设置 → 其他插件 → 允许其他插件控制 Corruption");
+                ImGui.TextWrapped("最近结果  " + plugin.linkResult);
             }
             return changed;
         }

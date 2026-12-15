@@ -13,9 +13,12 @@ namespace GrabbySlappy;
 
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
+    internal Settings ShallowCopy() => (Settings)MemberwiseClone();
     public int Version { get; set; } = 35;
     public bool Enabled = true;
-    public bool PurpleTheme = true;             // true: violet, false: peach (keep the existing shared setting)
+    // Persisted only in GrabbySlappyUI/ui-settings.json by SharedConfigStore.
+    public bool PurpleTheme = true;
+    public bool CorruptionClimax, CorruptionBreed, CorruptionArousal, CorruptionExposure;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
     public int GroupKey = (int)VirtualKey.CONTROL; // hold this instead to grab / slap both cheeks or both breasts at once
@@ -478,14 +481,13 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal float DpsSpeedSet { get => mainConfig.DpsSpeed; set { mainConfig.DpsSpeed = Math.Clamp(value, 0f, 2f); Save(); } }
     private readonly WindowSystem windows = new("GrabbySlappy");
     private readonly WindowSystem devWindows = new("GrabbySlappyDev");   // (the dev window: stays with the game's UI hidden)
-    internal readonly SettingsWindow settingsWindow;
-    private readonly OptionsWindow optionsWindow;
-    internal readonly Window tuningWindow;
+    internal SettingsWindow settingsWindow = null!;
+    private OptionsWindow optionsWindow = null!;
+    internal Window tuningWindow = null!;
     private Hook<RenderDelegate>? renderHook;
     private string hookProblem = string.Empty;
 
-    public Plugin() {
-        mainConfig = Interface.GetPluginConfig() as Settings ?? new Settings();
+    private void InitializeRuntime() {
         // (the leash skins: no glow - any tuned with some had it put to 0, once)
         if(!config.LeashGlowCleared) {
             if(config.LeashSkinLooks != null) foreach(var look in config.LeashSkinLooks.Values) if(look != null) look.Glow = 0;
@@ -820,6 +822,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             config.Version = 35;
             Save();
         }
+        if(migrationDirty) store.Save(PersistentSettings());
+        RequireExclusive();
+        runtimeStarted = true;
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         windows.AddWindow(settingsWindow.Mini);
@@ -862,12 +867,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.DisableUserUiHide = true;       // and with the game's UI hidden (the grabbing still works then)
         SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.Draw += OnDraw;
-        Framework.Update += OnFrameworkUpdate;
+        Client.TerritoryChanged += TerritoryChanged;
         Client.Logout += OnLogout;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenConfigSettings;
         foreach(var name in CommandNames)
-            Commands.AddHandler(name, new CommandInfo((_, args) => {
+            RegisterCommand(name, new CommandInfo((_, args) => {
+                if(blocked != null) return;
                 var arg = args.Trim();
                 // (the dev's tools: only for the dev's character)
                 if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
@@ -1007,13 +1013,19 @@ public sealed partial class Plugin : IDalamudPlugin {
         StartWalkHook();
         StartCrashTrace();
         StartLookAtHook();
+        RequireExclusive();
         StartIpc();
         NamePlates.OnNamePlateUpdate += HideHiddenNamePlates;
         NamePlates.OnPostDataUpdate += HideHiddenPlateNodes;
         AddonLifecycle.RegisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw);
     }
 
-    public void Dispose() {
+    private void StopRuntime() {
+        if(!runtimeStarted) return;
+        runtimeStarted = false;
+        ResetCorruption();
+        corruption?.Dispose();
+        corruption = null;
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
         try { foreach(var who in weaponsHidden) if(ObjectAlive(who)) SetWeaponsShown(who, true); weaponsHidden.Clear(); } catch(Exception) { }
         try { faceRecord?.Dispose(); } catch(Exception) { }
@@ -1033,13 +1045,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopCrashTrace);
         Step(() => Interface.UiBuilder.Draw -= OnDraw);
         Step(SharpFonts.Stop);
-        Step(() => Framework.Update -= OnFrameworkUpdate);
+        Step(() => Client.TerritoryChanged -= TerritoryChanged);
         Step(() => Client.Logout -= OnLogout);
         Step(RemoveServerInfoBar);
         Step(() => LockCameraZoom(false));   // (the camera's zoom as it was)
         Step(PutPhoneAway);
         Step(RemovePhoneLight);
-        Step(() => { foreach(var name in CommandNames) Commands.RemoveHandler(name); });
+        Step(RemoveOwnedCommands);
         Step(() => Interface.UiBuilder.OpenMainUi -= OpenSettings);
         Step(() => Interface.UiBuilder.OpenConfigUi -= OpenConfigSettings);
         Step(() => SaveStats(true));
@@ -1067,14 +1079,12 @@ public sealed partial class Plugin : IDalamudPlugin {
     private void OpenSettings() => settingsWindow.OpenMain();
     private void OpenConfigSettings() => optionsWindow.ShowGeneral();   // (「插件设置」: the settings window, on its General page)
     internal void Save() {
-        // (in GPose: your DPS settings as they were before it saved - what's changed there is GPose's only)
-        if(gposeMineBefore != null) {
-            var copy = CopyOfMySettings();
-            GposeMineRestore(copy);
-            Interface.SavePluginConfig(copy);
-            return;
-        }
-        Interface.SavePluginConfig(mainConfig); WriteSyncFile();
+        if(blocked != null || pendingConflict != null) return;
+        if(initializing) { migrationDirty = true; return; }
+        try {
+            if(!mainConfig.Enabled || LinkOptions != lastOptions) ResetCorruption();
+            store.Save(PersistentSettings());
+        } catch(Exception) { BlockStorage(); }
     }
 
     // (each of the frame's steps on its own: one that fails doesn't stop the ones after it - said once every few
@@ -1105,6 +1115,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private void OnDraw() {
+        if(blocked != null || !runtimeStarted) return;
         Step("frame start", () => {
             PerfFrame();
             { var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport(); viewAt = view.Pos; viewSize = view.Size; }   // (the screen, for what the bone update leaves out when it's off it)
@@ -1127,7 +1138,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         offAt = default;
         Step("freeze test", UpdateFreezeTest);
         Step("floor probe", UpdateFloorProbe);
-        Step("sync", UpdateSync);
+        Step("sync", UpdateSync, ResetCorruption);
         Step("hand consent", UpdateHandConsent);
         Step("leash consent", UpdateLeashConsent);
         Step("balloons off", DespawnFloatedOff);
@@ -1143,7 +1154,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); });
         Step("fight", UpdateFight);
         Step("lineup", UpdateLineUp);
-        Step("dps", UpdateDps);
+        Step("dps", UpdateDps, ResetCorruption);
+        Step("link validation", ValidatePendingClimaxes, ResetCorruption);
         Step("oral", UpdateOral);
         Step("hand dps", UpdateHandDps);
         Step("gpose settings", UpdateGposeProfiles);
@@ -1212,6 +1224,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// them are there any more, and after logging in again an old address could be someone else.</summary>
     private void OnLogout(int type, int code) {
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
+        Try(InvalidateCorruptionSession);
         Try(() => LetGoOfEverything("logged out"));
         Try(StopToys);
         Try(HugRelease);
@@ -1223,6 +1236,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(dpsPose.Clear);
         Try(dpsPoseByIpc.Clear);
         Try(DropAllRemotes);
+        Try(StopSync);
+        Try(Save);
+        syncFileFor = 0;
         Try(() => { if(phoneUp) PutPhoneAway(); });
     }
 
@@ -1232,7 +1248,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private nint OnRenderBones(nint a1, nint a2, nint a3, int a4) {
-        if(WorldSteady()) try {
+        if(blocked == null && WorldSteady()) try {
             renderFrame++;
             // (the plugin off: no bones touched - a moment after, once everything's let go)
             if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) {
