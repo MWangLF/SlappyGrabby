@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> UI 重做版 **0.1.1274** 基于上游 **0.1.1273**，使用雾紫与白桃粉双主题。
+> UI 重做版 **0.1.1275** 基于上游 **0.1.1273**，使用雾紫与白桃粉双主题。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -18,9 +18,9 @@ https://raw.githubusercontent.com/MWangLF/SlappyGrabby/main/repo.json
 
 保存后刷新仓库，在 `/xlplugins` 里找到 **Slappy & Grabby（中文版）** 或 **Slappy & Grabby（中文版 · UI重做版）** 二选一安装或更新（请勿同时启用）。
 
-> 本分支的 [UI 测试包](latest.zip) 增加了共享存档和 Corruption 联动。上方卫月仓库仍提供此前的正式版 0.1.1274。两者版本号相同。
+> 从 UI 版 0.1.1275 起，两版共用存档。升级前建议备份两版配置和角色文件。首次启动如提示冲突，请先核对要保留的同步码和配对列表。
 
-普通中文版 `GrabbySlappy` 会替换英文原版。使用本分支的 `GrabbySlappyUI` 时，请先停用另一版。两版共用设置、分角色同步码、配对、授权和统计。首次切换如遇冲突，请在「共享存档」窗口选择要保留的来源。主题和联动开关由 UI 版单独保存。
+普通中文版 `GrabbySlappy` 会替换英文原版。UI 版 `GrabbySlappyUI` 使用普通版的设置、分角色同步码、配对、授权和统计。遇到冲突时，在「共享存档」窗口选择要保留的来源。主题和联动开关由 UI 版单独保存。
 
 ## 使用
 
