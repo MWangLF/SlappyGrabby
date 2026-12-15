@@ -16,7 +16,7 @@
 https://raw.githubusercontent.com/MWangLF/SlappyGrabby/main/repo.json
 ```
 
-保存后刷新仓库，在 `/xlplugins` 里选择 **Slappy & Grabby（中文版）** 或 **Slappy & Grabby（中文版 · UI重做版）** 安装或更新。两版使用独立配置，切换时不会自动继承同步码和配对列表。请勿同时启用。
+保存后刷新仓库，在 `/xlplugins` 里选择 **Slappy & Grabby（中文版）** 或 **Slappy & Grabby（中文版 · UI重做版）** 安装或更新。请勿同时启用。自 UI 版 0.1.1275 起，两版共用普通版的设置、分角色同步码、配对、授权和统计。升级前建议备份两版存档。首次启动 UI 版如提示冲突，请选择要保留的来源。
 
 > 原版中文版内部名称仍为 `GrabbySlappy`，会直接替换/升级你已装的英文原版；UI 重做版内部名称为 `GrabbySlappyUI`。
 
