@@ -223,7 +223,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorPos(new Vector2(CardInsetLeft + layout - CardInset * 2 - stopWidth, cardStartY));
                 if(narrow ? StopCircle(CardInsetLeft + layout - CardInset * 2, cardStartY, stopWidth) : StopButton(new Vector2(stopWidth, height))) StopAll();
                 if(narrow) Tip("全部停止");
-                else Tip("全部停止：所有手松开、牵引绳回到手中、抱着的人放下、所有 DPS 结束、\n手机收起、肢体不再松垂、退出打斗、没人再跟你同行——并从配对玩家的牵引绳上脱离。\n等同于“全部松开”按键与 /slappy stop。");
+                else Tip("全部停止：所有手松开、牵引绳回到手中、抱着的人放下、所有 DPS 结束、\n手机收起、未开启「保持布娃娃」时解除布娃娃效果、退出打斗、没人再跟你同行——并从配对玩家的牵引绳上脱离。\n等同于“全部松开”按键与 /slappy stop。");
                 ImGui.SetCursorPosY(MathF.Max(rowsEnd, cardStartY + height + style.ItemSpacing.Y));
                 EndCard(layout);
             }
@@ -367,7 +367,7 @@ public sealed partial class Plugin {
             plugin.LetGoOfEverything("settings button");
             if(plugin.phoneUp) plugin.PutPhoneAway();
             // (the limbs stop hanging loose - all of them)
-            if((plugin.config.DangleParts & LooseAll) != 0) { plugin.config.DangleParts = 0; plugin.Save(); }
+            if((plugin.config.DangleParts & LooseAll) != 0 && !plugin.config.PermaDangle) { plugin.config.DangleParts = 0; plugin.Save(); }
             if(plugin.fightOn) plugin.FightCommand("leave");
             Say("[Slappy & Grabby] 已全部停止。");
         }
@@ -688,6 +688,8 @@ public sealed partial class Plugin {
                     14 => KeyRow(14, "按键", ref config.LeashKey, true, false, ref none, "牵引绳菜单。"),
                     _ => false,
                 };
+                // (the kiss: the key that puts your lips anywhere on someone, with the mouse - and how it works)
+                if(key == 15) changed |= KeyRow(8, "亲吻任意位置", ref config.KissKey, true, true, ref config.KissToggle, "按住此键，再用鼠标左键按住对方皮肤即可亲吻，点在嘴上即为唇吻。\n中键可移动亲吻位置，手部锁定可固定位置。\n切换模式下松开鼠标仍会保持亲吻，再按一次此键结束。");
                 ImGui.EndTable();
                 if(changed) plugin.Save();
             } else ImGui.TextColored(Muted, "这一项没有按键。");
@@ -698,6 +700,15 @@ public sealed partial class Plugin {
                 ImGui.TextUnformatted(command);
                 ImGui.SameLine();
                 if(ImGui.SmallButton("复制##bindcopy" + id)) ImGui.SetClipboardText(command);
+            }
+            // (the kiss: its sounds and your lips too)
+            if(id == "kiss") {
+                ImGui.Spacing();
+                ImGui.Separator();
+                ImGui.TextColored(Muted, "亲吻音效");
+                plugin.KissSoundChoice("p");
+                ImGui.Spacing();
+                if(plugin.KissLipsButtons("p")) ImGui.CloseCurrentPopup();
             }
             ImGui.EndPopup();
         }

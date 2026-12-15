@@ -174,12 +174,45 @@ public sealed partial class Plugin {
                 var dpsFlags = selectDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
                 selectDps = false;
                 if(ImGui.BeginTabItem("DPS", dpsFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= Dps(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("玩具")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("行走")) { ImGui.BeginDisabled(!config.Enabled); changed |= Walking(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("音效")) { ImGui.BeginDisabled(!config.Enabled); changed |= Sound(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("玩具")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("统计")) { changed |= Stats(); ImGui.EndTabItem(); } else statsResetStep = 0;
                 ImGui.EndTabBar();
             }
             if(changed) plugin.Save();
+        }
+
+        // ---------------------------------------------------------------- stats
+
+        private int statsResetStep;   // (the reset: 0 not asked, 1 asked once, 2 asked twice)
+
+        private bool Stats() {
+            var main = plugin.mainConfig;
+            var changed = ImGui.Checkbox("记录统计数据（仅保存在本地，不会上传）##statson", ref main.StatsOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("关闭后停止计数，保留已有统计数据。");
+            if(ImGui.Button("查看统计##statsshow")) plugin.statsWindow.Toggle();
+            ImGui.Spacing();
+            ImGui.Separator();
+            ImGui.Spacing();
+            switch(statsResetStep) {
+                case 0:
+                    if(ImGui.Button("重置统计##statsreset")) statsResetStep = 1;
+                    break;
+                case 1:
+                    ImGui.TextColored(new Vector4(1f, 0.75f, 0.3f, 1f), "要将所有统计数据清零吗？");
+                    if(ImGui.Button("是，重置##statsreset1")) statsResetStep = 2;
+                    ImGui.SameLine();
+                    if(ImGui.Button("取消##statscancel1")) statsResetStep = 0;
+                    break;
+                default:
+                    ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), "确定要清零吗？此操作无法撤销。");
+                    if(ImGui.Button("全部清零##statsreset2")) { plugin.ResetStats(); statsResetStep = 0; Say("[Slappy & Grabby] 统计数据已清零。"); }
+                    ImGui.SameLine();
+                    if(ImGui.Button("取消##statscancel2")) statsResetStep = 0;
+                    break;
+            }
+            return changed;
         }
 
         // ---------------------------------------------------------------- consent
@@ -623,11 +656,17 @@ public sealed partial class Plugin {
                     changed |= ImGui.SliderFloat("保持硬度时长##penisstays", ref config.PenisStaysHard, 0.5f, 30f, "%.1f 分钟");
                     if(ImGui.IsItemHovered()) ImGui.SetTooltip("无人触碰超过这段时间后会开始变软。触碰、撸动或拍打会再次变硬。");
                 }
-                ImGui.TextDisabled("软态摆动范围：");
+                ImGui.TextDisabled("软态设置");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("朝向腹部##penisup", ref config.PenisSwingUp, 0f, 180f, "%.0f\u00b0");
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("站立或躺下时，相对硬态朝向能向上身方向偏转的最大角度。");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("朝向双腿##penisdown", ref config.PenisSwingDown, 0f, 180f, "%.0f\u00b0");
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("相对硬态朝向能向双腿方向下垂的最大角度。");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("左 / 右##penisside", ref config.PenisSwingSides, 0f, 180f, "%.0f\u00b0");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("相对硬态朝向能向左或向右摆动的最大角度。");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("向外 / 向内偏移##penissoftout", ref config.PenisSoftOut, -5f, 5f, "%.2f cm");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("软态时，正值向身体外侧偏移，负值向内偏移。按住 Ctrl 点击可输入数值。");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("向上 / 向下偏移##penissoftup", ref config.PenisSoftUp, -5f, 5f, "%.2f cm");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("软态时，正值向上偏移，负值向下偏移。按住 Ctrl 点击可输入数值。");
             }
             ImGui.Spacing();
             ImGui.TextDisabled("睾丸：");
@@ -989,19 +1028,19 @@ public sealed partial class Plugin {
             var labelWidth = 90 * Scale;
             foreach(var (slot, name) in UndressRows) {
                 wearAs.TryGetValue(slot, out var piece);
-                var nothing = piece == null || piece.Item == 0;
                 // the two dyes (facewear has none)
                 if(slot == UndressFacewear) ImGui.Dummy(new Vector2(square * 2 + style.ItemInnerSpacing.X, square));
                 else {
-                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, nothing, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
+                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, false, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
                     ImGui.SameLine(0, style.ItemInnerSpacing.X);
-                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, nothing, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
+                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, false, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
                 }
                 // the item
                 ImGui.SameLine(0, style.ItemInnerSpacing.X);
                 ImGui.SetNextItemWidth(itemWidth);
                 if(ItemCombo(slot, piece?.Item ?? 0, out var item)) {
-                    if(item == 0) wearAs.Remove(slot);
+                    // (nothing: its dyes kept - a "nothing" can still have dyeable bits)
+                    if(item == 0 && (piece == null || piece.Dye1 == 0 && piece.Dye2 == 0)) wearAs.Remove(slot);
                     else PieceFor(wearAs, slot).Item = item;
                     changed = true;
                 }
