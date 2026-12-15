@@ -1699,6 +1699,8 @@ public sealed partial class Plugin {
                     s.PureAt[i] = s.PureAt[parent] + Vector3.Transform(along, Quaternion.Normalize(s.PureDelta[parent] * s.Rest[parent]));
                 } else s.PureOk = false;
             }
+            // (the carrier's tail: the game's alone - posed against a carried body the game animates itself, it shook)
+            if(carrier && i < info.Tail.Length && info.Tail[i]) continue;
             if(measureOnly && !(only != null && i < only.Length && only[i])) continue;   // (posed already: only where things are - but for the one arm that's still to hold someone)
             // (the arm with the phone: as it is against what it hangs on - carried along, nothing more)
             if(s.Kept != null && i < s.Kept.Length && s.Kept[i]) {

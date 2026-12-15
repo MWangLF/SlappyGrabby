@@ -189,12 +189,12 @@ public sealed partial class Plugin {
             ImGui.TextDisabled("勾选：无需询问即允许。用于你还没有单独设置过的人。");
             ImGui.Spacing();
             var changed = ImGui.Checkbox("牵手##defconsent", ref config.DefHandsOk); ConsentTip("Hands"); changed |= AutoDeny(config.DefHandsOk, "hands", ref config.AutoDenyHands);
-            changed |= ImGui.Checkbox("牵引绳##defconsent", ref config.DefLeashOk); ConsentTip("牵引绳"); changed |= AutoDeny(config.DefLeashOk, "leash", ref config.AutoDenyLeash);
-            changed |= ImGui.Checkbox("抱起##defconsent", ref config.DefCarryOk); ConsentTip("抱起"); changed |= AutoDeny(config.DefCarryOk, "carry", ref config.AutoDenyCarry);
-            changed |= ImGui.Checkbox("亲吻##defconsent", ref config.DefKissOk); ConsentTip("亲吻"); changed |= AutoDeny(config.DefKissOk, "kiss", ref config.AutoDenyKiss);
-            changed |= ImGui.Checkbox("脱衣##defconsent", ref config.DefUndressOk); ConsentTip("脱衣"); changed |= AutoDeny(config.DefUndressOk, "undress", ref config.AutoDenyUndress);
+            changed |= ImGui.Checkbox("牵引绳##defconsent", ref config.DefLeashOk); ConsentTip("Leash"); changed |= AutoDeny(config.DefLeashOk, "leash", ref config.AutoDenyLeash);
+            changed |= ImGui.Checkbox("抱起##defconsent", ref config.DefCarryOk); ConsentTip("Carry"); changed |= AutoDeny(config.DefCarryOk, "carry", ref config.AutoDenyCarry);
+            changed |= ImGui.Checkbox("亲吻##defconsent", ref config.DefKissOk); ConsentTip("Kiss"); changed |= AutoDeny(config.DefKissOk, "kiss", ref config.AutoDenyKiss);
+            changed |= ImGui.Checkbox("脱衣##defconsent", ref config.DefUndressOk); ConsentTip("Undress"); changed |= AutoDeny(config.DefUndressOk, "undress", ref config.AutoDenyUndress);
             changed |= ImGui.Checkbox("DPS##defconsent", ref config.DefDpsOk); ConsentTip("DPS"); changed |= AutoDeny(config.DefDpsOk, "dps", ref config.AutoDenyDps);
-            changed |= ImGui.Checkbox("触碰##defconsent", ref config.DefTouchOk); ConsentTip("触碰");
+            changed |= ImGui.Checkbox("触碰##defconsent", ref config.DefTouchOk); ConsentTip("Touch");
             return changed;
         }
 

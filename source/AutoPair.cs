@@ -313,12 +313,12 @@ public sealed partial class Plugin {
             if(ImGui.BeginPopup("##autosettings")) {
                 var pref = AutoPrefMake(ident, name);
                 if(ImGui.Checkbox("牵手", ref pref.HandsOk)) changed = true; ConsentTip("Hands");
-                if(ImGui.Checkbox("牵引绳", ref pref.LeashOk)) changed = true; ConsentTip("牵引绳");
-                if(ImGui.Checkbox("抱起", ref pref.CarryOk)) changed = true; ConsentTip("抱起");
-                if(ImGui.Checkbox("亲吻", ref pref.KissOk)) changed = true; ConsentTip("亲吻");
-                if(ImGui.Checkbox("脱衣", ref pref.UndressOk)) changed = true; ConsentTip("脱衣");
+                if(ImGui.Checkbox("牵引绳", ref pref.LeashOk)) changed = true; ConsentTip("Leash");
+                if(ImGui.Checkbox("抱起", ref pref.CarryOk)) changed = true; ConsentTip("Carry");
+                if(ImGui.Checkbox("亲吻", ref pref.KissOk)) changed = true; ConsentTip("Kiss");
+                if(ImGui.Checkbox("脱衣", ref pref.UndressOk)) changed = true; ConsentTip("Undress");
                 if(ImGui.Checkbox("DPS", ref pref.DpsOk)) changed = true; ConsentTip("DPS");
-                if(ImGui.Checkbox("触碰", ref pref.TouchOk)) changed = true; ConsentTip("触碰");
+                if(ImGui.Checkbox("触碰", ref pref.TouchOk)) changed = true; ConsentTip("Touch");
                 ImGui.Separator();
                 if(ImGui.Button("恢复默认##autoreset")) {
                     pref.HandsOk = config.DefHandsOk; pref.LeashOk = config.DefLeashOk; pref.CarryOk = config.DefCarryOk; pref.KissOk = config.DefKissOk;
