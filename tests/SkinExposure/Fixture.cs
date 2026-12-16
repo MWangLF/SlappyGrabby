@@ -52,6 +52,9 @@ public sealed partial class Plugin {
     private bool DrawnLalafell(nint actor) => false;
     private bool GposeActorHasPenis(nint actor) => true;
     private bool OralLicked(nint from, nint on, int which) => false;
+    private bool HandFingers(nint from, nint on, int which) => false;
+    private void OtherReceiverStart(nint actor) { }
+    private bool? Fingered(nint actor) => null;
     private bool ObjectAlive(nint actor) => actor != 0;
     private nint testClone;
     private readonly List<(nint From, nint On, int Which, int Hole)> dpsNow = new(), handStrokesNow = new();

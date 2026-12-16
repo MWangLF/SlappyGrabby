@@ -95,7 +95,7 @@ def extract(name, rev, work):
     current = name in WIRE1356
     if current:
         one(members[-1], r'ReceiveCumAim\(remote, d\);\s+ReceiveCumGroup\(remote, d\);')
-        one(climax, r'\(SelfLalafell \? string.Empty : CumAimState\(\)\) \+ CumGroupState\(\);')
+        one(climax, r'\(SelfLalafell \? string.Empty : CumAimState\(\)\) \+ CumGroupState\(\)(?: \+ SoloSeqState\(\) \+ ReceiverState\(\))?;')
         aim = source(rev, 'CumAim')
         members.append(one(aim, r'^    private string CumAimState\(\) => [^;]+;')[0])
         members.append(one(aim, r'^    private static void ReceiveCumAim\(.*?^    \}')[0])
@@ -172,6 +172,16 @@ def run(work):
             baseline = surface
         labels = ('sync sends', 'HandsState fields', 'state builders', 'ClimaxSyncState fragment fields')
         for label, before, after in zip(labels, baseline, surface, strict=True):
+            if name == 'NewUI':
+                # Upstream 0.1.1385 adds the butthole hand flag (fa) and the live-rate state builder (rk/rw).
+                if label == 'HandsState fields':
+                    if 'fa' not in after:
+                        raise ValueError('NewUI missing fa hand field')
+                    after = [f for f in after if f != 'fa']
+                elif label == 'state builders':
+                    if 'RateState' not in after:
+                        raise ValueError('NewUI missing RateState builder')
+                    after = [b for b in after if b != 'RateState']
             if before != after:
                 raise ValueError(f'{name}: {label} differ from upstream, review the wire format')
     print('PASS: sync send sites, HandsState keys/builders and cl/cx wiring', flush=True)

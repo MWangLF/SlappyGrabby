@@ -181,10 +181,10 @@ public sealed partial class Plugin {
                     seqGiver = seqTaker = 0;
                     var me0 = SelfActor()?.Address ?? 0;
                     // (a mouth on her pussy: the licker's the one giving it, she's taking it)
-                    foreach(var (from, on, which, _) in dpsNow) if(from == me0 || on == me0 || (testClone != 0 && (from == testClone || on == testClone))) { (seqGiver, seqTaker) = OralLicked(from, on, which) ? (on, from) : (from, on); break; }
+                    foreach(var (from, on, which, _) in dpsNow) if(from == me0 || on == me0 || (testClone != 0 && (from == testClone || on == testClone))) { (seqGiver, seqTaker) = OralLicked(from, on, which) || HandFingers(from, on, which) ? (on, from) : (from, on); break; }
                     // (the climax with it: the shots if it's yours going in, the spasms if it's in you)
                     if(SequenceWatching) {   // (watched: the giver and taker of theirs - nobody here comes)
-                        foreach(var (from, on, which, _) in dpsNow) if(from == who || on == who) { (seqGiver, seqTaker) = OralLicked(from, on, which) ? (on, from) : (from, on); break; }
+                        foreach(var (from, on, which, _) in dpsNow) if(from == who || on == who) { (seqGiver, seqTaker) = OralLicked(from, on, which) || HandFingers(from, on, which) ? (on, from) : (from, on); break; }
                         goto held;
                     }
                     var me = SelfActor()?.Address ?? 0;
@@ -202,9 +202,14 @@ public sealed partial class Plugin {
                     if(taking && !giving && MeHasPenis) ClimaxStart();
                     if(LiveSequenceAt(me)) NoteLocalClimaxStart(me, before, receiver, sequence: true);
                     // (your copy - it has no plugin of its own: it comes here too - in a hole, throbbing; in a hand, shooting)
+                    // (no penis on it - fingered, licked: nothing shot - its body comes, as yours would)
                     if(testClone != 0)
-                        foreach(var (from, on, which, _) in dpsNow)
-                            if(from == testClone && (on == me || on == testClone) && !OralLicked(from, on, which)) { OtherClimaxStart(testClone, !DpsHand(which) && which != DpsTits); break; }   // (licked: no shaft of its own to come with)
+                        foreach(var (from, on, which, _) in dpsNow) {
+                            if(from != testClone || (on != me && on != testClone)) continue;
+                            if(OralLicked(from, on, which) || HandFingers(from, on, which)) OtherReceiverStart(testClone);
+                            if(!OralLicked(from, on, which) && Fingered(testClone) != true) OtherClimaxStart(testClone, !DpsHand(which) && which != DpsTits);
+                            break;
+                        }
                     GposeGroupClimax(me);   // (GPose: the posed actors come too)
                     held: ;
                 }
@@ -215,10 +220,17 @@ public sealed partial class Plugin {
             // (from the DPS speed it was going at: never slower than that on the way up; resting slower than it, and
             // back at it to it)
             var rest = MathF.Min(0.75f, seqBase);
+            // (already going faster than usual: it still builds from there - less the faster it was: 100% up to 185%,
+            // 200% to about 265%, 300% to about 350%, 400% to 430%)
+            float Climb(float at) {
+                if(seqBase <= 1f) return MathF.Max(at, seqBase);
+                var extra = 0.85f - 0.55f * Math.Clamp((seqBase - 1f) / 3f, 0f, 1f);
+                return seqBase + extra * Math.Clamp((at - 1f) / 0.85f, 0f, 1f);
+            }
             var (from, to) = p.Name switch {
                 "Rest" => (rest, rest),
                 "Back at it" => (rest, seqBase),
-                _ => (MathF.Max(p.From, seqBase), MathF.Max(p.To, seqBase)),
+                _ => (Climb(p.From), Climb(p.To)),
             };
             var speed = from + (to - from) * (ease * ease * (3 - 2 * ease));
             foreach(var pointer in controls) {

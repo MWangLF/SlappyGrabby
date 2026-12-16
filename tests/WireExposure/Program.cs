@@ -197,7 +197,7 @@ static class Program {
             if (!Current(peer)) continue;
             const string prefix = "\"jg\":[1,2,1,0.5],\"tj\":";
             Check(prefix + "[3,-1]", empty with { Motion = (2, 0, 0, false) });
-            Check(prefix + "[-1,4,-1]", empty with { Motion = (0, 3, -.04f, false) });
+            Check(prefix + "[-1,4,-1]", empty with { Motion = (0, 3, peer is NewUI ? -.1f : -.04f, false) });
             Check(prefix + "[1,2,1,1]", empty with { Motion = (1, 2, .04f, true) });
             Check(prefix + "[1,2,null,true]", empty with { Motion = (1, 2, 0, false) });
             Check(prefix + "[null,2]", empty);

@@ -38,6 +38,14 @@ sealed class Fixture : IWire {
 #endif
     private void ReceiveFloodSync(RemotePlayer remote, JsonElement d) { }
     private void ReceiveHoleDrip(RemotePlayer remote, JsonElement d) { }
+#if WIRE1356
+    private string SoloSeqState() => string.Empty;
+    private string ReceiverState() => string.Empty;
+    private void ReceiveSoloSeq(RemotePlayer remote, JsonElement d) { }
+    private void ReceiveReceiver(RemotePlayer remote, JsonElement d) { }
+    private string RateState() => string.Empty;
+    private OralSet OralMine() => OralSettingsOf(config);
+#endif
 
     private sealed class Pair { public string Uid = ""; public bool HandsOk = false; }
     private sealed class Settings {
@@ -115,7 +123,8 @@ sealed class Fixture : IWire {
     private static Vector3 HoldNudge(int slot, int kind) => new((slot + 1) * 0.25f, 0, -(slot + 1) * 0.25f);
 
     // Fixed adjacent inputs, with the complete native Jiggle, Dps, speed and style codecs.
-    private readonly List<(string To, int Hole, bool Bottom)> myDps = new();
+    private sealed record MyDpsRow(string To, int Hole, bool Bottom) { public bool Anal { get; set; } }
+    private readonly List<MyDpsRow> myDps = new();
     private readonly Dictionary<string, DateTime> dpsDenied = new();
     private static bool DpsAccepted(string uid) => false;
     private int dpsSpeedSeq;
@@ -148,9 +157,9 @@ sealed class Fixture : IWire {
         cumGroup.Clear();
         cumGroup.UnionWith(group);
         config.CumSplats = config.TitsMirror = active;
-        if(active && !frame.Suppress) myDps.Add(("mine", 5, true));
+        if(active && !frame.Suppress) myDps.Add(new("mine", 5, true));
 #endif
-        if(!frame.Suppress) myDps.Add(("other", 4, false));
+        if(!frame.Suppress) myDps.Add(new("other", 4, false));
         var state = "{\"v\":1,\"h\":[]" + DpsState() + JiggleState() + DpsSpeedState() + ClimaxSyncState() + CumStyleState() + "}";
         return /* ENVELOPE */;
     }

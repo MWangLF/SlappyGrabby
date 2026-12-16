@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     internal sealed partial class SettingsWindow {
-        private static readonly string[] KeyGroups = { "手部", "身体", "同行", "手机", "玩具" };
+        private static readonly string[] KeyGroups = { "手部", "身体", "同行", "手机", "玩具", "DPS" };
         private static readonly string[] KeyModes = { "按住", "切换" };
         private int keyGroup;
 
@@ -118,6 +118,11 @@ public sealed partial class Plugin {
                     break;
                 case 4:
                     changed |= Row(17, "停止所有玩具", ref config.ToysStopKey, true, false, ref none, "立即停止所有玩具并关闭玩具功能（齿轮设置中的“玩具”页）。\n不受其他按键的职业、界面布局或拔刀条件限制——仅在文本框（含聊天框）打字时不触发。\n“玩具”页里的停止按钮与 /slappy toys stop 随时可用。");
+                    break;
+                case 5:
+                    changed |= Row(19, "DPS 高潮", ref config.ClimaxKey, true, false, ref none, "同大心形按钮：在 DPS 中让同场所有人一起高潮，否则只让自己高潮。（/slappy dps climax）");
+                    changed |= Row(20, "单独高潮", ref config.CumKey, true, false, ref none, "同心形按钮的「高潮」：仅自己高潮。（/slappy cum）");
+                    changed |= Row(21, "定向射精", ref config.CumAimKey, true, false, ref none, "同心形按钮的「定向射精」：随后点击要射向的位置。（/slappy cum aim）");
                     break;
             }
             ImGui.PopStyleVar();

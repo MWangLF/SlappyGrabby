@@ -177,6 +177,66 @@ public sealed partial class Plugin {
             ImGui.TextColored(Muted, count);
         }
 
+        // (the mouth, a hand: clicked - which part, picked from a little list: in front, or the butthole)
+        private int partPickWhich = -1;
+        private bool partPickBottom, partPickOpen;
+
+        /// <summary>A spot's tile clicked: the mouth and hands ask which part first - the rest start at once.</summary>
+        private void DpsSpotClicked(int which, bool bottom) {
+            if(which != 2 && !DpsHand(which)) { plugin.DpsCommand(which, bottom, UiPanelState.ButtonCenter); return; }
+            partPickWhich = which;
+            partPickBottom = bottom;
+            partPickOpen = true;
+        }
+
+        /// <summary>The part picker, under the tile clicked (drawn once a frame, wherever DPS tiles are).</summary>
+        private void DpsPartPicker() {
+            if(partPickOpen) { UiTheme.OpenPopup("##dpspart"); partPickOpen = false; }
+            if(!UiTheme.BeginPopup("##dpspart", 160 * Scale)) return;
+            var which = partPickWhich;
+            var going = plugin.DpsAnalGoing(which, partPickBottom);
+            var front = plugin.DpsFrontWord(which, partPickBottom);
+            ImGui.TextDisabled(which == 2 ? "嘴对准" : DpsHand(which) ? (which == DpsLeftHand ? "左手对准" : "右手对准") : DpsNames[which]);
+            if(ImGui.Selectable($"{front}##partfront", going == false)) { if(going != false) plugin.DpsCommand(which, partPickBottom, false); UiTheme.CloseCurrentPopup(); }
+            if(ImGui.Selectable($"后庭##partback", going == true)) { if(going != true) plugin.DpsCommand(which, partPickBottom, true); UiTheme.CloseCurrentPopup(); }
+            if(going != null) {
+                ImGui.Separator();
+                if(ImGui.Selectable("停止##partstop")) { plugin.DpsCommand(which, partPickBottom, going.Value); UiTheme.CloseCurrentPopup(); }
+            }
+            UiTheme.EndPopup();
+        }
+
+        /// <summary>(The climax heart) its popup, opened by a right-click: the heart's, Cum's or Aimed cum's keybind and command.</summary>
+        internal void HeartBindPopup(string popup, int which) {
+            var (name, command) = which switch { 20 => ("单独高潮", "/slappy cum"), 21 => ("定向射精", "/slappy cum aim"), _ => ("DPS 高潮", "/slappy dps climax") };
+            if(!UiTheme.BeginPopup(popup, ImGui.CalcTextSize("命令：" + command + "复制").X + 60 * Scale)) return;
+            var config = plugin.config;
+            ImGui.TextColored(Soft, name);
+            ImGui.Separator();
+            if(plugin.CapturingKey != 0 && keysDrawnFrame != ImGui.GetFrameCount()) { plugin.CaptureGuardTick(); CaptureKey(config); keysDrawnFrame = ImGui.GetFrameCount(); }
+            if(ImGui.BeginTable("##heartbindtable", 4, ImGuiTableFlags.SizingFixedFit)) {
+                ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
+                ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
+                ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, 1);
+                ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
+                var none = false;
+                var changed = which switch {
+                    20 => KeyRow(20, "按键", ref config.CumKey, true, false, ref none, "仅自己高潮。"),
+                    21 => KeyRow(21, "按键", ref config.CumAimKey, true, false, ref none, "随后点击要射向的位置。"),
+                    _ => KeyRow(19, "按键", ref config.ClimaxKey, true, false, ref none, "在 DPS 中：让同场所有人一起高潮；否则只让自己高潮。"),
+                };
+                ImGui.EndTable();
+                if(changed) plugin.Save();
+            }
+            ImGui.Spacing();
+            ImGui.TextColored(Muted, "命令：");
+            ImGui.SameLine();
+            ImGui.TextUnformatted(command);
+            ImGui.SameLine();
+            if(UiTheme.SoftButton("heartbindcopy", "复制")) { ImGui.SetClipboardText(command); UiTheme.CloseCurrentPopup(); }
+            UiTheme.EndPopup();
+        }
+
         /// <summary>The button just drawn, right-clicked: its keybind (set it there) and its command.</summary>
         private void BindPopup(string id, string name, int key, string command) {
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) UiTheme.OpenPopup("##bind" + id);
@@ -470,6 +530,9 @@ public sealed partial class Plugin {
             else if(which == 16) config.HugKey = combo;
             else if(which == 17) config.ToysStopKey = combo;
             else if(which == 18) config.PhoneAimKey = combo;
+            else if(which == 19) config.ClimaxKey = combo;
+            else if(which == 20) config.CumKey = combo;
+            else if(which == 21) config.CumAimKey = combo;
             else config.Key = combo;
             plugin.Save();
         }
@@ -515,7 +578,7 @@ public sealed partial class Plugin {
                     ? UiTheme.SoftButton($"dpsgo{(bottom ? 1 : 0)}{which}", label, width: tile, height: height)
                     : TextTile(mainTab ? id : "dpsgo" + id, label, tile, height,
                         bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which), bottom ? DpsPinkLit : AmberLit);
-                if(pressed && !UiTheme.IsContextMenuOpen) plugin.DpsCommand(which, bottom, UiPanelState.ButtonCenter);
+                if(pressed && !UiTheme.IsContextMenuOpen) DpsSpotClicked(which, bottom);
                 var command = DpsCommandText(which, bottom);
                 var action = which == DpsTits ? (bottom ? "你为目标乳交" : "目标为你乳交")
                     : bottom ? $"目标的插入你的{label}" : $"你的插入目标的{label}";
@@ -523,6 +586,7 @@ public sealed partial class Plugin {
                 CommandMenu(id, label, command, mainTab);
             }
             ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + order.Length / across * (height + gap)));
+            DpsPartPicker();
         }
         private static Vector4 DpsPink => UiTheme.Rose;
         private static Vector4 DpsPinkLit => UiTheme.RoseLit;
@@ -688,7 +752,7 @@ public sealed partial class Plugin {
             var gap = 5 * Scale;
 
             // ---------------------------------------------------------------- NOW
-            var rows = new List<(string Who, Vector4 Edge, int Which, Action<int>? Switch, string? Rate, float? Deep, Action? End)>();
+            var rows = new List<(string Who, Vector4 Edge, int Which, Action<int>? Switch, string? Rate, float? Deep, Action? End, (nint Owner, int Kind)? Slide, string Word)>();
             if(SelfActor() is { } me) {
                 foreach(var (from, on, which, _) in plugin.dpsNow) {
                     if(from != me.Address && on != me.Address) continue;
@@ -704,16 +768,24 @@ public sealed partial class Plugin {
                         var speed = on == me.Address ? (config.HandStrokes is { Length: 2 } strokes ? strokes[hand].Speed : 0f)
                             : plugin.RemoteFor(on)?.Hands[hand] is { Stroking: true } held ? held.StrokeSpeed : 0f;
                         // (fingering her, not stroking: said so)
-                        rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"指交 {speed:0} 次/分" : "指交中") : speed > 0 ? $"{speed:0} 次/分" : "撸动中", null, () => plugin.DpsEnd(f, o, w)));
-                    } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which), () => plugin.DpsEnd(f, o, w)));
+                        rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"指交 {speed:0} 次/分" : "指交中") : speed > 0 ? $"{speed:0} 次/分" : "撸动中", null, () => plugin.DpsEnd(f, o, w),
+                            plugin.RateSlides(on, hand) ? (on, hand) : null, fingers ? "指交 " : string.Empty));
+                    } else if(which == 2) {
+                        var moved = false; var licks = false;
+                        foreach(var oral in plugin.oralNow) if(oral.From == from && oral.On == on) { moved = true; licks = oral.Lick; break; }
+                        if(!moved) licks = plugin.OralLicked(from, on, which);
+                        var kind = licks ? Plugin.RateLick : Plugin.RateBob;
+                        rows.Add((who, giving ? Amber : DpsPink, which, sw, licks ? "舔穴中" : null, licks ? null : plugin.DpsInsideNow(from, on, which), () => plugin.DpsEnd(f, o, w),
+                            moved && plugin.RateSlides(on, kind) ? (on, kind) : null, licks ? "舔舐 " : string.Empty));
+                    } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which), () => plugin.DpsEnd(f, o, w), null, string.Empty));
                 }
                 if(plugin.dpsPropOn && plugin.dpsPropShown is >= 0 and <= 2 and var propAt)
-                    rows.Add(("测试玩具  →  你", Teal, propAt, null, null, plugin.dpsPropDeep, () => plugin.dpsPropOn = false));
+                    rows.Add(("测试玩具  →  你", Teal, propAt, null, null, plugin.dpsPropDeep, () => plugin.dpsPropOn = false, null, string.Empty));
                 else if(plugin.dpsPropOn && plugin.dpsPropShown is >= 3 and <= 5 and var propHands) {
                     // (in your hands: which - their stroke speed)
                     var hand = propHands == 4 ? 1 : 0;
                     var speed = config.HandStrokes is { Length: 2 } toyStrokes && toyStrokes[hand] != null ? toyStrokes[hand].Speed : 0f;
-                    rows.Add(("你  →  测试玩具", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "双手" : $"{speed:0} 次/分", null, () => plugin.dpsPropOn = false));
+                    rows.Add(("你  →  测试玩具", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "双手" : $"{speed:0} 次/分", null, () => plugin.dpsPropOn = false, null, string.Empty));
                 }
             }
             if(rows.Count > 0 && Client.IsGPosing) {
@@ -726,7 +798,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(left, topAt.Y + stopSize.Y + 4 * Scale));
             }
             for(var i = 0; i < rows.Count; i++) {
-                var (who, edge, which, sw, rate, deep, end) = rows[i];
+                var (who, edge, which, sw, rate, deep, end, slide, word) = rows[i];
                 var at = ImGui.GetCursorScreenPos();
                 var height = ImGui.GetFrameHeight() + 6 * Scale;
                 draw.AddRectFilled(at, at + new Vector2(width, height), ImGui.GetColorU32(CardBg), 8 * Scale);
@@ -768,10 +840,48 @@ public sealed partial class Plugin {
                 Tip("结束这一项");
                 // (how deep - a bar and the centimetres - or how fast)
                 var metricRight = closeAt.X - 12 * Scale;
-                if(rate != null) {
+                if(slide is { } sliding && metricRight - x > 44 * Scale) {
+                    // (its speed, set right here - by you or the one it's with: both see it)
+                    var right = metricRight;
+                    var sliderLeft = x;
+                    float sliderWidth;
+                    if(deep is { } bobbed) {
+                        var label = $"{bobbed * 100f:0.0} 厘米";
+                        draw.AddText(new Vector2(right - ImGui.CalcTextSize(label).X, textY), ImGui.GetColorU32(Soft), label);
+                        right -= ImGui.CalcTextSize("00.0 厘米").X + 8 * Scale;
+                        var room = right - x;
+                        sliderWidth = room >= 150 * Scale ? Math.Clamp(room - 60 * Scale, 90 * Scale, 150 * Scale) : MathF.Max(room, 30 * Scale);
+                        float barLeft = x + sliderWidth + 8 * Scale, barRight = right;
+                        if(barRight - barLeft > 20 * Scale) {
+                            var barY = at.Y + height / 2 - 3 * Scale;
+                            var share = Math.Clamp(bobbed / 0.25f, 0f, 1f);
+                            draw.AddRectFilled(new Vector2(barLeft, barY), new Vector2(barRight, barY + 6 * Scale), ImGui.GetColorU32(TileBg), 3 * Scale);
+                            if(share > 0) draw.AddRectFilledMultiColor(new Vector2(barLeft, barY), new Vector2(barLeft + (barRight - barLeft) * share, barY + 6 * Scale),
+                                ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
+                        }
+                    } else {
+                        sliderWidth = MathF.Min(right - x, 170 * Scale);
+                        sliderLeft = right - sliderWidth;
+                        if(DpsHand(which) && sliderLeft - x > 18 * Scale) IconText(draw, new Vector2(sliderLeft - 12 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
+                    }
+                    var (least, most) = Plugin.RateRange[sliding.Kind];
+                    var shown = plugin.RateShown(sliding.Owner, sliding.Kind);
+                    var value = float.IsFinite(shown) ? Math.Clamp(shown, least, most) : least;
+                    var format = ImGui.CalcTextSize($"{word}000 次/分").X + 14 * Scale <= sliderWidth ? $"{word}%.0f 次/分" : ImGui.CalcTextSize("000 次/分").X + 14 * Scale <= sliderWidth ? "%.0f 次/分" : "%.0f";
+                    ImGui.SetCursorScreenPos(new Vector2(sliderLeft, at.Y + (height - ImGui.GetFrameHeight()) / 2));
+                    ImGui.SetNextItemWidth(sliderWidth);
+                    ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
+                    ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
+                    if(ImGui.SliderFloat($"##dpsnowrate{i}", ref value, least, most, format)) plugin.RateChange(sliding.Owner, sliding.Kind, value);
+                    ImGui.PopStyleVar(2);
+                    if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) plugin.RateChange(sliding.Owner, sliding.Kind, MathF.Round((value + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f);
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.RateReset(sliding.Owner, sliding.Kind);
+                    Tip(plugin.RateMine(sliding.Owner, sliding.Kind) ? "操作进行中的动作速度——你和对方都可以调整。\n初始值取自设置（右键恢复为设置值）。"
+                        : "操作进行中的动作速度——你和对方都可以调整。");
+                } else if(rate != null) {
                     var rateSize = ImGui.CalcTextSize(rate);
                     draw.AddText(new Vector2(metricRight - rateSize.X, textY), ImGui.GetColorU32(Soft), rate);
-                    IconText(draw, new Vector2(metricRight - rateSize.X - 14 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
+                    if(DpsHand(which)) IconText(draw, new Vector2(metricRight - rateSize.X - 14 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
                 } else if(deep is { } inside) {
                     var label = $"{(inside * 100f):0.0} 厘米";
                     var labelWidth = ImGui.CalcTextSize("00.0 厘米").X;

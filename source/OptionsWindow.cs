@@ -99,6 +99,7 @@ public sealed partial class Plugin {
     }
 
     private sealed partial class OptionsWindow : PanelWindow {
+        internal static readonly Vector4 SoundLit = new(1f, 0.55f, 0.82f, 1f);
         private string itemFind = string.Empty, dyeFind = string.Empty;
         private const int MostShown = 250;
 
@@ -245,28 +246,13 @@ public sealed partial class Plugin {
             var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);
             var reacting = takingLow || givingLow || givingHand || plugin.GivingIn(2) || plugin.GivingIn(DpsTits);
             if(group == DpsGroup.Sound) ImGui.SetNextItemOpen(true, ImGuiCond.Once);
-            if(sound && DpsSection(2, "撞击音效###dpssound", takingLow)) {
+            var handNow = givingHand || TakingIn(DpsLeftHand) || TakingIn(DpsRightHand);
+            var titsNow = plugin.GivingIn(DpsTits) || TakingIn(DpsTits);
+            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.LickingNow();
+            var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
+            if(sound && DpsSection(17, "音效###dpssounds", anyNow || plugin.ClimaxOn || plugin.SequenceOn, isNew: true)) {
                 ImGui.Indent();
-                const string offReceiver = "撞击声来自被插入的一方，使用对方设定的音量。口部没有声音。";
-                changed |= ImGui.Checkbox("启用撞击声##plap", ref config.PlapOn);
-                Tip(offReceiver);
-                ImGui.BeginDisabled(!config.PlapOn);
-                if(UiTheme.InnerAvailWidth >= ImGui.GetItemRectSize().X + 12 * Scale + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("房间混响").X)
-                    ImGui.SameLine(0, 12 * Scale);
-                changed |= ImGui.Checkbox("房间混响##plap", ref config.RoomEcho);
-                Tip("你的撞击声会带上轻微回声，距离越远越闷。其他人听到的也是这样。");
-                var width = MathF.Min(200 * Scale, ImGui.CalcItemWidth());
-                var plap = Math.Clamp(config.PlapSound, 0, PlapNames.Length - 1);
-                if(UiTheme.Combo("音效##plap", ref plap, PlapNames, width)) { config.PlapSound = plap; changed = true; }
-                Tip(offReceiver);
-                var boost = Math.Clamp(config.PlapBoost, 0f, 2f) * 100f;
-                ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat("音量##plap", ref boost, 0f, 200f, "%.0f%%", ImGuiSliderFlags.AlwaysClamp)) {
-                    config.PlapBoost = MathF.Round(boost) / 100f;
-                    changed = true;
-                }
-                Tip(offReceiver);
-                ImGui.EndDisabled();
+                changed |= DpsSoundsBody(config, handNow, titsNow, mouthNow, takingLow || givingLow);
                 ImGui.Unindent();
             }
             if(body && DpsSection(3, "晃动###dpsjiggle", takingLow || givingLow)) {
@@ -352,25 +338,6 @@ public sealed partial class Plugin {
                 ImGui.SameLine(0, 4 * Scale);
                 ImGui.SetNextItemWidth(78 * Scale);
                 if(ImGui.SliderFloat("深度##throatto", ref throatTo, 0f, ThroatDeepest * 100f, "%.0f 厘米")) { config.ThroatDepthTo = Math.Clamp(throatTo / 100f, 0f, ThroatDeepest); if(config.ThroatDepthFrom > config.ThroatDepthTo - 0.01f) config.ThroatDepthFrom = MathF.Max(config.ThroatDepthTo - 0.01f, 0f); changed = true; }
-                // (its sounds: sucking, and gagging past where the throat starts - each on or off, which, how loud)
-                changed |= ImGui.Checkbox("吮吸声##bjsucks", ref config.BjSucks);
-                ImGui.SameLine(130 * Scale);
-                var suckPick = Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1);
-                if(UiTheme.Combo("##bjsuckpick", ref suckPick, BjSuckNames, 160 * Scale)) { config.BjSuckSound = suckPick; changed = true; }
-                ImGui.SameLine(0, 4 * Scale);
-                ImGui.SetNextItemWidth(90 * Scale);
-                var suckPercent = Math.Clamp(config.BjVolume, 0f, 2f) * 100f;
-                if(ImGui.SliderFloat("##bjvolume", ref suckPercent, 0f, 200f, "%.0f%%")) { config.BjVolume = Math.Clamp(suckPercent / 100f, 0f, 2f); changed = true; }
-                UiTheme.Hint("音量大小：数值越高越响，越低越轻。");
-                changed |= ImGui.Checkbox("干呕声##bjgags", ref config.BjGags);
-                ImGui.SameLine(130 * Scale);
-                var gagPick = Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1);
-                if(UiTheme.Combo("##bjgagpick", ref gagPick, BjGagNames, 160 * Scale)) { config.BjGagSound = gagPick; changed = true; }
-                ImGui.SameLine(0, 4 * Scale);
-                ImGui.SetNextItemWidth(90 * Scale);
-                var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
-                if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
-                UiTheme.Hint("音量大小：数值越高越响，越低越轻。");
                 ImGui.Spacing();
                 var oralLabelW = 130 * Scale;
                 changed |= ImGui.Checkbox("头部起伏##oralbob", ref config.OralBob);
@@ -440,11 +407,6 @@ public sealed partial class Plugin {
                 changed |= plugin.DrawFaces();
                 ImGui.Unindent();
             }
-            if(sound && DpsSection(9, "叫声（语音音量）###dpsmoans", reacting)) {
-                ImGui.Indent();
-                changed |= plugin.DrawMoans();
-                ImGui.Unindent();
-            }
             if(effects && DpsSection(10, "卡点位置（实验性）###dpsknot", takingLow)) {
                 ImGui.Indent();
                 changed |= plugin.DrawKnot();
@@ -454,6 +416,9 @@ public sealed partial class Plugin {
                 ImGui.Indent();
                 changed |= ImGui.Checkbox("启用高潮悬浮按钮##climaxui", ref config.ClimaxUi);
                 Tip("心形悬浮按钮：高潮、设置、清理、排出——滚轮可调 DPS 速度。");
+                ImGui.SameLine();
+                changed |= ImGui.Checkbox("随游戏界面隐藏##heartuihide", ref plugin.mainConfig.HeartHideWithUi);
+                Tip("随游戏界面一起隐藏。关闭后，即使隐藏游戏 UI 也会继续显示。");
                 if(!config.ClimaxUi) ImGui.BeginDisabled();
                 ImGui.SetNextItemWidth(220 * Scale);
                 var heartSize = (int)MathF.Round(config.HeartScale * 100f);
@@ -485,7 +450,7 @@ public sealed partial class Plugin {
         // (the DPS window's settings as a list on the left and the one picked on the right: just that one's settings drawn,
         // no bars - and each one's "in use" kept for the list)
         internal int dpsDetail = -1;
-        internal static readonly string[] DpsSectionNames = { "手部", "", "撞击声", "晃动", "顶起", "口交", "后庭", "阴部", "表情", "叫声", "卡点位置", "布娃娃", "射精", "柱体", "高潮", "舔穴", "乳交" };
+        internal static readonly string[] DpsSectionNames = { "手部", "", "音效", "晃动", "顶起", "口交", "后庭", "阴部", "表情", "叫声", "卡点位置", "布娃娃", "射精", "柱体", "高潮", "舔穴", "乳交", "音效" };
         internal readonly bool[] dpsSectionLit = new bool[DpsSectionNames.Length];
 
         /// <summary>One of the DPS settings' sections: its bar (lit while in use) - or, the window showing one at a time,
@@ -541,8 +506,56 @@ public sealed partial class Plugin {
             var changed = Slider("胸部起伏##titsmove", ref config.TitsMove, 0f, 200f, 0.5f, "%.0f%%", "调整胸部上下移动的幅度，右键恢复为 50%。");
             changed |= UiTheme.SwitchRow("左右交替##titsmirror", ref config.TitsMirror);
             Tip("一侧上升时，另一侧下降。");
+            changed |= UiTheme.SwitchRow("下蹲贴近柱体##titscrouch", ref config.TitsCrouch);
+            Tip("开始时自动下蹲，让胸部贴近柱体。\n按住俯身下蹲键并滚动滚轮可继续调整。");
             changed |= Slider("身体起伏##titsbob", ref config.TitsBob, 0f, 300f, 0.25f, "%.0f%%", "调整身体随胸部起伏的幅度，右键恢复为 25%。");
-            changed |= Slider("深度##titsdepth", ref config.TitsDepth, -4f, 4f, 0f, "%.1f 厘米", "调整柱体在乳沟中的深度。数值越大越贴近胸口，右键归零。");
+            changed |= Slider("深度##titsdepth", ref config.TitsDepth, -10f, 4f, 0f, "%.1f 厘米", "调整柱体在乳沟中的深度。数值越大越贴近胸口，右键归零。");
+            return changed;
+        }
+
+        /// <summary>DPS 音效：操作与高潮音效、撞击声、叫声、口交声、房间混响与可听距离。</summary>
+        private bool DpsSoundsBody(Settings config, bool handNow, bool titsNow, bool mouthNow, bool lowNow) {
+            var changed = plugin.DpsSoundSettings(config, Scale, handNow, titsNow, lowNow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn || plugin.SoloSeqOn, plugin.FingeringAnyNow());
+            const string offReceiver = "撞击声来自被插入的一方，使用对方设定的音量。口部没有声音。";
+            changed |= ImGui.Checkbox("启用撞击声##plap", ref config.PlapOn);
+            Tip(offReceiver);
+            ImGui.BeginDisabled(!config.PlapOn);
+            var width = MathF.Min(200 * Scale, ImGui.CalcItemWidth());
+            var plap = Math.Clamp(config.PlapSound, 0, PlapNames.Length - 1);
+            if(UiTheme.Combo("音效##plap", ref plap, PlapNames, width)) { config.PlapSound = plap; changed = true; }
+            Tip(offReceiver);
+            var boost = Math.Clamp(config.PlapBoost, 0f, 2f) * 100f;
+            ImGui.SetNextItemWidth(width);
+            if(ImGui.SliderFloat("音量##plap", ref boost, 0f, 200f, "%.0f%%", ImGuiSliderFlags.AlwaysClamp)) {
+                config.PlapBoost = MathF.Round(boost) / 100f;
+                changed = true;
+            }
+            Tip(offReceiver);
+            ImGui.EndDisabled();
+            changed |= plugin.SoundFarSlider("撞击可听距离##plapfar", ref plugin.mainConfig.PlapFar, 16f, Scale);
+            changed |= plugin.DrawMoans();
+            changed |= plugin.SoundFarSlider("叫声可听距离##moanfar", ref plugin.mainConfig.MoanFar, 13f, Scale);
+            changed |= ImGui.Checkbox("吮吸声##bjsucks", ref config.BjSucks);
+            ImGui.SameLine(130 * Scale);
+            var suckPick = Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1);
+            if(UiTheme.Combo("##bjsuckpick", ref suckPick, BjSuckNames, 160 * Scale)) { config.BjSuckSound = suckPick; changed = true; }
+            ImGui.SameLine(0, 4 * Scale);
+            ImGui.SetNextItemWidth(90 * Scale);
+            var suckPercent = Math.Clamp(config.BjVolume, 0f, 2f) * 100f;
+            if(ImGui.SliderFloat("##bjvolume", ref suckPercent, 0f, 200f, "%.0f%%")) { config.BjVolume = Math.Clamp(suckPercent / 100f, 0f, 2f); changed = true; }
+            Tip("音量大小：数值越高越响，越低越轻。");
+            changed |= ImGui.Checkbox("干呕声##bjgags", ref config.BjGags);
+            ImGui.SameLine(130 * Scale);
+            var gagPick = Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1);
+            if(UiTheme.Combo("##bjgagpick", ref gagPick, BjGagNames, 160 * Scale)) { config.BjGagSound = gagPick; changed = true; }
+            ImGui.SameLine(0, 4 * Scale);
+            ImGui.SetNextItemWidth(90 * Scale);
+            var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
+            if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
+            Tip("音量大小：数值越高越响，越低越轻。");
+            changed |= plugin.SoundFarSlider("口交与舔穴可听距离##mouthfar", ref plugin.mainConfig.MouthFar, 10f, Scale);
+            changed |= ImGui.Checkbox("房间混响##roomecho", ref config.RoomEcho);
+            Tip("你的撞击声会带上轻微回声，距离越远越闷。其他人听到的也是这样。");
             return changed;
         }
 

@@ -22,6 +22,8 @@ public sealed partial class Plugin {
     private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
     private float heartGrow;                // (the heart itself, hovered: 0 - 1)
     private double groupClimaxReadyAt;      // (the group climax again from then)
+    private int heartBindAsked, heartBindShown = 19;
+    private double heartCameFor = -1;   // (the climax whose coming the wait's been started from)   // (right-clicked: the heart 19, Cum 20, Aimed cum 21)
     private bool sequenceWasOn;             // (the climax sequence playing last frame - its end starts the wait)
     private readonly double[] soloBeats = new double[6];
     private int soloBeatNext = 6;
@@ -88,6 +90,7 @@ public sealed partial class Plugin {
             // the heart
             ImGui.SetCursorScreenPos(centre - new Vector2(heart / 2));
             ImGui.InvisibleButton("##climaxheart", new Vector2(heart));
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 19;
             var hovered = ImGui.IsItemHovered();
             heartGrow += ((hovered ? 1f : 0f) - heartGrow) * (1f - MathF.Exp(-dt * 14f));
             if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4f)) {
@@ -95,36 +98,38 @@ public sealed partial class Plugin {
                 config.HeartAt += ImGui.GetIO().MouseDelta;
             }
             // (the wait: 15 seconds from when the group climax is over - while it plays, nothing to click, nothing greyed)
-            if(sequenceWasOn && !SequenceOn) groupClimaxReadyAt = now + 15;
+            // (the climax's build-up: how long till you come - once you have, the wait starts from then)
+            double build = 0;
+            foreach(var part in TestSequence) { if(part.Mode == 2) break; build += part.Length; }
+            var sinceStart = now - seqAt;
+            var building = SequenceOn && !SequenceWatching && sinceStart < build;
+            if(SequenceOn && !SequenceWatching && sinceStart >= build && heartCameFor != seqAt) { heartCameFor = seqAt; groupClimaxReadyAt = seqAt + build + 15; }
+            if(sequenceWasOn && !SequenceOn && heartCameFor < 0) groupClimaxReadyAt = now + 15;   // (stopped before coming)
+            if(!SequenceOn) heartCameFor = -1;
             sequenceWasOn = SequenceOn;
             var cooling = inDps && now < groupClimaxReadyAt;
             var playing = SequenceOn || ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
                 if(heartDragged) Save();
                 else if(idle) { }   // (nothing going: greyed - its buttons only)
-                else if(inDps) {
-                    if(!playing && !cooling) {
-                        var epoch = LinkEpoch;
-                        SequenceStart(); climaxSyncCount++;
-                        NoteLiveSequence(epoch);
-                    }
-                }
-                else if(!ClimaxOn) {
-                    var before = climaxStartCount;
-                    ClimaxStart();
-                    if(ClimaxOn) CountClimax();   // (the big heart: a climax for the stats)
-                    NoteLocalClimaxStart(me, before, receiver: null, sequence: false);
-                }
+                else HeartClimax(inDps, now);
                 heartDragged = false;
             }
             // (the wheel over it: the DPS speed)
             if(hovered && inDps && ImGui.GetIO().MouseWheel != 0)
                 DpsSpeedSet = MathF.Round((DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f;
-            var beating = ClimaxOn || SequenceOn;
+            var beating = ClimaxOn || SequenceOn || SoloSeqOn;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
             Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle ? 0.55f : 1f);
             // (the wait after a group climax: a ring going round as it passes)
+            var soloToCome = SoloSeqToCome;
+            if(building || soloToCome >= 0f) {
+                // (pressed: a white ring running out as it builds - gone, you come)
+                var toCome = soloToCome >= 0f ? soloToCome : (float)Math.Clamp(1.0 - sinceStart / Math.Max(build, 0.1), 0, 1);
+                draw.PathArcTo(centre, heart * 0.52f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * toCome, 48);
+                draw.PathStroke(ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.95f)), ImDrawFlags.None, 3f * scale);
+            }
             if(cooling) {
                 var left = (float)((groupClimaxReadyAt - now) / 15.0);
                 draw.PathArcTo(centre, heart * 0.52f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * left, 48);
@@ -170,6 +175,7 @@ public sealed partial class Plugin {
                     draw.AddText(pillAt - textSize / 2, ImGui.GetColorU32(usable ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), label);
                 }
                 if(ImGui.IsItemClicked() && usable && ease > 0.8f) HeartButton(b, me, inDps, now);
+                if(b == 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 20;
                 // (Clean up, hovered: a second button out beside it - all of it on your screen, everyone's and the floor's)
                 if(b == 2 && !Client.IsGPosing) {
                     var anyFluid = KeptCount > 0 || now < cumShotUntil;
@@ -236,9 +242,17 @@ public sealed partial class Plugin {
                             over0.AddText(aimPillAt - aimText / 2, ImGui.GetColorU32(Vector4.One), aimLabel);
                         }
                         if(ImGui.IsItemClicked() && aimEase > 0.8f && !ClimaxOn) CumAimBegin();
+                        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 21;
                     }
                 }
             }
+            // (right-clicked: its keybind and command - as the main window's buttons do)
+            if(heartBindAsked != 0) { heartBindShown = heartBindAsked; heartBindAsked = 0; UiTheme.OpenPopup("##heartbind"); }
+            ImGui.PopStyleVar(3);
+            settingsWindow.HeartBindPopup("##heartbind", heartBindShown);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+            ImGui.PushStyleVar(ImGuiStyleVar.Alpha, Math.Clamp(config.HeartOpacity, 0.1f, 1f));
         }
         ImGui.End();
         ImGui.PopStyleVar(3);
@@ -260,6 +274,47 @@ public sealed partial class Plugin {
         draw.AddImage(wrap.Handle, min, min + new Vector2(px), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, alpha)));
     }
 
+    /// <summary>The big heart pressed (or its key, or /slappy dps climax): in a DPS, the climax - everyone in it with you;
+    /// otherwise you come.</summary>
+    private void HeartClimax(bool inDps, double now) {
+        var me = SelfActor()?.Address ?? 0;
+        if(inDps) {
+            if(!SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt) {
+                var epoch = LinkEpoch;
+                SequenceStart(); climaxSyncCount++;
+                NoteLiveSequence(epoch);
+            }
+        }
+        // (fingering yourself: built up to - SoloClimax.cs)
+        else if(SoloSeqOn || FingeringYourself()) SoloSeqStart();
+        else if(!ClimaxOn) {
+            var before = climaxStartCount;
+            ClimaxStart();
+            if(ClimaxOn) CountClimax();   // (the big heart: a climax for the stats)
+            if(me != 0) NoteLocalClimaxStart(me, before, receiver: null, sequence: false);
+        }
+    }
+
+    /// <summary>The climax key, /slappy dps climax: as the big heart.</summary>
+    internal void ClimaxCommand() {
+        if(SelfActor() == null || SelfLalafell) { Chat.Print("[Slappy & Grabby] 当前无法使用。"); return; }
+        if(SequenceOn || ClimaxOn) return;
+        HeartClimax(DpsSpeedGroup().Count > 0, clock.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>The cum key, /slappy cum: as the heart's Cum.</summary>
+    internal void CumCommand() {
+        if(SelfActor() is not { } me || SelfLalafell) { Chat.Print("[Slappy & Grabby] 当前无法使用。"); return; }
+        if(ClimaxOn) return;
+        HeartButton(0, me.Address, false, clock.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>The aimed cum key, /slappy cum aim: as the heart's Aimed cum - click where it goes.</summary>
+    internal void CumAimCommand() {
+        if(SelfActor() == null || SelfLalafell || ClimaxOn) return;
+        CumAimBegin();
+    }
+
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
             case 0: if(HeartGposeActor() is var actor and not 0 && actor != me) GposeActorClimax(actor, me, now); else SoloClimax(me, now); break;
@@ -277,7 +332,7 @@ public sealed partial class Plugin {
     /// <summary>You come - just you, the DPS going on as it was: in a hole, it throbs in there; taking it, your body goes;
     /// your face and voice, harder, on each throb.</summary>
     private void SoloClimax(nint me, double now, CumAimed? aim = null) {
-        if(ClimaxOn) return;
+        if(ClimaxOn || SoloSeqOn) return;   // (your own climax building already: it comes when it's built)
         // (between someone's breasts: they go quicker first - then this, again)
         if(TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds, aim))) return;
         var givingInHole = false; var giving = false; var taking = false;
