@@ -278,10 +278,11 @@ public sealed class Settings : IPluginConfiguration {
     public int ClimaxSound = 1;                  // (your climax: a heartbeat only you hear - which of them, 0 none)
     public float HeartOpacity = 0.8f;              // (...how solid it's drawn)
     public float HeartScale = 1.2f;               // (the climax heart's size)                  // (the DPS window's Speed: how fast you and your partner go - 0 to 2)             // (...a hole used this long (seconds) drips, and strings out when pulled out of - 0 never)              // (...landing on an eye: that eye shut)
+    public bool CumSplats = true;                     // (...how it looks: smooth blobs and ropes - or gobs with fingers, thrown-off droplets, uneven ropes)
     public bool CumDroplets = true;              // (...droplets with the ropes - off: ropes only)
     public bool CumOn = true;                    // (off: no cum at all on your screen - yours or anyone's: no shots, gush, drips, puddles, leftovers)
     public float CumSurfaceOffset = -2f;          // (...what someone's lying on, taken as a floor: this much higher / lower - cm)            // (...the drip puddle's widest - cm across)                 // (...settled cum kept till a zone change - drawn near the camera only)
-    public float CumAmount = 1f;                 // (...how much: blobs, strands and thickness - 1 as it was)
+    public float CumAmount = 2f;                 // (...how much: blobs, strands and thickness - 1 as it was)
     public float CumSpread = 0.75f;               // (...how scattered: 0 straight, 1 all over)
     public float DripSolid = 0.5f;
     public System.Numerics.Vector2 HeartAt = new(-1, -1);   // (the climax heart on the screen - where it was left; -1: not placed yet)
@@ -310,6 +311,9 @@ public sealed class Settings : IPluginConfiguration {
     public bool BellyFills = true;              // DPS: come in your butthole: your belly swells with it (till pushed out)
     public bool PenisRests;              // dynamic penis: left alone a while your shaft goes soft (touched: firms up again)...
     public bool PenisPermaSoft;                  // (yours kept soft always - touched, used, whatever; off unless turned on)
+    public float PenisBendMost = 60f;   // degrees: the most a hard shaft bends off a body, base to tip (on your screen)
+    public bool PenisCollides = true;    // a shaft in nobody bends off the bodies it meets (yours and everyone's, on your screen)
+    public bool HolesFit = true;         // a pussy / butthole opens as wide as what's in it is thick (measured on the skin), not by guess
     public bool PenisPhysicsOn;          // the shaft moves as the body does (hard a little, soft a lot)
     public float PenisStaysHard = 5f;           // ...after this long (minutes)
     public bool BallPhysics = true;             // ball physics: they swing and droop...
@@ -333,6 +337,10 @@ public sealed class Settings : IPluginConfiguration {
     public float OralBobSpeed = 40f;            // ...bobs a minute (10-120)...
     public float OralBobFrom = 0.15f;           // ...from this much of the shaft in (share of its length)...
     public float OralBobTo = 0.6f;              // ...to this much
+    public bool TitsMirror;                       // DPS between the breasts: one goes up as the other goes down
+    public float TitsMove = 0.5f;                 // DPS between the breasts: how far the breasts go up and down it (0-2: of what's usual)...
+    public float TitsBob = 0.25f;                 // ...how much the torso bobs with them (0-3)...
+    public float TitsDepth = 0f;                // ...and how much deeper in between them it sits (m, -0.04 to 0.04: less, out in front)
     public bool OralLick = true;                // DPS mouth on a pussy (no penis showing): the head licks up and down by itself...
     public float OralLickSpeed = 50f;           // ...licks a minute (10-150)...
     public float OralLickLength = 0.04f;        // ...each this long (m, 0.01-0.10: the lips sweep a quarter of it, across the clit)...
@@ -483,7 +491,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private Settings config { get => configOverride ?? mainConfig; set => configOverride = ReferenceEquals(value, mainConfig) ? null : value; }
     private Settings mainConfig = null!;   // (yours, always)
     /// <summary>The DPS speed - yours always (the heart's wheel, the slider), even while an actor's settings are being drawn.</summary>
-    internal float DpsSpeedSet { get => mainConfig.DpsSpeed; set { mainConfig.DpsSpeed = Math.Clamp(value, 0f, 2f); Save(); } }
+    internal float DpsSpeedSet { get => mainConfig.DpsSpeed; set { mainConfig.DpsSpeed = Math.Clamp(value, 0f, 4f); Save(); } }
     private readonly WindowSystem windows = new("GrabbySlappy");
     private readonly WindowSystem devWindows = new("GrabbySlappyDev");   // (the dev window: stays with the game's UI hidden)
     internal readonly SettingsWindow settingsWindow;
@@ -529,6 +537,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(config.PenisDefaults < 6) { if(MathF.Abs(config.HeartScale - 1f) < 0.001f) config.HeartScale = 1.2f; if(MathF.Abs(config.HeartOpacity - 1f) < 0.001f) config.HeartOpacity = 0.8f; config.PenisDefaults = 6; }
         // (the cum style's new default: ropes with droplets - once)
         if(config.PenisDefaults < 7) { config.CumDroplets = true; config.PenisDefaults = 7; }
+        // (once: ropes with droplets, as splats - everyone's, whatever they had picked; theirs to change again after)
+        if(config.PenisDefaults < 8) { config.CumDroplets = true; config.CumSplats = true; config.PenisDefaults = 8; }
+        // (how much, to start from: twice what it was - for whoever never changed it; once)
+        if(config.PenisDefaults < 9) { if(MathF.Abs(config.CumAmount - 1f) < 0.001f) config.CumAmount = 2f; config.PenisDefaults = 9; }
         // (the new hand loop - a real leash's, riveted, lined: made the size it should be, so the old loop's stretching
         // goes back to none, once)
         config.VanillaFollow = false;   // (its tick's gone: the plugin does the walking)
@@ -879,6 +891,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                 if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
                 else if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) tuningWindow.Toggle(); }
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
+                else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
+                else if(arg.Equals("sticks", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) { collideShown = !collideShown; Chat.Print($"[Slappy & Grabby] the bodies' sticks {(collideShown ? "shown" : "hidden")}"); } }
                 else if(arg.Equals("debug", StringComparison.OrdinalIgnoreCase)) {
                     // (anyone: logging on / off - for a bug we can't see ourselves)
                     config.DebugLog = !config.DebugLog;
@@ -893,6 +907,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                     Chat.Print($"[Slappy & Grabby] {(on ? "已开启" : "已关闭——输入 /slappy on 可重新开启")}");
                 }
                 else if(arg.Equals("climax", StringComparison.OrdinalIgnoreCase)) HeartToggle();
+                else if(arg.Equals("group", StringComparison.OrdinalIgnoreCase)) CumGroupToggle();
+                else if(arg.Equals("group clear", StringComparison.OrdinalIgnoreCase)) CumGroupClear();
                 else if(arg.Equals("cum", StringComparison.OrdinalIgnoreCase)) {
                     // (the heart's Cum button)
                     if(SelfActor() is not { } meCum) Chat.Print("[Slappy & Grabby] 当前尚未进入游戏世界。");
@@ -1005,7 +1021,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Length == 0) settingsWindow.Toggle();
                 else Chat.Print("[Slappy & Grabby] /slappy - 设置。/slappy settings（或 config）- 打开设置（通用页）。/slappy on（或 off / toggle）- 整个插件开或关。/slappy intro - 重新打开首次引导。/slappy kiss - 亲吻模式开关；/slappy kiss target - 与目标唇吻几秒。/slappy hold（或 handhold）- 与目标牵手（再次：松手）。/slappy carry - 抱起目标（配对玩家或 NPC；最多 4 个），再次对 TA 使用：放下。/slappy carries - 你抱着谁。/slappy leash [材质] - 手里拿一条牵引绳。/slappy leashes - 谁被拴着。/slappy balloon - 把目标（或牵引绳上所有人）变成气球飘在你手上方；再次输入：放下。/slappy yank - 猛拉牵引绳。/slappy unleash - 从配对玩家的牵引绳上脱离。/slappy cpose - 换牵引绳 / 牵手 / 抱姿的下一种。/slappy dangle - 布娃娃窗口。/slappy gpose - 集体动作窗口。/slappy phone - 手机。/slappy fight - 邀请目标打一场；/slappy fight leave - 退出。/slappy animsync（或 sync）- 让 DPS 中所有人的动画同步。/slappy top <pussy|butthole|mouth，或 阴部|后庭|口部> - DPS：你的插入目标的；/slappy bot <...> - 对方的插入你的。/slappy dps - DPS 设置。/slappy redress - 把脱掉的东西穿回；/slappy dress target - 请求目标重新穿好。/slappy stop（或 letgo）- 松开一切。/slappy debug - 记录日志以便反馈 bug。");
             }) {
-                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on（或 off / toggle）：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy clean（或 clean me）清理全部或自己的精液。/slappy climax 显示或收起心形按钮。/slappy cum 立即触发高潮。/slappy soft、/slappy hard 切换软硬，/slappy penis 0-100 设置硬度。/slappy flood [extreme] [pussy | anus] 触发排出。/slappy unleash：从配对玩家的牵引绳上脱离。",
+                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on（或 off / toggle）：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy clean（或 clean me）清理全部或自己的精液。/slappy climax 显示或收起心形按钮。/slappy cum 立即触发高潮。/slappy group 将目标加入或移出射精分组，/slappy group clear 清空分组。/slappy soft、/slappy hard 切换软硬，/slappy penis 0-100 设置硬度。/slappy flood [extreme] [pussy | anus] 触发排出。/slappy unleash：从配对玩家的牵引绳上脱离。",
                 ShowInHelp = name == CommandNames[0],
             });
         try {
@@ -1156,6 +1172,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("lineup", UpdateLineUp);
         Step("dps", UpdateDps);
         Step("oral", UpdateOral);
+        Step("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); });
+        Step("group", UpdateCumGroup);
+        Step("collide", UpdateCollideBodies);
+        Step("hole fit", UpdateHoleFits);
         Step("hand dps", UpdateHandDps);
         Step("gpose settings", UpdateGposeProfiles);
         Step("climax", UpdateClimax);
@@ -1195,7 +1215,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("sounds", UpdateSounds);
         Step("leash actors", UpdateLeashActors);
         Step("phone", UpdatePhone);
-        Step("interaction", () => { if(fightMe.Down) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateLipsPick() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteraction(); }, EndGrab);
+        Step("interaction", () => { if(fightMe.Down) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteraction(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
         Step("draw skin dots", DrawSkin);
@@ -1254,7 +1274,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             CrouchBeforeHands();
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
-            using(Time("soft")) ApplyPenisSoft();   // (before the hands: a hand on a soft shaft holds it where it hangs)
+            using(Time("soft")) { ApplyPenisSoft(); ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
             using(Time("hands")) ApplyHands();
             LegTrace("hands");
             using(Time("leash")) ApplyLeashes();

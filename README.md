@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> 当前版本 **0.1.1297**，与上游版本号保持一致。
+> 当前版本 **0.1.1356**，与上游版本号保持一致。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -23,7 +23,7 @@ https://raw.githubusercontent.com/MWangLF/SlappyGrabby/main/repo.json
 ## 使用
 
 设置窗口：`/slappy`。齿轮按钮里是详细设置：通用（含关闭聊天提示）、按键、授权（默认授权）、抓取（含抓头发）、脱衣（含局部脱衣）、
-DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 卡点位置 / 高潮 / 射精 / 柱体 / 布娃娃 / 穴预设）、玩具（Intiface Central / Buttplug）、行走、音效、统计。
+DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 乳交 / 舔穴 / 卡点位置 / 高潮 / 射精 / 柱体 / 布娃娃 / 穴预设）、玩具（Intiface Central / Buttplug）、行走、音效、统计。
 
 - **服务器信息栏**：在「通用」里开启后，右上角显示附近配对玩家数（未连接时显示 ×）。
 - **按键条件**：可限定插件按键只在某些职业、某些界面布局（HUD 1–4）、未拔武器时生效。
@@ -50,6 +50,8 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 卡点位置 / �
 | `/slappy hug`（或 `hug target`） | 张开双臂抱住身旁的目标；再次输入：松开 |
 | `/slappy dangle` | 打开"布娃娃"窗口：让手臂 / 腿 / 躯干 / 髋部受重力松垂，可调力度 |
 | `/slappy gpose` | 打开集体动作窗口：选角色（含各角色独立 DPS 设置）、松手、导出姿势 |
+| `/slappy group` | 将选中的配对玩家加入或移出射精分组 |
+| `/slappy group clear` | 清空自己的射精分组 |
 | `/slappy cum` | 立即触发自己的高潮 |
 | `/slappy climax` | 让高潮悬浮按钮出现（心形及其射精 / 设置 / 清理 / 排出按钮）；再次输入：收起 |
 | `/slappy leash [材质]` | 手里拿一条牵引绳；不带参数时打开选择窗。材质：`steel`、`silver`、`gold`、`rosegold`、`copper`、`black`、`classic`（钢/银/金/玫瑰金/铜/黑/默认） |
@@ -64,7 +66,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 卡点位置 / �
 | `/slappy phone` | 手机（自拍 / 后置 / 看自己拿着） |
 | `/slappy redress`（或 `dress`） | 把脱衣键脱掉的东西穿回（含局部脱衣） |
 | `/slappy dress target`（或 `redress target`） | 请求目标（配对玩家）重新穿好 |
-| `/slappy top [部位]` | DPS：你的插入目标的；部位为 `pussy` / `butthole` / `mouth` / `lhand` / `rhand`（或 `阴部` / `后庭` / `口部` / `左手` / `右手`） |
+| `/slappy top [部位]` | DPS：你的插入目标的；部位为 `pussy` / `butthole` / `mouth` / `lhand` / `rhand` / `tits`（或 `阴部` / `后庭` / `口部` / `左手` / `右手` / `胸部`） |
 | `/slappy bot [部位]`（或 `bottom`） | DPS：目标的插入你的 |
 | `/slappy <部位>` | 只写部位名，等同于 `/slappy top <部位>` |
 | `/slappy dps` | 打开 DPS 窗口，可同步动画、微调对齐位置和朝向，集体动作中还可指定谁攻谁受 |
@@ -83,7 +85,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 卡点位置 / �
 | `/slappy stop`（或 `letgo` / `let go` / `let go all` / `letgoall`） | 松开一切：手、牵引绳、与任何人的同行，并从别人的牵引绳上脱离 |
 | `/slappy debug` | 开关调试日志（反馈 bug 用） |
 
-开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`。
+开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`、`cumactors`、`sticks`、`bend log [秒数]`。
 
 命令别名（完全等价）：`/grabby`、`/slappygrabby`、`/slappyandgrabby`、`/slappy&grabby`。
 

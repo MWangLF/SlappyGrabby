@@ -306,11 +306,13 @@ public sealed partial class Plugin {
                 var spotsAt = ImGui.GetCursorScreenPos();
                 // (four across at most: the hands are one tile, split - L Hand | R Hand - as wide as two of the others, the
                 // short words narrower. Too narrow for that: as many across as fit, all the same)
-                across = Math.Min(across, 4);
-                var oneRow = across == 4;
-                tile = oneRow ? (inner - gap * 4) / 5 : (inner - gap * (across - 1)) / across;
-                for(var which = 0; which < 4; which++) {
-                    ImGui.SetCursorScreenPos(spotsAt + (oneRow ? new Vector2(which * (tile + gap), 0) : new Vector2(which % across * (tile + gap), which / across * (tileHeight + gap))));
+                across = Math.Min(across, 5);
+                var oneRow = across == 5;
+                tile = oneRow ? (inner - gap * 5) / 6 : (inner - gap * (across - 1)) / across;
+                int[] cardOrder = { 0, 1, 2, DpsTits, DpsLeftHand };
+                for(var k = 0; k < cardOrder.Length; k++) {
+                    var which = cardOrder[k];
+                    ImGui.SetCursorScreenPos(spotsAt + (oneRow ? new Vector2(k * (tile + gap), 0) : new Vector2(k % across * (tile + gap), k / across * (tileHeight + gap))));
                     if(which == DpsLeftHand) {
                         var handsWidth = oneRow ? tile * 2 + gap : tile;
                         var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
@@ -321,10 +323,11 @@ public sealed partial class Plugin {
                     }
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
                     if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
-                    Tip(bottom ? $"/slappy bot：目标的插入你的{DpsNames[which]}" : $"/slappy top：你的插入目标的{DpsNames[which]}");
+                    if(which == DpsTits) Tip(bottom ? "/slappy bot tits：你为目标乳交" : "/slappy top tits：目标为你乳交");
+                    else Tip(bottom ? $"/slappy bot：目标的插入你的{DpsNames[which]}" : $"/slappy top：你的插入目标的{DpsNames[which]}");
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
-                ImGui.SetCursorScreenPos(new Vector2(rowLeft, spotsAt.Y + (3 / across + 1) * (tileHeight + gap)));
+                ImGui.SetCursorScreenPos(new Vector2(rowLeft, spotsAt.Y + (oneRow ? 1 : (5 + across - 1) / across) * (tileHeight + gap)));
             }
             EndCard(layout);
             }
@@ -416,7 +419,7 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- the compact window: rows of small buttons
 
-        private static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "阴", "阴部"), (1, "后", "后庭"), (2, "口", "口部"), (DpsLeftHand, "左", "左手"), (DpsRightHand, "右", "右手") };
+        private static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "阴", "阴部"), (1, "后", "后庭"), (2, "口", "口部"), (DpsTits, "胸", "乳交"), (DpsLeftHand, "左", "左手"), (DpsRightHand, "右", "右手") };
 
         /// <summary>The plugin's on / off switch (its version on hover) - in the header, big window and small.</summary>
         private bool OnOffSwitch(Vector2 switchAt) {
@@ -610,6 +613,7 @@ public sealed partial class Plugin {
             foreach(var (which, letter, name) in CompactSpots) {
                 ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
                 if(which == DpsRightHand) continue;   // (drawn with the left: one button, split)
+                if(which == DpsTits) continue;        // (no room for it folded: with the rest, opened out)
                 if(which == DpsLeftHand) {
                     // (the hands: one round button split down the middle - L | R)
                     var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
@@ -665,7 +669,7 @@ public sealed partial class Plugin {
             "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
-            $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", _ => "rhand" })}";
+            $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" })}";
 
         /// <summary>The button just drawn, right-clicked: its keybind (set it there) and its command.</summary>
         private void BindPopup(string id, string name, int key, string command) {
@@ -934,13 +938,13 @@ public sealed partial class Plugin {
         }
 
         /// <summary>An icon drawn centred on a point.</summary>
-        /// <summary>The DPS's speed: 0 to 200% (right-click: 100%).</summary>
+        /// <summary>The DPS's speed: 0 to 400% (right-click: 100%).</summary>
         internal bool DpsSpeedSlider(float width, string tip) {
             // (yours, always - the same one the heart's wheel turns; not an actor's picked in GPose)
             var changed = false;
             ImGui.SetNextItemWidth(width - ImGui.CalcTextSize("速度").X - ImGui.GetStyle().ItemInnerSpacing.X);
-            var speedPercent = (int)MathF.Round(Math.Clamp(plugin.DpsSpeedSet, 0f, 2f) * 100f);
-            if(ImGui.SliderInt("速度##dpsspeed", ref speedPercent, 0, 200, "%d%%")) { plugin.DpsSpeedSet = speedPercent / 100f; changed = true; }
+            var speedPercent = (int)MathF.Round(Math.Clamp(plugin.DpsSpeedSet, 0f, 4f) * 100f);
+            if(ImGui.SliderInt("速度##dpsspeed", ref speedPercent, 0, 400, "%d%%")) { plugin.DpsSpeedSet = speedPercent / 100f; changed = true; }
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { plugin.DpsSpeedSet = 1f; changed = true; }
             // (the wheel over it: as over the heart - 5% a notch)
             if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) { plugin.DpsSpeedSet = MathF.Round((plugin.DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f; changed = true; }
@@ -1241,8 +1245,9 @@ public sealed partial class Plugin {
         // wrapping to the window's width), SETTINGS (presets, the spots' setup, then the dropdowns - scrolling in whatever
         // height's left). Every piece drawn the same way: rounded, the window's own colours, no raw widgets among them.
 
-        private static readonly string[] DpsWindowSpots = { "阴部", "后庭", "口部", "左手", "右手" };
-        private static readonly string[] DpsShortSpots = { "阴部", "后庭", "口部", "左手", "右手" };
+        private static readonly string[] DpsWindowSpots = { "阴部", "后庭", "口部", "左手", "右手", "乳交" };
+        private static readonly int[] DpsTileOrder = { 0, 1, 2, DpsTits, DpsLeftHand, DpsRightHand };
+        private static readonly string[] DpsShortSpots = { "阴部", "后庭", "口部", "左手", "右手", "乳交" };
         private static readonly Vector4 DpsPink = new(1f, 0.55f, 0.78f, 1f);
         internal static readonly Vector4 DpsPinkLit = new(0.72f, 0.28f, 0.52f, 1f);
 
@@ -1472,10 +1477,10 @@ public sealed partial class Plugin {
                     DpsComboStyle(false);
                     Tip("立刻换到另一个部位——按现在的状态直接生效");
                 } else {
-                    var chip = new Vector2(ImGui.CalcTextSize(DpsWindowSpots[Math.Clamp(which, 0, 4)]).X + 24 * Scale, ImGui.GetFrameHeight());
+                    var chip = new Vector2(ImGui.CalcTextSize(DpsWindowSpots[Math.Clamp(which, 0, 5)]).X + 24 * Scale, ImGui.GetFrameHeight());
                     var chipAt = ImGui.GetCursorScreenPos();
                     draw.AddRectFilled(chipAt, chipAt + chip, ImGui.GetColorU32(TileBg), chip.Y / 2);
-                    draw.AddText(chipAt + new Vector2(12 * Scale, (chip.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Soft), DpsWindowSpots[Math.Clamp(which, 0, 4)]);
+                    draw.AddText(chipAt + new Vector2(12 * Scale, (chip.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Soft), DpsWindowSpots[Math.Clamp(which, 0, 5)]);
                     spotWidth = chip.X;
                 }
                 x += spotWidth + 14 * Scale;
@@ -1542,18 +1547,19 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(left, segAt.Y + segment.Y + gap));
                 // (the spots: short words, as many across as fit - the rest wrap)
                 var least = 58 * Scale;
-                var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, 5);
+                var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, 6);
                 var tile = (inner - gap * (across - 1)) / across;
                 var spotsAt = ImGui.GetCursorScreenPos();
-                for(var which = 0; which < 5; which++) {
-                    var column = which % across;
-                    var row = which / across;
+                for(var k = 0; k < DpsTileOrder.Length; k++) {
+                    var which = DpsTileOrder[k];
+                    var column = k % across;
+                    var row = k / across;
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
                     if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
-                var spotRows = (5 + across - 1) / across;
+                var spotRows = (DpsTileOrder.Length + across - 1) / across;
                 ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
                 // (how fast you and your partner go - right-click: back to 100%)
                 changed |= DpsSpeedSlider(width, "你和搭档的动作速度（右键恢复 100%）");
