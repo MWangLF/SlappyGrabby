@@ -869,9 +869,9 @@ public sealed partial class Plugin {
 
     /// <summary>/slappy leash: carrying one - put away; else the skins to pick from (picked: <see cref="TakeLeashOut"/>).
     /// "/slappy leash gold": that one, no picking.</summary>
-    private void LeashCommand(string? skin) {
+    private void LeashCommand(string? skin, Vector2? button = null) {
         // (GPose: the leashes window - who holds one and who's on it picked there)
-        if(Client.IsGPosing) { leashWindow.IsOpen = true; return; }
+        if(Client.IsGPosing) { leashWindow.ShowPanel(button); return; }
         if(carries.Count > 0 && !leashCarry) { Say("[Slappy & Grabby] 抱着人时不能用牵引绳——先把对方放下（/slappy carry）。"); return; }
         if(leashCarry) { ToggleLeash(null); return; }
         if(skin != null) {
@@ -880,7 +880,7 @@ public sealed partial class Plugin {
             Say($"[Slappy & Grabby] 没有叫 {skin} 的牵引绳——可选的有 {string.Join(", ", Array.ConvertAll(LeashSkins, k => k.Id))}。");
             return;
         }
-        leashPickWindow.IsOpen = true;   // (the picker, every time)
+        leashPickWindow.ShowPanel(button);   // (the picker, every time)
     }
 
     /// <summary>A leash taken out (or put away) - in this skin (null: the last one picked).</summary>
@@ -1100,17 +1100,17 @@ public sealed partial class Plugin {
         var bones = pose->Skeleton->Bones;
         lock(leashBoneCache) {
         if(!leashBoneCache.TryGetValue(key, out var c) || c.Length != bones.Length) {
-            var index = new int[64];
+            var index = new int[256];
             Array.Fill(index, -1);
             for(var i = 0; i < bones.Length; i++) {
                 var name = bones[i].Name.String;
-                if(name != null && name.Length == 10 && name.StartsWith("j_leash_", StringComparison.Ordinal) && int.TryParse(name.AsSpan(8), out var n) && n is >= 0 and < 64) index[n] = i;
+                if(name != null && name.Length is 10 or 11 && name.StartsWith("j_leash_", StringComparison.Ordinal) && int.TryParse(name.AsSpan(8), out var n) && n is >= 0 and < 256) index[n] = i;
             }
             if(leashBoneCache.Count > 256) leashBoneCache.Clear();
             c = (bones.Length, index);
             leashBoneCache[key] = c;
         }
-        return k is >= 0 and < 64 ? c.Index[k] : -1;
+        return k is >= 0 and < 256 ? c.Index[k] : -1;
         }
     }
 

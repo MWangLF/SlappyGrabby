@@ -10,39 +10,34 @@ namespace GrabbySlappy;
 // The first time the main window opens: a short introduction, page by page - what it is, consent, keybinds, the
 // commands, the Discord. Skip (after a few seconds) or Done: never shown again.
 public sealed partial class Plugin {
-    internal Window introWindow = null!;
+    internal PanelWindow introWindow = null!;
 
-    private sealed class IntroWindow : Window {
-        private readonly Plugin plugin;
-        private IDisposable? themeScope;
+    private sealed class IntroWindow : PanelWindow {
         private int page;
         private double openedAt = -1;
         private const int Pages = 6;
         private const double SkipAfter = 5.0;
 
-        public IntroWindow(Plugin plugin) : base("欢迎使用 Slappy & Grabby###GrabbySlappyIntro",
+        public IntroWindow(Plugin plugin) : base(plugin, "欢迎使用 Slappy & Grabby###GrabbySlappyIntro",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
             Size = new Vector2(600, 540);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(460, 400), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
         public override void OnOpen() { page = 0; openedAt = -1; }
 
         private void Finish() {
             plugin.config.IntroSeen = true;
             plugin.Save();
-            IsOpen = false;
+            Panel.Close();
         }
 
-        public override void Draw() {
+        protected override void DrawPanel() {
             var s = T.Scale;
             var now = plugin.clock.Elapsed.TotalSeconds;
             if(openedAt < 0) openedAt = now;
-            UiTheme.SubWindowHeader("欢迎使用 Slappy & Grabby", () => IsOpen = false, FontAwesomeIcon.QuestionCircle);
+            PanelHeader("欢迎使用 Slappy & Grabby", FontAwesomeIcon.QuestionCircle);
             UiTheme.PanelRule();
             var draw = ImGui.GetWindowDrawList();
             var width = ImGui.GetContentRegionAvail().X;

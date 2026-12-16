@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 // (our grab / kiss in it) saved as a .pose file a posing tool (Brio, Anamnesis) can load and carry on from.
 // /slappy gpose - the window (it opens on going into GPose).
 public sealed partial class Plugin {
-    internal Window gposeWindow = null!;
+    internal PanelWindow gposeWindow = null!;
     private static nint gposePuppet;                                // (who your hands are, in GPose: 0 - your GPose copy)
     private static bool GposePuppetOn => gposePuppet != 0 && Client.IsGPosing;   // (GPose: someone targeted is "you" there)
     private readonly Dictionary<nint, HandHold?[]> gposeHands = new();   // (the others' grabs, kept while you work on someone else)
@@ -29,7 +29,7 @@ public sealed partial class Plugin {
         if(gposing != wasGposing) {
             wasGposing = gposing;
             // (going in: the window, and the hand lock on - grabs stay where they're put)
-            if(gposing) { if(config.GposeAutoOpen) gposeWindow.IsOpen = true; handLock = true; GposeSaveHands(); }
+            if(gposing) { if(config.GposeAutoOpen) gposeWindow.OpenIfClosed(); handLock = true; GposeSaveHands(); }
             else { gposeWindow.IsOpen = false; GposeClear(); handLock = false; GposeGiveHandsBack(); }
         }
         if(!gposing) return;

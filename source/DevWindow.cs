@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // Everything that isn't in the plain settings: grabbing, parts, feel, walking hand in hand, sync tuning, the server,
 // the advanced numbers and the tuning window. Only for the dev's character - it closes for anyone else.
 public sealed partial class Plugin {
-    internal Window devWindow = null!;
+    internal PanelWindow devWindow = null!;
 
     // the dev's character - kept only as a hash of its name and world (no names in the code)
     private const string DevHash = "6276613745d049785df27a13440144f54e7c2016f48c49259e1de28d51478cbe";
@@ -57,24 +57,19 @@ public sealed partial class Plugin {
         tuningWindow.IsOpen = false;
     }
 
-    private sealed class DevWindow : Window {
-        private readonly Plugin plugin;
-        private IDisposable? themeScope;
+    private sealed class DevWindow : PanelWindow {
         private string yankFind = "landing";
 
-        public DevWindow(Plugin plugin) : base("Slappy & Grabby - Dev###GrabbySlappyDev",
+        public DevWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - Dev###GrabbySlappyDev",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
             Size = new Vector2(460, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
-        public override bool DrawConditions() => plugin.IsDev();
+        public override bool DrawConditions() => plugin.IsDev() && base.DrawConditions();
 
-        public override void Draw() {
-            UiTheme.SubWindowHeader("Slappy & Grabby - Dev", () => IsOpen = false, Dalamud.Interface.FontAwesomeIcon.Wrench);
+        protected override void DrawPanel() {
+            PanelHeader("Slappy & Grabby - Dev", Dalamud.Interface.FontAwesomeIcon.Wrench);
             UiTheme.PanelRule();
             ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
             if(ImGui.BeginChild("##dev_body", Vector2.Zero, false))
@@ -488,6 +483,38 @@ public sealed partial class Plugin {
             return changed;
         }
 
+        private void TestCloneControls() {
+            var width = UiTheme.InnerAvailWidth;
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var inline = width >= 3 * (ImGui.CalcTextSize("left -000.0 cm").X + 2 * ImGui.GetStyle().FramePadding.X) + 2 * gap;
+            var field = inline ? MathF.Floor((width - 2 * gap) / 3) : width;
+            void Axis(string id, ref float value, string format, bool angle = false, bool first = false) {
+                if(inline && !first) ImGui.SameLine();
+                ImGui.SetNextItemWidth(field);
+                if(angle) ImGui.DragFloat(id, ref value, 0.2f, -180f, 180f, format, ImGuiSliderFlags.AlwaysClamp);
+                else ImGui.DragFloat(id, ref value, 0.1f, 0f, 0f, format);
+                UiTheme.Hint("Drag or Ctrl+click to type. Right-click to reset this axis.");
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) value = 0f;
+            }
+            Axis("##tcx", ref plugin.TestCloneOffset.X, "left %.1f cm", first: true);
+            Axis("##tcy", ref plugin.TestCloneOffset.Y, "up %.1f cm");
+            Axis("##tcz", ref plugin.TestCloneOffset.Z, "fwd %.1f cm");
+            Axis("##tcrx", ref plugin.TestCloneTurn.X, "tip %.1f°", angle: true, first: true);
+            Axis("##tcry", ref plugin.TestCloneTurn.Y, "turn %.1f°", angle: true);
+            Axis("##tcrz", ref plugin.TestCloneTurn.Z, "roll %.1f°", angle: true);
+            if(UiTheme.SoftButton("testclonereset", "Reset move / rotate")) {
+                plugin.TestCloneOffset = Vector3.Zero;
+                plugin.TestCloneTurn = Vector3.Zero;
+            }
+            if(UiTheme.SoftButton("testclonelock", "Lock into my animation")) plugin.LockTestCloneAnim();
+            UiTheme.Hint("It does what you're doing now, and stays in it.");
+            if(plugin.testCloneAnim != 0) {
+                if(width >= ImGui.GetItemRectSize().X + gap + ImGui.CalcTextSize("Let it go").X + 20 * UiScale) ImGui.SameLine();
+                if(UiTheme.SoftButton("testcloneanim", "Let it go")) plugin.FreeTestCloneAnim();
+            }
+            UiTheme.SwitchRow("Freeze its animation##testclonefreeze", ref plugin.testCloneFrozen);
+        }
+
         private bool Walking(Settings config) {
             var changed = false;
             changed |= ImGui.Checkbox("Walk hand in hand", ref config.LeadByHand);
@@ -510,6 +537,7 @@ public sealed partial class Plugin {
                 if(ImGui.Button("Remove the copy##testclone")) plugin.RemoveTestClone();
                 ImGui.SameLine();
                 if(ImGui.Button("Put it here again##testclone")) plugin.PlaceTestClone();
+                if(plugin.testClone != 0) TestCloneControls();
             }
             ImGui.SetNextItemWidth(Width);
             if(ImGui.Combo("Where##testclone", ref plugin.TestCloneSpot, TestCloneSpots, TestCloneSpots.Length)) plugin.PlaceTestClone();
@@ -726,7 +754,7 @@ public sealed partial class Plugin {
             changed |= ImGui.Checkbox("Perf timings", ref config.PerfLog);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("The time each step takes per frame, logged every few seconds (only while Logging is on).");
             ImGui.Spacing();
-            if(ImGui.Button("Tuning...")) plugin.tuningWindow.Toggle();
+            if(ImGui.Button("Tuning...")) plugin.tuningWindow.TogglePanel(UiPanelState.ButtonCenter);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Every number of every part, to try values live (/slappy tuning).");
             ImGui.SameLine();
             if(ImGui.Button("Floor watch")) plugin.StartFloorProbe();

@@ -204,7 +204,7 @@ public sealed partial class Plugin {
     /// <summary>/slappy carry: your target picked up (a pair: asked first; up to four at once) - one you carry targeted:
     /// put down. Carried yourself (and not carrying, or your carrier targeted): you get down. Nobody targeted, carrying:
     /// the list.</summary>
-    internal void CarryCommand(int wantSlot = -1) {
+    internal void CarryCommand(int wantSlot = -1, Vector2? button = null) {
         if(Objects.LocalPlayer is not { } self) return;
         var who = Targets.Target is { } target && target.Address != self.Address ? (PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
         if(who != 0 && CarryOf(who) is { } held) { CarryStopOne(held, "已放下。"); return; }
@@ -217,7 +217,7 @@ public sealed partial class Plugin {
             return;
         }
         if(who == 0) {
-            if(carries.Count > 0) carryWindow.IsOpen = true;
+            if(carries.Count > 0) carryWindow.ShowPanel(button);
             else Say("[Slappy & Grabby] 先选中要抱的人。");
             return;
         }
@@ -230,7 +230,7 @@ public sealed partial class Plugin {
             return;
         }
         if(who == testClone && testClone != 0) {
-            var copy = CarryStart(who, string.Empty, wantSlot);
+            var copy = CarryStart(who, string.Empty, wantSlot, button);
             Say($"[Slappy & Grabby] 正抱着你的复制体：{CarryData.Names[copy.Kind]}。/slappy cpose：换一种抱姿。/slappy carry 对对方使用：放下。");
             return;
         }
@@ -238,7 +238,7 @@ public sealed partial class Plugin {
         if(!IsPlayer(who)) {
             // (a minion drawn as a person: carried - Humanized.cs)
             if((IsCompanion(who) && !IsHumanizedPet(who)) || !CarryBodyOk(who)) { Say("[Slappy & Grabby] 这个没法抱（需要人形身体）。"); return; }
-            var npc = CarryStart(who, string.Empty, wantSlot);
+            var npc = CarryStart(who, string.Empty, wantSlot, button);
             Say($"[Slappy & Grabby] 正抱着 {npc.Name}：{CarryData.Names[npc.Kind]}。/slappy cpose：换一种抱姿。/slappy carry 对对方使用：放下。");
             return;
         }
@@ -249,11 +249,11 @@ public sealed partial class Plugin {
             remote = remotes[uid];
         }
         if(remote.Carry.Has(MyIdent())) { Say($"[Slappy & Grabby] {NameOf(who)} 正在请求抱你——先回复那个。"); return; }
-        var asked = CarryStart(who, ident, wantSlot);
+        var asked = CarryStart(who, ident, wantSlot, button);
         Say($"[Slappy & Grabby] 已询问 {asked.Name}——对方同意后你就能抱起他们。再对对方使用 /slappy carry：算了。");
     }
 
-    private CarryOne CarryStart(nint who, string ident, int wantSlot = -1) {
+    private CarryOne CarryStart(nint who, string ident, int wantSlot, Vector2? button) {
         var slot = 0;
         while(slot < CarryMost - 1 && carries.Any(c => c.Slot == slot)) slot++;
         if(wantSlot >= 0 && wantSlot < CarryMost && !carries.Any(c => c.Slot == wantSlot)) slot = wantSlot;   // (the place clicked in the list)
@@ -261,7 +261,7 @@ public sealed partial class Plugin {
         carries.Add(one);
         // (a hand of yours on them: let go - your arms are the carry's)
         foreach(var h in hands) if(h is { Releasing: false } && (h.Actor == who || PairOfCopy(h.Actor) == who)) h.Releasing = true;
-        carryWindow.IsOpen = true;
+        carryWindow.OpenIfClosed(button);
         return one;
     }
 
@@ -325,7 +325,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the list (/slappy carries)
 
-    internal Window carryWindow = null!;
+    internal PanelWindow carryWindow = null!;
 
     private sealed class CarryWindow : ZoomWindow {
 
@@ -336,9 +336,13 @@ public sealed partial class Plugin {
             minSize: new Vector2(420, 270)) {
         }
 
+        public override void Update() {
+            if(IsOpen && plugin.carries.Count == 0) IsOpen = false;
+        }
+
         protected override void DrawBody() {
             var s = UiScale;
-            if(plugin.carries.Count == 0) { IsOpen = false; return; }
+            if(plugin.carries.Count == 0) return;
             var width = MathF.Floor(UiTheme.InnerAvailWidth);
             var gap = MathF.Round(8f * s);
             var colW = MathF.Floor((width - gap) * 0.5f);

@@ -12,6 +12,7 @@ namespace GrabbySlappy;
 // measured, nothing of ours on the bones (no dangle, no DPS yet); then the DPS starts. Its end: the offset goes again.
 public sealed partial class Plugin {
     private sealed class LineUpJob {
+        public Vector2? ButtonOrigin;
         public nint Partner;
         public string Ident = string.Empty;
         public int Which;
@@ -30,7 +31,7 @@ public sealed partial class Plugin {
     }
 
     private LineUpJob? lineUp;
-    private (nint Partner, int Which, bool Bottom)? linedUpFor;   // (the offset in place for this DPS - gone when it ends)
+    private (nint Partner, int Which, bool Bottom)? linedUpFor;   // (the offset in place for this DPS - restored when it ends)
     private bool lineUpHeelsMissingSaid;
     // (what the render hook saw last: your bone and theirs, and which way each faces)
     private readonly object lineUpGate = new();
@@ -130,7 +131,7 @@ public sealed partial class Plugin {
     private static readonly string[] LineUpLips = { "j_f_ulip_01_l", "j_f_ulip_01_r", "j_f_dlip_01_l", "j_f_dlip_01_r" };
 
     private static string[] LineUpShaft(int which) => new[] { which == 2 ? "iv_ochinko_f" : "iv_ochinko_d" };
-    private static string[] LineUpHole(int which) => which switch { 0 => new[] { "iv_omanko" }, 1 => new[] { "iv_koumon" }, _ => LineUpLips };
+    private static string[] LineUpHole(int which) => which switch { 0 => new[] { "iv_omanko" }, 1 => new[] { "iv_koumon" }, DpsTits => new[] { "j_mune_l", "j_mune_r" }, _ => LineUpLips };
 
     internal bool LineUpBusy => lineUp != null;
     internal bool LineUpFor(nint actor) => lineUp is { } job && (actor == job.Partner || actor == (Objects.LocalPlayer?.Address ?? 0));
@@ -144,23 +145,24 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(A Give / Receive) lined up first - then the DPS. Without SimpleHeels: straight to the DPS.</summary>
-    private void LineUpThenDps(nint who, string ident, int which, bool bottom) {
+    private void LineUpThenDps(nint who, string ident, int which, bool bottom, Vector2? button) {
         if(lineUp != null) CancelLineUp(false);
         // (auto align off - or already in a DPS with someone else, lined up for them: straight to it, the offset left as it is)
         var me = Objects.LocalPlayer?.Address ?? 0;
         var another = false;
         foreach(var (from, on, _, _) in dpsNow) if((from == me && on != who) || (on == me && from != who)) { another = true; break; }
-        // (a hand: the arm reaches it - nothing to line up; the mouth on a pussy: lining up only knows a shaft and lips)
-        if(!config.AutoAlign || another || DpsHand(which) || (which == 2 && OralLickOf(bottom ? who : me))) {
+        // (a hand: the arm reaches it - nothing to line up; the mouth, the breasts: the body goes to it itself - the head
+        // leans in, you crouch to it - so neither's moved)
+        if(!config.AutoAlign || another || DpsHand(which) || which == 2 || which == DpsTits) {
             if(which == 2 && bottom) Targets.Target = null;
-            DpsBegin(who, ident, which, bottom);
+            DpsBegin(who, ident, which, bottom, button);
             return;
         }
         // (it in your mouth: no target - a target turns the head to it, and the lips with it)
         if(which == 2 && bottom) Targets.Target = null;
         if(!ResetLineUpOffset(force: true)) {
             if(!lineUpHeelsMissingSaid) { lineUpHeelsMissingSaid = true; Say("[Slappy & Grabby] 没有安装或启用 SimpleHeels——DPS 将在未对齐的情况下开始。"); }
-            DpsBegin(who, ident, which, bottom);
+            DpsBegin(who, ident, which, bottom, button);
             return;
         }
         // (what would bend the shaft or the spot meanwhile: off - the DPS that'd be ended anyway)
@@ -168,7 +170,7 @@ public sealed partial class Plugin {
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
         // (yours going in: hard at once - it's lined up by its hard shape)
         if(!bottom && me != 0) softSnapHard.Enqueue(SelfActor()?.Address ?? me);
-        lineUp = new LineUpJob { Partner = who, Ident = ident, Which = which, Bottom = bottom, Started = clock.Elapsed.TotalSeconds, ReadyFrame = renderFrame + LineUpSettleFrames };
+        lineUp = new LineUpJob { ButtonOrigin = button, Partner = who, Ident = ident, Which = which, Bottom = bottom, Started = clock.Elapsed.TotalSeconds, ReadyFrame = renderFrame + LineUpSettleFrames };
         Say($"[Slappy & Grabby] 正在与 {NameOf(who)} 对齐……");
     }
 
@@ -338,7 +340,8 @@ public sealed partial class Plugin {
         if(!job.Zeroed) { job.Zeroed = true; job.ReadyFrame = seen.Frame + LineUpSettleFrames; return; }
 
         var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, seen.TheirYaw);
-        var target = job.Which != 2 ? seen.To
+        var target = job.Which == DpsTits ? (job.Bottom ? seen.To + Vector3.Transform(TitsData.LineUpOffset, turn) : seen.To - Vector3.Transform(TitsData.LineUpOffset, turn))
+            : job.Which != 2 ? seen.To
             : job.Bottom ? seen.To + Vector3.Transform(LineUpMouthOffset, turn)    // (your lips: by their tip)
             : seen.To - Vector3.Transform(LineUpMouthOffset, turn);               // (your tip: by their lips)
         var rotationError = AngleDelta(seen.TheirYaw, seen.MyYaw) * 180f / MathF.PI;
@@ -396,7 +399,7 @@ public sealed partial class Plugin {
             lineUp = null;
             Heels(HeelsReset);
             Say($"[Slappy & Grabby] 无法为你对齐：{why}DPS 将按当前状态开始。");
-            if(failed != null && ObjectAlive(failed.Partner)) DpsBegin(failed.Partner, failed.Ident, failed.Which, failed.Bottom);
+            if(failed != null && ObjectAlive(failed.Partner)) DpsBegin(failed.Partner, failed.Ident, failed.Which, failed.Bottom, failed.ButtonOrigin);
         }
         void Finish(LineUpJob j) {
             lineUp = null;
@@ -407,7 +410,7 @@ public sealed partial class Plugin {
             alignNudgeTurn = 0f;
             alignNudgeOpen = true;
             if(LoggingOn) Log.Debug($"[lineup] done: offset {j.Auto} rotate {j.AutoRotation:0.00} in {j.Passes} passes");
-            DpsBegin(j.Partner, j.Ident, j.Which, j.Bottom);
+            DpsBegin(j.Partner, j.Ident, j.Which, j.Bottom, j.ButtonOrigin);
         }
     }
 

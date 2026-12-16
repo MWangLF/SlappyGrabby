@@ -66,18 +66,38 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
     # This empty container preserves the nested type's CLR name. No initializer or plugin code.
     declarations.extend(['public static class Plugin {', model('LeashSkins', 'LeashSkinLook'),
                          one(r'^ +internal const string DefaultToysUrl = "[^"\n]*";', 'Toys.cs'), '}'])
-    if src == UI and not simulate_normal:
-        # Exact pure methods only. No plugin constructor, services or game access.
-        declarations.extend(['''internal sealed class SaveFixture(Settings settings) {
+    # Both assemblies run their own preset and migration code. No plugin constructor,
+    # services, live actors or file access. Only the UI side needs the save path.
+    declarations.insert(0, 'using System.Linq;\nusing System.Text.Json;\nusing System.Reflection;')
+    declarations.extend(['''public sealed class SaveFixture(Settings settings) {
     private readonly Settings mainConfig = settings;
-    private string? gposeMineBefore;
+    private Settings EditingSettings => mainConfig;
+    private static nint gposeEditing => 0;
+    private static void RebuildStyle(nint actor) => throw new InvalidOperationException();
+    private static class Log { public static void Warning(string text) => throw new InvalidOperationException(); }
+    private static class Client { public static bool IsGPosing => true; }
+    private static (nint, string)[] DpsPoseActors() => [(1, "A"), (2, "B")];
+    public readonly List<(nint, nint, int)> dpsPose = new();
+    private void DpsPoseAdd(nint from, nint to, int spot) => dpsPose.Add((from, to, spot));
+    private static void Say(string text) { }
+    private static void Save() { }
+    public string Preset() => DpsPresetSave();
+    public void Apply(DpsPreset preset) => DpsPresetLoad(preset);
+    public void Migrate() {
+        var config = mainConfig;''',
+        one(r'^        if\(config\.PenisDefaults < 8\) [^\n]+\n(?: *//[^\n]*\n)*        if\(config\.PenisDefaults < 9\) [^\n]+', 'Plugin.cs'),
+        '    }',
+        one(r'^    private static readonly string\[\] DpsPresetFields = .*?^    private static readonly JsonSerializerOptions DpsPresetJson = [^\n]+;', 'DpsPresets.cs'),
+        one(r'^    private string DpsPresetSave\(\) \{.*?^    \}', 'DpsPresets.cs'),
+        one(r'^    private void DpsPresetLoad\(DpsPreset preset\) \{.*?^    \}', 'DpsPresets.cs')])
+    if src == UI and not simulate_normal:
+        declarations.extend(['''    private string? gposeMineBefore;
     internal void Enter() => gposeMineBefore = GposeMineSnapshot();
     internal Settings Saving() => PersistentSettings();
     internal void Switch(ulong id, CharacterSync? row) => SwitchSyncCharacter(id, row);''',
-            one(r'^    private static readonly string\[\] DpsPresetFields = .*?^    private static readonly JsonSerializerOptions DpsPresetJson = [^\n]+;', 'DpsPresets.cs'),
             one(r'^    private static readonly string\[\] GposeOnlyFields = .*?^    private Settings PersistentSettings\(\) \{.*?^    \}', 'GposeProfiles.cs'),
-            one(r'^    private void SwitchSyncCharacter\(.*?^    private static readonly JsonSerializerOptions PairJson = [^\n]+;', 'Sync.cs'), '}'])
-        declarations.insert(0, 'using System.Linq;\nusing System.Text.Json;')
+            one(r'^    private void SwitchSyncCharacter\(.*?^    private static readonly JsonSerializerOptions PairJson = [^\n]+;', 'Sync.cs')])
+    declarations.append('}')
     text = '\n'.join(declarations)
     if 'partial class Plugin' in text or 'class SyncClient' in text:
         raise ValueError('Model extraction crossed a class boundary')

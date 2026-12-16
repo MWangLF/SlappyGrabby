@@ -10,6 +10,8 @@ partial class Fixture {
     static void Check(bool ok, string name) { if(!ok) throw new Exception(name); }
     static void Main() {
         new Fixture().Nudges();
+        new Fixture().ButtonRoutes();
+        new Fixture().SpeedLimits();
         new Fixture().Speeds();
         new Fixture().Preview();
         Console.WriteLine("PASS: alignment commands, exit resets, playback speed ownership and preview opacity");
@@ -23,19 +25,54 @@ partial class Fixture {
         var actual = commands.Dequeue();
         Check(actual == command, $"Expected {command}, got {actual}");
     }
-    void DpsBegin(nint who, string id, int which, bool bottom) => myDps.Add((who, which, bottom));
+    Vector2? openedFrom;
+    void DpsBegin(nint who, string id, int which, bool bottom, Vector2? button) {
+        openedFrom = button;
+        myDps.Add((who, which, bottom));
+    }
     void WatchDpsStarts() { }
     readonly System.Diagnostics.Stopwatch clock = new();
-    static readonly string[] DpsNames = ["test"];
+    const int renderFrame = 10;
+    readonly Queue<nint> softSnapHard = new();
+    static void DpsStop((nint, int, bool) old, string reason) => throw new Exception("unexpected stop");
     static string NameOf(nint actor) => actor.ToString();
-    static void Say(string message) => throw new Exception(message);
+    int expectedMessages;
+    void Say(string message) { if(expectedMessages-- <= 0) throw new Exception(message); }
     static bool NoFollowHere => false;
     static bool LoggingOn => false;
     static class Log { public static void Debug(string text) { } }
-    static class Objects { public static object LocalPlayer => new(); }
-    static class Client { public static bool IsGPosing => false; }
+    static class Objects { public static Actor LocalPlayer => SelfActor(); }
+    static class Targets { public static Actor? Target; }
+    static class Client { public static bool IsGPosing; }
     static bool WorldSteady() => true;
 
+    void ButtonRoutes() {
+        Check(DpsTits == 5 && DpsNames.Length == 6 && !DpsHand(5), "spot numbering");
+        Check(LineUpHole(5) is ["j_mune_l", "j_mune_r"] && LineUpHole(2) == LineUpLips, "spot bones");
+        foreach(var which in new[] { 2, 3, 4, 5 }) foreach(var bottom in new[] { true, false }) {
+            var origin = new Vector2(10 + which, bottom ? 100 : 200);
+            Targets.Target = new(2);
+            LineUpThenDps(2, "peer", which, bottom, origin);
+            Check(lineUp == null && commands.Count == 0 && softSnapHard.Count == 0, $"unexpected alignment {which}");
+            Check(openedFrom == origin && myDps.Count == 1 && myDps[0] == (2, which, bottom), "immediate button");
+            Check((Targets.Target == null) == (which == 2 && bottom), "target clearing");
+            myDps.Clear();
+        }
+        // A failed reading must also forward the original click, only after the settle delay.
+        var click = new Vector2(30, 90);
+        openedFrom = null;
+        expectedMessages = 2;
+        LineUpThenDps(2, "peer", 1, true, click);
+        Expect("/heels temp reset");
+        lineUpSeen = (renderFrame + 2, false, default, default, 0, 0, 0);
+        UpdateLineUp();
+        Check(lineUp != null && openedFrom == null && myDps.Count == 0 && commands.Count == 0, "premature open");
+        lineUpSeen.Frame++;
+        UpdateLineUp();
+        Expect("/heels temp reset");
+        Check(lineUp == null && openedFrom == click && myDps.Count == 1 && myDps[0] == (2, 1, true) && expectedMessages == 0,
+              "delayed fallback lost its button position");
+    }
 
     void Nudges() {
         void Exit() {
@@ -47,7 +84,7 @@ partial class Fixture {
                   alignNudge == Vector3.Zero && alignNudgeTurn == 0, "stale alignment after exit");
         }
         // Settled synthetic pose. Let UpdateLineUp finish and capture its own base.
-        lineUp = new() { Partner = 2, Which = 0, Bottom = false, Started = 0, Zeroed = true,
+        lineUp = new() { Partner = 2, Which = 0, Bottom = false, Started = 0, Zeroed = true, ButtonOrigin = new(123, 234),
                          Auto = new(.1f, .2f, -.3f), AutoRotation = 175, LastDelta = Vector3.Zero, LastRotationError = 0 };
         lineUpSeen = (1, true, default, default, 0, 0, 0);
         AlignNudgeApply();
@@ -55,6 +92,7 @@ partial class Fixture {
         UpdateLineUp();
         Expect("/heels temp set height 0.2 forward -0.3 left 0.1 rotate 175 silent");
         Check(AlignNudgeReady && alignNudgeOpen, "completed line-up");
+        Check(openedFrom == new Vector2(123, 234), "delayed panel lost its button position");
         alignNudge = new(3, -5, 7);
         alignNudgeTurn = 15;
         AlignNudgeApply();
@@ -95,8 +133,8 @@ partial class Fixture {
     bool alive = true;
     bool ObjectAlive(nint actor) => actor == 1 || (actor == 2 && alive) || previewActors.Contains(actor);
     readonly HashSet<nint> previewActors = new();
-    readonly (bool IsOpen, bool Enabled) dpsConfigWindow = (true, true);
-    (bool Enabled, bool DpsOn, float DpsSpeed) mainConfig => config;
+    (bool IsOpen, bool PanelVisible) dpsConfigWindow = (true, true);
+    Config mainConfig => config;
     static class GameGui { public static bool GameUiHidden; }
     static bool SelfLalafell => false;
     nint HoleActor;
@@ -109,6 +147,10 @@ partial class Fixture {
         Check(a.Alpha == .15f, "slider update");
         HoleActor = (nint)(&b); HoleSeeThroughApply();
         Check(a.Alpha == .9f && b.Alpha == .15f, "target switch");
+        dpsConfigWindow.PanelVisible = false; HoleSeeThroughApply();
+        Check(dpsConfigWindow.IsOpen && b.Alpha == 1 && holeSeeThroughOn == 0, "docked panel kept preview active");
+        dpsConfigWindow.PanelVisible = true; HoleSeeThroughApply();
+        Check(b.Alpha == .15f, "restored panel did not resume preview");
         GameGui.GameUiHidden = true; HoleSeeThroughApply();
         Check(b.Alpha == 1 && holeSeeThroughOn == 0, "hidden UI");
         GameGui.GameUiHidden = false; HoleSeeThroughApply(); b.Alpha = .5f; HoleSeeThroughOff();
@@ -124,12 +166,40 @@ partial class Fixture {
     readonly Dictionary<nint, float> seqSpeeds = new();
     record Actor(nint Address);
     static Actor SelfActor() => new(1);
-    class Remote { public int DpsSpeedSeq => -1; public int DpsSpeedSeqSeen; public float DpsSpeed => 1; }
+    class Remote { public int DpsSpeedSeq = -1, DpsSpeedSeqSeen; public float DpsSpeed = 1; }
     readonly Dictionary<nint, Remote> remotes = new();
-    static Remote? RemoteFor(nint actor) => null;
-    static Remote? StyleFor(nint actor) => null;
-    (bool Enabled, bool DpsOn, float DpsSpeed) config = (true, true, 1);
-    static void Save() { }
+    Remote? RemoteFor(nint actor) => remotes.GetValueOrDefault(actor);
+    Remote? StyleFor(nint actor) => RemoteFor(actor);
+    class Config { public bool Enabled = true, DpsOn = true, AutoAlign = true; public float DpsSpeed = 1; }
+    readonly Config config = new();
+    int saves;
+    void Save() => saves++;
+
+    void SpeedLimits() {
+        foreach(var (input, expected) in new[] { (-1f, 0f), (0f, 0f), (2.75f, 2.75f), (4f, 4f), (5f, 4f) }) {
+            var before = saves;
+            DpsSpeedSet = input;
+            Check(saves == before + 1 && DpsSpeedSet == expected && config.DpsSpeed == expected, $"setter {input}");
+            config.DpsSpeed = input;
+            Check(DpsSpeedNow([1, 2]) == expected, $"local speed {input}");
+        }
+        var peer = remotes[2] = new() { DpsSpeed = 3.75f, DpsSpeedSeq = 8 };
+        dpsNow.Add((1, 2, 5, 0));
+        UpdateDpsSpeed();
+        Check(config.DpsSpeed == 1 && peer.DpsSpeedSeqSeen == 8 && DpsSpeedNow([1, 2]) == 3.75f, "initial peer speed");
+        Client.IsGPosing = true;
+        Check(DpsSpeedNow([1, 2]) == 1, "GPose ignored local speed");
+        Client.IsGPosing = false;
+        DpsSpeedSet = 2.5f;
+        UpdateDpsSpeed();
+        Check(DpsSpeedNow([1, 2]) == 2.5f && dpsSpeedSeq == 1, "local override");
+        peer.DpsSpeedSeq++;
+        peer.DpsSpeed = 4;
+        UpdateDpsSpeed(); UpdateDpsSpeed();
+        Check(config.DpsSpeed == 4 && dpsSpeedSeq == 1 && peer.DpsSpeedSeqSeen == 9, "peer update echoed");
+        dpsNow.Clear(); UpdateDpsSpeed();
+        Check(config.DpsSpeed == 1, "group exit speed");
+    }
 
     unsafe void Speeds() {
         Animation animation = new() { Duration = 3 };
@@ -143,6 +213,12 @@ partial class Fixture {
             control.PlaybackSpeed = .75f;
             dpsNow.Add((1, 2, 0, 0));
             UpdateDpsSpeed();
+            config.DpsSpeed = 4.5f;
+            UpdateDpsSpeed(); UpdateDpsSpeed();
+            Check(control.PlaybackSpeed == 3f && dpsSpeedOwn[pointer] == .75f, "400% cap or compounding");
+            config.DpsSpeed = 0;
+            UpdateDpsSpeed();
+            Check(control.PlaybackSpeed == 0 && dpsSpeedOwn[pointer] == .75f, "pause lost base");
             config.DpsSpeed = 2;
             UpdateDpsSpeed();
             Check(control.PlaybackSpeed == 1.5f && dpsSpeedWhose[pointer] == 2, "speed acquisition");

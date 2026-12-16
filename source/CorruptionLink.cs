@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -119,7 +120,7 @@ public sealed partial class Plugin {
     }
 
     // Called while receiving cl. Owner, Dps and Touch may still describe the previous state packet.
-    private void ObserveRemoteClimax(RemotePlayer remote, int started, bool inside) {
+    private void ObserveRemoteClimax(RemotePlayer remote, int started, bool inside, JsonElement packet, bool fresh) {
         var epoch = LinkEpoch;
         if(epoch == 0 || !(mainConfig.CorruptionBreed || mainConfig.CorruptionExposure) || !syncPeers.TryGetValue(remote.Uid, out var peer) ||
            Objects.LocalPlayer is not { } self || remote.BoundActor == 0) return;
@@ -129,8 +130,48 @@ public sealed partial class Plugin {
             if(LinkPlayer(real) is not { } pc) return;
             binding = new(remote, real, pc.EntityId, peer.Ident);
         }
-        linkEvents.Observe(new(epoch, Environment.TickCount64, LinkKind.Remote, real, self.Address, 0, binding, started),
-            inside, autoReplaying || !LinkAllowed() || !TryGetAuthorizedOwner(remote.Uid, out var owner) || owner != real);
+        var candidate = new LinkEvent(epoch, Environment.TickCount64, LinkKind.Remote, real, self.Address, 0, binding, started);
+        var live = fresh && !autoReplaying && LinkAllowed() && TryGetAuthorizedOwner(remote.Uid, out var owner) && owner == real &&
+            (inside || mainConfig.CorruptionExposure && PairTouchAllowed(remote.Uid)) && CaptureDps(packet, remote, binding, ref candidate);
+        linkEvents.Observe(candidate, inside, replay: !live);
+    }
+
+    // Several state packets can arrive before UpdateDps. A later packet must not supply
+    // a different partner, role or spot for an earlier cl. Never retain the JSON document.
+    private bool CaptureDps(JsonElement packet, RemotePlayer remote, LinkPeer peer, ref LinkEvent candidate) {
+        var mine = MyIdent();
+        if(!mainConfig.DpsOn || NoFollowHere || mine.Length == 0) return false;
+        (int Spot, bool Reverse)? match = null;
+        bool Match(int spot, bool reverse) {
+            if(match != null && match != (spot, reverse)) return false;
+            match = (spot, reverse);
+            return true;
+        }
+        bool ReadLink(JsonElement row) {
+            int role = 0;
+            return row.ValueKind == JsonValueKind.Array && row.GetArrayLength() is 2 or 3 &&
+                row[0].ValueKind == JsonValueKind.String && row[0].GetString() == mine &&
+                row[1].ValueKind == JsonValueKind.Number && row[1].TryGetInt32(out var spot) && spot is >= 0 and <= DpsTits &&
+                (row.GetArrayLength() == 2 || row[2].ValueKind == JsonValueKind.Number && row[2].TryGetInt32(out role) && role is 0 or 1) &&
+                Match(spot, role == 1);
+        }
+        if(packet.TryGetProperty("dpm", out var rows) &&
+           (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() != 1 || !ReadLink(rows[0]))) return false;
+        if(packet.TryGetProperty("dp", out var first) && !ReadLink(first)) return false;
+        var allowed = match.HasValue && DpsAccepted(remote.Uid);
+        if(packet.TryGetProperty("dpn", out var denies) && (denies.ValueKind != JsonValueKind.Array ||
+           denies.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || x.GetString() == mine))) return false;
+        if(packet.TryGetProperty("dpk", out var accepts) && accepts.ValueKind == JsonValueKind.Array &&
+           accepts.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String && x.GetString() == mine)) {
+            foreach(var m in myDps) {
+                if(m.To != peer.Ident || (m.Target != peer.Real && m.Target != remote.Owner)) continue;
+                if(m.FarSince >= 0 || m.LostSince >= 0 || m.GoneSince >= 0 || !Match(m.Hole, !m.Bottom)) return false;
+                allowed = true;
+            }
+        }
+        if(!allowed || match is not { } role) return false;
+        candidate = candidate with { Which = role.Spot, Reverse = role.Reverse };
+        return true;
     }
 
     private bool LinkBinding(RemotePlayer r, out string ident) {
@@ -175,7 +216,9 @@ public sealed partial class Plugin {
             linkFrame = new(epoch, me.Address, players);
         }
         while(linkEvents.Take(Environment.TickCount64, true, out var e)) {
-            if(e.Peer?.Instance is not RemotePlayer r || !BindExposure(ref e, r.Owner, me.Address) || !ValidateLink(e, me, out _, out _)) continue;
+            var captured = (e.Which, e.Reverse);
+            if(e.Peer?.Instance is not RemotePlayer r || !BindExposure(ref e, r.Owner, me.Address) ||
+               captured != (e.Which, e.Reverse) || !ValidateLink(e, me, out _, out _)) continue;
             if(e.Ticket?.Route == ExposureSupport.V1) validatedStarts[r] = e;
             if(e.Kind == LinkKind.Remote) linkEvents.Confirm(e);
         }
@@ -188,7 +231,7 @@ public sealed partial class Plugin {
         if(e.Kind == LinkKind.Remote) {
             var spot = CorruptionEvents.UniqueTarget<DpsHole>(dpsNow, actor, self) ? 0 :
                 e.Ticket?.Route == ExposureSupport.V1 && CorruptionEvents.UniqueTarget<DpsHole>(dpsNow, actor, self, 1) ? 1 : -1;
-            if(spot < 0) return false;
+            if(spot < 0 || e.Reverse) return false;
             e = e with { Which = spot, Display = actor };
             return true;
         }
@@ -196,7 +239,7 @@ public sealed partial class Plugin {
         foreach(var (from, on, which, _) in dpsNow) {
             if(from != actor && on != actor && from != self && on != self) continue;
             var reverse = from == self && on == actor;
-            if(found || !(reverse || from == actor && on == self && DpsHand(which))) return false;
+            if(found || !(reverse || from == actor && on == self && (DpsHand(which) || which == DpsTits))) return false;
             e = e with { Which = which, Display = actor, Reverse = reverse };
             found = true;
         }

@@ -18,6 +18,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         nameof(Settings.LipsOffset), nameof(Settings.LipsOffsetSet), nameof(Settings.PermaDangle), nameof(Settings.CarryTurns),
         nameof(Settings.PenisSoftOut), nameof(Settings.PenisSoftUp), nameof(Settings.PenisSwingSides), nameof(Settings.StatsOn)
     ];
+    private static readonly string[] Preset1356 = [nameof(Settings.CumSplats), nameof(Settings.TitsMove),
+        nameof(Settings.TitsBob), nameof(Settings.TitsDepth), nameof(Settings.TitsMirror)];
+    private static readonly string[] Local1356 = [nameof(Settings.PenisBendMost), nameof(Settings.PenisCollides), nameof(Settings.HolesFit)];
+    private static readonly string[] Added1356 = [.. Preset1356, .. Local1356];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -46,6 +50,8 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             LipsOffset = new(0.0125f, -0.02375f, 0.004f), LipsOffsetSet = true, PermaDangle = true,
             CarryNudges = [0.1f, -0.2f, 0.3f], CarryTurns = [-180f, 12.25f, 0f, 33.5f, -9.75f, 180f],
             PenisSoftOut = -1.25f, PenisSoftUp = 2.75f, PenisSwingSides = 47.5f, StatsOn = false,
+            CumSplats = false, CumAmount = 1.75f, PenisBendMost = 37.5f, PenisCollides = false, HolesFit = false,
+            TitsMove = 1.25f, TitsBob = 2.5f, TitsDepth = -.025f, TitsMirror = true, DpsSpeed = 3f,
             UndressAs = { [3] = new() { Item = 42, Dye1 = 5 } },
             CharacterSyncs = { [Other] = new() {
                 Key = Convert.ToBase64String(Enumerable.Repeat((byte)1, 32).ToArray()),
@@ -103,8 +109,14 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var name in Added1297.Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft)]))
+        foreach(var name in Added1297.Concat(Added1356).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
+                                                               nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)]))
             Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
+        foreach(var name in Added1356.Concat([nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)])) {
+            var expectedValue = typeof(Settings).GetField(name)!.GetValue(ui);
+            Check(expectedValue is bool b ? main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == b
+                                         : main[name]?.Type == JTokenType.Float && (float)main[name]! == (float)expectedValue!);
+        }
         foreach(var (name, value) in new[] {
             (nameof(Settings.CumOn), ui.CumOn), (nameof(Settings.PenisPermaSoft), ui.PenisPermaSoft),
             (nameof(Settings.LipsOffsetSet), ui.LipsOffsetSet), (nameof(Settings.PermaDangle), ui.PermaDangle),
@@ -130,6 +142,8 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(defaults is { CumOn: true, PenisPermaSoft: false, LipsOffsetSet: false, PermaDangle: false,
             CarryTurns: { Length: 0 }, PenisSoftOut: 0f, PenisSoftUp: 0f, PenisSwingSides: 35f, StatsOn: true });
         Check(defaults.LipsOffset == System.Numerics.Vector3.Zero);
+        Check(defaults is { CumSplats: true, CumAmount: 2f, PenisBendMost: 60f, PenisCollides: true, HolesFit: true,
+                            TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f, TitsMirror: false, DpsSpeed: 1f });
         Same(defaults, new Settings());
         var store = new SharedConfigStore(root);
         var ui = store.Load<Settings>();
@@ -138,7 +152,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Same(defaults, ReadNormal());
     }
 
-    private void MissingSettings(bool? cumOn, bool? permaSoft, bool legacy = false, string[]? missing1297 = null) {
+    private void MissingSettings(bool? cumOn, bool? permaSoft, bool legacy = false, string[]? missing = null, int version = 1287) {
         phase = "older or partial settings input";
         var expected = Sample();
         expected.CumOn = cumOn ?? true;
@@ -147,14 +161,14 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         if(cumOn == null) Check(input.Remove(nameof(Settings.CumOn)));
         if(permaSoft == null) Check(input.Remove(nameof(Settings.PenisPermaSoft)));
         var defaults = new N.Settings();
-        foreach(var name in missing1297 ?? Added1297) {
+        foreach(var name in missing ?? [.. Added1297, .. Added1356]) {
             Check(input.Remove(name));
             var field = typeof(N.Settings).GetField(name)!;
             field.SetValue(expected, field.GetValue(defaults));
         }
         string? oldType = null;
         if(!legacy && json.TypeNameAssemblyFormatHandling == TypeNameAssemblyFormatHandling.Full) {
-            oldType = "GrabbySlappy.Settings, GrabbySlappy, Version=0.1.1287.0, Culture=neutral, PublicKeyToken=null";
+            oldType = $"GrabbySlappy.Settings, GrabbySlappy, Version=0.1.{version}.0, Culture=neutral, PublicKeyToken=null";
             input["$type"] = oldType;
         }
         if(legacy) {
@@ -234,6 +248,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         ui.CarryTurns = [6.75f, -12.5f, 90f];
         (ui.PenisSoftOut, ui.PenisSoftUp, ui.PenisSwingSides) = (3.25f, -0.5f, 19.75f);
         ui.StatsOn = true;
+        ui.CumSplats = ui.PenisCollides = ui.HolesFit = true;
+        ui.TitsMirror = false;
+        (ui.TitsMove, ui.TitsBob, ui.TitsDepth) = (2f, 3f, .04f);
+        (ui.PenisBendMost, ui.CumAmount, ui.DpsSpeed) = (45f, 2.25f, 4f);
         store.Save(ui);
         CheckExtension(ui, flags);
         var extension = JObject.Parse(File.ReadAllText(Extra));
@@ -265,6 +283,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         ordinary.CarryTurns = [1f, 2f, 3f, -4f, -5f, -6f, 7f, 8f, 9f];
         (ordinary.PenisSoftOut, ordinary.PenisSoftUp, ordinary.PenisSwingSides) = (-0.75f, 1.25f, 0f);
         ordinary.StatsOn = false;
+        ordinary.CumSplats = ordinary.PenisCollides = ordinary.HolesFit = false;
+        ordinary.TitsMirror = true;
+        (ordinary.TitsMove, ordinary.TitsBob, ordinary.TitsDepth) = (0f, .75f, -.04f);
+        (ordinary.PenisBendMost, ordinary.CumAmount, ordinary.DpsSpeed) = (70f, .5f, 0f);
         WriteNormal(ordinary, true);
         Check(savedExtra.SequenceEqual(File.ReadAllBytes(Extra)));
         phase = "second UI load";
@@ -370,6 +392,76 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(ReadNormal().SyncPairs.Count == 0 && NormalSide().Pairs.Count == 0);
     }
 
+    private void Migration(int revision, float amount, float expectedAmount) {
+        phase = "one-time defaults 8 and 9";
+        var original = Sample();
+        original.PenisDefaults = revision;
+        original.CumDroplets = original.CumSplats = false;
+        original.CumAmount = amount;
+        WriteNormal(original, true);
+        var store = new SharedConfigStore(root);
+        var ui = store.Load<Settings>();
+        Same(original, ui);
+        new N.SaveFixture(original).Migrate();
+        new SaveFixture(ui).Migrate();
+        Same(original, ui);
+        Check(ui.PenisDefaults == Math.Max(9, revision) && ui.CumDroplets == (revision < 8) &&
+              ui.CumSplats == (revision < 8) && ui.CumAmount == expectedAmount);
+        ui.CumDroplets = ui.CumSplats = false;
+        ui.CumAmount = 1f;
+        store.Save(ui);
+        var reopened = new SharedConfigStore(root).Load<Settings>();
+        new SaveFixture(reopened).Migrate();
+        var ordinary = ReadNormal();
+        new N.SaveFixture(ordinary).Migrate();
+        Same(ui, reopened);
+        Same(ui, ordinary);
+    }
+
+    private void Presets() {
+        phase = "ordinary preset and spot 5";
+        var sample = Sample();
+        var normalPreset = new N.SaveFixture(sample).Preset();
+        sample.DpsPresets = [new() { Name = "sample", Settings = normalPreset, Pairs = [new() { Giver = "A", Receiver = "B", Spot = 5 }] }];
+        WriteNormal(sample, true);
+        var store = new SharedConfigStore(root);
+        var ui = store.Load<Settings>();
+        Same(sample, ui);
+        var fixture = new SaveFixture(ui);
+        var saved = JObject.Parse(normalPreset);
+        Check(JToken.DeepEquals(saved, JObject.Parse(fixture.Preset())));
+        Check(Preset1356.All(saved.ContainsKey) && !Local1356.Concat(Extras).Any(saved.ContainsKey));
+        Check((float?)saved["DpsSpeed"] == 3f && (float?)saved["CumAmount"] == 1.75f);
+        var preset = ui.DpsPresets!.Single();
+        var altered = (JObject)saved.DeepClone();
+        altered["HolesFit"] = altered["PenisCollides"] = altered["PurpleTheme"] = false;
+        altered["PenisBendMost"] = 90;
+        ui.CumSplats = ui.HolesFit = ui.PenisCollides = true;
+        ui.PenisBendMost = 25;
+        ui.TitsMirror = false;
+        ui.TitsMove = ui.TitsBob = ui.TitsDepth = ui.DpsSpeed = ui.CumAmount = 0;
+        fixture.Apply(new() { Settings = altered.ToString(), Pairs = preset.Pairs });
+        Check(fixture.dpsPose.Count == 1 && fixture.dpsPose[0] == (1, 2, 5));
+        Check(ui is { CumSplats: false, TitsMirror: true, TitsMove: 1.25f, TitsBob: 2.5f, TitsDepth: -.025f,
+                      DpsSpeed: 3f, CumAmount: 1.75f, HolesFit: true, PenisCollides: true, PenisBendMost: 25f, PurpleTheme: true });
+        phase = "old preset missing new fields";
+        fixture.Apply(new() { Settings = "{\"DpsSpeed\":2,\"CumAmount\":1,\"TitsMove\":\"invalid\"}" });
+        Check(ui is { DpsSpeed: 2f, CumAmount: 1f, CumSplats: false, TitsMirror: true, TitsMove: 1.25f, TitsBob: 2.5f, TitsDepth: -.025f });
+        phase = "UI preset back to ordinary";
+        ui.DpsSpeed = 4f;
+        preset.Settings = fixture.Preset();
+        store.Save(ui);
+        var ordinary = ReadNormal();
+        Same(ui, ordinary);
+        var target = new N.Settings();
+        var back = new N.SaveFixture(target);
+        back.Apply(ordinary.DpsPresets!.Single());
+        Check(back.dpsPose.Count == 1 && back.dpsPose[0] == (1, 2, 5));
+        Check(target is { CumSplats: false, TitsMirror: true, TitsMove: 1.25f, TitsBob: 2.5f, TitsDepth: -.025f,
+                          DpsSpeed: 4f, CumAmount: 1f, PenisBendMost: 60f });
+        Check(JToken.DeepEquals(JObject.Parse(back.Preset()), JObject.Parse(preset.Settings)));
+    }
+
     private void CharacterAndPose() {
         var sample = Sample();
         WriteNormal(sample, true);
@@ -380,6 +472,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         fixture.Enter();
         ui.HeartScale += 1;
         ui.DpsSpeed += 1;
+        ui.CumSplats = ui.HolesFit = ui.PenisCollides = true;
+        ui.PenisBendMost = 45f;
+        ui.TitsMirror = false;
+        (ui.TitsMove, ui.TitsBob, ui.TitsDepth, ui.CumAmount) = (2f, 3f, .04f, 2f);
         ui.PenisSoftOut += 1;
         ui.PenisSoftUp -= 1;
         ui.PenisSwingSides += 5;
@@ -393,6 +489,9 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check((normal.PenisSoftOut, normal.PenisSoftUp, normal.PenisSwingSides) ==
               (sample.PenisSoftOut, sample.PenisSoftUp, sample.PenisSwingSides));
         Check(normal.StatsOn && normal.CarryTurns.SequenceEqual(ui.CarryTurns));
+        Check(normal is { CumSplats: false, TitsMirror: true, TitsMove: 1.25f, TitsBob: 2.5f, TitsDepth: -.025f,
+                          CumAmount: 1.75f, HolesFit: true, PenisCollides: true, PenisBendMost: 45f });
+        Check(ui is { CumSplats: true, TitsMirror: false, TitsMove: 2f, TitsBob: 3f, TitsDepth: .04f, CumAmount: 2f });
         Check(!normal.SyncPairs[0].HandsOk && !NormalSide().Pairs[0].HandsOk);
         Check(ui.HeartScale != normal.HeartScale && ui.DpsSpeed != normal.DpsSpeed);
         phase = "actual character switch";
@@ -449,12 +548,21 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Run("1287 ordinary missing 1297 settings", TypeNameHandling.Auto, p => p.MissingSettings(false, true));
         Run("1287 ordinary full assembly name", TypeNameHandling.Auto, p => p.MissingSettings(false, true), TypeNameAssemblyFormatHandling.Full);
         Run("1287 legacy UI missing 1297 settings", TypeNameHandling.Auto, p => p.MissingSettings(false, true, legacy: true));
-        foreach(var field in Added1297)
-            Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing1297: [field]));
+        Run("1297 ordinary missing 1356 fields", TypeNameHandling.Auto,
+            p => p.MissingSettings(false, true, missing: Added1356, version: 1297), TypeNameAssemblyFormatHandling.Full);
+        Run("1298 legacy UI missing 1356 fields", TypeNameHandling.Auto,
+            p => p.MissingSettings(false, true, legacy: true, missing: Added1356));
+        foreach(var field in Added1297.Concat(Added1356).Append(nameof(Settings.CumAmount)))
+            Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing: [field]));
+        foreach(var (revision, amount, expected) in new[] { (7, 1f, 2f), (7, .75f, .75f), (8, 1.0005f, 2f),
+                                                           (8, 1.002f, 1.002f), (9, 1f, 1f), (10, 1f, 1f) })
+            Run($"Defaults {revision} amount {amount}", TypeNameHandling.Auto, p => p.Migration(revision, amount, expected));
+        foreach(var mode in new[] { TypeNameHandling.Auto, TypeNameHandling.All })
+            Run($"1356 preset exchange {mode}", mode, p => p.Presets());
         Run("Old ordinary without both settings", TypeNameHandling.Auto, p => p.MissingSettings(null, null));
         Run("Old UI without both settings", TypeNameHandling.Auto, p => p.MissingSettings(null, null, legacy: true));
-        Run("Missing CumOn only", TypeNameHandling.Auto, p => p.MissingSettings(null, true, missing1297: []));
-        Run("Missing PenisPermaSoft only", TypeNameHandling.Auto, p => p.MissingSettings(false, null, missing1297: []));
+        Run("Missing CumOn only", TypeNameHandling.Auto, p => p.MissingSettings(null, true, missing: []));
+        Run("Missing PenisPermaSoft only", TypeNameHandling.Auto, p => p.MissingSettings(false, null, missing: []));
         foreach(bool cumOn in new[] { false, true })
             foreach(bool permaSoft in new[] { false, true })
                 Run($"1287 CumOn={cumOn}, PenisPermaSoft={permaSoft}", TypeNameHandling.Auto,

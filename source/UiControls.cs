@@ -121,12 +121,41 @@ internal static partial class UiTheme {
         return pressed;
     }
 
-    public static void DragHandle(Vector2 size) {
-        if(size.X < 1f || size.Y < 1f) return;
+    private static uint pressedHeader;
+
+    // Both presses must belong to the same drag handle. ImGui's double-click
+    // count alone is global, so a click on a nearby control must not arm it.
+    public static bool DragHandle(Vector2 size, bool doubleClick = false) {
+        if(size.X < 1f || size.Y < 1f) return false;
         ImGui.InvisibleButton("##move", size);
-        // Let ImGui move the window before Begin. Moving it mid-header mixes two origins in one layout.
-        if(ImGui.IsItemActivated() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
-            ImGuiP.StartMouseMovingWindow(ImGuiP.GetCurrentWindow());
+        var id = ImGui.GetID("##move");
+        const ImGuiMouseButton left = ImGuiMouseButton.Left;
+        bool clicked = ImGui.IsMouseClicked(left);
+        bool activated = ImGui.IsItemActivated();
+        if(clicked && (activated || (doubleClick && AboveHandle()))) {
+            bool trigger = doubleClick && pressedHeader == id && ImGui.IsMouseDoubleClicked(left);
+            pressedHeader = doubleClick && !trigger ? id : 0;
+            if(trigger) return true;
+            // Only the button starts a move. Leave padding and border drags to ImGui.
+            if(activated) ImGuiP.StartMouseMovingWindow(ImGuiP.GetCurrentWindow());
+        } else if(pressedHeader == id && (clicked || ImGui.IsMouseDragging(left))) {
+            pressedHeader = 0;
+        }
+        return false;
+
+        static bool AboveHandle() {
+            var mouse = ImGui.GetMousePos();
+            var min = ImGui.GetItemRectMin();
+            if(mouse.X < min.X || mouse.X >= ImGui.GetItemRectMax().X ||
+               mouse.Y < ImGui.GetWindowPos().Y || mouse.Y >= min.Y) return false;
+            if(!ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) return false;
+
+            // Begin may already own this press for resizing the top border.
+            var ctx = ImGui.GetCurrentContext();
+            if((ctx.CurrentItemFlags & ImGuiItemFlags.Disabled) != 0) return false;
+            var border = ImGuiP.GetWindowResizeBorderID(ImGuiP.GetCurrentWindow(), ImGuiDir.Up);
+            return (ctx.ActiveId == 0 || ctx.ActiveId == border) && (ctx.HoveredId == 0 || ctx.HoveredId == border);
+        }
     }
 
     /// <summary>Compact 34px custom header bar with elastic title & drag handle that never crowds on narrow widths.</summary>
@@ -171,7 +200,7 @@ internal static partial class UiTheme {
         var dragLeft = at.X + catSide + MathF.Round(2f * s);
         var dragWidth = MathF.Max(1f, swX - dragLeft - MathF.Round(4f * s));
         ImGui.SetCursorScreenPos(new Vector2(dragLeft, at.Y));
-        DragHandle(new Vector2(dragWidth, h));
+        if(DragHandle(new Vector2(dragWidth, h), doubleClick: true)) (minimize ?? close)();
 
         // Native crisp title text (never scaled)
         if(availTitle > 16f * s)
@@ -210,7 +239,7 @@ internal static partial class UiTheme {
     }
 
     /// <summary>Compact draggable header with unified close button for secondary plugin windows.</summary>
-    public static void SubWindowHeader(string title, Action close, FontAwesomeIcon? icon = null) {
+    public static void SubWindowHeader(string title, Action close, FontAwesomeIcon? icon = null, bool doubleClickClose = false, Action? minimize = null) {
         var s = Scale;
         var at = Snap(ImGui.GetCursorScreenPos());
         var width = MathF.Floor(ImGui.GetContentRegionAvail().X);
@@ -220,18 +249,23 @@ internal static partial class UiTheme {
         var closeX = at.X + width - btnSide;
         var draw = ImGui.GetWindowDrawList();
 
-        var dragWidth = MathF.Max(1f, closeX - at.X - MathF.Round(6f * s));
+        var actionsX = minimize == null ? closeX : closeX - btnSide - MathF.Round(4f * s);
+        var dragWidth = MathF.Max(1f, actionsX - at.X - MathF.Round(6f * s));
         ImGui.SetCursorScreenPos(at);
-        DragHandle(new Vector2(dragWidth, h));
+        if(DragHandle(new Vector2(dragWidth, h), doubleClickClose || minimize != null)) (minimize ?? close)();
 
         var titleX = at.X;
         if(icon is { } ic) {
             DrawIcon(draw, ic, new Vector2(titleX + MathF.Round(8f * s), mid), Highlight);
             titleX += MathF.Round(22f * s);
         }
-        var titleRoom = MathF.Max(16f * s, closeX - titleX - MathF.Round(8f * s));
+        var titleRoom = MathF.Max(16f * s, actionsX - titleX - MathF.Round(8f * s));
         Label(draw, new Vector2(titleX, mid), titleRoom, title, Text);
 
+        if(minimize != null) {
+            ImGui.SetCursorScreenPos(new Vector2(actionsX, MathF.Floor(mid - btnSide * 0.5f)));
+            if(ToolButton("sub_compact", FontAwesomeIcon.Minus, "收起到主页侧边", btnSide)) minimize();
+        }
         ImGui.SetCursorScreenPos(new Vector2(closeX, MathF.Floor(mid - btnSide * 0.5f)));
         if(ToolButton("sub_close", FontAwesomeIcon.Times, "关闭窗口", btnSide)) close();
 

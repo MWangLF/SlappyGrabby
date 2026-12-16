@@ -10,23 +10,17 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private DpsDevWindow dpsDevWindow = null!;
 
-    private sealed class DpsDevWindow : Window {
-        private readonly Plugin plugin;
-        private IDisposable? themeScope;
+    private sealed class DpsDevWindow : PanelWindow {
 
-        public DpsDevWindow(Plugin plugin) : base("DPS 测试工具###GrabbySlappyDpsDev",
+        public DpsDevWindow(Plugin plugin) : base(plugin, "DPS 测试工具###GrabbySlappyDpsDev",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
             Size = new Vector2(440, 390);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(360, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
-
-        public override void Draw() {
-            UiTheme.SubWindowHeader("DPS 测试工具", () => IsOpen = false, FontAwesomeIcon.Tint);
+        protected override void DrawPanel() {
+            PanelHeader("DPS 测试工具", FontAwesomeIcon.Tint);
             UiTheme.PanelRule();
             var shadowPad = MathF.Round(8f * UiScale);
             var bodyAt = UiTheme.Snap(ImGui.GetCursorScreenPos());

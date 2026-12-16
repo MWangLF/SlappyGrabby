@@ -19,19 +19,23 @@ public sealed partial class Plugin {
     private SimClock Environment => clock; // ObserveExposureContact uses Environment.TickCount64
     private void Frame(int ms = 10) {
         clock.TickCount64 += ms;
+        UpdateTitsCome();
         ApplyClimax();
     }
 
-    private sealed record Actor(nint Address) {
+    private sealed record Actor(nint Address, uint EntityId) {
         internal ObjectKind ObjectKind => ObjectKind.Pc;
         internal int ObjectIndex => 0;
     }
     private enum ObjectKind { Pc }
     private enum ConditionFlag { InCombat }
     private readonly Dictionary<ConditionFlag, bool> Conditions = new() { [ConditionFlag.InCombat] = false };
-    private readonly (Actor? LocalPlayer, bool Online) Objects = (new Actor(Me), true);
+    private sealed class Scene : List<Actor> {
+        internal Actor LocalPlayer => this[0];
+    }
+    private readonly Scene Objects = new() { new(Me, 101), new(Sender, 102), new(Other, 103) };
     private Actor? SelfActor() => Objects.LocalPlayer;
-    private (bool IsGPosing, bool IsPvP) Client = (false, false);
+    private (bool IsGPosing, bool IsPvP, ushort TerritoryType) Client = (false, false, 1);
     private (bool Enabled, bool InDuty, bool CorruptionExposure, bool CumOn) mainConfig = (true, false, true, true);
     private readonly (bool Enabled, float CumDistance, float CumThickness, int StatFilled) defaults = (true, 1, 1, 0);
     private (bool Enabled, float CumDistance, float CumThickness, int StatFilled) config;
@@ -51,11 +55,31 @@ public sealed partial class Plugin {
     private bool ObjectAlive(nint actor) => actor != 0;
     private nint testClone;
     private readonly List<(nint From, nint On, int Which, int Hole)> dpsNow = new(), handStrokesNow = new();
-    private sealed record Remote(nint Owner);
-    private readonly Dictionary<int, Remote> remotes = new();
+    private sealed class RemotePlayer(nint owner) {
+        public nint Owner => owner;
+        public int ClimaxStarts = 1;
+        public (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;
+        public string[]? CumGroup;
+        public CumStyle? CumStyle;
+    }
+    private readonly Dictionary<string, RemotePlayer> remotes = new();
+    private sealed record TestPeer(string Ident);
+    private bool NoFollowHere => false;
+    private readonly Dictionary<string, TestPeer> syncPeers = new() { ["pair-uid"] = new("Remote") };
+    private RemotePlayer AddSender() => remotes["pair-uid"] = new(Sender);
+    private string MyIdent() => "Self";
+    private nint PairOfCopy(nint actor) => 0;
     private readonly HashSet<nint> foreignShooters = new();
     private const float ForeignSeen = 15;
-    private HashSet<nint> DpsSpeedGroup() => new() { Sender };
+    private readonly HashSet<nint> speedGroup = new() { Sender };
+    private HashSet<nint> DpsSpeedGroup() => speedGroup;
+    private sealed class TitsRun(nint from, float weight) {
+        public nint From => from;
+        public float Weight => weight;
+        public double BuildUntil { get; set; }
+    }
+    private readonly Dictionary<nint, TitsRun> titsRuns = new();
+    private void SoloClimax(nint me, double now) => throw new NotSupportedException("local UI start");
     private readonly bool[] holeFilled = new bool[2];
     private readonly Queue<nint> holeCameIn = new();
     private bool gposeProfilesWas, keptClearAsked, keptCleanSelfAsked;
@@ -97,8 +121,9 @@ public sealed partial class Plugin {
     private readonly unsafe FakePose* synthetic;
     private unsafe FakePose* Pose(nint actor, out int unused) { unused = 0; return synthetic; }
     private int BodyFor(nint actor) => 0;
+    private readonly Dictionary<nint, Vector3> roots = new();
     private bool Root(nint actor, out Vector3 at, out Quaternion turn, out Vector3 scale) {
-        at = default; turn = Quaternion.Identity; scale = Vector3.One; return true;
+        at = roots.GetValueOrDefault(actor); turn = Quaternion.Identity; scale = Vector3.One; return true;
     }
     private sealed class SkinCloud {
         internal bool Done = true;

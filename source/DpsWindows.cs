@@ -8,28 +8,22 @@ namespace GrabbySlappy;
 // The DPS window: up for both of you whenever a DPS starts (and on /slappy dps) - who with, the sound, the jiggle, the
 // dangling limbs. Its "DPS configurations" (top right): DPS itself, your spots, the test prop.
 public sealed partial class Plugin {
-    internal Window dpsWindow = null!, dpsConfigWindow = null!;
+    internal PanelWindow dpsWindow = null!, dpsConfigWindow = null!;
     private bool dpsWindowWasIn;
 
-    // Keep five spots on one row. Dalamud scales the minimum with the UI.
-    private sealed class DpsWindow : Window {
-        private readonly Plugin plugin;
-        private IDisposable? themeScope;
+    // The spot grid wraps within the available width, including the animated scrollbar gutter.
+    private sealed class DpsWindow : PanelWindow {
 
-        public DpsWindow(Plugin plugin) : base("DPS###GrabbySlappyDpsWindow",
+        public DpsWindow(Plugin plugin) : base(plugin, "DPS###GrabbySlappyDpsWindow",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
             Size = new Vector2(540, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(440, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
-
-        public override void Draw() {
+        protected override void DrawPanel() {
             var s = UiScale;
-            UiTheme.SubWindowHeader("DPS（18+）", () => IsOpen = false, Dalamud.Interface.FontAwesomeIcon.Fire);
+            PanelHeader("DPS（18+）", Dalamud.Interface.FontAwesomeIcon.Fire);
             UiTheme.PanelRule();
             var avail = ImGui.GetContentRegionAvail();
             if(UiTheme.BeginScrollArea("##dps_win_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), out var innerW, shadowPad: MathF.Round(8f * s))) {
@@ -47,20 +41,14 @@ public sealed partial class Plugin {
     }
 
     // Your spots' setup: freely resizable window with crisp native fonts and scrolling.
-    private sealed class DpsConfigWindow : Window {
-        private readonly Plugin plugin;
-        private IDisposable? themeScope;
+    private sealed class DpsConfigWindow : PanelWindow {
 
-        public DpsConfigWindow(Plugin plugin) : base("部位设置###GrabbySlappyDpsConfig",
+        public DpsConfigWindow(Plugin plugin) : base(plugin, "部位设置###GrabbySlappyDpsConfig",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
             Size = new Vector2(440, 460);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(340, 220), MaximumSize = new Vector2(4000, 4000) };
         }
-
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         public override void OnOpen() { plugin.optionsWindow.collapseSpots = true; }
         public override void OnClose() => plugin.HoleSeeThroughOff();
@@ -84,9 +72,9 @@ public sealed partial class Plugin {
             if(plugin.settingsWindow.DpsToySection()) plugin.Save();
         }
 
-        public override void Draw() {
+        protected override void DrawPanel() {
             var s = UiScale;
-            UiTheme.SubWindowHeader("部位设置", () => IsOpen = false, Dalamud.Interface.FontAwesomeIcon.SlidersH);
+            PanelHeader("部位设置", Dalamud.Interface.FontAwesomeIcon.SlidersH);
             UiTheme.PanelRule();
             var avail = ImGui.GetContentRegionAvail();
             if(UiTheme.BeginScrollArea("##dps_cfg_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), out var innerW, shadowPad: MathF.Round(8f * s))) {
@@ -117,7 +105,7 @@ public sealed partial class Plugin {
     // Use the final picker selection for this frame. Leave another fade alone if it took over.
     private unsafe void HoleSeeThroughApply() {
         if(!WorldSteady()) { holeSeeThroughOn = 0; return; }
-        var who = dpsConfigWindow.IsOpen && !GameGui.GameUiHidden && mainConfig.Enabled && !SelfLalafell && holeSeeThrough < 0.999f
+        var who = dpsConfigWindow.PanelVisible && !GameGui.GameUiHidden && mainConfig.Enabled && !SelfLalafell && holeSeeThrough < 0.999f
             ? HoleActor : 0;
         if(holeSeeThroughOn != 0 && holeSeeThroughOn != who) HoleSeeThroughOff();
         if(who == 0 || !ObjectAlive(who)) { holeSeeThroughOn = 0; return; }
@@ -140,7 +128,7 @@ public sealed partial class Plugin {
     private void DpsWindowFollow(nint self) {
         var inIt = false;
         foreach(var (from, on, _, _) in dpsNow) if(from == self || on == self) { inIt = true; break; }
-        if(inIt && !dpsWindowWasIn && config.DpsAutoOpen) dpsWindow.IsOpen = true;
+        if(inIt && !dpsWindowWasIn && config.DpsAutoOpen) dpsWindow.OpenIfClosed();
         dpsWindowWasIn = inIt;
     }
 }

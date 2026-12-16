@@ -143,6 +143,11 @@ partial class Program {
             }
         }
         Console.WriteLine($"PASS 60 drag and 40 popup scenarios, {frames} frames, both themes, 0.85x to 2x");
+        TestHeaderClicks();
+        TestSideTabs();
+        TestWindowExit();
+        TestMainMiniContentFade();
+        TestPanelLifecycle();
         TestMenuTransitions();
         TestThemeReveal();
         ImGui.DestroyContext(ctx);

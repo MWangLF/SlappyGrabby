@@ -67,6 +67,8 @@ public sealed partial class Plugin {
         public int? PenisMode;                               // (their penis now: -1 none, 0 erect, 1 flaccid)
         public CumStyle? CumStyle;                           // (how they come - their Cum settings)
         public int ClimaxCount = -1;
+        public (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;   // (their aimed climax, as sent: which of theirs, where - on whose skin)
+        public string[]? CumGroup;   // (who they've grouped with, no DPS - CumGroup.cs)
         public int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
         public int FloodStarts = -1;                         // (how many push-outs they've started - -1 not heard yet)
         public float DpsSpeed = 1f;                          // (the speed they set their DPS to - 1 none)
@@ -124,7 +126,8 @@ public sealed partial class Plugin {
         public float? Throat;                                // (...and their throat's swell: 0 off)
         public (float From, float To)? ThroatDepth;          // (...from how deep, to how deep)
         public (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume)? Bj;   // (...and the sounds from their mouth: which)
-        public (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume)? Oral;   // (...and their head bobbing / licking by itself - Oral.cs; null: not sent, none)
+        public (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume)? Oral;
+        public (float Move, float Bob, float Depth, bool Mirror)? Tits;   // (...and how far their breasts go, their torso bobs, between-the-breasts - Tits.cs; null: not sent, as usual)   // (...and their head bobbing / licking by itself - Oral.cs; null: not sent, none)
         public (bool Pussy, bool Butt)? Gapes;      // (DPS: their pussy, butthole stay open a while after)
         public float BellyFill;                     // (how full their belly is - 0..1)
         public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
@@ -565,6 +568,11 @@ public sealed partial class Plugin {
     /// <summary>A pair left, unpaired or went elsewhere: their hands let go.</summary>
     private void DropRemote(string uid) {
         if(!remotes.Remove(uid, out var remote)) return;
+        if(remote.Owner != 0) {
+            cumAims.TryRemove(remote.Owner, out _);
+            foreach(var (shooter, aim) in cumAims)
+                if(aim.Actor == remote.Owner || aim.Actor == remote.BoundActor) cumAims.TryRemove(shooter, out _);
+        }
         handsOnce.Remove(uid);
         handsJoinedAt.Remove(uid);
         leashOnce.Remove(uid);

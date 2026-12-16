@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 
@@ -9,8 +10,14 @@ record Frame(int Cx, int Cl, bool Inside, bool Suppress = false, bool Neighbors 
 // Null means no cl entry. False means one entry carrying inside=0.
 record Outcome(int Cx, int Cl, bool Asked = false, bool? Inside = null);
 record Step(Frame Frame, string Fragment, Outcome Expected);
+record Style(float Thickness, float Amount, float Min, float Max, float RopeMin, float RopeMax,
+             bool Drops, float Spread, Vector3 Color, float Solid, bool Splats);
+record DpsPacket(string Links, float Speed, int Seq, int Seen, (int, Vector3, uint, Vector3)? Aim,
+                 string? Group, (float, float, float, bool)? Motion, Style? Style);
 interface IWire {
     string Send(Frame frame, Profile profile = Profile.Minimal);
+    string SendDps(Frame frame, float speed, int seq, bool active, string[] group);
+    DpsPacket ReadDps();
     Outcome Receive(JsonElement d);
     NativeState ReadNative(string context);
 }
@@ -20,7 +27,8 @@ static class Program {
         () => new Upstream1273(), () => new OldUI1274(),
         () => new Upstream1287(), () => new Main1287(),
         () => new UI1275(), () => new UI1288(),
-        () => new Upstream1297(), () => new Main1297(), () => new NewUI(),
+        () => new Upstream1297(), () => new Main1297(), () => new UI1298(),
+        () => new Main1356(), () => new NewUI(),
     ];
 
     // Each series binds a fresh remote. Expected texts and outcomes are independent
@@ -58,7 +66,8 @@ static class Program {
         ],
     ];
 
-    static bool Modern(IWire wire) => wire is Upstream1297 or Main1297 or NewUI;
+    static bool Current(IWire wire) => wire is Main1356 or NewUI;
+    static bool Modern(IWire wire) => wire is Upstream1297 or Main1297 or UI1298 || Current(wire);
 
     // Keep both hn properties in native order. Deserializing to a dictionary loses the offsets.
     static void NativePacket(IWire sender, IWire receiver, Profile profile, Step step) {
@@ -78,7 +87,7 @@ static class Program {
         var outcome = receiver.Receive(packet.RootElement.GetProperty("d"));
         if (outcome != step.Expected) throw new Exception($"{context}: expected {step.Expected}, got {outcome}");
 
-        var readsBoth = receiver is OldUI1274 or UI1275 or UI1288 or NewUI;
+        var readsBoth = receiver is OldUI1274 or UI1275 or UI1288 or UI1298 or NewUI;
         var seesExtensions = extended && Modern(receiver);
         var want = new NativeState(profile != Profile.Offsets, profile == Profile.Offsets || (profile == Profile.Both && readsBoth),
             seesExtensions ? new Vector3(0.0123f, -0.025f, 0.03f) : null,
@@ -108,8 +117,8 @@ static class Program {
                 throw new Exception($"{context}: expected {expected}, got {actual} and {outcome}");
         }
         // Transitional pd layouts provide side alone. Both offsets require 12 entries.
-        foreach (IWire receiver in new IWire[] { new Upstream1297(), new Main1297(), new NewUI() }) {
-            var expected = new NativeState(true, receiver is NewUI, new(0.0123f, -0.025f, 0.03f), new(12.3f, -45, 180), (48, 0, 0));
+        foreach (var receiver in Versions.Select(create => create()).Where(Modern)) {
+            var expected = new NativeState(true, receiver is UI1298 or NewUI, new(0.0123f, -0.025f, 0.03f), new(12.3f, -45, 180), (48, 0, 0));
             Check(receiver, wire.Replace(",48,-1.25,2.5]", ",48]"), expected);
             Check(receiver, wire.Replace(",48,-1.25,2.5]", ",48,-1.25]"), expected);
             Check(receiver, wire.Replace(",48,-1.25,2.5]", ",200,-7,8]"), expected with { Extra = (180, -5, 5) });
@@ -124,6 +133,91 @@ static class Program {
         Check(ui, seven.Replace(",\"hn\":[0.25,-0.25,0.5,-0.5,0.75,-0.75,123.5]", "")
                        .Replace("0.0123,-0.025,0.03", "1,0,0"), normal with { Offsets = false, Lips = new(0.06f, 0, 0) });
         return packets;
+    }
+
+    static readonly Style BaselineStyle = new(1.5f, 2.25f, .25f, 1, .5f, 1, true, .75f, new(.25f, .5f, .875f), .6f, false);
+    static readonly (int, Vector3, uint, Vector3) Aim = (1, new(1.234f, -2.125f, 3), uint.MaxValue, new(.1251f, -.25f, .5f));
+    const string Jiggle = ""","jg":[1,2,1,0.5],"jgd":[0.1,0.3],"jgs":[0,1,2,3],"mo":[1,20,0,0.1,0.2,0,0,1,0,0,1,0,40,0.1,0.5,0,50,0.04,0,1],"ho":[1,1,1,1],"hg":[0,1],"bf":0.5""";
+    const string StyleText = ",\"cs\":[1.5,2.25,0.25,1,0.5,1,1,0.75,0.25,0.5,0.875,0.6]";
+    const string AimText = ",\"cla\":[1,1.234,-2.125,3,4294967295,0.1251,-0.25,0.5]";
+
+    static void CheckDps(IWire receiver, string context, string json, Outcome counters, DpsPacket expected) {
+        using var doc = JsonDocument.Parse(json);
+        var outcome = receiver.Receive(doc.RootElement);
+        var actual = receiver.ReadDps();
+        if (outcome != counters || actual != expected)
+            throw new Exception($"{context} -> {receiver.GetType()}: expected {counters} {expected}, got {outcome} {actual}");
+    }
+
+    static int DpsSeries(IWire sender, IWire receiver) {
+        int count = 0;
+        void Send(IWire from, float input, string speed, bool active, Outcome counters) {
+            var current = Current(from);
+            var both = current && Current(receiver);
+            var seq = 11 + count++;
+            var body = "{\"v\":1,\"h\":[]" + (current && active
+                ? ",\"dp\":[\"mine\",5,1],\"dpm\":[[\"mine\",5,1],[\"other\",4,0]]"
+                : ",\"dp\":[\"other\",4,0],\"dpm\":[[\"other\",4,0]]") + Jiggle +
+                (current ? active ? ",\"tj\":[1.25,2.5,-0.025,1]" : ",\"tj\":[1.25,2.5,-0.025,0]" : "") +
+                (speed.Length == 0 ? "" : ",\"dsp\":" + speed) + $",\"dsq\":{seq}" +
+                (counters.Cl == 0 ? "" : Repeat.Fragment) +
+                (current && active ? AimText + ",\"cg\":[\"a-_\",\"b+/=\"]" : "") + StyleText +
+                (current && active ? ",\"csp\":1" : "") + "}";
+            var wire = from.SendDps(new(counters.Cx, counters.Cl, true), input, seq, active,
+                active ? ["", "a-_", "invalid\"", "b+/=", "a-_", new string('x', 129)] : []);
+            var expected = "{\"t\":\"state\",\"d\":" + body + "}";
+            if (wire != expected) throw new Exception($"{from.GetType()} expected {expected}, got {wire}");
+            using var doc = JsonDocument.Parse(wire);
+            var readSpeed = speed.Length == 0 ? 1 : Math.Clamp(input, 0, both ? 4 : 2);
+            CheckDps(receiver, $"{from.GetType()} #{seq}", doc.RootElement.GetProperty("d").GetRawText(), counters,
+                new(both && active ? "mine/5/True,other/4/False" : "other/4/False", readSpeed, seq, 11,
+                    both && active ? Aim : null, both && active ? "a-_,b+/=" : null,
+                    both ? (1.25f, 2.5f, -.025f, active) : null, BaselineStyle with { Splats = both && active }));
+        }
+        Send(sender, 1.004f, "", false, new(0, 0));
+        Send(sender, 4.75f, Current(sender) ? "4" : "2", true, new(1, 1, true, true));
+        Send(sender, 3.25f, Current(sender) ? "3.25" : "2", true, Repeat.Expected);
+        Send(Current(sender) ? new UI1298() : new Main1356(), 4, Current(sender) ? "2" : "4", true, Repeat.Expected);
+        Send(sender, -1, "0", false, Repeat.Expected);
+        return count;
+    }
+
+    static int DpsEdges() {
+        int count = 0;
+        foreach (var create in Versions) {
+            var peer = create();
+            var empty = new DpsPacket("", 1, -1, -1, null, null, null, null);
+            void Check(string fields, DpsPacket want) => CheckDps(peer, $"edge {++count}", "{" + fields + "}", new(0, 0), want);
+            Check("\"dp\":[\"mine\",5,1],\"dsp\":8", empty with { Links = Current(peer) ? "mine/5/True" : "", Speed = Current(peer) ? 4 : 2 });
+            Check("\"dpm\":[[\"bad\",6],[\"bad\",-1],[\"ok\",2],[\"ok\",2]],\"dsp\":-1", empty with { Links = "ok/2/False", Speed = 0 });
+            Check("\"dsp\":1e100,\"cs\":[1.5,2.25,0.25,1,0.5,1,1,0.75],\"csp\":1", empty with {
+                Style = BaselineStyle with { Color = new(.93f, .93f, .9f), Solid = .5f, Splats = Current(peer) } });
+            Check("\"csp\":1", empty);
+            Check("\"dp\":[\"mine\",0,2]", empty with { Links = peer is NewUI ? "" : "mine/0/False" });
+            if (!Current(peer)) continue;
+            const string prefix = "\"jg\":[1,2,1,0.5],\"tj\":";
+            Check(prefix + "[3,-1]", empty with { Motion = (2, 0, 0, false) });
+            Check(prefix + "[-1,4,-1]", empty with { Motion = (0, 3, -.04f, false) });
+            Check(prefix + "[1,2,1,1]", empty with { Motion = (1, 2, .04f, true) });
+            Check(prefix + "[1,2,null,true]", empty with { Motion = (1, 2, 0, false) });
+            Check(prefix + "[null,2]", empty);
+            Check(prefix + "[1,1e100]", empty);
+            Check("\"cg\":[0,\"\",\"ok\",null]" + AimText, empty with { Group = "ok", Aim = Aim });
+            Check("\"cg\":[" + string.Join(',', Enumerable.Repeat("\"a\"", 17)) + "],\"cla\":[1,0,0,0,1,4,0,1]", empty);
+            foreach (var invalid in new[] { "[1,2]", "[1,0,0,0,-1,0,0,0]", "[1,0,0,0,4294967296,0,0,0]", "[1,0,null,0,1,0,0,0]", "[1,1e500,0,0,1,0,0,0]" })
+                Check("\"cla\":" + invalid, empty);
+            Check("\"csp\":true" + StyleText, empty with { Style = BaselineStyle });
+            string[] ids = [new string('x', 128), .. Enumerable.Range(1, 16).Select(i => $"id{i}")];
+            var wire = create().SendDps(new(0, 0, false), 1, 0, true, ids);
+            using var packet = JsonDocument.Parse(wire);
+            var d = packet.RootElement.GetProperty("d");
+            if (d.TryGetProperty("cla", out _) || !d.GetProperty("cg").EnumerateArray().Select(e => e.GetString()).SequenceEqual(ids.Take(16)))
+                throw new Exception($"{peer.GetType()} zero serial or group limit");
+            var suppressed = create().SendDps(new(1, 1, true, Suppress: true), 1, 0, true, ids);
+            if (suppressed != "{\"t\":\"state\",\"d\":{\"v\":1,\"h\":[],\"dsq\":0,\"cx\":1}}") throw new Exception($"{peer.GetType()} suppression");
+            count += 2;
+        }
+        return count;
     }
 
     static void Main() {
@@ -149,12 +243,27 @@ static class Program {
                 packets += NativeSeries.Length;
                 // Same peer switches formats with unchanged counters. No stale turns, lips or pd tail.
                 NativePacket(Modern(sender) ? new UI1288() : new Main1297(), peer, Profile.Both, Repeat);
+                packets += DpsSeries(makeSender(), makeReceiver());
                 pairs++;
                 totalPackets += packets + 1;
                 Console.WriteLine($"PASS {sender.GetType()} -> {peer.GetType()} ({packets} packets + 1 format switch)");
             }
         }
-        int edges = EdgeCases();
+        int edges = EdgeCases() + DpsEdges();
+        var observer = new NewUI();
+        void Observe(string json, bool fresh, bool? inside) {
+            using var doc = JsonDocument.Parse(json);
+            var seen = observer.Receive(doc.RootElement);
+            if(seen.Inside != inside || observer.Fresh != fresh) throw new Exception($"Wrong visual/observer boundary {json}");
+            edges++;
+        }
+        Observe("{}", false, null);
+        Observe("""{"cl":[1,2]}""", false, null);
+        Observe("""{"cl":[1,1]}""", false, null);
+        Observe("""{"cl":[2,1],"cla":[2,0,0,0,0,0,0,0]}""", false, true);
+        Observe("""{"cl":[2,1]}""", false, null);
+        Observe("""{"cl":[3,1],"cla":[2,0,0,0,0,0,0,0]}""", true, true);
+        Observe("""{"cl":[4,0],"cla":[4,0,0,0,0,0,0,0]}""", true, false);
         Console.WriteLine($"PASS {Versions.Length} versions, {pairs} ordered pairs, {totalPackets} packets + {edges} edge cases");
     }
 }

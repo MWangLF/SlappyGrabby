@@ -12,6 +12,6 @@
     <Reference Include="Dalamud" HintPath="$(SdkPath)\Dalamud.dll" />
     <Reference Include="HexaGen.Runtime" HintPath="$(SdkPath)\HexaGen.Runtime.dll" />
     <None Include="$(SdkPath)\cimgui.dll" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Include="../../source/UiAnimations.cs;../../source/UiArtwork.cs;../../source/UiControls.cs;../../source/UiTheme.cs;../../source/UiReveal*.cs;../../source/UiMascots.cs" />
+    <Compile Include="../../source/UiAnimations.cs;../../source/UiArtwork.cs;../../source/UiControls.cs;../../source/UiTheme.cs;../../source/UiReveal*.cs;../../source/UiMascots.cs;../../source/UiWindowMotion.cs;../../source/UiSideTabs.cs;../../source/UiPanelState.cs" />
   </ItemGroup>
 </Project>

@@ -11,14 +11,18 @@ namespace GrabbySlappy;
 // Holding hands: a small window like the carry one - who, the ways of holding them (both hands one of them), where they
 // stand (left / right, forward / back of you), and let go. Opens as the hands join; gone once nobody's hand is held.
 public sealed partial class Plugin {
-    internal Window holdHandsWindow = null!;
+    internal PanelWindow holdHandsWindow = null!;
     private nint holdWindowFor;   // (who it was opened for: a new partner opens it again)
 
     /// <summary>(Every frame.) Opened as a hand's joined with someone new; closed once no hand's held.</summary>
     private void HoldHandsWindowTick() {
         var partner = HandPartner();
         if(partner == 0) { holdWindowFor = 0; if(holdHandsWindow.IsOpen) holdHandsWindow.IsOpen = false; return; }
-        if(partner != holdWindowFor) { holdWindowFor = partner; holdHandsWindow.IsOpen = true; }
+        if(partner != holdWindowFor) {
+            holdWindowFor = partner;
+            holdHandsWindow.OpenIfClosed(partner == holdHandsWith ? holdButtonOrigin : null);
+            holdButtonOrigin = null;
+        }
     }
 
     /// <summary>The ways of holding hands, in the order /slappy cpose goes: hand in hand ones, then both hands.</summary>
@@ -322,6 +326,10 @@ public sealed partial class Plugin {
 
     private sealed class HoldHandsWindow : ZoomWindow {
         private int dragFrom = -1;
+
+        public override void Update() {
+            if(IsOpen && Panel.Docked && (SelfActor() is null || plugin.HandPartner() == 0)) IsOpen = false;
+        }
 
         public HoldHandsWindow(Plugin plugin) : base(plugin, "牵手###GrabbySlappyHoldHands",
             ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse,

@@ -47,7 +47,7 @@ internal static partial class UiTheme {
     public static Vector4 BorderSubtle => Pair(0xE4D5DC, 0x454062, 95, 70);
     public static Vector4 BorderActive => Pair(0xDC6B8B, 0xA38EF7, 225, 225);
     public static Vector4 Separator => Pair(0xDFCFD6, 0x4A4568, 130, 105);
-    public static Vector4 DropShadow => CurrentDark ? new Vector4(0.03f, 0.01f, 0.07f, 0.36f) : new Vector4(0.28f, 0.14f, 0.20f, 0.12f);
+    public static Vector4 DropShadow => Pair(0x472433, 0x080312, 31, 92);
 
     public static Vector4 TitleBg => SurfaceBg;
     public static Vector4 TitleBgActive => Pair(0xF6E5EB, 0x34304C);

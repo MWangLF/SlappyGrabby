@@ -100,9 +100,16 @@ namespace GrabbySlappy {
             Packet(0);
             ValidatePendingClimaxes();
         }
-        void Packet(int id, bool inside = true) {
+        const int DpsTits = 5;
+        void Packet(int id, bool inside = true, string? raw = null) {
+            var fresh = id > other.ClimaxStarts;
             other.ClimaxStarts = id;
-            ObserveRemoteClimax(other,id,inside);
+            var fields = new Dictionary<string, object>();
+            if(other.Dps.Links.Count > 0) fields["dpm"] = other.Dps.Links.Select(l => new object[] { l.To, l.Hole, l.Bottom ? 1 : 0 });
+            if(other.Dps.Accepts.Count > 0) fields["dpk"] = other.Dps.Accepts;
+            if(other.Dps.Denies.Count > 0) fields["dpn"] = other.Dps.Denies;
+            using var doc = System.Text.Json.JsonDocument.Parse(raw ?? System.Text.Json.JsonSerializer.Serialize(fields));
+            ObserveRemoteClimax(other, id, inside, doc.RootElement, fresh);
         }
         void Exposures(bool breed = true, ExposureSupport support = ExposureSupport.V1) {
             mainConfig.CorruptionExposure = true;

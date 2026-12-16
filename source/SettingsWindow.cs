@@ -9,16 +9,11 @@ using Dalamud.Interface.Windowing;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    internal sealed partial class SettingsWindow : Window {
-        private readonly Plugin plugin;
-        private IDisposable? themeScope;
+    internal sealed partial class SettingsWindow : PanelWindow {
 
-        public SettingsWindow(Plugin plugin) : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
-            this.plugin = plugin;
+        public SettingsWindow(Plugin plugin) : base(plugin, $"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
             ConfigureSize();
         }
-
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         internal static Vector4 White => UiTheme.Text;
         internal static Vector4 Coral => UiTheme.Violet;
@@ -44,18 +39,18 @@ public sealed partial class Plugin {
         internal bool CaptureVisible => keysDrawnFrame >= ImGui.GetFrameCount() - 1;
 
         public override void OnOpen() {
-            if(!plugin.config.IntroSeen) plugin.introWindow.IsOpen = true;
+            if(!plugin.config.IntroSeen) plugin.introWindow.OpenIfClosed();
         }
 
         private void DrawInteractTab(float width) {
             DrawActivity(width);
             // ---- Together actions
             var together = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("hold", FontAwesomeIcon.HandHoldingHeart, "牵手", plugin.AnyHandHeld(), plugin.HoldCommand, "牵起目标的手（5 米内）——再按一次：松手。没有目标时：松开所有人。（/slappy hold）"),
-                ("carry", FontAwesomeIcon.PeopleCarry, "抱起", plugin.carries.Count > 0, () => plugin.CarryCommand(), "抱起目标（站在对方旁边）——配对玩家会先征求同意，也可以是 NPC，最多同时抱四个。\n对着已抱着的人使用：放下。没有目标时：打开你抱着谁的列表。（/slappy carry）"),
+                ("hold", FontAwesomeIcon.HandHoldingHeart, "牵手", plugin.AnyHandHeld(), () => plugin.HoldCommand(UiPanelState.ButtonCenter), "牵起目标的手（5 米内）——再按一次：松手。没有目标时：松开所有人。（/slappy hold）"),
+                ("carry", FontAwesomeIcon.PeopleCarry, "抱起", plugin.carries.Count > 0, () => plugin.CarryCommand(button: UiPanelState.ButtonCenter), "抱起目标（站在对方旁边）——配对玩家会先征求同意，也可以是 NPC，最多同时抱四个。\n对着已抱着的人使用：放下。没有目标时：打开你抱着谁的列表。（/slappy carry）"),
                 ("kiss", FontAwesomeIcon.Kiss, "亲吻目标", plugin.kissTimedOn != 0, plugin.KissTargetCommand, "与身旁的目标轻轻一吻——配对玩家会先征求同意，除非对方始终允许你。（/slappy kiss target）"),
                 ("hug", FontAwesomeIcon.Heart, "拥抱", plugin.hugOn != 0, plugin.HugCommand, "从你站的位置伸臂抱住目标——再按一次：松开。（/slappy hug）"),
-                ("leash", FontAwesomeIcon.Link, "牵引绳", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "选一条牵引绳拿在手里，然后按住 Ctrl 或 Alt 点击近处的人把它扣上。（/slappy leash）"),
+                ("leash", FontAwesomeIcon.Link, "牵引绳", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null, UiPanelState.ButtonCenter), "选一条牵引绳拿在手里，然后按住 Ctrl 或 Alt 点击近处的人把它扣上。（/slappy leash）"),
             };
             DrawActions(width, "同行", together, true);
 
@@ -63,7 +58,7 @@ public sealed partial class Plugin {
             var fun = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
                 ("fight", FontAwesomeIcon.FistRaised, "打斗", plugin.fightOn, () => plugin.FightCommand(string.Empty), "与目标打一场——或打开打斗菜单。（/slappy fight）"),
                 ("phone", FontAwesomeIcon.MobileAlt, "手机", plugin.phoneUp, plugin.PhoneCommand, "手里拿一台手机——自拍、后置摄像头，或看自己拿着它。完成度很低！（/slappy phone）"),
-                ("dangle", FontAwesomeIcon.Feather, "布娃娃", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "选择哪些肢体松垂。（/slappy dangle）"),
+                ("dangle", FontAwesomeIcon.Feather, "布娃娃", (plugin.config.DangleParts & LooseAll) != 0, () => plugin.dangleWindow.TogglePanel(UiPanelState.ButtonCenter), "选择哪些肢体松垂。（/slappy dangle）"),
                 ("balloon", UiTheme.BalloonIcon, "气球", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "用绳子把你的目标挂在你手上方，像气球一样飘着——可以是 NPC 或配对玩家。\n没有选中目标时：打开气球窗口。（/slappy balloon）"),
             };
             DrawActions(width, "娱乐", fun, false);
@@ -85,37 +80,29 @@ public sealed partial class Plugin {
                 var switchW = MathF.Floor(inner - openBtnW - syncBtnW - gap * 2f);
                 var wrap = switchW < 2f * ImGui.CalcTextSize("给予").X + 24f * s;
                 if(wrap) switchW = inner;
+                ImGui.BeginDisabled(Client.IsGPosing);
                 changed |= DpsRoleSwitch(switchW, mainTab: true);
+                ImGui.EndDisabled();
                 var bottom = config.CompactBottom;
                 var afterSwitch = ImGui.GetCursorScreenPos();
                 if(wrap) rowTop.Y = afterSwitch.Y;
 
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - syncBtnW - gap, rowTop.Y));
-                if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.Toggle();
+                if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.TogglePanel(UiPanelState.ButtonCenter);
                 Tip("打开完整 DPS 窗口，展开「设置」可找到「部位设置」。");
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - syncBtnW, rowTop.Y));
                 if(UiTheme.SoftButton("dpssyncanims", "同步动画", width: syncBtnW, height: btnH)) plugin.AnimSyncCommand();
                 Tip("让附近所有参与 DPS 的角色同时从头播放动画，仅影响你的画面。");
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X, MathF.Max(afterSwitch.Y, rowTop.Y + btnH + gap)));
 
-                // 5 spot tiles fixed in one single row
-                var tileW = MathF.Floor((inner - gap * 4f) / 5f);
-                var tileH = MathF.Round(32f * s);
-                var spotsAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
-                for(var which = 0; which < 5; which++) {
-                    var itemW = which == 4 ? MathF.Max(tileW, inner - 4f * (tileW + gap)) : tileW;
-                    ImGui.SetCursorScreenPos(spotsAt + new Vector2(which * (tileW + gap), 0f));
-                    var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
-                    if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], itemW, tileH, lit, bottom ? DpsPinkLit : AmberLit))
-                        if(!UiTheme.IsContextMenuOpen) plugin.DpsCommand(which, bottom);
-                    Tip(bottom ? $"/slappy bot：目标的插入你的{DpsNames[which]}（右键可复制命令）" : $"/slappy top：你的插入目标的{DpsNames[which]}（右键可复制命令）");
-                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right))
-                        OpenBindMenu($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
+                if(Client.IsGPosing) {
+                    if(!SelfLalafell) plugin.optionsWindow.DpsPose();
+                } else {
+                    DrawDpsSpots(inner, MathF.Round(32f * s), bottom, mainTab: true);
+                    changed |= DpsSpeedAndHeart(inner);
+                    DrawCumGroup(inner, mainTab: true);
+                    DrawAlignmentSection(inner);
                 }
-                ImGui.SetCursorScreenPos(new Vector2(spotsAt.X, spotsAt.Y + tileH + MathF.Round(6f * s)));
-
-                changed |= DpsSpeedAndHeart(inner);
-                if(!Client.IsGPosing) DrawAlignmentSection(inner);
             }
 
             if(SelfActor() is { } me) {
@@ -161,12 +148,39 @@ public sealed partial class Plugin {
             "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
-            $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", _ => "rhand" })}";
+            $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsTits => "tits", DpsLeftHand => "lhand", DpsRightHand => "rhand", _ => throw new ArgumentOutOfRangeException(nameof(which)) })}";
+
+        private void CommandMenu(string id, string name, string command, bool mainTab) {
+            if(mainTab) {
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) OpenBindMenu(id, name, 0, command);
+            } else BindPopup(id, name, 0, command);
+        }
+
+        internal void DrawCumGroup(float width, bool mainTab = false) {
+            if(SelfLalafell || Client.IsGPosing) return;
+            const string toggle = "切换目标分组", clear = "清空分组";
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var toggleW = MathF.Min(width, ImGui.CalcTextSize(toggle).X + 20 * Scale);
+            var clearW = MathF.Min(width, ImGui.CalcTextSize(clear).X + 20 * Scale);
+            if(UiTheme.SoftButton("cumgroup", toggle, width: toggleW) && !UiTheme.IsContextMenuOpen) plugin.CumGroupToggle();
+            Tip("将配对目标加入或移出射精分组。组内无需开始 DPS 即可互相射精。\n/slappy group（右键可复制命令）");
+            CommandMenu("cumgroup", toggle, "/slappy group", mainTab);
+            if(plugin.cumGroup.Count == 0) return;
+            var together = width >= toggleW + gap + clearW;
+            if(together) ImGui.SameLine();
+            if(UiTheme.SoftButton("cumgroupclear", clear, width: clearW) && !UiTheme.IsContextMenuOpen) plugin.CumGroupClear();
+            Tip("移除你添加的所有成员。\n/slappy group clear（右键可复制命令）");
+            CommandMenu("cumgroupclear", clear, "/slappy group clear", mainTab);
+            var count = $"已添加 {plugin.cumGroup.Count} 人";
+            if(width >= (together ? toggleW + gap : 0) + clearW + gap + ImGui.CalcTextSize(count).X) ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(Muted, count);
+        }
 
         /// <summary>The button just drawn, right-clicked: its keybind (set it there) and its command.</summary>
         private void BindPopup(string id, string name, int key, string command) {
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##bind" + id);
-            if(!ImGui.BeginPopup("##bind" + id)) return;
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) UiTheme.OpenPopup("##bind" + id);
+            if(!UiTheme.BeginPopup("##bind" + id, ImGui.CalcTextSize("命令：" + command + "复制").X + 60 * Scale)) return;
             var config = plugin.config;
             ImGui.TextColored(Soft, name);
             ImGui.Separator();
@@ -193,9 +207,12 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 ImGui.TextUnformatted(command);
                 ImGui.SameLine();
-                if(ImGui.SmallButton("复制##bindcopy" + id)) ImGui.SetClipboardText(command);
+                if(UiTheme.SoftButton("bindcopy" + id, "复制")) {
+                    ImGui.SetClipboardText(command);
+                    UiTheme.CloseCurrentPopup();
+                }
             }
-            ImGui.EndPopup();
+            UiTheme.EndPopup();
         }
 
         // ---------------------------------------------------------------- right now: its rows
@@ -221,7 +238,7 @@ public sealed partial class Plugin {
                 ImGui.SameLine(0, 4f * Scale);
                 var current = choose.Current;
                 var comboW = MathF.Round(ImGui.CalcTextSize("后庭").X + 28f * Scale);
-                if(UiTheme.Combo("##spot" + endId, ref current, DpsWindowSpots, comboW) && current != choose.Current) choose.Switch(current);
+                if(DpsSpotCombo("##spot" + endId, ref current, comboW) && current != choose.Current) choose.Switch(current);
                 Tip("立刻换到另一个部位——按现在的状态直接生效");
             }
             var ended = false;
@@ -371,13 +388,13 @@ public sealed partial class Plugin {
             return DpsSpeedSlider(width - side - gap, "你和搭档的动作速度（右键恢复 100%）");
         }
 
-        /// <summary>The DPS's speed: 0 to 200% (right-click: 100%).</summary>
+        /// <summary>The DPS's speed: 0 to 400% (right-click: 100%).</summary>
         internal bool DpsSpeedSlider(float width, string tip) {
             // (yours, always - the same one the heart's wheel turns; not an actor's picked in GPose)
             var changed = false;
-            ImGui.SetNextItemWidth(width - ImGui.CalcTextSize("速度").X - ImGui.GetStyle().ItemInnerSpacing.X);
-            var speedPercent = (int)MathF.Round(Math.Clamp(plugin.DpsSpeedSet, 0f, 2f) * 100f);
-            if(ImGui.SliderInt("速度##dpsspeed", ref speedPercent, 0, 200, "%d%%")) { plugin.DpsSpeedSet = speedPercent / 100f; changed = true; }
+            ImGui.SetNextItemWidth(MathF.Max(1f, width - ImGui.CalcTextSize("速度").X - ImGui.GetStyle().ItemInnerSpacing.X));
+            var speedPercent = (int)MathF.Round(Math.Clamp(plugin.DpsSpeedSet, 0f, 4f) * 100f);
+            if(ImGui.SliderInt("速度##dpsspeed", ref speedPercent, 0, 400, "%d%%", ImGuiSliderFlags.AlwaysClamp)) { plugin.DpsSpeedSet = speedPercent / 100f; changed = true; }
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { plugin.DpsSpeedSet = 1f; changed = true; }
             // (the wheel over it: as over the heart - 5% a notch)
             if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) { plugin.DpsSpeedSet = MathF.Round((plugin.DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f; changed = true; }
@@ -465,7 +482,48 @@ public sealed partial class Plugin {
         // wrapping to the window's width), SETTINGS (presets, the spots' setup, then the dropdowns - scrolling in whatever
         // height's left). Every piece drawn the same way: rounded, the window's own colours, no raw widgets among them.
 
-        private static readonly string[] DpsWindowSpots = { "阴部", "后庭", "口部", "左手", "右手" };
+        // Labels use the actual spot ID. Button and combo positions are display indices only.
+        private static readonly string[] DpsWindowSpots = { "阴部", "后庭", "口部", "左手", "右手", "乳交" };
+        private static readonly int[] DpsTileOrder = { 0, 1, 2, DpsTits, DpsLeftHand, DpsRightHand };
+        private static readonly string[] DpsTileNames = Array.ConvertAll(DpsTileOrder, which => DpsWindowSpots[which]);
+
+        private static bool DpsSpotCombo(string id, ref int which, float width) {
+            var index = Array.IndexOf(DpsTileOrder, which);
+            if(!UiTheme.Combo(id, ref index, DpsTileNames, width)) return false;
+            which = DpsTileOrder[index];
+            return true;
+        }
+
+        internal void DrawDpsSpots(float width, float height, bool bottom, bool mainTab = false, int[]? targetOrder = null) {
+            var order = targetOrder ?? DpsTileOrder;
+            var origin = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var gap = MathF.Round((targetOrder == null ? 5 : 6) * Scale);
+            var least = ImGui.CalcTextSize("乳交").X + 14 * Scale;
+            var across = Math.Clamp((int)((width + gap) / (least + gap)), 1, order.Length);
+            // Keep the last row balanced and distribute rounding over each row.
+            while(order.Length % across != 0) across--;
+            var pitch = (width + gap) / across;
+            for(var k = 0; k < order.Length; k++) {
+                var which = order[k];
+                var col = k % across;
+                var x = MathF.Round(col * pitch);
+                var tile = MathF.Max(1f, MathF.Round((col + 1) * pitch) - x - gap);
+                ImGui.SetCursorScreenPos(origin + new Vector2(x, k / across * (height + gap)));
+                var id = $"{(bottom ? "r" : "g")}{which}";
+                var label = targetOrder == null ? DpsWindowSpots[which] : DpsNames[which];
+                var pressed = targetOrder != null
+                    ? UiTheme.SoftButton($"dpsgo{(bottom ? 1 : 0)}{which}", label, width: tile, height: height)
+                    : TextTile(mainTab ? id : "dpsgo" + id, label, tile, height,
+                        bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which), bottom ? DpsPinkLit : AmberLit);
+                if(pressed && !UiTheme.IsContextMenuOpen) plugin.DpsCommand(which, bottom, UiPanelState.ButtonCenter);
+                var command = DpsCommandText(which, bottom);
+                var action = which == DpsTits ? (bottom ? "你为目标乳交" : "目标为你乳交")
+                    : bottom ? $"目标的插入你的{label}" : $"你的插入目标的{label}";
+                Tip($"{action}\n{command}（右键可复制命令）");
+                CommandMenu(id, label, command, mainTab);
+            }
+            ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + order.Length / across * (height + gap)));
+        }
         private static Vector4 DpsPink => UiTheme.Rose;
         private static Vector4 DpsPinkLit => UiTheme.RoseLit;
 
@@ -647,7 +705,7 @@ public sealed partial class Plugin {
                             : plugin.RemoteFor(on)?.Hands[hand] is { Stroking: true } held ? held.StrokeSpeed : 0f;
                         // (fingering her, not stroking: said so)
                         rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"指交 {speed:0} 次/分" : "指交中") : speed > 0 ? $"{speed:0} 次/分" : "撸动中", null, () => plugin.DpsEnd(f, o, w)));
-                    } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w)));
+                    } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which), () => plugin.DpsEnd(f, o, w)));
                 }
                 if(plugin.dpsPropOn && plugin.dpsPropShown is >= 0 and <= 2 and var propAt)
                     rows.Add(("测试玩具  →  你", Teal, propAt, null, null, plugin.dpsPropDeep, () => plugin.dpsPropOn = false));
@@ -677,25 +735,27 @@ public sealed partial class Plugin {
                 var textY = at.Y + (height - ImGui.GetTextLineHeight()) / 2;
                 var x = at.X + 10 * Scale;
                 // (who into whom)
-                var whoWidth = MathF.Min(ImGui.CalcTextSize(who).X, width * 0.38f);
+                var spotLabel = DpsWindowSpots[Math.Clamp(which, 0, DpsWindowSpots.Length - 1)];
+                var spotWidth = ImGui.CalcTextSize(spotLabel).X + (sw == null ? 24 * Scale : ImGui.GetFrameHeight() + 28 * Scale);
+                var metricWidth = rate != null ? ImGui.CalcTextSize(rate).X + 24 * Scale : deep != null ? ImGui.CalcTextSize("000.0 厘米").X : 0f;
+                var whoRoom = width - spotWidth - metricWidth - 74 * Scale;
+                var whoWidth = MathF.Min(ImGui.CalcTextSize(who).X, Math.Clamp(whoRoom, 1f, width * 0.38f));
                 ImGui.PushClipRect(new Vector2(x, at.Y), new Vector2(x + whoWidth, at.Y + height), true);
                 draw.AddText(new Vector2(x, textY), ImGui.GetColorU32(White), who);
                 ImGui.PopClipRect();
                 x += whoWidth + 12 * Scale;
                 // (the spot: switchable - one you started - or just its name)
-                var spotWidth = ImGui.CalcTextSize("右手").X + ImGui.GetFrameHeight() + 28 * Scale;
                 ImGui.SetCursorScreenPos(new Vector2(x, at.Y + (height - ImGui.GetFrameHeight()) / 2));
                 if(sw is { } doSwitch) {
                     var current = which;
-                    if(UiTheme.Combo($"##dpsnowspot{i}", ref current, DpsWindowSpots, spotWidth) && current != which) doSwitch(current);
+                    if(DpsSpotCombo($"##dpsnowspot{i}", ref current, spotWidth) && current != which) doSwitch(current);
                     Tip("立刻换到另一个部位——按现在的状态直接生效");
                 } else {
-                    var chip = new Vector2(ImGui.CalcTextSize(DpsWindowSpots[Math.Clamp(which, 0, 4)]).X + 24 * Scale, ImGui.GetFrameHeight());
+                    var chip = new Vector2(spotWidth, ImGui.GetFrameHeight());
                     var chipAt = ImGui.GetCursorScreenPos();
                     draw.AddRectFilled(chipAt, chipAt + chip, ImGui.GetColorU32(TileBg), chip.Y / 2);
                     draw.AddRect(chipAt, chipAt + chip, ImGui.GetColorU32(CardBorder), chip.Y / 2, ImDrawFlags.None, 1f);
-                    draw.AddText(chipAt + new Vector2(12 * Scale, (chip.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Soft), DpsWindowSpots[Math.Clamp(which, 0, 4)]);
-                    spotWidth = chip.X;
+                    draw.AddText(chipAt + new Vector2(12 * Scale, (chip.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Soft), spotLabel);
                 }
                 x += spotWidth + 14 * Scale;
                 // (the x: this one over)
@@ -752,23 +812,11 @@ public sealed partial class Plugin {
                     Tip("结束所有与你有关的进行中项目——你的，以及别人在你身上的。");
                 }
                 ImGui.SetCursorScreenPos(new Vector2(left, rowY + rowH + gap));
-                // Share rounding across the row, even while the scrollbar animates in.
-                var tileGap = MathF.Round(gap);
-                var count = DpsWindowSpots.Length;
-                var pitch = (width + tileGap) / count;
-                var tileHeight = ImGui.GetFrameHeight() + 8 * Scale;
-                var spotsAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
-                for(var which = 0; which < count; which++) {
-                    var x = MathF.Round(which * pitch);
-                    var tile = MathF.Max(1f, MathF.Round((which + 1) * pitch) - x - tileGap);
-                    ImGui.SetCursorScreenPos(spotsAt + new Vector2(x, 0));
-                    var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
-                    if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
-                    BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
-                }
-                ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + tileHeight + gap + 3 * Scale));
+                DrawDpsSpots(width, ImGui.GetFrameHeight() + 8 * Scale, bottom);
+                ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
                 // (how fast you and your partner go - right-click: back to 100%)
                 changed |= DpsSpeedAndHeart(width);
+                DrawCumGroup(width);
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
                 DpsSectionLabel("GPOSE");
@@ -818,7 +866,7 @@ public sealed partial class Plugin {
                     var presetEnd = ImGui.GetCursorScreenPos();
                     if(wrap) rowAt.Y = presetEnd.Y + gap;
                     ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X, rowAt.Y));
-                    if(DpsPill("dpssetup", setupLabel, setupSize, TileBg, true)) plugin.dpsConfigWindow.Toggle();
+                    if(DpsPill("dpssetup", setupLabel, setupSize, TileBg, true)) plugin.dpsConfigWindow.TogglePanel(UiPanelState.ButtonCenter);
                     Tip("你的部位在哪里、如何进入");
                     ImGui.SetCursorScreenPos(new Vector2(left + width - rightWidth, rowAt.Y));
                     DpsToyButton(toySize);

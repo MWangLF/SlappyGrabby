@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using OralSet = (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume);
 using System.Linq;
 using System.Numerics;
 using System.Text;
@@ -26,12 +28,34 @@ sealed class Fixture : IWire {
     private void NoteActionOrigins(RemotePlayer remote, bool sequence) { }
     private readonly List<(RemotePlayer Peer, int Serial, bool Inside)> observations = new();
     private void ObserveRemoteClimax(RemotePlayer remote, int started, bool inside) => observations.Add((remote, started, inside));
+#if EXPOSURE && WIRE1356
+    public bool Fresh { get; private set; }
+    private void ObserveRemoteClimax(RemotePlayer remote, int started, bool inside, JsonElement packet, bool fresh) {
+        if(packet.TryGetProperty("cl", out var row) && row[0].GetInt32() != started) throw new Exception("event packet mismatch");
+        Fresh = fresh;
+        ObserveRemoteClimax(remote, started, inside);
+    }
+#endif
     private void ReceiveFloodSync(RemotePlayer remote, JsonElement d) { }
     private void ReceiveHoleDrip(RemotePlayer remote, JsonElement d) { }
 
     private sealed class Pair { public string Uid = ""; public bool HandsOk = false; }
     private sealed class Settings {
         public readonly List<Pair> SyncPairs = new();
+        public bool DpsOn = true, CumDroplets = true;
+        public DpsHole[] DpsHoles = [];
+        public float DpsSpeed = 1, CumThickness = 1.5f, CumAmount = 2.25f, CumSpread = .75f;
+        public float CumDistanceMin = .25f, CumDistanceMax = 1, CumRopeThickMin = .5f, CumRopeThickMax = 1;
+        public Vector3 CumColor = new(.25f, .5f, .875f);
+        public bool MouthOpens = true, ThroatOn = false, BjSucks = false, BjGags = false;
+        public float MouthJaw = 20, ThroatStrength = 1, ThroatDepthFrom = .1f, ThroatDepthTo = .2f;
+        public int BjSuckSound = 0, BjGagSound = 0;
+        public float BjVolume = 1, BjGagVolume = 1, PussyStrength = 1, ButtholeStrength = 1;
+        public bool PussyOpens = true, ButtholeOpens = true, PussyGapes = false, ButtholeGapes = true;
+#if WIRE1356
+        public bool CumSplats, TitsMirror;
+        public float TitsMove = 1.25f, TitsBob = 2.5f, TitsDepth = -.025f;
+#endif
         public bool BallPhysics = true, PenisPhysicsOn = true, PenisSoftens = true, BallsShrink = false;
         public float BallDroop = 50, BallDroopMost = 75, BallLower = 1, PenisSwingUp = 22, PenisSwingDown = 66;
 #if WIRE1297
@@ -90,7 +114,64 @@ sealed class Fixture : IWire {
     private static int NudgeKind(nint partner, bool facing) => 0;
     private static Vector3 HoldNudge(int slot, int kind) => new((slot + 1) * 0.25f, 0, -(slot + 1) * 0.25f);
 
+    // Fixed adjacent inputs, with the complete native Jiggle, Dps, speed and style codecs.
+    private readonly List<(string To, int Hole, bool Bottom)> myDps = new();
+    private readonly Dictionary<string, DateTime> dpsDenied = new();
+    private static bool DpsAccepted(string uid) => false;
+    private int dpsSpeedSeq;
+    private static float[] JiggleSettings(Settings s) => [1, 2, 1, .5f];
+    private static int[] JigglePartStyles(Settings s) => [0, 1, 2, 3];
+    private static (float, float) BellyDepths(Settings s) => (.1f, .3f);
+    private static OralSet OralSettingsOf(Settings s) => (false, 40, .1f, .5f, false, 50, .04f, false, 1);
+    private static OralSet OralClamped(OralSet value) => value;
+    private static float JiggleMostOf(int part) => part == 3 ? 10 : 3;
+    private static readonly int[] JiggleStyles = new int[6], BjSuckNames = [0], BjGagNames = [0];
+    private const float ThroatDeepest = .4f, BellyDeepest = .6f, BellyFillSent = .5f;
+#if WIRE1356
+    private readonly HashSet<string> cumGroup = new();
+    private int climaxAimCount = -1;
+    private Vector3 climaxAimSentAt = new(1.2341f, -2.125f, 3);
+    private Vector3 climaxAimSentLocal = new(.12512f, -.25f, .5f);
+    private uint climaxAimSentOn = 4294967295;
+#endif
+
 // MEMBERS
+
+    public string SendDps(Frame frame, float speed, int seq, bool active, string[] group) {
+        (climaxSyncCount, climaxStartCount, climaxStartInside) = (frame.Cx, frame.Cl, frame.Inside);
+        SelfLalafell = frame.Suppress;
+        (floodSentCount, holeDripCount) = (0, 0);
+        (config.DpsSpeed, dpsSpeedSeq) = (speed, seq);
+        myDps.Clear();
+#if WIRE1356
+        climaxAimCount = active ? frame.Cl : frame.Cl - 1;
+        cumGroup.Clear();
+        cumGroup.UnionWith(group);
+        config.CumSplats = config.TitsMirror = active;
+        if(active && !frame.Suppress) myDps.Add(("mine", 5, true));
+#endif
+        if(!frame.Suppress) myDps.Add(("other", 4, false));
+        var state = "{\"v\":1,\"h\":[]" + DpsState() + JiggleState() + DpsSpeedState() + ClimaxSyncState() + CumStyleState() + "}";
+        return /* ENVELOPE */;
+    }
+
+    public DpsPacket ReadDps() {
+        var links = string.Join(",", peer.Dps.Links.Select(l => $"{l.To}/{l.Hole}/{l.Bottom}"));
+        var s = peer.CumStyle;
+        var splats = false;
+        (int, Vector3, uint, Vector3)? aim = null;
+        (float, float, float, bool)? motion = null;
+        string? group = null;
+#if WIRE1356
+        splats = s?.Splats == true;
+        aim = peer.ClimaxAim;
+        motion = peer.Tits;
+        if(peer.CumGroup != null) group = string.Join(",", peer.CumGroup);
+#endif
+        return new(links, peer.DpsSpeed, peer.DpsSpeedSeq, peer.DpsSpeedSeqSeen, aim, group, motion,
+            s == null ? null : new(s.Thickness, s.Amount, s.DistanceMin, s.DistanceMax, s.RopeMin, s.RopeMax,
+                                    s.Droplets, s.Spread, s.Color, s.Solid, splats));
+    }
 
     public string Send(Frame frame, Profile profile = Profile.Minimal) {
         (climaxSyncCount, climaxStartCount, climaxStartInside) = (frame.Cx, frame.Cl, frame.Inside);
@@ -125,11 +206,15 @@ sealed class Fixture : IWire {
     public Outcome Receive(JsonElement d) {
         observations.Clear();
         var initial = peer.ClimaxStarts < 0;
+        ReceiveJiggle(peer, d);
+        ReceiveDpsSpeed(peer, d);
         ReceiveClimaxSync(peer, d);
+        ReceiveCumStyle(peer, d);
         ReceivePenisSoft(peer, d);
 #if WIRE1297
         ReceiveLips(peer, d);
 #endif
+        ReceiveDps(peer, d);
         ReceiveCarry(peer, d);
         ReceiveHoldNudge(peer, d);
         ReceiveHandConsent(peer, d);

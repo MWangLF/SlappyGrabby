@@ -13,18 +13,15 @@ public sealed partial class Plugin {
     /// <summary>The UI's scale for what's being drawn now: Dalamud's native GlobalScale.</summary>
     internal static float UiScale => Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
 
-    internal abstract class ZoomWindow : Window {
-        protected readonly Plugin plugin;
+    internal abstract class ZoomWindow : PanelWindow {
         private readonly Zoom zoom;
         private readonly string displayTitle;
         private readonly Dalamud.Interface.FontAwesomeIcon? headerIcon;
         private readonly bool hasExplicitSize;
-        private IDisposable? themeScope;
 
         protected ZoomWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None,
             Dalamud.Interface.FontAwesomeIcon? icon = null, Vector2? defaultSize = null, Vector2? minSize = null)
-            : base(name, Zoom.Flags(flags) | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
+            : base(plugin, name, Zoom.Flags(flags) | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             var sep = name.IndexOf("###", StringComparison.Ordinal);
             displayTitle = sep >= 0 ? name[..sep] : name;
             headerIcon = icon;
@@ -40,19 +37,16 @@ public sealed partial class Plugin {
             };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
-
         /// <summary>What's in the window.</summary>
         protected abstract void DrawBody();
 
         /// <summary>Whether the window wraps its whole body in one scroll area (false: the body manages its own scrolling).</summary>
         protected virtual bool ScrollBody => true;
 
-        public sealed override void Draw() {
+        protected sealed override void DrawPanel() {
             var style = ImGui.GetStyle();
             var s = UiScale;
-            UiTheme.SubWindowHeader(displayTitle, () => IsOpen = false, headerIcon);
+            PanelHeader(displayTitle, headerIcon);
             UiTheme.PanelRule();
             var headerUsed = ImGui.GetCursorPosY();
             var avail = ImGui.GetContentRegionAvail();

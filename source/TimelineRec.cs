@@ -18,7 +18,7 @@ namespace GrabbySlappy;
 // Pins: put on the bar at a frame, each a start, an end or a mark, with what it is typed in ("climax", "rest"...).
 // Saved per animation file (timeline_recordings.json in the plugin's folder) - what the climax will play from later.
 public sealed partial class Plugin {
-    internal Window timelineWindow = null!;
+    internal PanelWindow timelineWindow = null!;
     private const float TimelineFps = 30f;
 
     internal sealed class TimelinePin {
@@ -325,29 +325,23 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the window
 
-    private sealed class TimelineWindow : Window {
-        private readonly Plugin plugin;
-        private IDisposable? themeScope;
+    private sealed class TimelineWindow : PanelWindow {
         private string pinLabel = string.Empty;
         private int pinKind;
         private bool dragging;
         private static readonly string[] Kinds = { "Start", "End", "Mark" };
 
-        public TimelineWindow(Plugin plugin) : base("Timeline###GrabbySlappyTimeline",
+        public TimelineWindow(Plugin plugin) : base(plugin, "Timeline###GrabbySlappyTimeline",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
             Size = new Vector2(720, 420);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(480, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
-
         public override void OnClose() { plugin.SequenceStop(); if(plugin.TimelinePausedNow) plugin.TimelinePause(false); }
 
-        public override void Draw() {
-            UiTheme.SubWindowHeader("Timeline", () => IsOpen = false);
+        protected override void DrawPanel() {
+            PanelHeader("Timeline");
             UiTheme.PanelRule();
             ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
             if(ImGui.BeginChild("##timeline_body", Vector2.Zero, false))

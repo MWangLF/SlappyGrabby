@@ -317,7 +317,7 @@ public sealed class ComboPopupAnimation {
 public sealed class WindowModeTransition {
     public enum Target { None, Mini, Main }
 
-    public const float Duration = 0.21f;
+    public const float Duration = 0.24f;
 
     private BezierTween blend;
 
@@ -332,6 +332,10 @@ public sealed class WindowModeTransition {
     public RectF MiniRect { get; private set; }
     public RectF CurrentRect => RectF.Lerp(MainRect, MiniRect, MiniBlend);
     public float MiniBlend => blend.Current;
+    public float ContentAlpha => ContentAlphaFor(MiniBlend);
+
+    public static float ContentAlphaFor(float miniBlend) =>
+        MathF.Pow(Math.Clamp(1f - miniBlend, 0f, 1f), 0.75f);
 
     public void Start(Target destination, RectF from, RectF to) {
         if(destination == Target.None) {

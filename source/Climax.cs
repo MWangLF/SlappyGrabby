@@ -17,13 +17,15 @@ namespace GrabbySlappy;
 // own ground, as the chains find it), spreading flat there, then soaking away. On your screen only.
 public sealed partial class Plugin {
     internal const string CumShotType = "cumshot";
-    // (the live shot's stand-ins: each 34 blobs and 6 strands - the one cum model; the second only when the Amount asks
-    // for more than one holds)
+    // (the live shot's stand-ins: each 128 blobs and 24 strands - the one cum model, four meshes of it (a mesh is skinned
+    // to 64 bones at most); the second only if more than one holds is out)
     private static readonly nint[] CumShotSlots = { 8, 9 };
-    private const int ShotPerStandIn = 34;
+    private const int ShotPerStandIn = 128;
+    internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
     private const int CumShotPieces = ShotPerStandIn * 2;
-    private string CumShotLook => LookKey(CumShotType, "silver", config.CumColor);
-    private static bool CumType(string type) => type == DripType || type == CumShotType || type == CumStrandType;
+    private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
+    private static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType;
+    private static bool CumBigType(string type) => type == CumShotType || type == CumSplatType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
     private const double ClimaxLength = 4.2;
@@ -112,6 +114,13 @@ public sealed partial class Plugin {
             foreach(var remote in remotes.Values)
                 if(remote.Owner != 0 && !list.Contains(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
                     list.Add(remote.Owner);
+        // (your group - no DPS needed - and whoever a shot's aimed at: you, your copy, a pair)
+        foreach(var grouped in cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
+        if(!cumAims.IsEmpty)
+            foreach(var aim in cumAims.Values)
+                if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (aim.Actor == testClone || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
+        // (never on a Lalafell: nothing lands on one, nothing's aimed at one)
+        list.RemoveAll(a => a == 0 || !ObjectAlive(a) || DrawnLalafell(a));
         return list.ToArray();
     }
 
@@ -300,7 +309,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside, int Serial, long Epoch)> remoteClimaxes = new();
 
     private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
-        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]");
+        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]") + (SelfLalafell ? string.Empty : CumAimState()) + CumGroupState();
 
     // An old state can animate a hand or start a sequence after replay ends. Remember its origin per binding.
     private sealed record SlapOrigin(int Id, long Epoch);
@@ -332,6 +341,8 @@ public sealed partial class Plugin {
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         ReceiveFloodSync(remote, d);
         ReceiveHoleDrip(remote, d);
+        ReceiveCumAim(remote, d);
+        ReceiveCumGroup(remote, d);
         var count = d.TryGetProperty("cx", out var cx) && cx.TryGetInt32(out var n) ? n : 0;
         try { NoteActionOrigins(remote, remote.ClimaxCount >= 0 && count > remote.ClimaxCount); }
         catch(Exception) { actionOrigins.Remove(remote); }
@@ -340,17 +351,19 @@ public sealed partial class Plugin {
         // (they came - their shots shown here too: out of their tip, or, in a hole, its throbs)
         var hasCl = d.TryGetProperty("cl", out var cl);
         if(hasCl && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
-           cl[0].TryGetInt32(out var started) && cl[1].TryGetInt32(out var inside)) {
-            if(remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts) remoteClimaxes.Enqueue((remote, inside != 0, started, autoReplaying ? 0 : LinkEpoch));
+           cl[0].ValueKind == System.Text.Json.JsonValueKind.Number && cl[0].TryGetInt32(out var started) && started >= 0) {
+            var inside = -1;
+            var valid = cl[1].ValueKind == System.Text.Json.JsonValueKind.Number && cl[1].TryGetInt32(out inside) && inside is 0 or 1;
+            var fresh = valid && remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts;
+            if(fresh) remoteClimaxes.Enqueue((remote, inside != 0, started, autoReplaying ? 0 : LinkEpoch));
             remote.ClimaxStarts = started;
-            // The observer snapshots autoReplaying here. Replays advance its baseline only.
-            if(inside is 0 or 1) {
-                try { ObserveRemoteClimax(remote, started, inside != 0); } catch(Exception) { }
-            }
+            // An aim is only sent for an outside shot. Conflicts and invalid flags consume the serial without credit.
+            if(inside == 1 && remote.ClimaxAim?.Count == started) fresh = false;
+            try { ObserveRemoteClimax(remote, started, inside == 1, d, fresh); } catch(Exception) { }
         } else if(remote.ClimaxStarts < 0) {
             remote.ClimaxStarts = 0;
             if(!hasCl) {   // a zero counter is omitted by the sender
-                try { ObserveRemoteClimax(remote, 0, false); } catch(Exception) { }
+                try { ObserveRemoteClimax(remote, 0, false, d, false); } catch(Exception) { }
             }
         }
     }
@@ -394,6 +407,8 @@ public sealed partial class Plugin {
         UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came)) {
             if(came.Remote.Owner == 0 || !ObjectAlive(came.Remote.Owner)) continue;
+            if(!came.Inside && came.Serial == came.Remote.ClimaxStarts) CumAimFor(came.Remote);
+            else cumAims.TryRemove(came.Remote.Owner, out _);
             var source = TakeExposureStart(came.Remote, came.Serial, came.Epoch, came.Inside);
             OtherClimaxStart(came.Remote.Owner, came.Inside, source);
         }
@@ -415,7 +430,7 @@ public sealed partial class Plugin {
         }
         var inDps = DpsSpeedGroup().Count > 0;
         // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
-        var going = stroking || inDps || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
+        var going = stroking || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         if(!going && !heartForced && !gposeFluid) return;
@@ -424,13 +439,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
-    internal void ClimaxStart(bool inside = false) {
+    private void ClimaxStart(bool inside = false, CumAimed? aim = null) {
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
         Count(ref config.StatCame);
         cumSource = 0;
         climaxInside = inside;
         climaxStartCount++;
         climaxStartInside = inside;
+        if(SelfActor() is { } aimer) CumAimStarted(aimer.Address, inside ? null : aim);
         if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { holeCameIn.Enqueue(self.Address); MarkGposeFilled(self.Address); } }
         if(!inside) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
@@ -514,7 +530,8 @@ public sealed partial class Plugin {
         while(otherClimaxAsked.TryDequeue(out var asked)) {
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
-            var withYou = asked.Actor == testClone || DpsSpeedGroup().Contains(asked.Actor);
+            var withYou = asked.Actor == testClone || DpsSpeedGroup().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
+                (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
             if(withYou) foreignShooters.Remove(asked.Actor);
             else {
                 if(!Root(me0, out var meAt0, out _, out _) || !Root(asked.Actor, out var themAt0, out _, out _) || Vector3.Distance(meAt0, themAt0) > ForeignSeen) continue;
@@ -567,9 +584,12 @@ public sealed partial class Plugin {
                 // (the strand's pieces almost the same way - a loose drop more scattered)
                 var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
                 var way = SafeNormal(tipDir + due.Aim + jitter * (0.1f + 0.3f * style.Spread) + Vector3.UnitY * 0.12f, tipDir);
+                // (aimed: thrown to land where you clicked - a little scatter left)
+                var speedNow = due.Speed;
+                if(CumAimWay(due.From, me, tip, ref speedNow, out var aimedWay)) way = SafeNormal(aimedWay + (due.Aim + jitter * (0.1f + 0.3f * style.Spread)) * CumAimSpread, aimedWay);
                 piece.Stage = 1;
                 piece.At = tip;
-                piece.Speed = way * due.Speed;
+                piece.Speed = way * speedNow;
                 piece.Size = due.Size * thick * RopeThickness(due.Strand, style) * (0.6f + 0.4f * due.Strength);
                 piece.Stretch = due.Stretch;
                 piece.Floor = floorHere;

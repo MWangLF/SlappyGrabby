@@ -32,25 +32,22 @@ public sealed partial class Plugin {
         private readonly Vector2 openSize = new(680, 600);
         internal bool collapseSpots = true;
 
-        public OptionsWindow(Plugin plugin) : base("Slappy & Grabby - 设置###GrabbySlappyOptions",
+        public OptionsWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - 设置###GrabbySlappyOptions",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
             AllowClickthrough = AllowPinning = AllowBackgroundBlur = false;
             Size = openSize;
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = MinOptionsSize, MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void PreDraw() => themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true);
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
         public override void OnOpen() => collapseSpots = true;
         public void ShowDps() => Show(Page.Dps);
         public void ShowGeneral() => Show(Page.General);
-        public void ShowKeys() => Show(Page.Keys);
+        public void ShowKeys(Vector2 button) => Show(Page.Keys, button);
 
-        private void Show(Page target) {
+        private void Show(Page target, Vector2? button = null) {
             page = target;
-            IsOpen = true;
+            ShowPanel(button);
         }
 
         public override void OnClose() {
@@ -58,10 +55,10 @@ public sealed partial class Plugin {
             UiTheme.CancelTooltip();
         }
 
-        public override void Draw() {
+        protected override void DrawPanel() {
             var config = plugin.config;
             var s = Scale;
-            var changed = UiTheme.WindowHeader(config, "设置", () => IsOpen = false);
+            var changed = UiTheme.WindowHeader(config, "设置", Panel.Close);
 
             var totalW = MathF.Floor(ImGui.GetContentRegionAvail().X);
             Navigation(totalW);
@@ -120,7 +117,7 @@ public sealed partial class Plugin {
                 changed = UiTheme.SwitchRow("记录统计数据##statson", ref plugin.mainConfig.StatsOn,
                     "仅保存在本地。关闭后停止计数，保留已有记录。");
                 Rule();
-                if(UiTheme.SoftButton("statsshow", "查看统计", FontAwesomeIcon.ChartBar)) plugin.statsWindow.Toggle();
+                if(UiTheme.SoftButton("statsshow", "查看统计", FontAwesomeIcon.ChartBar)) plugin.statsWindow.TogglePanel(UiPanelState.ButtonCenter);
             }
             ImGui.Spacing();
             Title("重置统计");
@@ -199,7 +196,7 @@ public sealed partial class Plugin {
             var helpW = MathF.Round(MathF.Max(92f * s, ImGui.CalcTextSize("使用引导").X + 36f * s));
             ImGui.SetCursorScreenPos(new Vector2(pos.X + width - helpW, MathF.Floor(midY - helpH * 0.5f)));
             if(UiTheme.SoftButton("optionsGuide", "使用引导", FontAwesomeIcon.QuestionCircle, helpW, helpH))
-                plugin.introWindow.IsOpen = true;
+                plugin.introWindow.ShowPanel(UiPanelState.ButtonCenter);
             UiTheme.Hint("重新打开新手使用引导");
 
             ImGui.SetCursorScreenPos(pos);

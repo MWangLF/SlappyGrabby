@@ -11,6 +11,15 @@
 2. 仅在发布正式版时替换根目录 `latest.zip`。正常推送 `HEAD:refs/heads/ui-purple` 后，GitHub Actions 校验包和分支，滚动替换同一发布页的附件，核对 SHA-256，再更新 `main/repo.json` 中的 UI 条目。只改源码不会发布。
 3. 核对公开仓库索引及两个正式下载地址，确保普通版 `GrabbySlappy` 与 UI 版 `GrabbySlappyUI` 没有混用。同步主线功能时保留 UI 分支的发布脚本和工作流。
 
+发布前按 `InternalName` 定位 UI 条目，并核对项目、包内清单和索引的 `IconUrl`。发布后分别检查 `refs/heads/ui-purple` 和 `refs/tags/ui-purple`。分支与标签同名，引用时使用完整路径。旧包按发布提交取回，带版本参数的滚动地址仍会返回当前附件。
+
+### UI 版发布记录
+
+| 日期（UTC+8） | UI 版本 | 上游基线 | 源码与安装包 | 主分支索引 | 维护记录 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-16 | 0.1.1298 | 0.1.1297 | [a60dae3](https://github.com/MWangLF/SlappyGrabby/commit/a60dae37226aee90a6691a8f3c7d0664cb9fdad7) | [c436334](https://github.com/MWangLF/SlappyGrabby/commit/c43633442fef6c0c3368aa0c2a388184c63eac9b) | [圆形换色、猫咪动画、前景菜单修复、兼容与回归验证](docs/UI-0.1.1298.md) |
+| 2026-12-16 | 0.1.1357 | 0.1.1356 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1356、侧边磨砂标签、主页淡入淡出及联动兼容加固](docs/UI-0.1.1357.md) |
+
 下文的主线同步、版本和推送步骤仅适用于普通中文版。
 
 ## 仓库里有什么

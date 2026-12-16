@@ -1,9 +1,10 @@
 """Run with python -I run.py and a local .NET 10 SDK. No project, restore or game.
 
 Coverage: extract the simulation up to rendering, including real collision geometry,
-pool allocation, emission, landing, lifting and contact forwarding. Compile the three
-observer/event files unchanged. Fixture.cs supplies synthetic pose/skin data, time,
-scene and side effects. Program.cs checks visible state, ready events AND reports.
+remote aim, group selection, pool allocation, emission, landing, lifting and contact
+forwarding. Compile the three observer/event files unchanged.
+Fixture.cs supplies synthetic pose/skin data, time, scene and side effects.
+Program.cs checks visible state, ready events AND reports.
 This does not exercise the live skeleton, renderer, pairing, IPC or game lifecycle.
 """
 from pathlib import Path
@@ -19,7 +20,7 @@ SOURCE = HERE.parents[1] / 'source'
 
 def extract():
     chunks = ['using System; using System.Collections.Generic; using System.Linq; using System.Numerics;',
-              'namespace GrabbySlappy;', 'public sealed partial class Plugin {']
+              'using System.Text.Json;', 'namespace GrabbySlappy;', 'public sealed partial class Plugin {']
 
     def take(file, start, before=None):
         # Unique line anchors, never line numbers. Fail closed on source drift.
@@ -61,11 +62,20 @@ def extract():
     chunks.append('    }')  # stop before rendering
     take(c, '    private void EmitPulse(', '    private unsafe void ThrobShaft(')
     take(c, '    private int ShotPiecesUsed =>', '    private static unsafe void PutShotBone(')
+    # Keep the remote data path and ballistics, excluding mouse input and skeletal writes.
+    take('CumAim.cs', '    private const float CumAimSpread')
+    take('CumAim.cs', '    private sealed class CumAimed', '    private int climaxAimCount')
+    take('CumAim.cs', '    private static void ReceiveCumAim(', '    private readonly HashSet<int> cumAimTouched')
+    take('CumGroup.cs', '    internal readonly HashSet<string> cumGroup', '    /// <summary>Your target into the group')
+    method('CumGroup.cs', 'private void UpdateCumGroup')
+    method('CumGroup.cs', 'private static void ReceiveCumGroup')
+    method('LeadSwap.cs', 'private RemotePlayer? RemoteFor')
     take('CumStrands.cs', '    private const int StrandTubes', '    private string CumStrandLook')
     take('CumStrands.cs', '    private sealed class StrandPoint', '    private unsafe void DrawStrandTubes(')
     method('CumPullOut.cs', 'private void PullMess')
     method('CumPullOut.cs', 'private void MessPiece')
     take('CumStyle.cs', '    private sealed record CumStyle(')
+    method('CumStyle.cs', 'private static void ReceiveCumStyle')
     take('CumStyle.cs', '    private const float CumPuddleMost')
     take('DripPuddle.cs', '    private sealed class DripPool', '    private readonly System.Collections.Concurrent.ConcurrentQueue<Vector3> devPuddleAsk')
     take('DripPuddle.cs', '    private const float PuddleFullAfter')
@@ -75,6 +85,10 @@ def extract():
     take('Interaction.cs', '    private static Vector3 SafeNormal(', '    /// <summary>From world space into the character\'s model space (for a direction')
     take('Dps.cs', '    internal const int DpsLeftHand')
     take('Dps.cs', '    internal static bool DpsHand(')
+    take('Tits.cs', '    internal const int DpsTits')
+    take('Tits.cs', '    private const double TitsBuildFor', '    /// <summary>Whether this one\'s coming now')
+    method('Tits.cs', 'private bool TitsComeLater')
+    method('Tits.cs', 'private void UpdateTitsCome')
     chunks.append('    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, int Hole), (double Until, double Next)> fillDrips = new();')
     take('GposeHeart.cs', '    private const double FillDripFor')
     take('GposeHeart.cs', '    private void FillDripStart(', '    /// <summary>(The bone update) the filled holes')

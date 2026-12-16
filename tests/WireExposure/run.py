@@ -15,10 +15,12 @@ VERSIONS = [
     ('Upstream1273', 'b6009f6'), ('OldUI1274', 'd8f7082'),
     ('Upstream1287', '447d81e'), ('Main1287', '8265d3a'),
     ('UI1275', 'd86812d'), ('UI1288', '71d8995'),
-    ('Upstream1297', '867536e'), ('Main1297', '39d02ab'), ('NewUI', None),
+    ('Upstream1297', '867536e'), ('Main1297', '39d02ab'), ('UI1298', 'a60dae3'),
+    ('Main1356', '103b0ac'), ('NewUI', None),
 ]
-WIRE1297 = {'Upstream1297', 'Main1297', 'NewUI'}
-EXPOSURE = {'UI1275', 'UI1288', 'NewUI'}
+WIRE1356 = {'Main1356', 'NewUI'}
+WIRE1297 = {'Upstream1297', 'Main1297', 'UI1298'} | WIRE1356
+EXPOSURE = {'UI1275', 'UI1288', 'UI1298', 'NewUI'}
 
 
 def git(*args):
@@ -65,8 +67,11 @@ def network_surface(rev, hands, modern):
         builders.remove('LipsState')
     for method in ('Carry', 'HoldNudge', 'HandConsent', 'PenisSoft'):
         one(state, rf'\.Append\({method}State\(\)\)')
-    expected = ['ClimaxSync', 'PenisSoft'] + (['Lips'] if modern else []) + ['Carry', 'HoldNudge', 'HandConsent']
-    actual = re.findall(r'\bReceive(ClimaxSync|PenisSoft|Lips|Carry|HoldNudge|HandConsent)\(remote, d\);', receive)
+    for method in ('Dps', 'Jiggle', 'DpsSpeed', 'CumStyle'):
+        one(state, rf'\.Append\({method}State\(\)\)')
+    expected = (['Jiggle', 'DpsSpeed', 'ClimaxSync', 'CumStyle', 'PenisSoft'] +
+                (['Lips'] if modern else []) + ['Dps', 'Carry', 'HoldNudge', 'HandConsent'])
+    actual = re.findall(r'\bReceive(Jiggle|DpsSpeed|ClimaxSync|CumStyle|PenisSoft|Lips|Dps|Carry|HoldNudge|HandConsent)\(remote, d\);', receive)
     if actual != expected:
         raise ValueError(f'{rev or "worktree"}: unexpected ReceiveState dispatch {actual}')
     return calls, fields, builders
@@ -87,6 +92,26 @@ def extract(name, rev, work):
         members.append(sender)
     members.append(one(climax, r'^    private void ReceiveClimaxSync\(.*?^    \}')[0])
     modern = name in WIRE1297
+    current = name in WIRE1356
+    if current:
+        one(members[-1], r'ReceiveCumAim\(remote, d\);\s+ReceiveCumGroup\(remote, d\);')
+        one(climax, r'\(SelfLalafell \? string.Empty : CumAimState\(\)\) \+ CumGroupState\(\);')
+        aim = source(rev, 'CumAim')
+        members.append(one(aim, r'^    private string CumAimState\(\) => [^;]+;')[0])
+        members.append(one(aim, r'^    private static void ReceiveCumAim\(.*?^    \}')[0])
+    dps = source(rev, 'Dps')
+    style = source(rev, 'CumStyle')
+    for text, pattern in [
+        (dps, r'^public sealed class DpsHole \{.*?^\}'),
+        (dps, r'^    private sealed class DpsSide \{.*?^    \}'),
+        (hands, r'^    private static string F\(float v\) => [^;]+;'),
+        (hands, r'^    private static float\? Finite\(JsonElement v\) =>[^;]+;'),
+        (hands, r'^    private static Vector3\? Vec\(.*?^    \}'),
+        (style, r'^    private sealed record CumStyle\([^;]+;'),
+        (style, r'^    private CumStyle MyCumStyle\(\) => [^;]+;'),
+        (style, r'^    private const float CumGlow = [^;]+;'),
+    ]:
+        members.append(one(text, pattern)[0])
     carry = source(rev, 'Carry')
     members.append(one(carry, r'^    private const int CarryMost = \d+;')[0])
     members.append(one(carry, r'^    private sealed class CarrySide \{.*?^    \}')[0])
@@ -96,14 +121,22 @@ def extract(name, rev, work):
               (source(rev, 'HandConsent'), 'HandConsent'), (source(rev, 'PenisSoft'), 'PenisSoft')]
     if modern:
         codecs.append((source(rev, 'Kiss'), 'Lips'))
+    codecs.extend([(dps, 'Dps'), (source(rev, 'Jiggle'), 'Jiggle'), (style, 'CumStyle'),
+                   (source(rev, 'DpsSpeed'), 'DpsSpeed')])
+    if current:
+        codecs.append((source(rev, 'CumGroup'), 'CumGroup'))
     for text, method in codecs:
-        body = r'=> [^;]+;' if method in ('PenisSoft', 'Lips') else r'\{.*?^    \}'
+        body = r'=> [^;]+;' if method in ('PenisSoft', 'Lips', 'DpsSpeed') else r'\{.*?^    \}'
         members.append(one(text, rf'^    private string {method}State\(\) {body}')[0])
         members.append(one(text, rf'^    private (?:static )?void Receive{method}\(.*?^    \}}')[0])
     remote = one(hands, r'^    private sealed class RemotePlayer \{.*?^    \}')[0]
     fields = ['ClimaxCount', 'ClimaxStarts', 'Carry', 'HoldNudges', 'HoldNudgeAt', 'AcceptsMe',
               'AlwaysMe', 'AsksHands', 'PenisSwing', 'Balls', 'PenisPhysicsOn', 'PenisSoftNow',
-              'PenisHeldSoft', 'PenisHardCount', 'PenisSoft']
+              'PenisHeldSoft', 'PenisHardCount', 'PenisSoft', 'CumStyle', 'Dps', 'DpsSpeed',
+              'DpsSpeedSeq', 'DpsSpeedSeqSeen', 'Jiggle', 'JiggleStyle', 'MouthOpens', 'MouthJaw',
+              'Throat', 'ThroatDepth', 'Bj', 'Oral', 'Holes', 'Gapes', 'BellyFill', 'BellyDepth']
+    if current:
+        fields.extend(['ClimaxAim', 'CumGroup', 'Tits'])
     if modern:
         fields.append('LipsOffset')
     declarations = [one(remote, rf'^        public [^;\n]+ {field}\b[^;\n]*;')[0] for field in fields]
@@ -111,6 +144,8 @@ def extract(name, rev, work):
     envelope = one(send, r'sync\.Send\(([^;\n]+)\);')[1]
     template = (HERE / 'Fixture.cs').read_text('utf-8-sig')
     defines = ('#define WIRE1297\n' if modern else '') + ('#define EXPOSURE\n' if name in EXPOSURE else '')
+    if current:
+        defines += '#define WIRE1356\n'
     generated = (defines + template.replace('class Fixture', 'class ' + name)
                  .replace('// FIELDS', '\n'.join(declarations))
                  .replace('// MEMBERS', '\n'.join(members))

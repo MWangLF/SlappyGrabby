@@ -10,8 +10,8 @@ namespace GrabbySlappy;
 // in front of you, 3 furthest round) - drag one onto another spot to move them there (onto someone: the two swap).
 // Right-click one to unclip them. Opens when you clip a leash on someone, closes when nobody's on one.
 public sealed partial class Plugin {
-    internal Window leashWindow = null!, balloonWindow = null!;
-    internal Window leashPickWindow = null!;
+    internal PanelWindow leashWindow = null!, balloonWindow = null!;
+    internal PanelWindow leashPickWindow = null!;
 
     private static bool SameColour(Vector3? a, Vector3? b) => a is { } x && b is { } y ? Vector3.Distance(x, y) < 0.01f : a == null && b == null;
 
@@ -241,7 +241,7 @@ public sealed partial class Plugin {
 
         public LeashWindow(Plugin plugin, bool balloons = false) : base(plugin, balloons ? "气球###GrabbySlappyBalloons" : "牵引绳###GrabbySlappyLeashes",
             ImGuiWindowFlags.AlwaysAutoResize,
-            icon: Dalamud.Interface.FontAwesomeIcon.Link,
+            icon: balloons ? UiTheme.BalloonIcon : Dalamud.Interface.FontAwesomeIcon.Link,
             defaultSize: new Vector2(468, 466),
             minSize: new Vector2(424, 340)) {
             this.balloons = balloons;
@@ -249,8 +249,8 @@ public sealed partial class Plugin {
 
         private bool Mine(LeashLine l) => l.Balloon == balloons;
 
-        public override void PreDraw() {
-            base.PreDraw();
+        public override void Update() {
+            if(!IsOpen) return;
             // (nobody on one any more: closed)
             if(!plugin.leashLines.Exists(Mine) && (balloons || !Client.IsGPosing)) { IsOpen = false; dragging = null; }
         }
@@ -680,7 +680,7 @@ public sealed partial class Plugin {
             var noTarget = balloons && plugin.BalloonTarget() == 0;
             ImGui.BeginDisabled(full || plugin.leashCarry || noTarget);
             if(UiTheme.SoftButton("add_leash_btn", balloons ? "添加气球" : "添加牵引绳", Dalamud.Interface.FontAwesomeIcon.Plus, width: width, height: MathF.Round(28f * s), primary: true)) {
-                if(balloons) plugin.BalloonAdd(); else plugin.LeashCommand(null);
+                if(balloons) plugin.BalloonAdd(); else plugin.LeashCommand(null, UiPanelState.ButtonCenter);
             }
             ImGui.EndDisabled();
             UiTheme.Hint(full ? "两只手最多只能拿六个。" : plugin.leashCarry ? "你已经拿出来一条了——把它扣到别人身上吧。"
@@ -711,10 +711,11 @@ public sealed partial class Plugin {
     private void UpdateLeashWindow() {
         UpdatePoseLeashes();
         var empty = !leashLines.Exists(l => !l.Balloon);
-        if(!empty && leashWindowWasEmpty && config.LeashWindow) leashWindow.IsOpen = true;
+        if(!empty && leashWindowWasEmpty && config.LeashWindow) leashWindow.OpenIfClosed();
         leashWindowWasEmpty = empty;
         var noBalloons = !leashLines.Exists(l => l.Balloon);
-        if(!noBalloons && balloonWindowWasEmpty) balloonWindow.IsOpen = true;
+        if(!noBalloons && balloonWindowWasEmpty) balloonWindow.OpenIfClosed(balloonButtonOrigin);
+        balloonButtonOrigin = null;
         balloonWindowWasEmpty = noBalloons;
     }
 

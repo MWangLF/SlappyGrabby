@@ -27,12 +27,24 @@ def extract():
         last = anchor(end) if end else lines.index('}', first)
         parts.extend([f'#line {first + 1} "{file}"', *lines[first:last], '#line default'])
 
+    def member(file, pattern):
+        matches = re.findall(pattern, (SOURCE / file).read_text('utf-8-sig'), re.M)
+        if len(matches) != 1:
+            raise ValueError(f'{file}: expected one {pattern}')
+        return matches[0]
+
+    parts.append(member('Tits.cs', r'^    internal const int DpsTits = \d+;'))
+    parts.extend(['static class TitsData {', member('TitsData.cs', r'^    internal static readonly Vector3 LineUpOffset = .*;'), '}'])
+    parts.append(member('Dps.cs', r'^    internal static readonly string\[\] DpsNames = .*;'))
+    parts.append(member('Dps.cs', r'^    internal const int DpsLeftHand = .*;'))
+    parts.append(member('Dps.cs', r'^    internal static bool DpsHand\(int which\) => .*;'))
+    parts.append(member('Plugin.cs', r'^    internal float DpsSpeedSet \{.*\}'))
     line = 'LineUp.cs'
-    take(line, 'private sealed class LineUpJob', 'private bool lineUpHeelsMissingSaid')
+    take(line, 'private sealed class LineUpJob', 'private readonly object lineUpGate')
     take(line, 'private readonly object lineUpGate', 'private readonly Dictionary<nint, float> lineUpFrozen')
-    take(line, 'private const int LineUpSettleFrames', 'private static readonly string[] LineUpLips')
+    take(line, 'private const int LineUpSettleFrames', 'internal bool LineUpBusy')
     take(line, 'private static string HeelsSet(', 'private static bool Heels(')
-    take(line, 'internal void CancelLineUp(', 'private unsafe void LineUpRender(')
+    take(line, 'private void LineUpThenDps(', 'private unsafe void LineUpRender(')
     take(line, 'private void UpdateLineUp(', None)
     take('DpsSpeed.cs', 'private readonly Dictionary<nint, float> dpsSpeedOwn', 'private float WatchedSpeed(')
     take('DpsWindows.cs', 'private float holeSeeThrough =', '/// <summary>Every frame (after the DPS list')

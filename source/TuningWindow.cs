@@ -13,9 +13,7 @@ public sealed partial class Plugin {
     /// Tuning: every number of every part, live. Changes apply from the next touch. Nothing is saved - "Copy values"
     /// puts them all on the clipboard to paste back to whoever sets the defaults.
     /// </summary>
-    private sealed class TuningWindow : Window {
-        private readonly Plugin plugin;
-        private IDisposable? themeScope;
+    private sealed class TuningWindow : PanelWindow {
         private int selected;
 
         // what each part started with, for "Reset"
@@ -24,15 +22,11 @@ public sealed partial class Plugin {
         private static readonly ZoneDef[] DefaultSoft = (ZoneDef[])ZoneDef.SoftThighs.Clone();
         private static readonly (float Up, float Down, float Side) DefaultBend = (GrabRules.BendUp, GrabRules.BendDown, GrabRules.BendSide);
 
-        public TuningWindow(Plugin plugin) : base("Slappy & Grabby Tuning###GrabbySlappyTuning",
+        public TuningWindow(Plugin plugin) : base(plugin, "Slappy & Grabby Tuning###GrabbySlappyTuning",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            this.plugin = plugin;
             Size = new Vector2(460, 620);
             SizeCondition = ImGuiCond.FirstUseEver;
         }
-
-        public override void PreDraw() { themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true); }
-        public override void PostDraw() { themeScope?.Dispose(); themeScope = null; }
 
         /// <summary>A tunable part: its name and every zone it covers (left and right together).</summary>
         private sealed record Part(string Label, List<(Func<ZoneDef> Get, Action<ZoneDef> Set)> Zones);
@@ -61,8 +55,8 @@ public sealed partial class Plugin {
             return parts;
         }
 
-        public override void Draw() {
-            UiTheme.SubWindowHeader("Slappy & Grabby Tuning", () => IsOpen = false);
+        protected override void DrawPanel() {
+            PanelHeader("Slappy & Grabby Tuning");
             UiTheme.PanelRule();
             ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
             if(ImGui.BeginChild("##tuning_body", Vector2.Zero, false))

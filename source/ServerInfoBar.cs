@@ -1,4 +1,6 @@
 using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.IoC;
@@ -17,16 +19,21 @@ public sealed partial class Plugin {
     private string dtrShown = string.Empty;
     private DateTime dtrAt;
 
+    private Vector2 dtrClickPosition;
     private volatile bool dtrClicked;
 
     private void UpdateServerInfoBar() {
-        if(dtrClicked) { dtrClicked = false; settingsWindow.ToggleMain(); }
+        if(dtrClicked) {
+            dtrClicked = false;
+            var at = dtrClickPosition;
+            settingsWindow.ToggleMain(at == Vector2.Zero ? null : ImGui.GetMainViewport().Pos + at);
+        }
         if(!config.ServerInfoBar) { RemoveServerInfoBar(); return; }
         if((DateTime.UtcNow - dtrAt).TotalSeconds < 0.5 && dtrEntry != null) return;
         dtrAt = DateTime.UtcNow;
         if(dtrEntry == null) {
             dtrEntry = DtrBar.Get("Slappy & Grabby");
-            dtrEntry.OnClick = _ => dtrClicked = true;   // (opened on the UI thread, next frame - as /slappy does)
+            dtrEntry.OnClick = e => { dtrClickPosition = e.Position; dtrClicked = true; };   // (opened on the UI thread, next frame - as /slappy does)
             dtrShown = string.Empty;
         }
         string text, tip;

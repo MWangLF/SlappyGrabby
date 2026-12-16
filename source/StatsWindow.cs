@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 
 // Your stats: counted on your own game only, never sent anywhere - a card each, given and taken side by side.
 public sealed partial class Plugin {
-    internal Window statsWindow = null!;
+    internal PanelWindow statsWindow = null!;
 
     private sealed class StatsWindow : ZoomWindow {
 

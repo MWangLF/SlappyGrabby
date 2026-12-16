@@ -16,8 +16,11 @@ public sealed partial class Plugin {
     private bool holdHandsSaid;
     private bool holdHandsCommand;   // (/slappy hold: like the key on toggle - on till /slappy hold again, or let go of all)
 
+    private Vector2? holdButtonOrigin;
+
     /// <summary>/slappy hold: hold hands with your target - again: let go.</summary>
-    private void HoldCommand() {
+    private void HoldCommand(Vector2? button = null) {
+        holdButtonOrigin = button;
         holdHandsCommand = true;
         holdHandsPress = true;
     }
@@ -77,6 +80,7 @@ public sealed partial class Plugin {
         if(toggled) {
             var keyDown = config.HoldHandsKey != 0 && CapturingKey == 0 && ComboDown(config.HoldHandsKey);
             var pressed = (keyDown && !holdHandsKeyWas) || holdHandsPress;
+            if(pressed && !holdHandsPress) holdButtonOrigin = null;
             holdHandsKeyWas = keyDown;
             holdHandsPress = false;
             if(pressed && config.Enabled && !Client.IsGPosing && Objects.LocalPlayer is { } presser) HoldHandsTogglePress(presser);
@@ -84,6 +88,7 @@ public sealed partial class Plugin {
         } else on = KeyOn(holdHandsMode, config.HoldHandsKey, false);
         var down = config.Enabled && !Client.IsGPosing && on;
         if(!down) {
+            holdButtonOrigin = null;
             if(holdHandsDown && holdHandsWith != 0) {
                 if(leashReachTo == holdHandsWith && !leashReachClipped) leashReachTo = 0;   // (let go mid-reach: not clipped on)
                 // (clipped on: they stay on the leash - let go of everything unclips)

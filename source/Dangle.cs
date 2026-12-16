@@ -246,7 +246,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<int, hkQsTransformf> looseStarts = new();
     private readonly HashSet<int> looseTouched = new();
     private readonly HashSet<int> looseTree = new();
-    internal Window dangleWindow = null!;
+    internal PanelWindow dangleWindow = null!;
 
     private string DangleState() {
         if((config.DangleParts & LooseAll) == 0 || !config.Enabled) return string.Empty;

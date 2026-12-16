@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     private void DrawKissWindow() {
         // (the target lip kiss key, held: the same as the window's button - kissing mode on or not; or the short kiss going)
         var lipKey = LipKissKeyHeld() || KissTimedHeld();
-        if(!kissMode) { KissButton(lipKey); return; }
+        if(!kissMode || kissPanel.Docked || GameGui.GameUiHidden) { KissButton(lipKey); return; }
         var open = true;
         var s = UiScale;
         using var theme = UiTheme.PushWindow(config.PurpleTheme, panel: true);
@@ -47,8 +47,15 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowSizeConstraints(new Vector2(284, 210) * s, new Vector2(4000));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing |
                     ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        if(focusKiss) { ImGui.SetNextWindowFocus(); focusKiss = false; }
+        if(kissPanel.Animating) flags |= ImGuiWindowFlags.NoInputs;
+        kissPanel.BeforeBegin();
         if(ImGui.Begin("亲吻###GrabbySlappyKiss", ref open, flags)) {
-            UiTheme.SubWindowHeader("亲吻", () => open = false, Dalamud.Interface.FontAwesomeIcon.Kiss);
+            using var content = kissPanel.BeginContent();
+            UiTheme.SubWindowHeader("亲吻", kissPanel.Close, Dalamud.Interface.FontAwesomeIcon.Kiss, minimize: () => {
+                if(!settingsWindow.PanelVisible) settingsWindow.OpenMain();
+                kissPanel.Dock("亲吻", Dalamud.Interface.FontAwesomeIcon.Kiss);
+            });
             UiTheme.PanelRule();
             var avail = ImGui.GetContentRegionAvail();
             if(UiTheme.BeginScrollArea("##kiss_body", new Vector2(avail.X, MathF.Max(20f, avail.Y)), shadowPad: MathF.Round(8f * s))) {
@@ -81,7 +88,7 @@ public sealed partial class Plugin {
         }
         else KissButton(lipKey);
         ImGui.End();
-        if(!open) KissCommand();
+        if(!open || kissPanel.AfterEnd(settingsWindow.DockBounds)) ToggleKissMode();
     }
 
     private void PickKissSound(int picked) {
@@ -220,7 +227,14 @@ public sealed partial class Plugin {
     }
 
     internal void KissCommand() {
+        if(kissMode && (kissPanel.Docked || (kissPanel.Animating && !kissPanel.Opening))) { RestoreKiss(); return; }
+        ToggleKissMode();
+    }
+
+    private void ToggleKissMode() {
         kissMode = !kissMode;
+        if(kissMode) kissPanel.Open();
+        else kissPanel.Reset();
         kissMine = null;
         kissByButton = false;
         kissLocked = kissHeldDown = false;
@@ -489,7 +503,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyKiss() {
         var pairs = kissNow;
-        if(pairs.Length == 0 && kissWeight.Count == 0) { ApplyOral(); ApplyCrouch(); HandsBowsLeft(); KissStancesHold(); CarryHandsAfterKiss(kissDone); HandsAfterKiss(); KissRecord(); return; }
+        if(pairs.Length == 0 && kissWeight.Count == 0) { ApplyOral(); ApplyCrouch(); ApplyTits(); HandsBowsLeft(); KissStancesHold(); CarryHandsAfterKiss(kissDone); HandsAfterKiss(); KissRecord(); return; }
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         kissSeen.Clear();
         foreach(var k in pairs) {
@@ -542,6 +556,7 @@ public sealed partial class Plugin {
         // (the DPS mouth's own leans - bobbing, licking: as a kiss's, all that comes after a kiss goes for them too)
         ApplyOral();
         ApplyCrouch();
+        ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
         HandsBowsLeft();
         KissStancesHold();
         CarryHandsAfterKiss(kissDone);

@@ -51,6 +51,7 @@ public sealed partial class Plugin {
         Chat.Print(anyUp ? "[Slappy & Grabby] 气球：牵引绳上的所有人都落回地面。" : "[Slappy & Grabby] 气球：牵引绳上的所有人都飘在你手上方。");
     }
 
+    private Vector2? balloonButtonOrigin;
     private bool leashCarryBalloon;   // (the leash in your hand is a balloon's string: whoever it's clipped on floats)
 
     /// <summary>(The balloons window's + Add Balloon) your target made a balloon - none: a balloon's string in your hand,
@@ -69,8 +70,11 @@ public sealed partial class Plugin {
     /// <summary>(The main window's Balloon button) your target made a balloon - nobody targeted: the Balloons window.</summary>
     internal void BalloonButton() {
         var self = SelfActor()?.Address ?? 0;
-        if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self) BalloonCommand();
-        else if(leashLines.Exists(l => l.Balloon)) balloonWindow.Toggle();   // (nobody targeted, some up: their window)
+        if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self) {
+            balloonButtonOrigin = UiPanelState.ButtonCenter;
+            BalloonCommand();
+        }
+        else if(leashLines.Exists(l => l.Balloon)) balloonWindow.TogglePanel(UiPanelState.ButtonCenter);   // (nobody targeted, some up: their window)
         else Chat.Print("[Slappy & Grabby] 气球：请先选中目标。");
     }
 

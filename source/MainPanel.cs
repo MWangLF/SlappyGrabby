@@ -25,6 +25,10 @@ public sealed partial class Plugin {
         private bool bindMenuHasHover;
         private readonly WindowModeTransition modeTransition = new();
         private RectF? lastMainRect, lastMiniRect;
+        private float lastMainScrollY, lastMainInnerW;
+        private int lastMainFrame = -1;
+        internal RectF? DockBounds => modeTransition.Active ? modeTransition.MainRect : lastMainRect;
+        internal RectF? VisibleHome => PanelVisible && lastMainFrame == ImGui.GetFrameCount() ? lastMainRect : null;
         private Vector2? pendingMiniPos, pendingMainPos, pendingMainSize;
         private bool focusMain, focusMini, focusTransition;
         private bool mainAnyOpenLast;
@@ -63,7 +67,7 @@ public sealed partial class Plugin {
             mainContentFade.Snap(1f);
         }
 
-        internal void OpenMain() {
+        internal void OpenMain(Vector2? button = null) {
             if(Mini.IsOpen || (modeTransition.Active && modeTransition.Destination == WindowModeTransition.Target.Mini)) {
                 SwitchToMain();
             } else if(!(modeTransition.Active && modeTransition.Destination == WindowModeTransition.Target.Main)) {
@@ -71,18 +75,19 @@ public sealed partial class Plugin {
                 DisableWindowSounds = false;
                 Transition.IsOpen = false;
                 Mini.IsOpen = false;
-                IsOpen = true;
+                if(IsOpen) Panel.Show(null, button);
+                else OpenIfClosed(button);
                 focusMain = true;
             }
         }
 
-        internal void ToggleMain() {
+        internal void ToggleMain(Vector2? button = null) {
             if(Mini.IsOpen || (modeTransition.Active && modeTransition.Destination == WindowModeTransition.Target.Mini)) {
                 SwitchToMain();
-            } else if(IsOpen) {
-                IsOpen = false;
+            } else if(PanelVisible || Panel.Opening) {
+                Panel.Close();
             } else {
-                OpenMain();
+                OpenMain(button);
             }
         }
 
@@ -102,7 +107,7 @@ public sealed partial class Plugin {
                     pendingMainSize = modeTransition.MainRect.Size;
                     IsOpen = true;
                     focusMain = true;
-                    mainContentFade.ResetFrom(0f, 1f, MainContentFadeInDuration);
+                    mainContentFade.Snap(1f);
                 }
             }
 
@@ -174,7 +179,7 @@ public sealed partial class Plugin {
         }
 
         public override void PreDraw() {
-            themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true);
+            base.PreDraw();
             if(pendingMainPos is { } pos) {
                 ImGui.SetNextWindowPos(UiTheme.Snap(pos), ImGuiCond.Always);
                 pendingMainPos = null;
@@ -189,11 +194,12 @@ public sealed partial class Plugin {
             }
         }
 
-        public override void Draw() {
+        protected override void DrawPanel() {
             TickKeyCapture();
             var winPos = ImGui.GetWindowPos();
             var winSize = ImGui.GetWindowSize();
             lastMainRect = new RectF(winPos, winPos + winSize);
+            lastMainFrame = ImGui.GetFrameCount();
 
             var contentAlpha = mainContentFade.Current;
             var fading = contentAlpha < 0.999f;
@@ -201,7 +207,7 @@ public sealed partial class Plugin {
             var config = plugin.config;
             var s = Scale;
             var width = MathF.Floor(ImGui.GetContentRegionAvail().X);
-            var changed = UiTheme.WindowHeader(config, string.Empty, () => IsOpen = false, SwitchToMini);
+            var changed = UiTheme.WindowHeader(config, string.Empty, Panel.Close, SwitchToMini);
 
             if(fading) ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * contentAlpha);
             DrawNavigation(width);
@@ -218,6 +224,8 @@ public sealed partial class Plugin {
             }
             var tabAlpha = tabContentFade.Step(1f, UiTheme.DeltaTime, 0.11f, CurveMode.EaseOut);
             if(UiTheme.BeginScrollArea($"##main_{activeTab}", new Vector2(width, bodyH), out var innerW, shadowPad: shadowPad)) {
+                lastMainScrollY = ImGui.GetScrollY();
+                lastMainInnerW = innerW;
                 var pushedTabAlpha = tabAlpha < 0.995f;
                 if(pushedTabAlpha) {
                     ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * tabAlpha);
@@ -247,6 +255,12 @@ public sealed partial class Plugin {
             StepBindContextMenuHitLayer();
         }
 
+        private bool DpsActive() {
+            foreach(var which in DpsTileOrder)
+                if(plugin.GivingIn(which) || plugin.ReceivingIn(which)) return true;
+            return false;
+        }
+
         private void DrawNavigation(float width) {
             var s = Scale;
             var at = UiTheme.Snap(ImGui.GetCursorScreenPos());
@@ -263,8 +277,7 @@ public sealed partial class Plugin {
 
             var near = 0;
             foreach(var remote in plugin.remotes.Values) if(remote.Owner != 0) ++near;
-            var dpsActive = false;
-            for(var w = 0; w < 5; w++) dpsActive |= plugin.GivingIn(w) || plugin.ReceivingIn(w);
+            var dpsActive = DpsActive();
 
             var slideX = tabSlide.Step((int)activeTab, UiTheme.DeltaTime, 0.16f, CurveMode.EaseOut);
             var indMin = UiTheme.Snap(at + new Vector2(slideX * (tabW + tabGap), 0f));
@@ -283,14 +296,14 @@ public sealed partial class Plugin {
             var toolY = MathF.Floor(at.Y + (tabH - btnSide) * 0.5f);
             ImGui.SetCursorScreenPos(new Vector2(toolX, toolY));
             if(dev) {
-                if(UiTheme.ToolButton("dev", FontAwesomeIcon.Wrench, "开发者工具", btnSide, plugin.devWindow.IsOpen)) plugin.devWindow.Toggle();
+                if(UiTheme.ToolButton("dev", FontAwesomeIcon.Wrench, "开发者工具", btnSide, plugin.devWindow.PanelVisible)) plugin.devWindow.TogglePanel(UiPanelState.ButtonCenter);
                 ImGui.SameLine(0, btnGap);
             }
-            if(UiTheme.ToolButton("stats", FontAwesomeIcon.ChartBar, "你的统计", btnSide, plugin.statsWindow.IsOpen)) plugin.statsWindow.Toggle();
+            if(UiTheme.ToolButton("stats", FontAwesomeIcon.ChartBar, "你的统计", btnSide, plugin.statsWindow.IsOpen)) plugin.statsWindow.TogglePanel(UiPanelState.ButtonCenter);
             ImGui.SameLine(0, btnGap);
-            if(UiTheme.ToolButton("keys", FontAwesomeIcon.Keyboard, "按键设置", btnSide)) plugin.optionsWindow.ShowKeys();
+            if(UiTheme.ToolButton("keys", FontAwesomeIcon.Keyboard, "按键设置", btnSide)) plugin.optionsWindow.ShowKeys(UiPanelState.ButtonCenter);
             ImGui.SameLine(0, btnGap);
-            if(UiTheme.ToolButton("settings", FontAwesomeIcon.Cog, "详细设置与使用引导", btnSide, plugin.optionsWindow.IsOpen)) plugin.optionsWindow.Toggle();
+            if(UiTheme.ToolButton("settings", FontAwesomeIcon.Cog, "详细设置与使用引导", btnSide, plugin.optionsWindow.IsOpen)) plugin.optionsWindow.TogglePanel(UiPanelState.ButtonCenter);
 
             ImGui.SetCursorScreenPos(at);
             ImGui.Dummy(new Vector2(width, tabH + MathF.Round(4f * s)));
@@ -780,9 +793,7 @@ public sealed partial class Plugin {
 
             var active = plugin.config.Enabled && activities.Count > 0;
             var title = active ? activities[0].Title : plugin.config.Enabled ? "空闲" : "已暂停";
-            if(!active && plugin.config.Enabled) {
-                for(int i = 0; i < 5; ++i) if(plugin.GivingIn(i) || plugin.ReceivingIn(i)) { title = "DPS 中"; break; }
-            }
+            if(!active && plugin.config.Enabled && DpsActive()) title = "DPS 中";
 
             var catSide = MathF.Round(28f * s);
             var expandSide = MathF.Round(24f * s);
@@ -802,7 +813,7 @@ public sealed partial class Plugin {
             var dragW = MathF.Max(16f, endX - dragLeft - gap);
 
             ImGui.SetCursorScreenPos(new Vector2(dragLeft, at.Y));
-            UiTheme.DragHandle(new Vector2(dragW, h));
+            if(UiTheme.DragHandle(new Vector2(dragW, h), doubleClick: true)) SwitchToMain();
             UiTheme.Hint(active ? $"{activities[0].Title} · {activities[0].Detail}\n拖动此处移动工具条" : "拖动此处移动工具条");
 
             var draw = ImGui.GetWindowDrawList();
@@ -832,7 +843,8 @@ public sealed partial class Plugin {
                 this.owner = owner;
                 Flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
                         ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings |
-                        ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBackground;
+                        ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBackground |
+                        ImGuiWindowFlags.NoInputs;
                 AllowClickthrough = AllowPinning = AllowBackgroundBlur = RespectCloseHotkey = false;
                 DisableFadeInFadeOut = DisableWindowSounds = true;
             }
@@ -979,9 +991,7 @@ public sealed partial class Plugin {
             var active = config.Enabled && activities.Count > 0;
             Activity? first = active ? activities[0] : null;
             var miniTitle = active ? activities[0].Title : config.Enabled ? "空闲" : "已暂停";
-            if(!active && config.Enabled) {
-                for(int i = 0; i < 5; ++i) if(plugin.GivingIn(i) || plugin.ReceivingIn(i)) { miniTitle = "DPS 中"; break; }
-            }
+            if(!active && config.Enabled && DpsActive()) miniTitle = "DPS 中";
             var mainStatus = !config.Enabled ? "已暂停" : !config.SyncEnabled ? "同步已关闭" : plugin.SyncStatus;
             var connected = mainStatus == "已连接";
             var mainStatusText = connected ? "同步已连接" : mainStatus;
@@ -992,95 +1002,150 @@ public sealed partial class Plugin {
             var miniLayout = ComputeMiniSharedLayout(modeTransition.MiniRect, active);
 
             // Main-only chrome fades smoothly without snapping out
-            var mainOnlyAlpha = 1f - MotionCurve.EaseOut(Math.Clamp(k / 0.42f, 0f, 1f));
-            if(mainOnlyAlpha > 0.01f) {
-                var padX = MathF.Floor(14f * s);
-                var padY = MathF.Floor(10f * s);
+            var bodyAlpha = modeTransition.ContentAlpha;
+            var padX = MathF.Floor(14f * s);
+            var padY = MathF.Floor(10f * s);
+            var headerH = MathF.Round(34f * s);
+            var spacingY = MathF.Floor(5f * s);
+            var footerH = MathF.Round(34f * s);
+            var ruleGap = MathF.Round(2f * s);
+            if(bodyAlpha > 0.01f) {
                 var headerMidY = MathF.Floor(rMin.Y + padY + MathF.Round(17f * s));
                 var titleX = mainLayout.Cat.Max.X + MathF.Round(8f * s) + (rMin.X - modeTransition.MainRect.Min.X);
                 UiTheme.Label(draw, new Vector2(titleX, headerMidY), MathF.Max(20f, rMax.X - titleX - 110f * s),
-                    "Slappy & Grabby", UiTheme.WithAlpha(UiTheme.Text, mainOnlyAlpha));
+                    "Slappy & Grabby", UiTheme.WithAlpha(UiTheme.Text, bodyAlpha));
 
                 var closeCenter = new Vector2(rMax.X - padX - MathF.Round(12f * s), headerMidY);
-                UiTheme.DrawIcon(draw, FontAwesomeIcon.Times, closeCenter, UiTheme.WithAlpha(UiTheme.TextMuted, mainOnlyAlpha));
+                UiTheme.DrawIcon(draw, FontAwesomeIcon.Times, closeCenter, UiTheme.WithAlpha(UiTheme.TextMuted, bodyAlpha));
 
-                var topRuleY = MathF.Floor(rMin.Y + padY + MathF.Round(34f * s) + MathF.Floor(5f * s) + MathF.Round(32f * s) + MathF.Floor(5f * s));
-                var botRuleY = MathF.Floor(rMax.Y - padY - MathF.Round(34f * s) - MathF.Round(6f * s));
-                var sepCol = ImGui.GetColorU32(UiTheme.WithAlpha(UiTheme.Separator, UiTheme.Separator.W * mainOnlyAlpha));
-                if(topRuleY < rMax.Y - padY)
-                    draw.AddLine(new Vector2(rMin.X + padX, topRuleY), new Vector2(rMax.X - padX, topRuleY), sepCol, 1f);
-                if(botRuleY > topRuleY + 4f)
+                var botRuleY = MathF.Floor(rMax.Y - padY - footerH - MathF.Round(6f * s));
+                var sepCol = ImGui.GetColorU32(UiTheme.WithAlpha(UiTheme.Separator, UiTheme.Separator.W * bodyAlpha));
+                if(botRuleY > rMin.Y + padY + headerH)
                     draw.AddLine(new Vector2(rMin.X + padX, botRuleY), new Vector2(rMax.X - padX, botRuleY), sepCol, 1f);
             }
+            draw.PopClipRect();
 
-            // 1. Shared Cat theme button gliding continuously
-            var catRect = RectF.Lerp(mainLayout.Cat, miniLayout.Cat, k);
-            var catBg = UiTheme.CurrentDark ? UiTheme.AccentSoft : UiTheme.Accent;
-            UiTheme.DrawBevelBox(draw, catRect.Min, catRect.Max, catBg, Vector4.Zero, MathF.Round(8f * s), shadow: true);
-            UiTheme.Cat(catRect.Center, catRect.Size.X * 0.78f, UiTheme.CurrentDark);
-
-            // 2. Shared status dot gliding continuously
-            var dotCenter = Vector2.Lerp(mainLayout.DotCenter, miniLayout.DotCenter, k);
-            var dotCol = UiTheme.Mix(mainDotCol, miniDotCol, k);
-            var dotR = MathF.Round(float.Lerp(3.5f * s, 3f * s, k));
-            draw.AddCircleFilled(UiTheme.Snap(dotCenter), dotR, ImGui.GetColorU32(dotCol), 12);
-
-            // 3. Shared status / activity title gliding continuously
-            var titlePos = Vector2.Lerp(mainLayout.TitlePos, miniLayout.TitlePos, k);
-            var titleW = float.Lerp(mainLayout.TitleWidth, miniLayout.TitleWidth, k);
-            if(active && first is { } activeItem && activeTab == MainTab.Interact) {
-                UiTheme.Label(draw, titlePos, titleW, activeItem.Title, UiTheme.Text);
-            } else {
-                var mainTextAlpha = Math.Clamp(1f - k * 1.8f, 0f, 1f);
-                var miniTextAlpha = Math.Clamp((k - 0.30f) / 0.45f, 0f, 1f);
-                if(mainTextAlpha > 0.01f)
-                    UiTheme.Label(draw, titlePos, titleW, mainStatusText, UiTheme.WithAlpha(UiTheme.TextMuted, mainTextAlpha));
-                if(miniTextAlpha > 0.01f)
-                    UiTheme.Label(draw, titlePos, titleW, miniTitle, UiTheme.WithAlpha(UiTheme.Text, miniTextAlpha));
-            }
-
-            // 4. Shared active-action release button (when active) gliding directly from banner to mini bar
-            if(active && first is { } act && miniLayout.EndBtn is { } miniEnd) {
-                var fromEnd = mainLayout.EndBtn ?? miniEnd;
-                var endAlpha = mainLayout.EndBtn.HasValue ? 1f : MotionCurve.EaseOut(Math.Clamp((k - 0.45f) / 0.55f, 0f, 1f));
-                if(endAlpha > 0.01f) {
-                    var endRect = RectF.Lerp(fromEnd, miniEnd, k);
-                    var endBg = UiTheme.Mix(UiTheme.CardBg, UiTheme.TileBg, k);
-                    var endInk = UiTheme.Mix(UiTheme.CurrentDark ? UiTheme.Highlight : UiTheme.Accent, UiTheme.TextSoft, k);
-                    var endBorder = UiTheme.WithAlpha(UiTheme.BorderSubtle, UiTheme.BorderSubtle.W * k * endAlpha);
-                    UiTheme.DrawBevelBox(draw, endRect.Min, endRect.Max, UiTheme.WithAlpha(endBg, endBg.W * endAlpha), endBorder,
-                        UiTheme.ControlRounding, shadow: endAlpha > 0.5f);
-                    var endTextSz = ImGui.CalcTextSize(act.End);
-                    draw.AddText(UiTheme.Snap(endRect.Center - endTextSz * 0.5f), ImGui.GetColorU32(UiTheme.WithAlpha(endInk, endAlpha)), act.End);
+            // Main-only body (navigation + active tab) fades and clips inside the morphing frame at full layout width.
+            const ImGuiWindowFlags childFlags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse |
+                                                ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoBackground;
+            if(bodyAlpha > 0.01f) {
+                var shadowPad = MathF.Round(8f * s);
+                var bodyOrigin = new Vector2(rMin.X + padX, rMin.Y + padY + headerH + spacingY);
+                var clipInsetX = MathF.Max(2f, padX - shadowPad);
+                var clipMin = new Vector2(rMin.X + clipInsetX, bodyOrigin.Y);
+                var clipMax = new Vector2(rMax.X - clipInsetX, rMax.Y - padY - footerH - ruleGap - MathF.Round(6f * s));
+                if(clipMax.X - clipMin.X > 4f && clipMax.Y - clipMin.Y > 4f) {
+                    var mainW = MathF.Floor(MathF.Max(20f, modeTransition.MainRect.Size.X - padX * 2f));
+                    var mainBodyH = MathF.Max(20f, modeTransition.MainRect.Size.Y - padY * 2f - headerH - spacingY - footerH - ruleGap - MathF.Round(6f * s));
+                    var tabW = lastMainInnerW > 0f ? lastMainInnerW : MathF.Max(20f, mainW - shadowPad * 2f);
+                    var firstChild = ImGui.GetCurrentContext().WindowsActiveCount;
+                    ImGui.SetCursorScreenPos(bodyOrigin);
+                    if(ImGui.BeginChild("##slappy_transition_body", new Vector2(mainW, mainBodyH), false, childFlags)) {
+                        ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 1f);
+                        ImGui.BeginDisabled(true);
+                        DrawNavigation(mainW);
+                        UiTheme.PanelRule();
+                        var tabAvailH = MathF.Max(1f, ImGui.GetContentRegionAvail().Y);
+                        var tabOrigin = UiTheme.Snap(ImGui.GetCursorScreenPos());
+                        ImGui.SetCursorScreenPos(new Vector2(tabOrigin.X - shadowPad, tabOrigin.Y));
+                        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(shadowPad, shadowPad));
+                        if(ImGui.BeginChild("##slappy_transition_tab", new Vector2(tabW + shadowPad * 2f, tabAvailH), false, childFlags | ImGuiWindowFlags.AlwaysUseWindowPadding)) {
+                            ImGui.SetCursorPosY(ImGui.GetCursorPosY() - lastMainScrollY);
+                            plugin.layoutLeft = ImGui.GetCursorPosX();
+                            plugin.layoutWidth = tabW;
+                            if(!string.IsNullOrEmpty(plugin.hookProblem)) ImGui.TextColored(UiTheme.Danger, plugin.hookProblem);
+                            switch(activeTab) {
+                                case MainTab.Interact: DrawInteractTab(tabW); break;
+                                case MainTab.Sync: plugin.DrawSyncSettings(); break;
+                                case MainTab.Dps: DrawDpsTab(tabW); break;
+                            }
+                        }
+                        ImGui.EndChild();
+                        ImGui.PopStyleVar();
+                        ImGui.EndDisabled();
+                        ImGui.PopStyleVar();
+                    }
+                    ImGui.EndChild();
+                    UiWindowMotion.ApplyFadeAndClip(firstChild, ImGui.GetCurrentContext().WindowsActiveCount, new RectF(clipMin, clipMax), bodyAlpha);
                 }
             }
 
-            // 5. Shared "全部停止" danger button gliding continuously
-            var stopRect = RectF.Lerp(mainLayout.StopBtn, miniLayout.StopBtn, k);
-            UiTheme.DrawBevelBox(draw, stopRect.Min, stopRect.Max, UiTheme.DangerSoft,
-                UiTheme.WithAlpha(UiTheme.Danger, 0.28f), UiTheme.ControlRounding, shadow: true);
-            const string stopLabel = "全部停止";
-            var stopTextSz = ImGui.CalcTextSize(stopLabel);
-            var stopIconSpace = MathF.Round(18f * s);
-            if(stopIconSpace + stopTextSz.X + 6f * s > stopRect.Size.X) stopIconSpace = 0f;
-            var stopLeft = MathF.Floor(stopRect.Min.X + (stopRect.Size.X - stopIconSpace - stopTextSz.X) * 0.5f);
-            var stopMidY = MathF.Floor(stopRect.Center.Y);
-            if(stopIconSpace > 0f)
-                UiTheme.DrawIcon(draw, FontAwesomeIcon.StopCircle, new Vector2(stopLeft + MathF.Round(6f * s), stopMidY), UiTheme.Danger);
-            draw.AddText(new Vector2(stopLeft + stopIconSpace, MathF.Floor(stopMidY - stopTextSz.Y * 0.5f)),
-                ImGui.GetColorU32(UiTheme.Danger), stopLabel);
+            // Shared morphing elements render above the fading main body inside the same window stack.
+            ImGui.SetCursorScreenPos(rMin - new Vector2(1f));
+            if(ImGui.BeginChild("##slappy_transition_chrome", rMax - rMin + new Vector2(2f), false, childFlags)) {
+                var chrome = ImGui.GetWindowDrawList();
+                chrome.PushClipRect(rMin, rMax, true);
 
-            // 6. Shared window mode toggle button ("-" <-> expand) gliding & cross-fading icon
-            var modeRect = RectF.Lerp(mainLayout.ModeBtn, miniLayout.ModeBtn, k);
-            var minusAlpha = Math.Clamp(1f - k * 1.5f, 0f, 1f);
-            var expandAlpha = Math.Clamp((k - 0.33f) / 0.67f, 0f, 1f);
-            if(minusAlpha > 0.01f)
-                UiTheme.DrawIcon(draw, FontAwesomeIcon.Minus, modeRect.Center, UiTheme.WithAlpha(UiTheme.TextMuted, minusAlpha));
-            if(expandAlpha > 0.01f)
-                UiTheme.DrawIcon(draw, FontAwesomeIcon.Expand, modeRect.Center, UiTheme.WithAlpha(UiTheme.TextMuted, expandAlpha));
+                // 1. Shared Cat theme button gliding continuously
+                var catRect = RectF.Lerp(mainLayout.Cat, miniLayout.Cat, k);
+                var catBg = UiTheme.CurrentDark ? UiTheme.AccentSoft : UiTheme.Accent;
+                UiTheme.DrawBevelBox(chrome, catRect.Min, catRect.Max, catBg, Vector4.Zero, MathF.Round(8f * s), shadow: true);
+                UiTheme.Cat(catRect.Center, catRect.Size.X * 0.78f, UiTheme.CurrentDark);
 
-            draw.PopClipRect();
-            draw.AddRect(rMin, rMax, ImGui.GetColorU32(UiTheme.Border), r, ImDrawFlags.None, 1f);
+                // 2. Shared status dot gliding continuously
+                var dotCenter = Vector2.Lerp(mainLayout.DotCenter, miniLayout.DotCenter, k);
+                var dotCol = UiTheme.Mix(mainDotCol, miniDotCol, k);
+                var dotR = MathF.Round(float.Lerp(3.5f * s, 3f * s, k));
+                chrome.AddCircleFilled(UiTheme.Snap(dotCenter), dotR, ImGui.GetColorU32(dotCol), 12);
+
+                // 3. Shared status / activity title gliding continuously
+                var titlePos = Vector2.Lerp(mainLayout.TitlePos, miniLayout.TitlePos, k);
+                var titleW = float.Lerp(mainLayout.TitleWidth, miniLayout.TitleWidth, k);
+                if(active && first is { } activeItem && activeTab == MainTab.Interact) {
+                    UiTheme.Label(chrome, titlePos, titleW, activeItem.Title, UiTheme.Text);
+                } else {
+                    var mainTextAlpha = Math.Clamp(1f - k * 1.8f, 0f, 1f);
+                    var miniTextAlpha = Math.Clamp((k - 0.30f) / 0.45f, 0f, 1f);
+                    if(mainTextAlpha > 0.01f)
+                        UiTheme.Label(chrome, titlePos, titleW, mainStatusText, UiTheme.WithAlpha(UiTheme.TextMuted, mainTextAlpha));
+                    if(miniTextAlpha > 0.01f)
+                        UiTheme.Label(chrome, titlePos, titleW, miniTitle, UiTheme.WithAlpha(UiTheme.Text, miniTextAlpha));
+                }
+
+                // 4. Shared active-action release button (when active) gliding directly from banner to mini bar
+                if(active && first is { } act && miniLayout.EndBtn is { } miniEnd) {
+                    var fromEnd = mainLayout.EndBtn ?? miniEnd;
+                    var endAlpha = mainLayout.EndBtn.HasValue ? 1f : MotionCurve.EaseOut(Math.Clamp((k - 0.45f) / 0.55f, 0f, 1f));
+                    if(endAlpha > 0.01f) {
+                        var endRect = RectF.Lerp(fromEnd, miniEnd, k);
+                        var endBg = UiTheme.Mix(UiTheme.CardBg, UiTheme.TileBg, k);
+                        var endInk = UiTheme.Mix(UiTheme.CurrentDark ? UiTheme.Highlight : UiTheme.Accent, UiTheme.TextSoft, k);
+                        var endBorder = UiTheme.WithAlpha(UiTheme.BorderSubtle, UiTheme.BorderSubtle.W * k * endAlpha);
+                        UiTheme.DrawBevelBox(chrome, endRect.Min, endRect.Max, UiTheme.WithAlpha(endBg, endBg.W * endAlpha), endBorder,
+                            UiTheme.ControlRounding, shadow: endAlpha > 0.5f);
+                        var endTextSz = ImGui.CalcTextSize(act.End);
+                        chrome.AddText(UiTheme.Snap(endRect.Center - endTextSz * 0.5f), ImGui.GetColorU32(UiTheme.WithAlpha(endInk, endAlpha)), act.End);
+                    }
+                }
+
+                // 5. Shared "全部停止" danger button gliding continuously
+                var stopRect = RectF.Lerp(mainLayout.StopBtn, miniLayout.StopBtn, k);
+                UiTheme.DrawBevelBox(chrome, stopRect.Min, stopRect.Max, UiTheme.DangerSoft,
+                    UiTheme.WithAlpha(UiTheme.Danger, 0.28f), UiTheme.ControlRounding, shadow: true);
+                const string stopLabel = "全部停止";
+                var stopTextSz = ImGui.CalcTextSize(stopLabel);
+                var stopIconSpace = MathF.Round(18f * s);
+                if(stopIconSpace + stopTextSz.X + 6f * s > stopRect.Size.X) stopIconSpace = 0f;
+                var stopLeft = MathF.Floor(stopRect.Min.X + (stopRect.Size.X - stopIconSpace - stopTextSz.X) * 0.5f);
+                var stopMidY = MathF.Floor(stopRect.Center.Y);
+                if(stopIconSpace > 0f)
+                    UiTheme.DrawIcon(chrome, FontAwesomeIcon.StopCircle, new Vector2(stopLeft + MathF.Round(6f * s), stopMidY), UiTheme.Danger);
+                chrome.AddText(new Vector2(stopLeft + stopIconSpace, MathF.Floor(stopMidY - stopTextSz.Y * 0.5f)),
+                    ImGui.GetColorU32(UiTheme.Danger), stopLabel);
+
+                // 6. Shared window mode toggle button ("-" <-> expand) gliding & cross-fading icon
+                var modeRect = RectF.Lerp(mainLayout.ModeBtn, miniLayout.ModeBtn, k);
+                var minusAlpha = Math.Clamp(1f - k * 1.5f, 0f, 1f);
+                var expandAlpha = Math.Clamp((k - 0.33f) / 0.67f, 0f, 1f);
+                if(minusAlpha > 0.01f)
+                    UiTheme.DrawIcon(chrome, FontAwesomeIcon.Minus, modeRect.Center, UiTheme.WithAlpha(UiTheme.TextMuted, minusAlpha));
+                if(expandAlpha > 0.01f)
+                    UiTheme.DrawIcon(chrome, FontAwesomeIcon.Expand, modeRect.Center, UiTheme.WithAlpha(UiTheme.TextMuted, expandAlpha));
+
+                chrome.PopClipRect();
+                chrome.AddRect(rMin, rMax, ImGui.GetColorU32(UiTheme.Border), r, ImDrawFlags.None, 1f);
+            }
+            ImGui.EndChild();
         }
     }
 }

@@ -1128,7 +1128,7 @@ public sealed partial class Plugin {
         // (the game's UI hidden: the phone's hidden with it - its bar, the grid's lines, the guides; the black round the
         // shot and the heads-up stay)
         if(GameGui.GameUiHidden) { DrawPhoneShot(false); return; }
-        if(phoneUp || devWindow.IsOpen) DrawPhoneGuides();
+        if(phoneUp || devWindow.PanelVisible) DrawPhoneGuides();
         if(!phoneUp) return;
         DrawPhoneShot(true);
         var viewport = ImGui.GetMainViewport();
