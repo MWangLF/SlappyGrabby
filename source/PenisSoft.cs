@@ -28,6 +28,7 @@ public sealed partial class Plugin {
         public bool BallOn;
         public Vector3 HipsWas, HipsSpeed;   // (the hips: where they were, how fast - world: the body speeding up swings it all)
         public bool HipsOn;
+        public float HipsTook;   // (how long a frame's been taking, eased)
         public Vector3 Accel;                // (the hips speeding up this frame - world, capped)
         public float Soft = 1f, Hard, Stim, FirmAfter, Shrink, InBlend;   // (starts soft: hard once touched)
         public bool Stroked;         // (stroked since it came)
@@ -550,17 +551,22 @@ public sealed partial class Plugin {
             var d = s.Dir[k];
             var spin = s.Spin[k];
             if(physics) {
-                var pull = (want - d) * stiff - spin * dampBy + (shove - d * Vector3.Dot(shove, d));
-                spin += pull * dt;
-                if(spin.Length() > 25f) spin = Vector3.Normalize(spin) * 25f;
-                d = SafeNormal(d + spin * dt, want);
+                // (in short steps, however long the frame took: the same swing at any frame rate, none of it shaky at a low one)
+                var steps = Math.Clamp((int)MathF.Ceiling(dt * 90f), 1, 6);
+                var step = dt / steps;
+                for(var i = 0; i < steps; i++) {
+                    var pull = (want - d) * stiff - spin * dampBy + (shove - d * Vector3.Dot(shove, d));
+                    spin += pull * step;
+                    if(spin.Length() > 25f) spin = Vector3.Normalize(spin) * 25f;
+                    d = SafeNormal(d + spin * step, want);
+                }
             } else {
                 // (no physics: it just hangs where it would - eased there, no swing)
                 spin = Vector3.Zero;
                 d = Slerp(d, want, 1f - MathF.Exp(-dt * 10f), want);
             }
             var kept = SwingLimit(d, e, bodyUp, up, low, side);
-            if(kept != d) spin *= 0.3f;   // (at the limit: stopped there, not bounced off it)
+            if(kept != d) { spin *= 0.3f; softLogLimits++; }   // (at the limit: stopped there, not bounced off it)
             d = kept;
             // (off the balls and legs: pushed out to the gap)
             // (someone else's body: bent off it already, above)
@@ -574,13 +580,14 @@ public sealed partial class Plugin {
                 // shaft as thick as it's really drawn)
                 var need = o < ownObstacles ? r + ShaftRadius + gap : r + (r2 - r) * t + shaftAcross;
                 var off = tip - near;
-                if(off.LengthSquared() < need * need && off.LengthSquared() > 1e-10f) { d = SafeNormal(near + Vector3.Normalize(off) * need - swingAt[k], d); spin *= 0.3f; }
+                if(off.LengthSquared() < need * need && off.LengthSquared() > 1e-10f) { softLogPushes++; d = SafeNormal(near + Vector3.Normalize(off) * need - swingAt[k], d); spin *= 0.3f; }
             }
             if(!float.IsFinite(d.X + d.Y + d.Z + spin.X + spin.Y + spin.Z)) { d = e; spin = Vector3.Zero; }
             s.Dir[k] = d;
             s.Spin[k] = spin;
             swingAt[k + 1] = swingAt[k] + d * length;
         }
+        if(softLog != null) SoftLogLine(actor, s, eased, dt, free, physics, ownObstacles, shove, hang, stiff);
         if(logging) BendLogLine(actor, dt, eased, physics, ownObstacles, rootAt, s, logPasses, logFirst, logFirstDeep, logLast, logLeft, logClamps);
         // (the bones turned, base first, so each points at where the next one's swung to)
         for(var k = 0; k < 5; k++) {
@@ -645,9 +652,15 @@ public sealed partial class Plugin {
             s.HipsWas = world; s.HipsSpeed = Vector3.Zero; s.HipsOn = true;
             return;
         }
+        // (by how long the frame really took - a slow one's not counted short, or how fast they go comes out too high and
+        // jumps about with the frame rate; a frame much longer than those before it - a hitch: no push made of it)
+        var took = Math.Clamp(lastDtReal, 0.001f, 0.5f);
+        var hitch = s.HipsTook > 0f && took > s.HipsTook * 1.8f + 0.004f;
+        s.HipsTook = s.HipsTook <= 0f ? took : s.HipsTook + (took - s.HipsTook) * 0.2f;
+        dt = took;
         var speed = (world - s.HipsWas) / dt;
         var eased = s.HipsSpeed + (speed - s.HipsSpeed) * (1 - MathF.Exp(-dt * 12f));
-        var accel = (eased - s.HipsSpeed) / dt;
+        var accel = hitch ? Vector3.Zero : (eased - s.HipsSpeed) / dt;
         if(accel.Length() > 12f) accel = Vector3.Normalize(accel) * 12f;
         s.HipsSpeed = eased;
         s.HipsWas = world;

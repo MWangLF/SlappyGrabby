@@ -31,22 +31,24 @@ public sealed partial class Plugin {
     // (the kisses' sounds: which lot - picked in the little window that's up while kissing's on; 0: none)
     private static readonly (string Name, string Family, int Takes)[] KissPacks = { ("普通", "kiss_regular", 7), ("湿润", "kiss_wet", 14), ("吮吸", "kiss_suckle", 22) };
 
-    private readonly Zoom kissZoom = new("###GrabbySlappyKiss");
-
     private void DrawKissWindow() {
         // (the target lip kiss key, held: the same as the window's button - kissing mode on or not; or the short kiss going)
         var lipKey = LipKissKeyHeld() || KissTimedHeld();
         if(!kissMode) { KissButton(lipKey); return; }
         var open = true;
         ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * UiScale, ImGuiCond.FirstUseEver);
-        if(ImGui.Begin("亲吻###GrabbySlappyKiss", ref open, Zoom.Flags(ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing))) kissZoom.Run(this, () => {
-            KissSoundChoice("w");
-            if(ImGui.Checkbox("弯腰跪下##kisscrouch", ref config.KissCrouch)) Save();
-            KissLipsButtons("w");
-            ImGui.Separator();
-            ImGui.Button("亲吻对方的嘴唇（按住）##kisslips");
-            KissButton(ImGui.IsItemActive() || lipKey);
-        });
+        // (sized to what's in it - text and buttons keep Dalamud's size)
+        if(ImGui.Begin("亲吻###GrabbySlappyKiss", ref open, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing)) {
+            ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
+            try {
+                KissSoundChoice("w");
+                if(ImGui.Checkbox("弯腰跪下##kisscrouch", ref config.KissCrouch)) Save();
+                KissLipsButtons("w");
+                ImGui.Separator();
+                ImGui.Button("亲吻对方的嘴唇（按住）##kisslips");
+                KissButton(ImGui.IsItemActive() || lipKey);
+            } finally { ImGui.PopItemWidth(); }
+        }
         else KissButton(lipKey);
         ImGui.End();
         if(!open) KissCommand();
