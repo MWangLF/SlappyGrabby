@@ -55,6 +55,7 @@ public sealed partial class Plugin {
         var scale = UiScale;
         changed |= ImGui.Checkbox("卡点位置##knot", ref config.KnotOn);
         if(ImGui.IsItemHovered()) ImGui.SetTooltip("插入时，卡点先卡在入口、缓慢挤入，再一下子通过。\n配对玩家也能在你身上看到。");
+        changed |= ResetIcon("KnotOn");
         ImGui.SameLine();
         ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "（实验性）");
         if(!config.KnotOn) ImGui.BeginDisabled();

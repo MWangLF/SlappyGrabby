@@ -15,6 +15,23 @@ public sealed partial class Plugin {
             this.plugin = plugin;
         }
 
+        /// <summary>A fluid's aim (up / down) and power - under its row.</summary>
+        private void FluidSliders(string id, ref float aim, ref float side, ref float power) {
+            ImGui.SetCursorPosX(110);
+            ImGui.SetNextItemWidth(110);
+            var changed = ImGui.SliderFloat($"上 / 下##{id}aim", ref aim, -60f, 60f, "%.0f\u00b0");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { aim = 0f; changed = true; }
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(110);
+            changed |= ImGui.SliderFloat($"左 / 右##{id}side", ref side, -60f, 60f, "%.0f\u00b0");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { side = 0f; changed = true; }
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(120);
+            changed |= ImGui.SliderFloat($"力度##{id}power", ref power, 0.3f, 2.5f, "%.2f");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { power = 1f; changed = true; }
+            if(ImGui.IsItemDeactivatedAfterEdit() || changed && !ImGui.IsAnyItemActive()) plugin.Save();
+        }
+
         public override void Draw() {
             var p = plugin;
             // (drips out of a spot - on your screen only)
@@ -52,6 +69,30 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             ImGui.Checkbox("持续进行##stringdrip", ref p.stringLoop);
             if(p.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("停止##stringdrip")) p.StringDripStop(); }
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("喷液");
+            ImGui.SameLine(110);
+            if(ImGui.Button("开始##squirt") && !p.SquirtStart()) Say("[Slappy & Grabby] 请先配置阴部位置（配置穴）");
+            ImGui.SameLine();
+            ImGui.Checkbox("持续进行##squirt", ref p.squirtLoop);
+            ImGui.SameLine();
+            if(ImGui.Button(p.fluidPicking == 1 ? "正在选择…##squirtpick" : "选择位置##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("点击自己身上喷出的位置。未选择时使用阴部位置（配置穴）。");
+            if(p.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("清除##squirtpick")) { p.mainConfig.SquirtSpotSet = false; p.Save(); } }
+            FluidSliders("squirt", ref p.mainConfig.SquirtAim, ref p.mainConfig.SquirtAimSide, ref p.mainConfig.SquirtPower);
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("泌乳");
+            ImGui.SameLine(110);
+            if(ImGui.Button("开始##milk")) p.MilkStart();
+            ImGui.SameLine();
+            ImGui.Checkbox("持续进行##milk", ref p.milkLoop);
+            ImGui.SameLine();
+            if(ImGui.Button(p.fluidPicking == 2 ? "正在选择…##milkpick" : "选择位置##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("点击乳头——另一侧胸部会使用对应位置。未选择时使用两侧乳尖。");
+            if(p.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("清除##milkpick")) { p.mainConfig.MilkSpotSet = false; p.Save(); } }
+            FluidSliders("milk", ref p.mainConfig.MilkAim, ref p.mainConfig.MilkAimSide, ref p.mainConfig.MilkPower);
+            p.DrawFluidSpots();
+            if(p.SquirtBusy || p.MilkBusy) { ImGui.SameLine(); if(ImGui.Button("停止##fluids")) p.FluidStop(); }
             ImGui.TextDisabled("仅在你自己的屏幕上显示。");
             // (a copy of you to aim at - standing, or lying on its back or front)
             ImGui.Separator();

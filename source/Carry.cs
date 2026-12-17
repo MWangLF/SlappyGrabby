@@ -730,20 +730,9 @@ public sealed partial class Plugin {
             carryAsking = string.Empty;
             return;
         }
-        var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
-        if(!ImGui.Begin("##carryprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
-        ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted("想抱起你——被抱起后由对方移动你的角色（/slappy carry 可以让你下来）。");
-        ImGui.Spacing();
-        var width = 120 * UiScale;
-        var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
-        var free = ImGui.GetContentRegionAvail().X - row;
-        if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("始终接受", new Vector2(width, 0))) {
+        var message = "想抱起你——被抱起后由对方移动你的角色（/slappy carry 可以让你下来）。";
+        var answer = ConsentPrompt("carry", remote, name, message);
+        if(answer == ConsentChoice.Always) {
             // (a pair: its Carry tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == carryAsking) is { } pair) pair.CarryOk = true;
             else if(AutoPrefMakeForUid(carryAsking, name) is { } auto) auto.CarryOk = true;
@@ -752,19 +741,16 @@ public sealed partial class Plugin {
             Log.Warning($"[carry] {remote.Uid}: accepted always");
             carryAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("接受一次", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Once) {
             carryOnce.Add(carryAsking);
             Log.Warning($"[carry] {remote.Uid}: accepted");
             carryAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("拒绝", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Deny) {
             carryDenied[carryAsking] = DateTime.UtcNow.AddSeconds(20);
             Log.Warning($"[carry] {remote.Uid}: denied");
             carryAsking = string.Empty;
         }
-        ImGui.End();
     }
 
     // ---------------------------------------------------------------- sync
