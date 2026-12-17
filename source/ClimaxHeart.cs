@@ -121,7 +121,22 @@ public sealed partial class Plugin {
             var beating = ClimaxOn || SequenceOn || SoloSeqOn;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
-            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle ? 0.55f : 1f);
+            // (an actor of yours controlled - Actor Controls: the heart's its own - orange, and saying so)
+            var controlled = ActorControlOn;
+            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle ? 0.55f : 1f, controlled ? new Vector3(1f, 0.62f, 0.2f) : Vector3.One);
+            if(controlled) {
+                var font = ImGui.GetFont();
+                var size = MathF.Max(10f, heart * 0.135f);
+                var ratio = size / MathF.Max(ImGui.GetFontSize(), 1f);
+                var line = 0;
+                foreach(var word in new[] { "演员", "控制中" }) {
+                    var wide = ImGui.CalcTextSize(word).X * ratio;
+                    var at = new Vector2(MathF.Round(centre.X - wide / 2), MathF.Round(centre.Y - size * 1.15f + line * size * 1.05f));
+                    draw.AddText(font, size, at + new Vector2(1, 1), 0xC0000000, word);
+                    draw.AddText(font, size, at, 0xFFFFFFFF, word);
+                    line++;
+                }
+            }
             // (the wait after a group climax: a ring going round as it passes)
             var soloToCome = SoloSeqToCome;
             if(building || soloToCome >= 0f) {
@@ -211,7 +226,7 @@ public sealed partial class Plugin {
                     }
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
-                if(b == 0 && actor == 0) {
+                if(b == 0) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as)
                     if(over || heartAimOver) heartAimKeep = now + 0.45;
                     heartAimOpen += ((now < heartAimKeep && ease > 0.8f ? 1f : 0f) - heartAimOpen) * (1f - MathF.Exp(-dt * 14f));
                     heartAimOver = false;
@@ -264,20 +279,24 @@ public sealed partial class Plugin {
         }
     }
 
-    private void Image(ImDrawListPtr draw, string name, Vector2 centre, float size, float alpha) {
+    private void Image(ImDrawListPtr draw, string name, Vector2 centre, float size, float alpha) => Image(draw, name, centre, size, alpha, Vector3.One);
+
+    private void Image(ImDrawListPtr draw, string name, Vector2 centre, float size, float alpha, Vector3 tint) {
         var wrap = HeartTexture(name, size).GetWrapOrEmpty();
         // (its drawing put in the middle - and on whole pixels: half a pixel off, it blurs)
         var off = HeartPictures.TryGetValue(name, out var p) ? p.Off : Vector2.Zero;
         var min = centre - new Vector2(size / 2) - off * size;
         min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
         var px = MathF.Round(size);
-        draw.AddImage(wrap.Handle, min, min + new Vector2(px), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, alpha)));
+        draw.AddImage(wrap.Handle, min, min + new Vector2(px), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(tint.X, tint.Y, tint.Z, alpha)));
     }
 
     /// <summary>The big heart pressed (or its key, or /slappy dps climax): in a DPS, the climax - everyone in it with you;
     /// otherwise you come.</summary>
     private void HeartClimax(bool inDps, double now) {
         var me = SelfActor()?.Address ?? 0;
+        // (an actor of yours controlled: it comes - or whoever's in it; nothing of yours started, nothing sent)
+        if(!Client.IsGPosing && HeartGposeActor() is var controlled and not 0) { GposeActorClimax(controlled, me, now); return; }
         if(inDps) {
             if(!SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt) {
                 var epoch = LinkEpoch;
@@ -319,7 +338,11 @@ public sealed partial class Plugin {
         switch(button) {
             case 0: if(HeartGposeActor() is var actor and not 0 && actor != me) GposeActorClimax(actor, me, now); else SoloClimax(me, now); break;
             case 1: OpenDps(true, UiPanelState.ButtonCenter); break;
-            case 2: if(Client.IsGPosing) CleanUpCum(); else { CleanSelfCum(); cleanSyncCount++; } break;   // (GPose: every bit of it, everywhere)
+            case 2:
+                if(Client.IsGPosing) CleanUpCum();   // (GPose: every bit of it, everywhere)
+                else if(HeartGposeActor() is var cleaned and not 0) keptCleanActorAsked = cleaned;   // (an actor of yours controlled: what's on it)
+                else { CleanSelfCum(); cleanSyncCount++; }
+                break;
             case 3:
                 if(HeartGposeActor() is var pushed and not 0) { GposeActorPushOut(pushed); break; }
                 // (pushed out: the filled one - the anus first, if both)

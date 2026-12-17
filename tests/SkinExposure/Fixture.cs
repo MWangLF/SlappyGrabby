@@ -53,6 +53,10 @@ public sealed partial class Plugin {
     private bool GposeActorHasPenis(nint actor) => true;
     private bool OralLicked(nint from, nint on, int which) => false;
     private bool HandFingers(nint from, nint on, int which) => false;
+    private bool LocalOne(nint actor) => actor != 0 && actor == testClone;
+    private nint[] actorAddresses = Array.Empty<nint>();
+    private sealed class GposeSelfStub { public nint Address = 0; }
+    private GposeSelfStub? GposeSelfCopy() => null;
     private void OtherReceiverStart(nint actor) { }
     private bool? Fingered(nint actor) => null;
     private bool ObjectAlive(nint actor) => actor != 0;

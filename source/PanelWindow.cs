@@ -22,14 +22,33 @@ public sealed partial class Plugin {
         foreach(var panel in panels.Values)
             if(!panel.IsOpen && (panel.Panel.Docked || panel.Panel.Animating)) panel.Panel.Reset();
         if(!kissMode) kissPanel.Reset();
-        if(GameGui.GameUiHidden || settingsWindow.VisibleHome is not { } home) {
+        if(GameGui.GameUiHidden) {
             sideTabs.CancelDrag();
             return;
         }
-        var id = sideTabs.Draw(home, config.PurpleTheme, HideTab);
-        if(id == null) return;
-        if(id == kissPanel.Id) RestoreKiss();
-        else panels[id].ShowPanel();
+        if(settingsWindow.VisibleHome is { } home) {
+            var id = sideTabs.Draw(home, config.PurpleTheme, HideTab);
+            if(id == null) return;
+            if(id == kissPanel.Id) RestoreKiss();
+            else panels[id].ShowPanel();
+            return;
+        }
+        if(settingsWindow.DrawnMainRect is { } animHome && settingsWindow.Panel.HasMotionThisFrame) {
+            sideTabs.CancelDrag();
+            var first = ImGui.GetCurrentContext().WindowsActiveCount;
+            sideTabs.Draw(animHome, config.PurpleTheme, HideTab, noInputs: true);
+            settingsWindow.Panel.ApplyMotionToAttached(first, ImGui.GetCurrentContext().WindowsActiveCount);
+            return;
+        }
+        if(settingsWindow.IsModeTransitionActive && settingsWindow.ModeTransitionContentAlpha > 0.01f) {
+            sideTabs.CancelDrag();
+            var cur = settingsWindow.ModeTransitionCurrentRect;
+            var main = settingsWindow.ModeTransitionMainRect;
+            var morphHome = new RectF(cur.Min, new Vector2(cur.Max.X, cur.Min.Y + main.Size.Y));
+            sideTabs.Draw(morphHome, config.PurpleTheme, HideTab, noInputs: true, alpha: settingsWindow.ModeTransitionContentAlpha, zTarget: cur);
+            return;
+        }
+        sideTabs.CancelDrag();
     }
 
     private RectF? TabHome => settingsWindow.PanelVisible && !GameGui.GameUiHidden ? settingsWindow.DockBounds : null;
@@ -44,7 +63,8 @@ public sealed partial class Plugin {
         internal readonly UiPanelState Panel;
         private IDisposable? themeScope;
         private ImGuiWindowFlags originalFlags;
-        private bool blockedInput;
+        private bool flagsOverridden, hostWasFocused;
+        protected virtual bool ManageFrontOrder => false;
         internal bool PanelVisible => IsOpen && !Panel.Docked && !Panel.Animating;
 
         protected PanelWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, flags) {
@@ -79,21 +99,37 @@ public sealed partial class Plugin {
         public override void PreDraw() {
             Panel.BeforeBegin();
             themeScope = UiTheme.PushWindow(plugin.config.PurpleTheme, panel: true);
-            blockedInput = Panel.Animating;
-            if(blockedInput) {
-                originalFlags = Flags;
-                Flags |= ImGuiWindowFlags.NoInputs;
-            }
+            originalFlags = Flags;
+            flagsOverridden = Panel.Animating || ManageFrontOrder;
+            if(Panel.Animating) Flags |= ImGuiWindowFlags.NoInputs;
+            if(ManageFrontOrder) Flags |= ImGuiWindowFlags.NoBringToFrontOnFocus;
         }
 
         public sealed override void PostDraw() {
-            if(blockedInput) Flags = originalFlags;
+            if(flagsOverridden) { Flags = originalFlags; flagsOverridden = false; }
             themeScope?.Dispose();
             themeScope = null;
             if(IsOpen && Panel.AfterEnd(plugin.settingsWindow.DockBounds)) IsOpen = false;
+            if(!IsOpen || Panel.Docked) hostWasFocused = false;
+        }
+
+        private void UpdateHostFrontOrder() {
+            var win = ImGuiP.GetCurrentWindow();
+            var ctx = ImGui.GetCurrentContext();
+            var rootId = win.ID;
+            bool focused = !ctx.NavWindow.IsNull && UiSideTabs.RootIdOf(ctx.NavWindow) == rootId;
+            bool hovered = !ctx.HoveredWindow.IsNull && UiSideTabs.RootIdOf(ctx.HoveredWindow) == rootId;
+            bool clicked = hovered && (ImGui.IsMouseClicked(ImGuiMouseButton.Left)
+                || ImGui.IsMouseClicked(ImGuiMouseButton.Right)
+                || ImGui.IsMouseClicked(ImGuiMouseButton.Middle));
+            bool moving = !ctx.MovingWindow.IsNull && UiSideTabs.RootIdOf(ctx.MovingWindow) == rootId;
+            bool shouldRaise = clicked || moving || win.Appearing || (focused && !hostWasFocused);
+            hostWasFocused = focused;
+            if(shouldRaise) ImGuiP.BringWindowToDisplayFront(win);
         }
 
         public sealed override void Draw() {
+            if(ManageFrontOrder) UpdateHostFrontOrder();
             using var content = Panel.BeginContent();
             DrawPanel();
         }

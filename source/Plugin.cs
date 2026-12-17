@@ -356,6 +356,7 @@ public sealed class Settings : IPluginConfiguration {
     public float TitsDepth = 0f;                // ...and how much deeper in between them it sits (m, -0.1 to 0.04: less, out in front)
     public bool OralLick = true;                // DPS mouth on a pussy (no penis showing): the head licks up and down by itself...
     public float OralLickSpeed = 50f;           // ...licks a minute (10-150)...
+    public float OralLickGap, OralRimGap;       // ...the mouth that much further off her pussy / their anus (cm, -20 to 20: under 0 pressed in closer)...
     public float OralLickLength = 0.04f;        // ...each this long (m, 0.01-0.10: the lips sweep a quarter of it, across the clit)...
     public bool OralTongue = true;              // ...the tongue out
     public float OralLickVolume = 1f;           // ...the licks this loud (0-2)
@@ -918,6 +919,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.Draw += OnDraw;
         Client.TerritoryChanged += TerritoryChanged;
+        ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
         Client.Logout += OnLogout;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenConfigSettings;
@@ -1283,7 +1285,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("sounds", UpdateSounds);
         Step("leash actors", UpdateLeashActors);
         Step("phone", UpdatePhone);
-        Step("interaction", () => { if(fightMe.Down) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteraction(); }, EndGrab);
+        Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
         Step("draw skin dots", DrawSkin);
@@ -1298,6 +1300,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(dpsConfigWindow.IsOpen || holeSeeThroughOn != 0) Step("spot preview", HoleSeeThroughApply, HoleSeeThroughOff);
         devWindows.Draw();
         Step("side tabs", DrawSideTabs);
+        Step("actor drawer", DrawQueuedActorDrawer);
         try { DrawPhoneScreen(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone screen failed."); PutPhoneAway(); }
         try { DrawPhoneNotice(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone notice failed."); phoneNoticeOpen = false; }
         // The phone colour and torch menus also submit hints and popups.
@@ -1326,6 +1329,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(() => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } });
         Try(partners.Clear);
         Try(gposeHands.Clear);
+        Try(ActorAnimsUnlisten);
+        Try(ActorsRemoveAll);
         Try(dpsPose.Clear);
         Try(dpsPoseByIpc.Clear);
         Try(DropAllRemotes);
@@ -1350,8 +1355,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             FaceRecordFrame();
             LegTrace("start");
             LayTestClone();
+            LayActors();
             using(Time("balloon")) ApplyBalloons();   // (first: everything after poses the body where it's drawn)
-            using(Time("lineup")) LineUpRender();
+            using(Time("lineup")) { LineUpRender(); SceneAlignRender(); }
             using(Time("dangle")) ApplyDangle(true);
             using(Time("physics")) StepAndApply();
             LegTrace("physics");

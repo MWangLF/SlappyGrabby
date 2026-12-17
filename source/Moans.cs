@@ -166,6 +166,7 @@ public sealed partial class Plugin {
         var width = MathF.Max(32f * scale, MathF.Min(200f * scale, UiTheme.InnerAvailWidth - ImGui.CalcTextSize("性别").X - ImGui.GetStyle().ItemInnerSpacing.X));
         var gender = Math.Clamp(config.MoanGender, 0, 2);
         if(UiTheme.Combo("性别##moangender", ref gender, MoanGenderNames, width)) { config.MoanGender = gender; changed = true; }
+        changed |= ResetIcon("MoanGender");
         var male = MyVoiceMale();
         var names = male ? MaleVoiceNames : FemaleVoiceNames;
         var voice = Math.Clamp(male ? config.MoanVoiceMale : config.MoanVoice, 0, names.Length - 1);
@@ -174,12 +175,15 @@ public sealed partial class Plugin {
             changed = true;
         }
         UiTheme.Hint(tip);
+        changed |= ResetIcon(male ? "MoanVoiceMale" : "MoanVoice");
         ImGui.SetNextItemWidth(width);
         var percent = Math.Clamp(config.MoanVolume, 0f, 2f) * 100f;
         if(ImGui.SliderFloat("音量##moanvolume", ref percent, 0f, 200f, "%.0f%%")) { config.MoanVolume = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
+        changed |= ResetIcon("MoanVolume");
         ImGui.SetNextItemWidth(width);
         var often = Math.Clamp(config.MoanRate, 0.1f, 2f) * 100f;
         if(ImGui.SliderFloat("频率##moanrate", ref often, 10f, 200f, "%.0f%%")) { config.MoanRate = Math.Clamp(often / 100f, 0.1f, 2f); changed = true; }
+        changed |= ResetIcon("MoanRate");
         UiTheme.Hint("数值越高，叫声越频繁。");
         if(UiTheme.SoftButton("moantry", "试听一条", Dalamud.Interface.FontAwesomeIcon.VolumeUp) && SelfActor() is { } me) {
             var family = MoanFamilies[MyMoanVoice()];

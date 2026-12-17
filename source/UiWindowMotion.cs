@@ -45,11 +45,21 @@ internal sealed class UiWindowMotion {
         var center = origin + current.Offset;
         var scale = current.Scale;
         float opacity = current.Opacity;
-        Vector2 Map(Vector2 p) => center + (p - origin) * scale;
+        TransformRange(first, end, origin, center, scale, opacity, checkOwnership: true);
+        return finished;
+    }
 
+    public void ApplyToIndependent(int first, int end, RectF window) {
+        if(first < 0 || first >= end || current == Full) return;
+        var origin = window.Center;
+        TransformRange(first, end, origin, origin + current.Offset, current.Scale, current.Opacity, checkOwnership: false);
+    }
+
+    private static void TransformRange(int first, int end, Vector2 origin, Vector2 center, Vector2 scale, float opacity, bool checkOwnership) {
+        Vector2 Map(Vector2 p) => center + (p - origin) * scale;
         foreach(var win in ImGui.GetCurrentContext().Windows.AsSpan()) {
             if(!win.Active || win.Hidden || win.BeginOrderWithinContext < first || win.BeginOrderWithinContext >= end) continue;
-            if(!BelongsToWindow(win, first)) continue;
+            if(checkOwnership && !BelongsToWindow(win, first)) continue;
             var draw = win.DrawList;
             foreach(ref var v in draw.VtxBuffer.AsSpan()) {
                 v.Pos = Map(v.Pos);
@@ -64,7 +74,6 @@ internal sealed class UiWindowMotion {
                 cmd.ClipRect = new(min.X, min.Y, max.X, max.Y);
             }
         }
-        return finished;
     }
 
     public static void ApplyFadeAndClip(int first, int end, RectF clip, float opacity) {

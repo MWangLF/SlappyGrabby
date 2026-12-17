@@ -137,6 +137,8 @@ def extract(name, rev, work):
               'Throat', 'ThroatDepth', 'Bj', 'Oral', 'Holes', 'Gapes', 'BellyFill', 'BellyDepth']
     if current:
         fields.extend(['ClimaxAim', 'CumGroup', 'Tits'])
+    if name == 'NewUI':
+        fields.append('LickGap')
     if modern:
         fields.append('LipsOffset')
     declarations = [one(remote, rf'^        public [^;\n]+ {field}\b[^;\n]*;')[0] for field in fields]

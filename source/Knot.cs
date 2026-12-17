@@ -61,9 +61,11 @@ public sealed partial class Plugin {
         ImGui.SetNextItemWidth(160 * scale);
         changed |= ImGui.SliderFloat("卡点位置##knotat", ref config.KnotAtCm, 0f, 40f, "%.1f 厘米");
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("卡点距根部的长度。");
+        changed |= ResetIcon("KnotAtCm");
         ImGui.SetNextItemWidth(160 * scale);
         changed |= ImGui.SliderFloat("需再推进##knotgive", ref config.KnotGiveCm, 0.5f, 10f, "%.1f 厘米");
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("卡在入口后，还要再推进多少才会通过——数值越大，卡得越久。");
+        changed |= ResetIcon("KnotGiveCm");
         if(!config.KnotOn) ImGui.EndDisabled();
         return changed;
     }

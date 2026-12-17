@@ -21,6 +21,10 @@ public sealed partial class Plugin {
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(440, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
+        protected override bool ManageFrontOrder => true;
+
+        public override void OnClose() { plugin.actorDrawerOpen = false; plugin.actorDrawerShown = 0f; }
+
         protected override void DrawPanel() {
             var s = UiScale;
             PanelHeader("DPS（18+）", Dalamud.Interface.FontAwesomeIcon.Fire);
@@ -30,6 +34,7 @@ public sealed partial class Plugin {
                 if(plugin.settingsWindow.DrawDpsWindow(innerW)) plugin.Save();
             }
             UiTheme.EndScrollArea();
+            if(!Client.IsGPosing) plugin.QueueActorDrawer(this, ImGui.GetWindowPos(), ImGui.GetWindowSize(), ImGuiP.GetCurrentWindow().ID);
         }
     }
 

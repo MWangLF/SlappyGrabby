@@ -99,7 +99,7 @@ def extract():
     method('GposeHeart.cs', 'private void GposeActorClimax')
     method('GposeHeart.cs', 'private void GposeGroupClimax')
     chunks.append('    private void CloneSequence(nint me) {')
-    take('TimelineSequence.cs', '                    if(testClone != 0)', '                    GposeGroupClimax(me);')
+    take('TimelineSequence.cs', '                    // (your copy - it has no plugin of its own: it comes here too - in a hole, throbbing; in a hand, shooting)', '                    GposeGroupClimax(me);')
     chunks.append('    }')
     link = 'CorruptionLink.cs'
     take(link, '    private readonly CorruptionEvents linkEvents')

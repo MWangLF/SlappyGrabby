@@ -12,11 +12,19 @@ internal sealed class UiPanelState(string id, UiSideTabs tabs) {
     public bool Animating => motion != null;
     public bool Closing => motion?.Mode == UiWindowMotion.Kind.Close;
     private UiWindowMotion? motion;
+    private UiWindowMotion? lastAppliedMotion;
+    private int lastAppliedFrame = -1;
     private RectF bounds;
     private Vector2? source;
     private int first;
     private bool firstOpenFrame, submitted;
     public bool Opening => motion?.Mode == UiWindowMotion.Kind.Open;
+    public bool HasMotionThisFrame => lastAppliedMotion != null && lastAppliedFrame == ImGui.GetFrameCount();
+
+    public void ApplyMotionToAttached(int attachFirst, int attachEnd) {
+        if(lastAppliedMotion != null && lastAppliedFrame == ImGui.GetFrameCount())
+            lastAppliedMotion.ApplyToIndependent(attachFirst, attachEnd, bounds);
+    }
 
     // Only button handlers read the last item. Commands may run outside a frame.
     public static Vector2 ButtonCenter => (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) * 0.5f;
@@ -92,7 +100,11 @@ internal sealed class UiPanelState(string id, UiSideTabs tabs) {
         // Start on the actual anchor, even if the first drawing frame was slow.
         var dt = Opening && firstOpenFrame ? 0f : UiTheme.DeltaTime;
         firstOpenFrame = false;
-        if(!motion.Apply(first, ImGui.GetCurrentContext().WindowsActiveCount, bounds, target, dt)) return false;
+        var applied = motion;
+        var finished = motion.Apply(first, ImGui.GetCurrentContext().WindowsActiveCount, bounds, target, dt);
+        lastAppliedMotion = applied;
+        lastAppliedFrame = ImGui.GetFrameCount();
+        if(!finished) return false;
         var mode = motion.Mode;
         motion = null;
         source = null;

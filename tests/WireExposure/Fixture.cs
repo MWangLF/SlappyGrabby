@@ -63,6 +63,7 @@ sealed class Fixture : IWire {
 #if WIRE1356
         public bool CumSplats, TitsMirror;
         public float TitsMove = 1.25f, TitsBob = 2.5f, TitsDepth = -.025f;
+        public float OralLickGap = 0f, OralRimGap = 0f;
 #endif
         public bool BallPhysics = true, PenisPhysicsOn = true, PenisSoftens = true, BallsShrink = false;
         public float BallDroop = 50, BallDroopMost = 75, BallLower = 1, PenisSwingUp = 22, PenisSwingDown = 66;

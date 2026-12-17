@@ -29,6 +29,11 @@ public sealed partial class Plugin {
         private int lastMainFrame = -1;
         internal RectF? DockBounds => modeTransition.Active ? modeTransition.MainRect : lastMainRect;
         internal RectF? VisibleHome => PanelVisible && lastMainFrame == ImGui.GetFrameCount() ? lastMainRect : null;
+        internal RectF? DrawnMainRect => lastMainFrame == ImGui.GetFrameCount() ? lastMainRect : null;
+        internal bool IsModeTransitionActive => modeTransition.Active;
+        internal RectF ModeTransitionCurrentRect => modeTransition.CurrentRect;
+        internal RectF ModeTransitionMainRect => modeTransition.MainRect;
+        internal float ModeTransitionContentAlpha => modeTransition.ContentAlpha;
         private Vector2? pendingMiniPos, pendingMainPos, pendingMainSize;
         private bool focusMain, focusMini, focusTransition;
         private bool mainAnyOpenLast;
@@ -49,6 +54,7 @@ public sealed partial class Plugin {
         private int bindMenuHoveredRow = -1;
         private bool bindMenuJustOpened;
 
+        protected override bool ManageFrontOrder => true;
         internal Window Mini { get; private set; } = null!;
         internal Window Transition { get; private set; } = null!;
 

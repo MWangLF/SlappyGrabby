@@ -253,13 +253,13 @@ internal sealed class UiSideTabs {
 
     private const ImGuiWindowFlags Flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
         ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings |
-        ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoDocking;
+        ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoDocking;
 
-    public string? Draw(RectF home, bool dark, Func<string, bool> hidden) {
-        if(tabs.Count == 0) return null;
+    public string? Draw(RectF home, bool dark, Func<string, bool> hidden, bool noInputs = false, float alpha = 1f, RectF? zTarget = null) {
+        if(tabs.Count == 0 || alpha <= 0.005f) return null;
         Layout(home);
         int frame = ImGui.GetFrameCount();
-        if(frame != lastFrame + 1) CancelDrag();
+        if(noInputs || frame != lastFrame + 1) CancelDrag();
         lastFrame = frame;
         int maxPage = 0;
         foreach(var t in tabs) {
@@ -267,10 +267,10 @@ internal sealed class UiSideTabs {
             if(t.Hidden != hide) CancelDrag();
             t.Hidden = hide;
             maxPage = Math.Max(maxPage, t.Place.Page);
-            if(hide || t.Place.Page != page) t.Heat = t.HoverTime = 0;
+            if(hide || t.Place.Page != page || noInputs) t.Heat = t.HoverTime = 0;
         }
         var mouse = ImGui.GetMousePos();
-        var restore = UpdateDrag(home, mouse);
+        var restore = noInputs ? null : UpdateDrag(home, mouse);
         using var theme = UiTheme.PushWindow(dark);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -278,28 +278,78 @@ internal sealed class UiSideTabs {
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
         try {
             Tab? hovered = null;
+            var target = zTarget ?? home;
             foreach(var t in tabs) {
                 if(t.Place.Page != page || t.Hidden) continue;
-                if(DrawTab(t, home, mouse)) hovered = t;
+                if(DrawTab(t, home, target, mouse, noInputs, alpha)) hovered = t;
             }
-            if(drag is { Moved: true } d) {
-                d.Age += UiTheme.DeltaTime;
-                DrawCaption(home, d.Tab, d.Ghost, d.Age, null);
-            } else if(drag == null && hovered != null) {
-                float wheel = ImGui.GetIO().MouseWheel;
-                if(maxPage > 0 && wheel != 0) {
-                    do page = (page + (wheel < 0 ? 1 : maxPage)) % (maxPage + 1);
-                    while(!tabs.Exists(t => t.Place.Page == page && !t.Hidden));
-                } else if(hovered.HoverTime > 0.22f) {
-                    string text = maxPage == 0 ? hovered.Label : $"{hovered.Label}  ·  {page + 1}/{maxPage + 1} 滚轮翻页";
-                    DrawCaption(home, hovered, Box(home, hovered.Place).Center, hovered.HoverTime - 0.22f, text);
+            if(!noInputs) {
+                if(drag is { Moved: true } d) {
+                    d.Age += UiTheme.DeltaTime;
+                    DrawCaption(home, d.Tab, d.Ghost, d.Age, null);
+                } else if(drag == null && hovered != null) {
+                    float wheel = ImGui.GetIO().MouseWheel;
+                    if(maxPage > 0 && wheel != 0) {
+                        do page = (page + (wheel < 0 ? 1 : maxPage)) % (maxPage + 1);
+                        while(!tabs.Exists(t => t.Place.Page == page && !t.Hidden));
+                    } else if(hovered.HoverTime > 0.22f) {
+                        string text = maxPage == 0 ? hovered.Label : $"{hovered.Label}  ·  {page + 1}/{maxPage + 1} 滚轮翻页";
+                        DrawCaption(home, hovered, Box(home, hovered.Place).Center, hovered.HoverTime - 0.22f, text);
+                    }
                 }
             }
         } finally { ImGui.PopStyleVar(4); }
         return restore;
     }
 
-    private bool DrawTab(Tab tab, RectF home, Vector2 mouse) {
+    private static ImGuiWindowPtr RootOf(ImGuiWindowPtr win) {
+        const ImGuiWindowFlags mask = ImGuiWindowFlags.ChildWindow | ImGuiWindowFlags.Popup | ImGuiWindowFlags.Tooltip;
+        while(!win.IsNull && (win.Flags & mask) == ImGuiWindowFlags.ChildWindow && !win.ParentWindow.IsNull)
+            win = win.ParentWindow;
+        return win;
+    }
+
+    internal static uint RootIdOf(ImGuiWindowPtr win) {
+        var root = RootOf(win);
+        return root.IsNull ? 0u : root.ID;
+    }
+
+    internal static void BringToFrontById(uint windowId) {
+        if(windowId == 0) return;
+        var windows = ImGui.GetCurrentContext().Windows.AsSpan();
+        for(int i = windows.Length - 1; i >= 0; --i) {
+            var w = windows[i];
+            if(!w.Active || w.Hidden || w.ID != windowId) continue;
+            ImGuiP.BringWindowToDisplayFront(w);
+            return;
+        }
+    }
+
+    internal static void BringJustAboveIndex(ImGuiWindowPtr window, int targetIdx, ReadOnlySpan<ImGuiWindowPtr> windows) {
+        var targetRoot = RootOf(windows[targetIdx]);
+        var myRoot = RootOf(window);
+        for(int j = targetIdx + 1; j < windows.Length; ++j) {
+            var candRoot = RootOf(windows[j]);
+            if(candRoot.IsNull || !candRoot.Active || candRoot.Hidden || candRoot.ID == targetRoot.ID || candRoot.ID == myRoot.ID) continue;
+            ImGuiP.BringWindowToDisplayBehind(window, candRoot);
+            return;
+        }
+        ImGuiP.BringWindowToDisplayFront(window);
+    }
+
+    internal static void BringJustAbove(ImGuiWindowPtr window, uint targetId) {
+        if(targetId == 0) return;
+        var windows = ImGui.GetCurrentContext().Windows.AsSpan();
+        for(int i = windows.Length - 1; i >= 0; --i) {
+            var w = windows[i];
+            if(w.ID == window.ID) return;
+            if(!w.Active || w.Hidden || w.ID != targetId) continue;
+            BringJustAboveIndex(window, i, windows);
+            return;
+        }
+    }
+
+    private bool DrawTab(Tab tab, RectF home, RectF zTarget, Vector2 mouse, bool noInputs, float alpha) {
         var box = Box(home, tab.Place);
         int side = tab.Place.Side;
         var pad = 4 * UiTheme.Scale;
@@ -307,29 +357,31 @@ internal sealed class UiSideTabs {
         var max = box.Max + new Vector2(side > 0 ? pad : 0, pad);
         ImGui.SetNextWindowPos(UiTheme.Snap(min));
         ImGui.SetNextWindowSize(new Vector2(MathF.Ceiling(max.X), MathF.Ceiling(max.Y)) - UiTheme.Snap(min));
-        bool visible = ImGui.Begin(tab.Window, Flags);
+        bool visible = ImGui.Begin(tab.Window, noInputs ? Flags | ImGuiWindowFlags.NoInputs : Flags);
         try {
             if(!visible) return false;
             var window = ImGuiP.GetCurrentWindow();
-            // If the main window was raised, put only this tab just above its border.
+            // If the main window was raised, put only this tab just above it (past all of its child windows).
             var windows = ImGui.GetCurrentContext().Windows.AsSpan();
             for(int i = windows.Length - 1; i >= 0; --i) {
                 var w = windows[i];
                 if(w.ID == window.ID) break;
-                if(!w.Active || w.Hidden || w.Pos != home.Min || w.Size != home.Size || (w.Flags & ImGuiWindowFlags.ChildWindow) != 0) continue;
-                if(i + 1 == windows.Length) ImGuiP.BringWindowToDisplayFront(window);
-                else ImGuiP.BringWindowToDisplayBehind(window, windows[i + 1]);
+                if(!w.Active || w.Hidden || w.Pos != zTarget.Min || w.Size != zTarget.Size || (w.Flags & ImGuiWindowFlags.ChildWindow) != 0) continue;
+                BringJustAboveIndex(window, i, windows);
                 break;
             }
-            var id = ImGui.GetID("##sideTab");
-            var hit = new ImRect(min, max);
-            // Capture the pointer without calling FocusWindow or moving the parent.
-            bool hover = ImGuiP.ItemAdd(hit, id) && drag == null && ImGuiP.ItemHoverable(hit, id);
-            if(hover && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
-                ImGuiP.SetActiveID(id, window);
-                Collect(page, side, tab);
-                drag = new(tab, mouse, id, new Rail(column, tab.Place.Y));
-                hover = false;
+            bool hover = false;
+            if(!noInputs) {
+                var id = ImGui.GetID("##sideTab");
+                var hit = new ImRect(min, max);
+                // Capture the pointer without calling FocusWindow or moving the parent.
+                hover = ImGuiP.ItemAdd(hit, id) && drag == null && ImGuiP.ItemHoverable(hit, id);
+                if(hover && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
+                    ImGuiP.SetActiveID(id, window);
+                    Collect(page, side, tab);
+                    drag = new(tab, mouse, id, new Rail(column, tab.Place.Y));
+                    hover = false;
+                }
             }
             var dt = UiTheme.DeltaTime;
             tab.HoverTime = hover ? tab.HoverTime + dt : 0;
@@ -338,13 +390,13 @@ internal sealed class UiSideTabs {
             var draw = ImGui.GetWindowDrawList();
             draw.PushClipRectFullScreen();
             var anchor = new Vector2(Edge(home, side), box.Center.Y);
-            Face(draw, anchor, side, tab.Heat);
+            DrawEarFace(draw, anchor, side, tab.Heat, alpha);
             bool draggingThis = drag is { Moved: true } && drag.Tab == tab;
             var badgeCenter = anchor + new Vector2(side * 15.5f * s, 0f);
             float badgeR = 11.2f * s * (1f + 0.06f * tab.Heat);
-            DrawFrostedBadge(draw, badgeCenter, badgeR, tab.Heat, draggingThis ? 0.38f : 1f);
+            DrawFrostedBadge(draw, badgeCenter, badgeR, tab.Heat, (draggingThis ? 0.38f : 1f) * alpha);
             var iconColor = UiTheme.Mix(UiTheme.Highlight, UiTheme.OnAccent, tab.Heat);
-            Icon(draw, tab, badgeCenter, 13.5f, draggingThis ? 0.28f : 1f, iconColor);
+            Icon(draw, tab, badgeCenter, 13.5f, (draggingThis ? 0.28f : 1f) * alpha, iconColor);
             draw.PopClipRect();
             return hover;
         } finally { ImGui.End(); }
@@ -353,7 +405,10 @@ internal sealed class UiSideTabs {
     // Smooth S-curve ear (Variant C): vertical strips fill the concave shoulders seamlessly
     // under the 1px parent rim with opaque WindowBg, and the stroke starts directly on the
     // parent border's ±0.5px centreline with a vertical tangent so there is no step at the join.
-    private static void Face(ImDrawListPtr draw, Vector2 at, int side, float heat) {
+    private static void Face(ImDrawListPtr draw, Vector2 at, int side, float heat) => DrawEarFace(draw, at, side, heat, 1f);
+
+    internal static void DrawEarFace(ImDrawListPtr draw, Vector2 at, int side, float heat, float alpha = 1f) {
+        if(alpha <= 0.005f) return;
         const int n = 8;
         Span<Vector2> profile = stackalloc Vector2[2 * n + 2];
         float s = UiTheme.Scale;
@@ -380,7 +435,7 @@ internal sealed class UiSideTabs {
         if(shadowBase.W > 0.005f) {
             for(int layer = 0; layer < 2; layer++) {
                 var offset = new Vector2(side * (layer == 0 ? 2.4f : 1.2f) * s, (layer == 0 ? 3.2f : 1.8f) * s);
-                uint shCol = ImGui.GetColorU32(UiTheme.WithAlpha(shadowBase, shadowBase.W * (layer == 0 ? 0.28f : 0.48f)));
+                uint shCol = ImGui.GetColorU32(UiTheme.WithAlpha(shadowBase, shadowBase.W * (layer == 0 ? 0.28f : 0.48f) * alpha));
                 int strips = profile.Length - 2;
                 draw.PrimReserve(6 * strips, 6 * strips);
                 for(int i = 2; i < profile.Length; i++) {
@@ -397,7 +452,7 @@ internal sealed class UiSideTabs {
         }
 
         // Seamless opaque main-window fill covering the 1px parent border.
-        uint bgCol = ImGui.GetColorU32(UiTheme.WindowBg with { W = 1f });
+        uint bgCol = ImGui.GetColorU32(UiTheme.WindowBg with { W = alpha });
         draw.PrimReserve(6 * (profile.Length - 1), 6 * (profile.Length - 1));
         for(int i = 1; i < profile.Length; i++) {
             var a = profile[i - 1];
@@ -410,15 +465,34 @@ internal sealed class UiSideTabs {
             draw.PrimVtx(Point(a, -1), uv, bgCol);
         }
 
-        // Outer rim continues the parent 1px WindowBorder seamlessly along the ±0.5px centreline.
+        // Outer rim continues the parent 1px WindowBorder seamlessly along the ±0.5px centreline,
+        // smoothly blending from Border at the shoulder roots into Accent around the outer dome on hover.
+        draw.PathClear();
         for(int i = 1; i < profile.Length; i++) draw.PathLineTo(Point(profile[i], -1));
         for(int i = profile.Length - 2; i >= 1; i--) draw.PathLineTo(Point(profile[i], 1));
-        draw.PathStroke(ImGui.GetColorU32(UiTheme.Mix(UiTheme.Border, UiTheme.Accent, heat)), ImDrawFlags.None, 1f + 0.15f * heat * s);
+        if(heat <= 0.005f) {
+            draw.PathStroke(ImGui.GetColorU32(UiTheme.WithAlpha(UiTheme.Border, UiTheme.Border.W * alpha)), ImDrawFlags.None, 1f);
+        } else {
+            int vtxStart = draw.VtxBuffer.Size;
+            draw.PathStroke(0xFFFFFFFFu, ImDrawFlags.None, 1f);
+            var vtxSpan = draw.VtxBuffer.AsSpan();
+            float invSpan = 1f / (15f * s);
+            for(int i = vtxStart; i < vtxSpan.Length; i++) {
+                ref var v = ref vtxSpan[i];
+                uint aa = v.Col >> 24;
+                float u = Math.Clamp(((v.Pos.X - at.X) * side - 0.5f * s) * invSpan, 0f, 1f);
+                float w = u * u * (3f - 2f * u);
+                var col = UiTheme.Mix(UiTheme.Border, UiTheme.Accent, heat * w);
+                uint rgb = ImGui.GetColorU32(col) & 0x00FFFFFFu;
+                uint outA = aa == 0 ? 0u : (uint)(aa * (col.W * alpha) + 0.5f);
+                v.Col = rgb | (outA << 24);
+            }
+        }
     }
 
     // Layered frosted-glass circular badge: soft shadow/glow, vertical translucent frost gradient,
     // deterministic micro-grain stipple, upper crescent frost sheen, and crisp glass rim.
-    private static void DrawFrostedBadge(ImDrawListPtr draw, Vector2 center, float radius, float heat, float alpha) {
+    internal static void DrawFrostedBadge(ImDrawListPtr draw, Vector2 center, float radius, float heat, float alpha) {
         if(alpha <= 0.005f || radius <= 1f) return;
         float s = UiTheme.Scale;
 
@@ -499,11 +573,14 @@ internal sealed class UiSideTabs {
         draw.AddCircle(center, radius, ImGui.GetColorU32(UiTheme.WithAlpha(rim, rim.W * alpha)), 28, MathF.Max(1f, 1.05f * s));
     }
 
-    private static unsafe void Icon(ImDrawListPtr draw, Tab tab, Vector2 center, float size, float alpha, Vector4? color = null) {
+    private static unsafe void Icon(ImDrawListPtr draw, Tab tab, Vector2 center, float size, float alpha, Vector4? color = null) =>
+        DrawBadgeIcon(draw, tab.Icon, center, size, alpha, color);
+
+    internal static unsafe void DrawBadgeIcon(ImDrawListPtr draw, FontAwesomeIcon icon, Vector2 center, float size, float alpha, Vector4? color = null) {
         var ink = UiTheme.WithAlpha(color ?? UiTheme.Highlight, alpha);
-        if(tab.Icon == UiTheme.BalloonIcon) { UiTheme.DrawIcon(draw, tab.Icon, center, ink); return; }
+        if(icon == UiTheme.BalloonIcon) { UiTheme.DrawIcon(draw, icon, center, ink); return; }
         ImGui.PushFont(UiBuilder.IconFont);
-        var text = tab.Icon.ToIconString();
+        var text = icon.ToIconString();
         float px = size * UiTheme.Scale;
         var font = ImGui.GetFont();
         var glyph = text.Length == 1 ? font.FindGlyphNoFallback(text[0]) : null;

@@ -138,6 +138,7 @@ static class Program {
     static readonly Style BaselineStyle = new(1.5f, 2.25f, .25f, 1, .5f, 1, true, .75f, new(.25f, .5f, .875f), .6f, false);
     static readonly (int, Vector3, uint, Vector3) Aim = (1, new(1.234f, -2.125f, 3), uint.MaxValue, new(.1251f, -.25f, .5f));
     const string Jiggle = ""","jg":[1,2,1,0.5],"jgd":[0.1,0.3],"jgs":[0,1,2,3],"mo":[1,20,0,0.1,0.2,0,0,1,0,0,1,0,40,0.1,0.5,0,50,0.04,0,1],"ho":[1,1,1,1],"hg":[0,1],"bf":0.5""";
+    static string JiggleFor(IWire wire) => wire is NewUI ? Jiggle.Replace("0,1],\"ho\"", "0,1,0,0],\"ho\"") : Jiggle;
     const string StyleText = ",\"cs\":[1.5,2.25,0.25,1,0.5,1,1,0.75,0.25,0.5,0.875,0.6]";
     const string AimText = ",\"cla\":[1,1.234,-2.125,3,4294967295,0.1251,-0.25,0.5]";
 
@@ -157,7 +158,7 @@ static class Program {
             var seq = 11 + count++;
             var body = "{\"v\":1,\"h\":[]" + (current && active
                 ? ",\"dp\":[\"mine\",5,1],\"dpm\":[[\"mine\",5,1],[\"other\",4,0]]"
-                : ",\"dp\":[\"other\",4,0],\"dpm\":[[\"other\",4,0]]") + Jiggle +
+                : ",\"dp\":[\"other\",4,0],\"dpm\":[[\"other\",4,0]]") + JiggleFor(from) +
                 (current ? active ? ",\"tj\":[1.25,2.5,-0.025,1]" : ",\"tj\":[1.25,2.5,-0.025,0]" : "") +
                 (speed.Length == 0 ? "" : ",\"dsp\":" + speed) + $",\"dsq\":{seq}" +
                 (counters.Cl == 0 ? "" : Repeat.Fragment) +
