@@ -69,8 +69,10 @@ public sealed partial class Plugin {
     }
 
     private const int ActorsMost = 6;
-    // (each with a look of its own needs a name of its own: who it is to Penumbra, Glamourer and Customize+)
-    private static readonly string[] ActorNames = { "Slappy 演员 1", "Slappy 演员 2", "Slappy 演员 3", "Slappy 演员 4", "Slappy 演员 5", "Slappy 演员 6" };
+    // (each with a look of its own needs a name of its own: who it is to Penumbra, Glamourer and Customize+;
+    // these must pass the client's own player-name check - on the Chinese client Latin names are rejected,
+    // only valid Chinese-character names are accepted)
+    private static readonly string[] ActorNames = { "演员甲", "演员乙", "演员丙", "演员丁", "演员戊", "演员己" };
     private const string ActorModTag = "SlappyActor";
     private readonly List<ActorOne> actors = new();                       // (the UI's)
     private volatile nint[] actorAddresses = Array.Empty<nint>();         // (...who they are, for anything on any thread)
@@ -212,6 +214,17 @@ public sealed partial class Plugin {
 
     /// <summary>A new actor: one of our own client characters, made from you - a clone of you (yours to the other plugins:
     /// your mods, your outfit, your sizes) or, for a look of its own, nobody's: named, and no longer a copy of anyone.</summary>
+    private void ActorCutsceneDetach(ushort index) {
+        // (slots at or above 200 are in Penumbra.GameData's cutscene range until told otherwise: clear any parent so
+        //  Glamourer/Customize+ identify the actor by its own name and home world instead of resolving to your player)
+        try {
+            var answer = Interface.GetIpcSubscriber<int, int, int>("Penumbra.SetCutsceneParentIndex.V5").InvokeFunc(index, -1);
+            if(LoggingOn) Log.Warning($"[actor] slot {index} cutscene parent cleared: {answer}");
+        } catch(Exception ex) {
+            if(LoggingOn) Log.Warning($"[actor] slot {index} couldn't clear its cutscene parent: {ex.Message}");
+        }
+    }
+
     private unsafe ActorOne? ActorSpawn(bool ownLook) {
         if(Objects.LocalPlayer is not { } self) { actorSaid = "当前没有角色。"; return null; }
         if(actors.Count >= ActorsMost) { actorSaid = $"最多只能生成 {ActorsMost} 个演员。"; return null; }
@@ -237,6 +250,7 @@ public sealed partial class Plugin {
         foreach(var spare in held) DeleteCloneIndex(spare);
         if(index == 0xFFFFFFFF) { actorSaid = "没有空闲槽位可生成演员。"; return null; }
         if(clone == null) { DeleteCloneIndex((ushort)index); actorSaid = "游戏未生成角色。"; return null; }
+        ActorCutsceneDetach((ushort)index);
         var source = (CharacterStruct*)self.Address;
         var made = (CharacterStruct*)clone;
         var copy = (GameObjectStruct*)clone;
