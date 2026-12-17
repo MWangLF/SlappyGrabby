@@ -68,7 +68,7 @@ public sealed partial class Plugin {
     internal bool DpsSoundSettings(Settings config, float scale, bool strokeNow = false, bool titsNow = false, bool holesNow = false, bool throbNow = false, bool heartNow = false, bool fingerNow = false) {
         var changed = false;
         var mine = mainConfig;
-        void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool lit, bool hasFar = true) {
+        void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool lit, bool hasFar = true, string? volumeField = null, string? farField = null) {
             changed |= ImGui.Checkbox($"##{id}on", ref on);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
             ImGui.SameLine();
@@ -77,31 +77,34 @@ public sealed partial class Plugin {
             var percent = Math.Clamp(volume, 0f, 2f) * 100f;
             if(ImGui.SliderFloat($"##{id}", ref percent, 0f, 200f, "%.0f%%")) { volume = percent / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            if(volumeField != null && ResetIcon(volumeField)) { volume = (float)typeof(Settings).GetField(volumeField)!.GetValue(config)!; changed = true; }
             if(hasFar) {
                 ImGui.SameLine();
-                changed |= SoundFarSlider($"##{id}far", ref far, farOtherwise, scale, 90f);
+                changed |= SoundFarSlider($"##{id}far", ref far, farOtherwise, scale, 90f, farField);
             }
             ImGui.SameLine();
             if(lit) ImGui.TextColored(OptionsWindow.SoundLit, label); else ImGui.TextUnformatted(label);
             if(!on) ImGui.EndDisabled();
         }
         var none = 0f;
-        Row("撸动", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "手握柱体撸动时，每次来回的摩擦声。", ref mine.SndStrokeFar, 8f, strokeNow);
-        Row("指交", "sndfinger", ref config.SndFingerOn, ref config.SndFingerVolume, "手指进入时的每次抽送声。", ref mine.SndFingerFar, 5f, fingerNow);
-        Row("乳交", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "柱体在乳沟中运动时，每次来回的摩擦声。", ref mine.SndTitsFar, 5f, titsNow);
-        Row("湿润", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "从穴中抽出时的水声；越湿润，出现得越频繁、声音越大。", ref mine.SndSquelchFar, 3f, holesNow);
-        Row("高潮", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "高潮时每次脉动的声响——无论在穴内、乳沟、手中、嘴中，还是单独高潮。", ref mine.SndThrobFar, 10f, throbNow);
-        Row("心跳", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "你主动开始高潮时的心跳声，只有你能听到。", ref none, 0f, heartNow, false);
+        Row("撸动", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "手握柱体撸动时，每次来回的摩擦声。", ref mine.SndStrokeFar, 8f, strokeNow, volumeField: "SndStrokeVolume", farField: "SndStrokeFar");
+        Row("指交", "sndfinger", ref config.SndFingerOn, ref config.SndFingerVolume, "手指进入时的每次抽送声。", ref mine.SndFingerFar, 5f, fingerNow, volumeField: "SndFingerVolume", farField: "SndFingerFar");
+        Row("乳交", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "柱体在乳沟中运动时，每次来回的摩擦声。", ref mine.SndTitsFar, 5f, titsNow, volumeField: "SndTitsVolume", farField: "SndTitsFar");
+        Row("湿润", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "从穴中抽出时的水声；越湿润，出现得越频繁、声音越大。", ref mine.SndSquelchFar, 3f, holesNow, volumeField: "SndSquelchVolume", farField: "SndSquelchFar");
+        Row("高潮", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "高潮时每次脉动的声响——无论在穴内、乳沟、手中、嘴中，还是单独高潮。", ref mine.SndThrobFar, 10f, throbNow, volumeField: "SndThrobVolume", farField: "SndThrobFar");
+        Row("心跳", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "你主动开始高潮时的心跳声，只有你能听到。", ref none, 0f, heartNow, false, volumeField: "SndHeartVolume");
         return changed;
     }
 
     /// <summary>A "heard within" slider: how far from the camera it's still heard - yours alone, never sent.</summary>
-    internal bool SoundFarSlider(string label, ref float far, float otherwise, float scale, float width = 140f) {
+    internal bool SoundFarSlider(string label, ref float far, float otherwise, float scale, float width = 140f, string? reset = null) {
         var changed = false;
         ImGui.SetNextItemWidth(width * scale);
         var metres = HeardWithin(far, otherwise);
         if(ImGui.SliderFloat(label, ref metres, 0.5f, 40f, "%.1f 米")) { far = metres; changed = true; }
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { far = otherwise; changed = true; }
+        // (yours alone: put back in your own settings - written there by the caller's ref too, so read back after)
+        if(reset != null && ResetIconMine(reset)) { far = (float)typeof(Settings).GetField(reset)!.GetValue(mainConfig)!; changed = true; }
         if(ImGui.IsItemHovered()) ImGui.SetTooltip($"在距离镜头多远以内可以听到——仅影响你的听觉。贴近时音量最大，随距离迅速衰减，超出范围则听不到。\n右键恢复为 {otherwise:0} 米。");
         return changed;
     }

@@ -25,7 +25,7 @@ public sealed partial class Plugin {
         }
 
         // (closed - even mid DPS: the align nudge in again; opened again it starts in)
-        public override void OnClose() { plugin.alignDrawerOpen = false; plugin.alignDrawerShown = 0f; }
+        public override void OnClose() { plugin.alignDrawerOpen = false; plugin.alignDrawerShown = 0f; plugin.actorDrawerOpen = false; plugin.actorDrawerShown = 0f; }
 
         public override void Draw() {
             var was = UiZoom;
@@ -43,6 +43,8 @@ public sealed partial class Plugin {
             var fit = MathF.Min(MathF.Ceiling(want + ImGui.GetStyle().WindowPadding.Y), cap);
             if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
             plugin.DrawAlignDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+            plugin.DrawActorDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+            plugin.DrawGposeDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
         }
     }
 
@@ -100,6 +102,7 @@ public sealed partial class Plugin {
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
                     }
                     plugin.HoleSeeThroughApply();
+                    plugin.FollowGposeTarget();   // (GPose: another actor targeted - its settings shown)
                     plugin.DrawGposeProfilePicker(global);
                     // (the test toy out: its settings the same dropdown as the DPS window's - the same settings, both at once)
                     if(plugin.dpsPropOn && (!SelfLalafell || Client.IsGPosing) && SettingsWindow.DpsHazardHeader("测试玩具###holetoysettings")) {
@@ -130,7 +133,7 @@ public sealed partial class Plugin {
     /// <summary>(Configure Holes, every frame it's drawn) the one whose spots these are faded as the slider says - whoever
     /// was before, solid again.</summary>
     internal unsafe void HoleSeeThroughApply() {
-        var who = Client.IsGPosing && gposeEditing != 0 ? gposeEditing : SelfActor()?.Address ?? 0;
+        var who = SceneMode && gposeEditing != 0 ? gposeEditing : SelfActor()?.Address ?? 0;
         if(holeSeeThroughOn != 0 && holeSeeThroughOn != who) HoleSeeThroughOff();
         if(who == 0 || !ObjectAlive(who)) return;
         if(holeSeeThrough >= 0.999f) { if(holeSeeThroughOn == who) HoleSeeThroughOff(); return; }
@@ -154,7 +157,10 @@ public sealed partial class Plugin {
     /// it out - your nudge on the line-up's offset, moved and turned. Out by itself when a line-up's done; in again by the
     /// arrow. Drawn in the theme's own colours, as small as what's in it.</summary>
     internal void DrawAlignDrawer(Vector2 windowAt, Vector2 windowSize) {
+        // (GPose: none - actors are placed there with a posing tool)
         if(Client.IsGPosing) { alignDrawerShown = 0f; return; }
+        var posing = false;
+        var subject = posing ? SceneNudgeFor() : 0;
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
@@ -199,14 +205,16 @@ public sealed partial class Plugin {
             if(style.WindowBorderSize > 0) draw.AddRect(panelAt, panelEnd, ImGui.GetColorU32(ImGuiCol.Border), rounding, outerCorners, style.WindowBorderSize);
             // (its content slides with it: out from under the DPS window)
             var x = right ? tab + pad - panel * (1f - t) : pad - panel * (1f - t);
-            var ready = AlignNudgeReady;
+            var ready = posing ? subject != 0 : AlignNudgeReady;
+            var place = posing ? ScenePlaceOf(subject, false) : null;
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("对齐微调");
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(ready ? "微调自己的位置和朝向。若已自动对齐，则在对齐结果的基础上调整。" : "仅在你参与 DPS 时可用。");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(posing ? "移动并旋转当前设置所对应的演员（未选中则为你自己）。若已自动对齐，则在对齐结果的基础上调整。"
+                : ready ? "微调自己的位置和朝向。若已自动对齐，则在对齐结果的基础上调整。" : "仅在你参与 DPS 时可用。");
             var changed = false;
-            var by = alignNudge;
-            var turn = alignNudgeTurn;
+            var by = posing ? place?.Nudge ?? Vector3.Zero : alignNudge;
+            var turn = posing ? place?.NudgeTurn ?? 0f : alignNudgeTurn;
             ImGui.BeginDisabled(!ready);
             var resetWidth = ImGui.CalcTextSize("重置").X + style.FramePadding.X * 2;
             ImGui.SameLine(x + panel - pad * 2 - resetWidth);
@@ -224,7 +232,9 @@ public sealed partial class Plugin {
             Row("旋转", "alignturn", ref turn, 0.1f, "%.1f°");
             turn = WrapDegrees(turn);
             ImGui.EndDisabled();
-            if(changed && ready) {
+            if(changed && ready && posing) {
+                if(ScenePlaceOf(subject, true) is { } moved) { moved.Nudge = by; moved.NudgeTurn = turn; ScenePlaceApply(subject, moved); }
+            } else if(changed && ready) {
                 alignNudge = by;
                 alignNudgeTurn = turn;
                 AlignNudgeApply();
