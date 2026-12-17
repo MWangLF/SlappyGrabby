@@ -623,6 +623,7 @@ public sealed partial class Plugin {
                 Key(8, "亲吻任意位置");
                 var cfg = plugin.config;
                 bindRows.Add(new(BindAction.Mode, 8, FontAwesomeIcon.HandPaper, cfg.KissToggle ? "任意位置模式：切换" : "任意位置模式：按住", UiTheme.Text));
+                bindRows.Add(new(BindAction.Mode, 15, FontAwesomeIcon.Kiss, cfg.LipKissToggle ? "目标唇吻模式：切换" : "目标唇吻模式：按住", UiTheme.Text));
                 for(var i = 0; i < KissPackLabels.Length; i++) {
                     var selected = cfg.KissSounds == i;
                     bindRows.Add(new(BindAction.Sound, i, selected ? FontAwesomeIcon.Check : FontAwesomeIcon.VolumeUp,
@@ -646,7 +647,10 @@ public sealed partial class Plugin {
                     if(plugin.CaptureMouseGuard <= 0) plugin.CapturingKey = plugin.CapturingKey == row.Value ? 0 : row.Value;
                     return;
                 case BindAction.Clear: SetKeyBinding(row.Value, 0); break;
-                case BindAction.Mode: plugin.config.KissToggle = !plugin.config.KissToggle; plugin.Save(); return;
+                case BindAction.Mode:
+                    if(row.Value == 15) plugin.config.LipKissToggle = !plugin.config.LipKissToggle;
+                    else plugin.config.KissToggle = !plugin.config.KissToggle;
+                    plugin.Save(); return;
                 case BindAction.Sound: plugin.PickKissSound(row.Value); return;
                 case BindAction.Lips: plugin.ToggleLipsPick(); break;
                 case BindAction.ResetLips: plugin.ResetLips(); break;

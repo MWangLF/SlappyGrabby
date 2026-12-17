@@ -46,6 +46,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool DefTouchOk = true;
     // (a default left unticked: its requests said no to at once - no prompt shown. Only while that default's unticked)
     public bool AutoDenyHands, AutoDenyLeash, AutoDenyCarry, AutoDenyKiss, AutoDenyUndress, AutoDenyDps;
+    public enum ConsentDisplay { DalamudToast, CenteredWindow }
+    public ConsentDisplay ConsentNotifications = ConsentDisplay.DalamudToast;
     public float MaxDistance = 8f;            // camera to body, metres (times the character's size)
     public float Strength = 1f;                 // slap and grab size
     public float PullLimit = 1f;                // how far a grab may drag (times each part's limit)
@@ -356,6 +358,14 @@ public sealed class Settings : IPluginConfiguration {
     public float TitsDepth = 0f;                // ...and how much deeper in between them it sits (m, -0.1 to 0.04: less, out in front)
     public bool OralLick = true;                // DPS mouth on a pussy (no penis showing): the head licks up and down by itself...
     public float OralLickSpeed = 50f;           // ...licks a minute (10-150)...
+    public System.Numerics.Vector3 SquirtSpot, MilkSpot;         // where squirting / milk comes out: a spot on your skin, rest pose (milk: the left breast's - the right mirrored)
+    public bool SquirtSpotSet, MilkSpotSet;
+    public bool SquirtOnClimax = true, LactateOnClimax;   // coming: squirting (with a pussy) - and, if ticked, lactating
+    public bool MilkDrips, PussyDrips = true, MilkDripsDps;
+    public float MilkThickness = 1f, SquirtThickness = 1f;   // ...how thick its streams and drops are   // (...and milk dripping after half a minute of any DPS of yours)   // milk dripping while your breasts are round a shaft; your pussy dripping after a while fingered
+    public float SquirtAim, MilkAim;
+    public float SquirtAimSide, MilkAimSide;    // ...turned to the right (+) or left (-), degrees            // ...tipped up (+) or down (-) from straight out, degrees
+    public float SquirtPower = 1f, MilkPower = 1f;   // ...how hard it comes (how far it goes)
     public float OralLickGap, OralRimGap;       // ...the mouth that much further off her pussy / their anus (cm, -20 to 20: under 0 pressed in closer)...
     public float OralLickLength = 0.04f;        // ...each this long (m, 0.01-0.10: the lips sweep a quarter of it, across the clit)...
     public bool OralTongue = true;              // ...the tongue out
@@ -1007,6 +1017,15 @@ public sealed partial class Plugin : IDalamudPlugin {
                     CleanSelfCum();
                     Chat.Print("[Slappy & Grabby] 已清理你身上的痕迹——输入 /slappy clean 可清理周围全部痕迹。");
                 }
+                else if(arg.StartsWith("squirt", StringComparison.OrdinalIgnoreCase)) {
+                    squirtLoop = arg.Contains("loop", StringComparison.OrdinalIgnoreCase);
+                    if(!SquirtStart()) Chat.Print("[Slappy & Grabby] 现在无法喷液——请先在配置穴中设置阴部位置，并开启精液显示。");
+                }
+                else if(arg.StartsWith("milk", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("lactate", StringComparison.OrdinalIgnoreCase)) {
+                    milkLoop = arg.Contains("loop", StringComparison.OrdinalIgnoreCase);
+                    if(!MilkStart()) Chat.Print("[Slappy & Grabby] 现在无法泌乳——请确认已开启精液显示。");
+                }
+                else if(arg.Equals("fluids stop", StringComparison.OrdinalIgnoreCase)) FluidStop();
                 else if(arg.StartsWith("flood", StringComparison.OrdinalIgnoreCase)) {
                     var hole = arg.Contains("anus", StringComparison.OrdinalIgnoreCase) || arg.Contains("ass", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                     if(!FloodStart(hole, arg.Contains("extreme", StringComparison.OrdinalIgnoreCase))) Chat.Print($"[Slappy & Grabby] 当前无法涌出——请确认已在部位设置中配置{(hole == 0 ? "阴部" : "后庭")}位置。");
@@ -1065,7 +1084,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Length == 0) settingsWindow.ToggleMain();
                 else Chat.Print("[Slappy & Grabby] /slappy - 设置。/slappy settings（或 config）- 打开设置（通用页）。/slappy on（或 off / toggle）- 整个插件开或关。/slappy intro - 重新打开首次引导。/slappy kiss - 亲吻模式开关；/slappy kiss target - 与目标唇吻几秒。/slappy hold（或 handhold）- 与目标牵手（再次：松手）。/slappy carry - 抱起目标（配对玩家或 NPC；最多 4 个），再次对 TA 使用：放下。/slappy carries - 你抱着谁。/slappy leash [材质] - 手里拿一条牵引绳。/slappy leashes - 谁被拴着。/slappy balloon - 把目标（或牵引绳上所有人）变成气球飘在你手上方；再次输入：放下。/slappy yank - 猛拉牵引绳。/slappy unleash - 从配对玩家的牵引绳上脱离。/slappy cpose - 换牵引绳 / 牵手 / 抱姿的下一种。/slappy dangle - 布娃娃窗口。/slappy gpose - 集体动作窗口。/slappy phone - 手机。/slappy fight - 邀请目标打一场；/slappy fight leave - 退出。/slappy animsync（或 sync）- 让 DPS 中所有人的动画同步。/slappy top <pussy|butthole|mouth，或 阴部|后庭|口部> - DPS：你的插入目标的；/slappy bot <...> - 对方的插入你的。/slappy dps - DPS 设置。/slappy cum - 立即触发高潮。/slappy redress - 把脱掉的东西穿回；/slappy dress target - 请求目标重新穿好。/slappy stop（或 letgo）- 松开一切。/slappy debug - 记录日志以便反馈 bug。");
             }) {
-                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on（或 off / toggle）：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy clean（或 clean me）清理全部或自己的精液。/slappy climax 显示或收起心形按钮。/slappy dps climax（在 DPS 中让同场所有人一起高潮，否则仅自己高潮）。/slappy cum 立即触发自己的高潮。/slappy cum aim 定向射精（随后点击目标位置）。/slappy group 将目标加入或移出射精分组，/slappy group clear 清空分组。/slappy soft、/slappy hard 切换软硬，/slappy penis 0-100 设置硬度。/slappy flood [extreme] [pussy | anus] 触发排出。/slappy unleash：从配对玩家的牵引绳上脱离。",
+                HelpMessage = "打开 Slappy & Grabby 设置。/slappy on（或 off / toggle）：整个插件开或关。/slappy stop（或 letgo）：松开一切。/slappy clean（或 clean me）清理全部或自己的精液。/slappy climax 显示或收起心形按钮。/slappy dps climax（在 DPS 中让同场所有人一起高潮，否则仅自己高潮）。/slappy cum 立即触发自己的高潮。/slappy cum aim 定向射精（随后点击目标位置）。/slappy group 将目标加入或移出射精分组，/slappy group clear 清空分组。/slappy soft、/slappy hard 切换软硬，/slappy penis 0-100 设置硬度。/slappy squirt 立即喷液；/slappy milk 立即泌乳；/slappy fluids stop 停止液体效果。/slappy flood [extreme] [pussy | anus] 触发排出。/slappy unleash：从配对玩家的牵引绳上脱离。",
                 ShowInHelp = name == CommandNames[0],
             });
         try {
@@ -1102,6 +1121,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(() => { renderHook?.Disable(); renderHook?.Dispose(); });
+        Step(() => CloseConsentToasts(true));
         Step(StopIpc);
         Step(() => { if(statsUnsaved) Save(); });
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
@@ -1285,7 +1305,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("sounds", UpdateSounds);
         Step("leash actors", UpdateLeashActors);
         Step("phone", UpdatePhone);
-        Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
+        Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
         Step("draw skin dots", DrawSkin);
@@ -1299,6 +1319,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         if(dpsConfigWindow.IsOpen || holeSeeThroughOn != 0) Step("spot preview", HoleSeeThroughApply, HoleSeeThroughOff);
         devWindows.Draw();
+        Step("consent notifications", () => CloseConsentToasts());
         Step("side tabs", DrawSideTabs);
         Step("actor drawer", DrawQueuedActorDrawer);
         try { DrawPhoneScreen(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone screen failed."); PutPhoneAway(); }
@@ -1317,6 +1338,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// them are there any more, and after logging in again an old address could be someone else.</summary>
     private void OnLogout(int type, int code) {
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
+        Try(() => CloseConsentToasts(true));
         Try(HoleSeeThroughOff);
         Try(StopDpsSpeed);
         Try(InvalidateCorruptionSession);
@@ -1379,7 +1401,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
             using(Time("finger follow")) ApplyFingerFollow();   // (the bodies are where they'll be: fingering hands back on the hips they're in)
-            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyDripTest(); }   // (in your hands: again - its bones written last, as before)
+            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyDripTest(); ApplyFluidTest(); }   // (in your hands: again - its bones written last, as before)
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); }
             using(Time("faces")) ApplyFaceMoods();
             using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }

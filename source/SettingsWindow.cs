@@ -492,7 +492,7 @@ public sealed partial class Plugin {
                 draw.AddRectFilled(corner, corner + half, ImGui.GetColorU32(hovered ? colour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : colour), rounding, corners);
                 var size = ImGui.CalcTextSize(text);
                 draw.AddText(corner + (half - size) / 2, ImGui.GetColorU32(Vector4.One), text);
-                if(hovered) ImGui.SetTooltip(tip);
+                if(hovered) UiTheme.CursorHint(tip);
             }
         }
 

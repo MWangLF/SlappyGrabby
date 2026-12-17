@@ -1,8 +1,10 @@
 using System;
 using System.Numerics;
+using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Game.Text.SeStringHandling;
+using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.IoC;
 using Dalamud.Plugin.Services;
 
@@ -43,15 +45,28 @@ public sealed partial class Plugin {
             tip = !config.SyncEnabled ? "Slappy & Grabby：同步已关闭" : $"Slappy & Grabby：未连接（{sync?.Status ?? "等待中"}）";
         } else {
             var near = 0;
-            foreach(var remote in remotes.Values) if(remote.Owner != 0) near++;
+            var players = new StringBuilder();
+            foreach(var remote in remotes.Values) {
+                if(remote.Owner == 0) continue;
+                if(near == 0) players.Append("\n------------------");
+                var name = identCache.TryGetValue(remote.BoundActor, out var known) ? known.Name : NameOf(remote.Owner);
+                players.Append($"\n{name} ({FormatUid(remote.Uid)})");
+                near++;
+            }
             text = $"{DtrIcon} {near}";
-            tip = $"Slappy & Grabby：附近有 {near} 位配对玩家";
+            tip = $"Slappy & Grabby：附近有 {near} 位配对玩家{players}";
         }
         var key = text + "|" + tip;
         if(key == dtrShown) return;
         dtrShown = key;
-        dtrEntry.Text = new SeString(new Dalamud.Game.Text.SeStringHandling.Payloads.TextPayload(text));
-        dtrEntry.Tooltip = new SeString(new Dalamud.Game.Text.SeStringHandling.Payloads.TextPayload(tip));
+        dtrEntry.Text = new SeString(new TextPayload(text));
+        var tooltip = new SeStringBuilder();
+        var lines = tip.Split('\n');
+        for(var i = 0; i < lines.Length; i++) {
+            if(i > 0) tooltip.Add(NewLinePayload.Payload);
+            tooltip.AddText(lines[i]);
+        }
+        dtrEntry.Tooltip = tooltip.Build();
         dtrEntry.Shown = true;
     }
 

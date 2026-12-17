@@ -101,11 +101,13 @@ public sealed partial class Plugin {
             if(!Client.IsGPosing && HeartGposeActor() is var shooter and not 0 && shooter != me) {
                 cumAims[shooter] = new CumAimed { At = hit, Local = local, Actor = onActor, From = now, Until = now + TitsBuildFor + ClimaxLength + 1.5 };
                 cumAiming = false;
-                if(GposeActorHasPenis(shooter) && !TitsComeLater(shooter, () => OtherClimaxStart(shooter, false))) OtherClimaxStart(shooter, false);
+                fromHeartButton = true;
+                try { if(GposeActorHasPenis(shooter) && !TitsComeLater(shooter, () => OtherClimaxStart(shooter, false))) OtherClimaxStart(shooter, false); } finally { fromHeartButton = false; }
                 return true;
             }
             cumAiming = false;
-            SoloClimax(me, now, new CumAimed { At = hit, Local = local, Actor = onActor, From = now });
+            fromHeartButton = true;   // (aimed cum: no milk with it - that's Shoot milk)
+            try { SoloClimax(me, now, new CumAimed { At = hit, Local = local, Actor = onActor, From = now }); } finally { fromHeartButton = false; }
         }
         return true;
     }

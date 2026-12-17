@@ -6,7 +6,7 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
-// /slappy dps dev: the DPS tests, out of the settings - drips, floods, the stringy drip, a copy of you to aim at.
+// /slappy dps dev: the DPS tests, out of the settings - drips, floods, the stringy drip, fluids, a copy of you to aim at.
 public sealed partial class Plugin {
     private DpsDevWindow dpsDevWindow = null!;
 
@@ -17,6 +17,31 @@ public sealed partial class Plugin {
             Size = new Vector2(440, 390);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(360, 260), MaximumSize = new Vector2(4000, 4000) };
+        }
+
+        /// <summary>A fluid's aim (up / down) and power - under its row.</summary>
+        private void FluidSliders(string id, ref float aim, ref float side, ref float power) {
+            var s = UiScale;
+            var rowX = ImGui.GetCursorPosX();
+            var indent = 96f * s;
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var width = MathF.Max(44f * s, MathF.Floor((UiTheme.InnerAvailWidth - indent - gap * 2f) / 3f));
+            ImGui.SetCursorPosX(rowX + indent);
+            ImGui.SetNextItemWidth(width);
+            var changed = ImGui.SliderFloat($"##{id}aim", ref aim, -60f, 60f, "上下 %.0f°");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { aim = 0f; changed = true; }
+            UiTheme.Hint("右键恢复为 0°。");
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(width);
+            changed |= ImGui.SliderFloat($"##{id}side", ref side, -60f, 60f, "左右 %.0f°");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { side = 0f; changed = true; }
+            UiTheme.Hint("右键恢复为 0°。");
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(width);
+            changed |= ImGui.SliderFloat($"##{id}power", ref power, 0.3f, 2.5f, "力度 %.2f");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { power = 1f; changed = true; }
+            UiTheme.Hint("右键恢复为 1.00。");
+            if(ImGui.IsItemDeactivatedAfterEdit() || changed && !ImGui.IsAnyItemActive()) plugin.Save();
         }
 
         protected override void DrawPanel() {
@@ -77,6 +102,32 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 ImGui.Checkbox("持续进行##stringdrip", ref p.stringLoop);
                 if(p.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("停止##stringdrip")) p.StringDripStop(); }
+                // (squirt: where and how it comes out)
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("喷液");
+                ImGui.SameLine(96 * s);
+                if(ImGui.Button("开始##squirt") && !p.SquirtStart()) Say("[Slappy & Grabby] 请先配置阴部位置（配置穴）");
+                ImGui.SameLine();
+                ImGui.Checkbox("持续进行##squirt", ref p.squirtLoop);
+                ImGui.SameLine();
+                if(ImGui.Button(p.fluidPicking == 1 ? "正在选择…##squirtpick" : "选择位置##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
+                UiTheme.Hint("点击自己身上喷出的位置。未选择时使用阴部位置（配置穴）。");
+                if(p.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("清除##squirtpick")) { p.mainConfig.SquirtSpotSet = false; p.Save(); } }
+                FluidSliders("squirt", ref p.mainConfig.SquirtAim, ref p.mainConfig.SquirtAimSide, ref p.mainConfig.SquirtPower);
+                // (milk: where and how it comes out)
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("泌乳");
+                ImGui.SameLine(96 * s);
+                if(ImGui.Button("开始##milk")) p.MilkStart();
+                ImGui.SameLine();
+                ImGui.Checkbox("持续进行##milk", ref p.milkLoop);
+                ImGui.SameLine();
+                if(ImGui.Button(p.fluidPicking == 2 ? "正在选择…##milkpick" : "选择位置##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
+                UiTheme.Hint("点击乳头——另一侧胸部会使用对应位置。未选择时使用两侧乳尖。");
+                if(p.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("清除##milkpick")) { p.mainConfig.MilkSpotSet = false; p.Save(); } }
+                FluidSliders("milk", ref p.mainConfig.MilkAim, ref p.mainConfig.MilkAimSide, ref p.mainConfig.MilkPower);
+                p.DrawFluidSpots();
+                if(p.SquirtBusy || p.MilkBusy) { ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 96 * s); if(ImGui.Button("停止##fluids")) p.FluidStop(); }
                 ImGui.TextDisabled("仅在你自己的屏幕上显示。");
             }
             ImGui.Spacing();

@@ -13,6 +13,12 @@ sealed class Fixture : IWire {
         public string Uid = "peer";
         public nint Owner = 0;
 // FIELDS
+#if WIRE1464
+        public int SquirtStarts = -1, MilkStarts = -1;
+        public bool MilkDripping, PussyDripping;
+        public FluidLook? Fluids;
+        public (int Hole, Vector3 At, float Width)[] Puddles = Array.Empty<(int, Vector3, float)>();
+#endif
     }
     private readonly RemotePlayer peer = new() { Carry = { Said = false } };
     private int climaxSyncCount, climaxStartCount;
@@ -64,6 +70,12 @@ sealed class Fixture : IWire {
         public bool CumSplats, TitsMirror;
         public float TitsMove = 1.25f, TitsBob = 2.5f, TitsDepth = -.025f;
         public float OralLickGap = 0f, OralRimGap = 0f;
+#endif
+#if WIRE1464
+        public Vector3 SquirtSpot = Vector3.Zero, MilkSpot = Vector3.Zero;
+        public bool SquirtSpotSet = false, MilkSpotSet = false;
+        public float SquirtThickness = 1f, MilkThickness = 1f, SquirtAim = 0f, SquirtAimSide = 0f, MilkAim = 0f, MilkAimSide = 0f;
+        public float SquirtPower = 1f, MilkPower = 1f;
 #endif
         public bool BallPhysics = true, PenisPhysicsOn = true, PenisSoftens = true, BallsShrink = false;
         public float BallDroop = 50, BallDroopMost = 75, BallLower = 1, PenisSwingUp = 22, PenisSwingDown = 66;
@@ -143,6 +155,21 @@ sealed class Fixture : IWire {
     private Vector3 climaxAimSentAt = new(1.2341f, -2.125f, 3);
     private Vector3 climaxAimSentLocal = new(.12512f, -.25f, .5f);
     private uint climaxAimSentOn = 4294967295;
+#endif
+#if WIRE1464
+    private readonly Settings mainConfig = new();
+    private int squirtSent = 0, milkSent = 0;
+    private string puddleState = string.Empty;
+    private readonly FluidRun squirtRun = new(), milkRun = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, bool Milk)> remoteFluidStarts = new();
+    private const float CumPuddleMost = 4f;
+    private sealed class FluidRun { public bool Steady = false; }
+    private sealed class FluidLook {
+        public bool SquirtSet = false, MilkSet = false;
+        public Vector3 SquirtSpot = Vector3.Zero, MilkSpot = Vector3.Zero;
+        public float SquirtThick = 1f, MilkThick = 1f, SquirtAim = 0f, SquirtSide = 0f, MilkAim = 0f, MilkSide = 0f, SquirtPower = 1f, MilkPower = 1f;
+    }
+    private static string F2(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 #endif
 
 // MEMBERS

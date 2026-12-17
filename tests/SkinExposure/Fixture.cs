@@ -175,6 +175,8 @@ public sealed partial class Plugin {
         public string Breed(string name, string world, string plugin, double factor) => throw new NotSupportedException();
         public string Arousal(double amount, string plugin) => throw new NotSupportedException();
     }
+    // Liquids are outside this simulation's scope: their actor hook is a no-op here.
+    private void ActorFluidsOnClimax(nint who, double delay = 0.3) { }
     private readonly Sink sink = new();
     private readonly LinkPeer peer = new(new object(), 22, 23, "Fixture");
     private readonly LinkSession session = new(1, 1, 1, Me, 1, LinkOption.Exposure);

@@ -77,7 +77,7 @@ static class Program {
             ",\"cys\":[[\"a\",0,0],[\"b\",1,2,[1,0.25,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.125,-0.5,1]]]" +
             (extended ? ",\"cyr\":[[\"b\",12.3,-45,200]]" : "") +
             (profile != Profile.Denial ? ",\"hn\":[0.25,-0.25,0.5,-0.5,0.75,-0.75,123.5]" : "") +
-            (profile != Profile.Offsets ? ",\"hn\":[\"mine\"]" : "") + step.Fragment +
+            (profile != Profile.Offsets ? ",\"hn\":[\"mine\"]" : "") + FragmentFor(sender, step.Fragment, step.Frame.Suppress) +
             ",\"pb\":[1,50,75,1],\"pp\":1,\"ps\":0.6,\"pd\":[1,0,1,8,0,1,22,66,1" +
             (Modern(sender) ? ",48,-1.25,2.5]" : "]") +
             (extended ? ",\"lpo\":[0.0123,-0.025,0.03]" : "") + "}}";
@@ -139,6 +139,18 @@ static class Program {
     static readonly (int, Vector3, uint, Vector3) Aim = (1, new(1.234f, -2.125f, 3), uint.MaxValue, new(.1251f, -.25f, .5f));
     const string Jiggle = ""","jg":[1,2,1,0.5],"jgd":[0.1,0.3],"jgs":[0,1,2,3],"mo":[1,20,0,0.1,0.2,0,0,1,0,0,1,0,40,0.1,0.5,0,50,0.04,0,1],"ho":[1,1,1,1],"hg":[0,1],"bf":0.5""";
     static string JiggleFor(IWire wire) => wire is NewUI ? Jiggle.Replace("0,1],\"ho\"", "0,1,0,0],\"ho\"") : Jiggle;
+    const string FluidText = ",\"lq\":[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1,1]";
+    static string FragmentFor(IWire sender, string fragment, bool suppress = false) {
+        if(sender is not NewUI || suppress) return fragment;
+        if(fragment.Length == 0) return FluidText;
+        var at = fragment.IndexOf(",\"cx\"", StringComparison.Ordinal);
+        if(at < 0) at = fragment.IndexOf(",\"cl\"", StringComparison.Ordinal);
+        return at >= 0 ? fragment[..at] + FluidText + fragment[at..] : fragment + FluidText;
+    }
+    static string DspFieldFor(IWire sender, float input, string speed) {
+        if(sender is not NewUI) return speed.Length == 0 ? "" : ",\"dsp\":" + speed;
+        return ",\"dsp\":" + (speed.Length > 0 ? speed : Math.Clamp(input, 0f, 4f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+    }
     const string StyleText = ",\"cs\":[1.5,2.25,0.25,1,0.5,1,1,0.75,0.25,0.5,0.875,0.6]";
     const string AimText = ",\"cla\":[1,1.234,-2.125,3,4294967295,0.1251,-0.25,0.5]";
 
@@ -160,8 +172,8 @@ static class Program {
                 ? ",\"dp\":[\"mine\",5,1],\"dpm\":[[\"mine\",5,1],[\"other\",4,0]]"
                 : ",\"dp\":[\"other\",4,0],\"dpm\":[[\"other\",4,0]]") + JiggleFor(from) +
                 (current ? active ? ",\"tj\":[1.25,2.5,-0.025,1]" : ",\"tj\":[1.25,2.5,-0.025,0]" : "") +
-                (speed.Length == 0 ? "" : ",\"dsp\":" + speed) + $",\"dsq\":{seq}" +
-                (counters.Cl == 0 ? "" : Repeat.Fragment) +
+                DspFieldFor(from, input, speed) + $",\"dsq\":{seq}" +
+                FragmentFor(from, counters.Cl == 0 ? "" : Repeat.Fragment) +
                 (current && active ? AimText + ",\"cg\":[\"a-_\",\"b+/=\"]" : "") + StyleText +
                 (current && active ? ",\"csp\":1" : "") + "}";
             var wire = from.SendDps(new(counters.Cx, counters.Cl, true), input, seq, active,
@@ -215,7 +227,10 @@ static class Program {
             if (d.TryGetProperty("cla", out _) || !d.GetProperty("cg").EnumerateArray().Select(e => e.GetString()).SequenceEqual(ids.Take(16)))
                 throw new Exception($"{peer.GetType()} zero serial or group limit");
             var suppressed = create().SendDps(new(1, 1, true, Suppress: true), 1, 0, true, ids);
-            if (suppressed != "{\"t\":\"state\",\"d\":{\"v\":1,\"h\":[],\"dsq\":0,\"cx\":1}}") throw new Exception($"{peer.GetType()} suppression");
+            var suppressedExpected = peer is NewUI
+                ? "{\"t\":\"state\",\"d\":{\"v\":1,\"h\":[],\"dsp\":1,\"dsq\":0,\"cx\":1}}"
+                : "{\"t\":\"state\",\"d\":{\"v\":1,\"h\":[],\"dsq\":0,\"cx\":1}}";
+            if (suppressed != suppressedExpected) throw new Exception($"{peer.GetType()} suppression");
             count += 2;
         }
         return count;
@@ -232,7 +247,7 @@ static class Program {
                     foreach (var step in series) {
                         var context = $"{sender.GetType()} -> {receiver.GetType()} #{++packets} {step.Frame}";
                         var wire = sender.Send(step.Frame);
-                        var expected = "{\"t\":\"state\",\"d\":{\"v\":1,\"h\":[]" + step.Fragment + "}}";
+                        var expected = "{\"t\":\"state\",\"d\":{\"v\":1,\"h\":[]" + FragmentFor(sender, step.Fragment, step.Frame.Suppress) + "}}";
                         if (wire != expected) throw new Exception($"{context}: expected {expected}, got {wire}");
                         using var packet = JsonDocument.Parse(wire);
                         var result = receiver.Receive(packet.RootElement.GetProperty("d"));

@@ -166,7 +166,7 @@ public sealed partial class Plugin {
         var width = MathF.Max(32f * scale, MathF.Min(200f * scale, UiTheme.InnerAvailWidth - ImGui.CalcTextSize("性别").X - ImGui.GetStyle().ItemInnerSpacing.X));
         var gender = Math.Clamp(config.MoanGender, 0, 2);
         if(UiTheme.Combo("性别##moangender", ref gender, MoanGenderNames, width)) { config.MoanGender = gender; changed = true; }
-        changed |= ResetIcon("MoanGender");
+        changed |= ResetIcon("MoanOn", "MoanGender");
         var male = MyVoiceMale();
         var names = male ? MaleVoiceNames : FemaleVoiceNames;
         var voice = Math.Clamp(male ? config.MoanVoiceMale : config.MoanVoice, 0, names.Length - 1);

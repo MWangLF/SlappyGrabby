@@ -335,11 +335,29 @@ public sealed partial class Plugin {
             return true;
         }
 
+        private static readonly string[] ConsentModes = { "Dalamud 弹出提示", "居中窗口" };
+
         private static bool Consent(Settings config) {
-            Title("默认授权", "仅用于没有单独设置授权的配对");
+            Title("授权提示方式");
             bool changed;
+            using(UiTheme.Card("opt_consent_mode", config.PurpleTheme, 12f)) {
+                var s = Scale;
+                var start = ImGui.GetCursorPosX();
+                var labelWidth = MathF.Min(MathF.Floor(UiTheme.InnerAvailWidth * 0.45f), ImGui.CalcTextSize("授权请求方式").X + 12f * s);
+                var mode = (int)config.ConsentNotifications;
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("授权请求方式");
+                ImGui.SameLine(start + labelWidth);
+                changed = UiTheme.Combo("##consentnotifications", ref mode, ConsentModes, MathF.Max(90f * s, UiTheme.InnerAvailWidth - labelWidth));
+                if(changed) config.ConsentNotifications = (Settings.ConsentDisplay)mode;
+                Tip("Dalamud 弹出提示：在屏幕角落弹出提示，关闭即视为拒绝。\n居中窗口：在屏幕中央显示授权请求。");
+                if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast)
+                    ImGui.TextColored(UiTheme.TextMuted, "关闭弹出提示即视为拒绝。");
+            }
+            ImGui.Spacing();
+            Title("默认授权", "仅用于没有单独设置授权的配对");
             using(UiTheme.Card("opt_consent", config.PurpleTheme, 12f)) {
-                changed = ConsentRow("牵手", FontAwesomeIcon.HandPaper, ref config.DefHandsOk, ref config.AutoDenyHands);
+                changed |= ConsentRow("牵手", FontAwesomeIcon.HandPaper, ref config.DefHandsOk, ref config.AutoDenyHands);
                 Rule();
                 changed |= ConsentRow("牵引绳", FontAwesomeIcon.Link, ref config.DefLeashOk, ref config.AutoDenyLeash);
                 Rule();

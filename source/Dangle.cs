@@ -648,7 +648,7 @@ public sealed partial class Plugin {
                         result = true;
                     }
                     if(lit) ImGui.PopStyleColor();
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{(k == 0 ? "左侧" : "右侧")}{label}：{(lit ? "松垂" : "保持原样")}");
+                    UiTheme.Hint($"{(k == 0 ? "左侧" : "右侧")}{label}：{(lit ? "松垂" : "保持原样")}");
                 }
                 ImGui.PopStyleVar(2);
             }

@@ -90,11 +90,16 @@ def extract(name, rev, work):
         sender = one(text, rf'^    private string {method}\(\) => [^;]+;')[0]
         fragment_fields.extend(re.findall(r'\\"(\w+)\\"\s*:', sender))
         members.append(sender)
-    members.append(one(climax, r'^    private void ReceiveClimaxSync\(.*?^    \}')[0])
+    receive_climax = one(climax, r'^    private void ReceiveClimaxSync\(.*?^    \}')[0]
+    members.append(receive_climax)
+    if name == 'NewUI':
+        fluid = source(rev, 'FluidSync')
+        members.append(one(fluid, r'^    private string FluidSyncState\(\) \{.*?^    \}')[0])
+        members.append(one(fluid, r'^    private void ReceiveFluidSync\(.*?^    \}')[0])
     modern = name in WIRE1297
     current = name in WIRE1356
     if current:
-        one(members[-1], r'ReceiveCumAim\(remote, d\);\s+ReceiveCumGroup\(remote, d\);')
+        one(receive_climax, r'ReceiveCumAim\(remote, d\);\s+ReceiveCumGroup\(remote, d\);')
         one(climax, r'\(SelfLalafell \? string.Empty : CumAimState\(\)\) \+ CumGroupState\(\)(?: \+ SoloSeqState\(\) \+ ReceiverState\(\))?;')
         aim = source(rev, 'CumAim')
         members.append(one(aim, r'^    private string CumAimState\(\) => [^;]+;')[0])
@@ -139,6 +144,7 @@ def extract(name, rev, work):
         fields.extend(['ClimaxAim', 'CumGroup', 'Tits'])
     if name == 'NewUI':
         fields.append('LickGap')
+        fields.append('DpsSpeedChangedAt')
     if modern:
         fields.append('LipsOffset')
     declarations = [one(remote, rf'^        public [^;\n]+ {field}\b[^;\n]*;')[0] for field in fields]
@@ -148,6 +154,8 @@ def extract(name, rev, work):
     defines = ('#define WIRE1297\n' if modern else '') + ('#define EXPOSURE\n' if name in EXPOSURE else '')
     if current:
         defines += '#define WIRE1356\n'
+    if name == 'NewUI':
+        defines += '#define WIRE1464\n'
     generated = (defines + template.replace('class Fixture', 'class ' + name)
                  .replace('// FIELDS', '\n'.join(declarations))
                  .replace('// MEMBERS', '\n'.join(members))

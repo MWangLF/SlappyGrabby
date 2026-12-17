@@ -56,6 +56,7 @@ public sealed partial class Plugin {
         pendingReceiverObservation = observation;
         receiverClimaxAsked = true;
         receiverStartCount++;
+        FluidsOnClimax(ReceiverBuild);   // (at its peak: squirting, milk - FluidTest.cs)
         return true;
     }
 

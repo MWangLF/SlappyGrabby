@@ -70,19 +70,20 @@ public sealed partial class Plugin {
         var mine = mainConfig;
         void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool lit, bool hasFar = true, string? volumeField = null, string? farField = null) {
             changed |= ImGui.Checkbox($"##{id}on", ref on);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            UiTheme.Hint(tip);
             ImGui.SameLine();
             if(!on) ImGui.BeginDisabled();
             ImGui.SetNextItemWidth(120 * scale);
             var percent = Math.Clamp(volume, 0f, 2f) * 100f;
             if(ImGui.SliderFloat($"##{id}", ref percent, 0f, 200f, "%.0f%%")) { volume = percent / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
-            if(volumeField != null && ResetIcon(volumeField)) { volume = (float)typeof(Settings).GetField(volumeField)!.GetValue(config)!; changed = true; }
+            UiTheme.Hint(tip);
+            if(volumeField != null && ResetIcon(volumeField, volumeField.Replace("Volume", "On"))) { volume = (float)typeof(Settings).GetField(volumeField)!.GetValue(config)!; changed = true; }
             if(hasFar) {
                 ImGui.SameLine();
                 changed |= SoundFarSlider($"##{id}far", ref far, farOtherwise, scale, 90f, farField);
             }
             ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
             if(lit) ImGui.TextColored(OptionsWindow.SoundLit, label); else ImGui.TextUnformatted(label);
             if(!on) ImGui.EndDisabled();
         }
@@ -103,9 +104,9 @@ public sealed partial class Plugin {
         var metres = HeardWithin(far, otherwise);
         if(ImGui.SliderFloat(label, ref metres, 0.5f, 40f, "%.1f 米")) { far = metres; changed = true; }
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { far = otherwise; changed = true; }
+        UiTheme.Hint($"在距离镜头多远以内可以听到——仅影响你的听觉。贴近时音量最大，随距离迅速衰减，超出范围则听不到。\n右键恢复为 {otherwise:0} 米。");
         // (yours alone: put back in your own settings - written there by the caller's ref too, so read back after)
         if(reset != null && ResetIconMine(reset)) { far = (float)typeof(Settings).GetField(reset)!.GetValue(mainConfig)!; changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip($"在距离镜头多远以内可以听到——仅影响你的听觉。贴近时音量最大，随距离迅速衰减，超出范围则听不到。\n右键恢复为 {otherwise:0} 米。");
         return changed;
     }
 }

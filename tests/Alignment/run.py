@@ -46,7 +46,7 @@ def extract():
     take(line, 'private static string HeelsSet(', 'private static bool Heels(')
     take(line, 'private void LineUpThenDps(', 'private unsafe void LineUpRender(')
     take(line, 'private void UpdateLineUp(', None)
-    take('DpsSpeed.cs', 'private readonly Dictionary<nint, float> dpsSpeedOwn', 'private float WatchedSpeed(')
+    take('DpsSpeed.cs', 'private readonly Dictionary<nint, float> dpsSpeedOwn', 'private float DpsOwnSpeed(')
     take('DpsWindows.cs', 'private float holeSeeThrough =', '/// <summary>Every frame (after the DPS list')
     return '\n'.join(parts + ['}'])
 

@@ -166,10 +166,10 @@ partial class Fixture {
     readonly Dictionary<nint, float> seqSpeeds = new();
     record Actor(nint Address);
     static Actor SelfActor() => new(1);
-    class Remote { public int DpsSpeedSeq = -1, DpsSpeedSeqSeen; public float DpsSpeed = 1; }
-    readonly Dictionary<nint, Remote> remotes = new();
-    Remote? RemoteFor(nint actor) => remotes.GetValueOrDefault(actor);
-    Remote? StyleFor(nint actor) => RemoteFor(actor);
+    class RemotePlayer { public int DpsSpeedSeq = -1, DpsSpeedSeqSeen; public float DpsSpeed = 1; public long DpsSpeedChangedAt = 0; }
+    readonly Dictionary<nint, RemotePlayer> remotes = new();
+    RemotePlayer? RemoteFor(nint actor) => remotes.GetValueOrDefault(actor);
+    RemotePlayer? StyleFor(nint actor) => RemoteFor(actor);
     class Config { public bool Enabled = true, DpsOn = true, AutoAlign = true; public float DpsSpeed = 1; }
     readonly Config config = new();
     int saves;
@@ -186,7 +186,7 @@ partial class Fixture {
         var peer = remotes[2] = new() { DpsSpeed = 3.75f, DpsSpeedSeq = 8 };
         dpsNow.Add((1, 2, 5, 0));
         UpdateDpsSpeed();
-        Check(config.DpsSpeed == 1 && peer.DpsSpeedSeqSeen == 8 && DpsSpeedNow([1, 2]) == 3.75f, "initial peer speed");
+        Check(config.DpsSpeed == 1 && peer.DpsSpeedSeqSeen == 8 && DpsSpeedNow([1, 2]) == 1, "initial peer speed");
         Client.IsGPosing = true;
         Check(DpsSpeedNow([1, 2]) == 1, "GPose ignored local speed");
         Client.IsGPosing = false;

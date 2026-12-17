@@ -359,6 +359,9 @@ public sealed partial class Plugin {
         return MathF.Max(MathF.Min(toEdge, avail), 50f);
     }
 
+    // (from the cursor to the sync card's inner right edge)
+    private float ToCardEdge() => layoutLeft + layoutWidth - ImGui.GetCursorPosX() - 12f * SettingsWindow.Scale;
+
     private float IconButtonWidth(FontAwesomeIcon icon) {
         ImGui.PushFont(UiBuilder.IconFont);
         var width = ImGui.CalcTextSize(icon.ToIconString()).X;

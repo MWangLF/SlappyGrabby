@@ -380,26 +380,34 @@ internal static partial class UiTheme {
         return pressed;
     }
 
-    public static bool SwitchRow(string label, ref bool value, string? description = null) {
+    public static bool SwitchRow(string label, ref bool value, string? description = null, Func<bool>? reset = null) {
         var at = Snap(ImGui.GetCursorScreenPos());
         var width = MathF.Floor(InnerAvailWidth);
         var s = Scale;
         var swW = MathF.Round(32f * s);
         var swH = MathF.Round(18f * s);
+        var hasDesc = !string.IsNullOrEmpty(description);
+        var baseRowH = reset != null ? MathF.Round(ImGui.GetFrameHeight()) : MathF.Round(24f * s);
         ImGui.BeginGroup();
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + MathF.Max(40f * s, width - swW - 12f * s));
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Round(2f * s));
+        if(reset != null)
+            ImGui.AlignTextToFramePadding();
+        else if(!hasDesc)
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Floor(MathF.Max(0f, baseRowH - ImGui.GetTextLineHeight()) * 0.5f));
+        else
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Round(2f * s));
         var suffix = label.IndexOf("##", StringComparison.Ordinal);
         ImGui.TextUnformatted(suffix < 0 ? label : label[..suffix]);
-        if(!string.IsNullOrEmpty(description)) ImGui.TextColored(TextMuted, description);
+        var resetChanged = reset?.Invoke() ?? false;
+        if(hasDesc) ImGui.TextColored(TextMuted, description!);
         ImGui.PopTextWrapPos();
-        var height = MathF.Max(MathF.Round(24f * s), MathF.Ceiling(ImGui.GetItemRectMax().Y - at.Y + 2f * s));
+        var height = MathF.Max(baseRowH, MathF.Ceiling(ImGui.GetItemRectMax().Y - at.Y + (hasDesc ? 2f * s : 0f)));
         ImGui.SetCursorScreenPos(new Vector2(at.X + width - swW, MathF.Floor(at.Y + (height - swH) * 0.5f)));
         var changed = Switch(label, ref value);
         ImGui.SetCursorScreenPos(at);
         ImGui.Dummy(new Vector2(width, height));
         ImGui.EndGroup();
-        return changed;
+        return changed || resetChanged;
     }
 
     public static void PanelRule() {
@@ -1419,11 +1427,25 @@ internal static partial class UiTheme {
         ImGui.PopStyleVar();
     }
 
+    private sealed class TooltipSlot {
+        public string Text = "";
+        public string? PrevText;
+        public string? PendingText;
+        public BezierTween TextFade;
+        public BezierTween Width;
+        public BezierTween Height;
+        public BezierTween Alpha;
+        public BezierTween OffsetY;
+        public bool Alive;
+        public bool Closing;
+    }
+
     private static readonly SecondaryOverlayAnimation Overlay = new();
-    private static string activeTooltipText = "";
-    private static string? requestedTooltipText;
+    private static readonly List<TooltipSlot> tooltipSlots = new();
+    private static readonly List<string> requestedTooltips = new();
     private static Vector2 requestedTooltipCursor;
     private static int requestedTooltipFrame = -1;
+    private static float stackedGraceRemaining;
     private static string cachedWrapText = "";
     private static float cachedWrapWidth, cachedWrapFontSize;
     private static string[] cachedWrapLines = Array.Empty<string>();
@@ -1494,6 +1516,21 @@ internal static partial class UiTheme {
         return SecondaryOverlayAnimation.PositionNearCursor(cursor, size, ImGui.GetIO().DisplaySize, Scale);
     }
 
+    private static RectF MeasureTooltipStack(IReadOnlyList<string> tips, Vector2 cursor) {
+        if(tips.Count == 1) return MeasureTooltipRect(tips[0], cursor);
+        var s = Scale;
+        var gap = MathF.Round(6f * s);
+        var maxWidth = 0f;
+        var totalHeight = 0f;
+        for(var i = 0; i < tips.Count; i++) {
+            var (_, size) = WrapTooltipLines(tips[i], 340f * s);
+            if(size.X > maxWidth) maxWidth = size.X;
+            totalHeight += size.Y;
+            if(i > 0) totalHeight += gap;
+        }
+        return SecondaryOverlayAnimation.PositionNearCursor(cursor, new Vector2(maxWidth, totalHeight), ImGui.GetIO().DisplaySize, s);
+    }
+
     public static void DrawTooltipText(ImDrawListPtr draw, Vector2 start, float maxWidth, string text, Vector4 color) {
         if(text.Length == 0 || color.W <= 0.005f) return;
         var (lines, _) = WrapTooltipLines(text, maxWidth);
@@ -1512,14 +1549,21 @@ internal static partial class UiTheme {
 
     public static void CursorHint(string text) {
         if(string.IsNullOrEmpty(text) || AnyComboOpen || AnyPopupOpen || Overlay.IsContextMenuOpen) return;
-        requestedTooltipText = text;
-        requestedTooltipCursor = ImGui.GetMousePos();
-        requestedTooltipFrame = ImGui.GetFrameCount();
+        var frame = ImGui.GetFrameCount();
+        if(requestedTooltipFrame != frame) {
+            requestedTooltips.Clear();
+            requestedTooltipFrame = frame;
+            requestedTooltipCursor = ImGui.GetMousePos();
+        }
+        if(!requestedTooltips.Contains(text))
+            requestedTooltips.Add(text);
     }
 
     public static void CancelTooltip() {
         Overlay.CancelTooltip();
-        requestedTooltipText = null;
+        requestedTooltips.Clear();
+        tooltipSlots.Clear();
+        stackedGraceRemaining = 0f;
         requestedTooltipFrame = -1;
     }
 
@@ -1528,10 +1572,11 @@ internal static partial class UiTheme {
         closingMenu = null;
         foreach(var p in Popups.Values) p.Anim.Cancel();
         Overlay.Cancel();
-        requestedTooltipText = null;
+        requestedTooltips.Clear();
+        tooltipSlots.Clear();
+        stackedGraceRemaining = 0f;
         requestedTooltipFrame = -1;
         if(clear) {
-            activeTooltipText = "";
             cachedWrapText = "";
             cachedWrapLines = Array.Empty<string>();
             SwitchTweens.Clear();
@@ -1541,6 +1586,190 @@ internal static partial class UiTheme {
             ScrollAreas.Clear();
             Popups.Clear();
         }
+    }
+
+    private static void ResetTooltipSlots(IReadOnlyList<string> tips, bool expandSlide) {
+        tooltipSlots.Clear();
+        var s = Scale;
+        var gap = MathF.Round(6f * s);
+        var maxW = 340f * s;
+        var y = 0f;
+        for(var i = 0; i < tips.Count; i++) {
+            var (_, size) = WrapTooltipLines(tips[i], maxW);
+            var slot = new TooltipSlot { Text = tips[i], Alive = true };
+            slot.Width.Snap(size.X);
+            slot.Height.Snap(size.Y);
+            slot.Alpha.Snap(1f);
+            slot.TextFade.Snap(1f);
+            if(expandSlide && i > 0)
+                slot.OffsetY.ResetFrom(MathF.Max(0f, y - 10f * s), y, 0.16f);
+            else
+                slot.OffsetY.Snap(y);
+            tooltipSlots.Add(slot);
+            y += size.Y + gap;
+        }
+    }
+
+    private static void StepTooltipSlots(IReadOnlyList<string> tips, float dt, bool overlayWasVisible) {
+        var s = Scale;
+        var gap = MathF.Round(6f * s);
+        var maxW = 340f * s;
+
+        if(!overlayWasVisible || tooltipSlots.Count == 0) {
+            ResetTooltipSlots(tips, expandSlide: tips.Count > 1);
+            for(var i = 0; i < tooltipSlots.Count; i++)
+                tooltipSlots[i].OffsetY.Step(tooltipSlots[i].OffsetY.Target, dt, 0.16f, CurveMode.EaseOut);
+            return;
+        }
+
+        // Plain 1 -> 1 tooltip switch keeps the single-box resize glide intact.
+        if(tips.Count == 1 && !UseStackedTooltipRender() && tooltipSlots.Count == 1 && tooltipSlots[0].Alive) {
+            var slot = tooltipSlots[0];
+            var size = WrapTooltipLines(tips[0], maxW).BoxSize;
+            slot.Text = tips[0];
+            slot.PrevText = null;
+            slot.PendingText = null;
+            slot.TextFade.Snap(1f);
+            slot.Width.Snap(size.X);
+            slot.Height.Snap(size.Y);
+            slot.Alpha.Snap(1f);
+            slot.OffsetY.Snap(0f);
+            slot.Closing = false;
+            return;
+        }
+
+        var count = tips.Count;
+        var sizes = new Vector2[count];
+        var targetYs = new float[count];
+        var y = 0f;
+        for(var i = 0; i < count; i++) {
+            sizes[i] = WrapTooltipLines(tips[i], maxW).BoxSize;
+            targetYs[i] = y;
+            y += sizes[i].Y + gap;
+        }
+
+        var assigned = new TooltipSlot?[count];
+        var claimed = new HashSet<TooltipSlot>();
+
+        // Pass 1: preserve slots whose current or queued text matches so they glide cleanly to their new rank.
+        for(var i = 0; i < count; i++) {
+            TooltipSlot? match = null;
+            for(var j = 0; j < tooltipSlots.Count; j++) {
+                var candidate = tooltipSlots[j];
+                if(claimed.Contains(candidate)) continue;
+                if(candidate.Text != tips[i] && candidate.PendingText != tips[i]) continue;
+                if(candidate.Text == tips[i] && candidate.Alive) { match = candidate; break; }
+                if(match == null || (candidate.Alive && !match.Alive)) match = candidate;
+            }
+            if(match == null) continue;
+            claimed.Add(match);
+            assigned[i] = match;
+            match.Alive = true;
+            match.Closing = false;
+            if(match.Text == tips[i]) match.PendingText = null;
+        }
+
+        // Pass 2: pair remaining requests with tail live slots (drop excess top cards first on N -> M reduction,
+        // mirroring the related stack collapse where top secondary badges retract while the main card slides up).
+        var unmatchedReq = new List<int>();
+        for(var i = 0; i < count; i++) if(assigned[i] == null) unmatchedReq.Add(i);
+        var unmatchedOld = new List<TooltipSlot>();
+        for(var j = 0; j < tooltipSlots.Count; j++) {
+            var candidate = tooltipSlots[j];
+            if(candidate.Alive && !claimed.Contains(candidate)) unmatchedOld.Add(candidate);
+        }
+        unmatchedOld.Sort((a, b) => a.OffsetY.Current.CompareTo(b.OffsetY.Current));
+
+        var pairCount = Math.Min(unmatchedReq.Count, unmatchedOld.Count);
+        var oldOffset = unmatchedOld.Count - pairCount;
+        var reqOffset = unmatchedReq.Count - pairCount;
+        for(var p = 0; p < pairCount; p++) {
+            var reqIdx = unmatchedReq[reqOffset + p];
+            var reuse = unmatchedOld[oldOffset + p];
+            claimed.Add(reuse);
+            assigned[reqIdx] = reuse;
+            reuse.Alive = true;
+            reuse.Closing = false;
+            reuse.PendingText = reuse.Text == tips[reqIdx] ? null : tips[reqIdx];
+        }
+
+        // Pass 3: step extra un-claimed slots fading out first, so we know whether count reduction is still underway.
+        var closingSlots = new List<TooltipSlot>();
+        var maxClosingAlpha = 0f;
+        for(var i = 0; i < tooltipSlots.Count; i++) {
+            var slot = tooltipSlots[i];
+            if(claimed.Contains(slot)) continue;
+            slot.Alive = false;
+            slot.PendingText = null;
+            if(!slot.Closing) {
+                slot.Closing = true;
+                slot.Alpha.ResetFrom(slot.Alpha.Current, 0f, 0.11f);
+                slot.OffsetY.ResetFrom(slot.OffsetY.Current, slot.OffsetY.Current - 6f * s, 0.11f);
+            }
+            slot.Alpha.Step(0f, dt, 0.11f, CurveMode.EaseInOut);
+            slot.OffsetY.Step(slot.OffsetY.Target, dt, 0.11f, CurveMode.EaseInOut);
+            if(slot.Alpha.Current > 0.005f) {
+                closingSlots.Add(slot);
+                if(slot.Alpha.Current > maxClosingAlpha) maxClosingAlpha = slot.Alpha.Current;
+            }
+        }
+        var reducingCount = maxClosingAlpha > 0.12f;
+
+        // Pass 4: advance kept & newly added slots. While excess cards are still collapsing out,
+        // keep the surviving card's existing text/size as it slides into position, then crossfade/morph to the new text.
+        var ordered = new List<TooltipSlot>(count + closingSlots.Count);
+        for(var i = 0; i < count; i++) {
+            if(assigned[i] is { } slot) {
+                slot.Alpha.Step(1f, dt, SecondaryOverlayAnimation.TooltipOpenDuration, CurveMode.EaseOut);
+                slot.OffsetY.Step(targetYs[i], dt, 0.13f, CurveMode.EaseOut);
+                if(slot.PendingText != null && !reducingCount) {
+                    slot.PrevText = slot.Text;
+                    slot.Text = slot.PendingText;
+                    slot.PendingText = null;
+                    slot.TextFade.ResetFrom(0f, 1f, 0.13f);
+                }
+                if(slot.PendingText != null) {
+                    // Stage 1: wait for excess cards to finish collapsing before morphing text & size.
+                    slot.Width.Step(slot.Width.Target, dt, 0.14f, CurveMode.EaseOut);
+                    slot.Height.Step(slot.Height.Target, dt, 0.14f, CurveMode.EaseOut);
+                } else {
+                    slot.Width.Step(sizes[i].X, dt, 0.14f, CurveMode.EaseOut);
+                    slot.Height.Step(sizes[i].Y, dt, 0.14f, CurveMode.EaseOut);
+                    if(slot.PrevText != null) {
+                        slot.TextFade.Step(1f, dt, 0.13f, CurveMode.EaseOut);
+                        if(slot.TextFade.Current >= 0.995f) slot.PrevText = null;
+                    }
+                }
+                ordered.Add(slot);
+                continue;
+            }
+
+            var added = new TooltipSlot { Text = tips[i], Alive = true };
+            added.Width.Snap(sizes[i].X);
+            added.Height.Snap(sizes[i].Y);
+            added.TextFade.Snap(1f);
+            added.Alpha.ResetFrom(0f, 1f, SecondaryOverlayAnimation.TooltipOpenDuration);
+            added.Alpha.Step(1f, dt, SecondaryOverlayAnimation.TooltipOpenDuration, CurveMode.EaseOut);
+            var startY = i == 0 ? targetYs[i] - 8f * s : MathF.Max(0f, targetYs[i] - 10f * s);
+            added.OffsetY.ResetFrom(startY, targetYs[i], 0.15f);
+            added.OffsetY.Step(targetYs[i], dt, 0.15f, CurveMode.EaseOut);
+            ordered.Add(added);
+        }
+
+        ordered.AddRange(closingSlots);
+        tooltipSlots.Clear();
+        tooltipSlots.AddRange(ordered);
+    }
+
+    private static bool UseStackedTooltipRender() {
+        if(tooltipSlots.Count > 1) return true;
+        if(tooltipSlots.Count == 1) {
+            var slot = tooltipSlots[0];
+            if(!slot.Alive || slot.PrevText != null || slot.PendingText != null || MathF.Abs(slot.OffsetY.Current) > 0.5f
+                || slot.Alpha.Current < 0.995f || !slot.Width.Settled || !slot.Height.Settled)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Called once per frame after WindowSystem.Draw() to step & render foreground combos/tooltips/context menus.</summary>
@@ -1555,14 +1784,15 @@ internal static partial class UiTheme {
         var dt = DeltaTime;
         var closing = closingMenu;
         closingMenu = null;
-        var hasTooltip = requestedTooltipFrame == frameCount && requestedTooltipText is { Length: > 0 } && !AnyComboOpen && !AnyPopupOpen;
-        var nextTip = hasTooltip ? requestedTooltipText! : null;
-        requestedTooltipText = null;
+        var hasTooltip = requestedTooltipFrame == frameCount && requestedTooltips.Count > 0 && !AnyComboOpen && !AnyPopupOpen;
 
         if(Overlay.IsContextMenuOpen) {
+            requestedTooltips.Clear();
+            tooltipSlots.Clear();
+            stackedGraceRemaining = 0f;
             if(!menuAlreadyStepped) Overlay.StepContextMenu(dt);
-        } else if(nextTip != null) {
-            var target = MeasureTooltipRect(nextTip, requestedTooltipCursor);
+        } else if(hasTooltip) {
+            var target = MeasureTooltipStack(requestedTooltips, requestedTooltipCursor);
             if(closing is { Alpha: > 0.02f } menu && !Overlay.IsContextMenuVisible) {
                 // The menu already painted the surface. Crossfade the text on that same frame,
                 // then continue from the exact opacity and bounds visible at handoff.
@@ -1573,23 +1803,58 @@ internal static partial class UiTheme {
                 var bottom = Snap(menu.Rect.Max);
                 if(tipAlpha > 0f && bottom.X > top.X + 2 && bottom.Y > top.Y + 2) {
                     fg.PushClipRect(top + Vector2.One, bottom - Vector2.One, false);
-                    DrawTooltipText(fg, top + new Vector2(9f, 6f) * Scale, 340f * Scale, nextTip, WithAlpha(TextFor(LastDark), tipAlpha));
+                    DrawTooltipText(fg, top + new Vector2(9f, 6f) * Scale, 340f * Scale, requestedTooltips[0], WithAlpha(TextFor(LastDark), tipAlpha));
                     fg.PopClipRect();
                 }
                 if(tipAlpha >= 0.5f) {
                     menu.Popup?.Cancel();
                     menu.Combo?.FinishClose();
-                    activeTooltipText = nextTip;
+                    ResetTooltipSlots(requestedTooltips, expandSlide: requestedTooltips.Count > 1);
+                    stackedGraceRemaining = requestedTooltips.Count > 1 ? 0.045f : 0f;
                     Overlay.ReturnToTooltip(menu.Rect, menu.Alpha, target, tipAlpha: tipAlpha);
                 }
+                requestedTooltips.Clear();
                 return;
             }
-            activeTooltipText = nextTip;
+            var wasVisible = Overlay.Kind == SecondaryOverlayKind.Tooltip && Overlay.Visible;
+            var requestedCount = requestedTooltips.Count;
+            StepTooltipSlots(requestedTooltips, dt, wasVisible);
+            if(requestedCount > 1) stackedGraceRemaining = 0.045f;
+            else if(!UseStackedTooltipRender()) stackedGraceRemaining = 0f;
+            requestedTooltips.Clear();
             Overlay.ShowTooltip(target, dt);
         } else if(Overlay.Kind == SecondaryOverlayKind.ContextMenu) {
+            requestedTooltips.Clear();
+            tooltipSlots.Clear();
+            stackedGraceRemaining = 0f;
             Overlay.StepContextMenu(dt);
+        } else if(Overlay.Kind == SecondaryOverlayKind.Tooltip && Overlay.IsOpen && tooltipSlots.Count > 1
+            && !AnyComboOpen && !AnyPopupOpen && stackedGraceRemaining > 0f) {
+            // Brief grace window when crossing tiny gaps between rows while a stacked tooltip is open.
+            requestedTooltips.Clear();
+            stackedGraceRemaining = MathF.Max(0f, stackedGraceRemaining - dt);
         } else {
+            requestedTooltips.Clear();
+            stackedGraceRemaining = 0f;
             Overlay.HideTooltip(dt);
+            if(!Overlay.Visible) {
+                tooltipSlots.Clear();
+            } else {
+                for(var i = tooltipSlots.Count - 1; i >= 0; i--) {
+                    var slot = tooltipSlots[i];
+                    slot.Width.Step(slot.Width.Target, dt, 0.14f, CurveMode.EaseOut);
+                    slot.Height.Step(slot.Height.Target, dt, 0.14f, CurveMode.EaseOut);
+                    slot.OffsetY.Step(slot.OffsetY.Target, dt, 0.13f, CurveMode.EaseOut);
+                    if(slot.PrevText != null) {
+                        slot.TextFade.Step(1f, dt, 0.13f, CurveMode.EaseOut);
+                        if(slot.TextFade.Current >= 0.995f) slot.PrevText = null;
+                    }
+                    if(slot.Closing) {
+                        slot.Alpha.Step(0f, dt, 0.11f, CurveMode.EaseInOut);
+                        if(slot.Alpha.Current <= 0.005f) tooltipSlots.RemoveAt(i);
+                    }
+                }
+            }
         }
 
         var frame = Overlay.CurrentFrame;
@@ -1604,20 +1869,54 @@ internal static partial class UiTheme {
         CurrentDark = LastDark;
         try {
             var fg = ImGui.GetForegroundDrawList();
-            using var overlayScope = new OverlayScope(fg, rect);
             var rounding = PopupRounding;
-            DrawSoftShadow(fg, rect.Min, rect.Size, rounding, pressed: false, hovered: true, alphaScale: bgAlpha);
-            fg.AddRectFilled(rect.Min, rect.Max, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * bgAlpha)), rounding);
-            fg.PushClipRect(rect.Min + new Vector2(1f, 1f), rect.Max - new Vector2(1f, 1f), false);
+            if(frame.MenuAlpha <= 0.005f && frame.TooltipAlpha > 0.005f && UseStackedTooltipRender()) {
+                var maxW = 340f * s;
+                // Draw fading-out cards behind active cards so sliding bubbles stay crisp on top.
+                for(var pass = 0; pass < 2; pass++) {
+                    var wantAlive = pass == 1;
+                    for(var i = 0; i < tooltipSlots.Count; i++) {
+                        var slot = tooltipSlots[i];
+                        if(slot.Alive != wantAlive) continue;
+                        var slotAlpha = Math.Clamp(slot.Alpha.Current, 0f, 1f);
+                        var cardBgAlpha = bgAlpha * slotAlpha;
+                        var cardTextAlpha = frame.TooltipAlpha * slotAlpha;
+                        if(cardBgAlpha <= 0.005f) continue;
+                        var tipMin = Snap(new Vector2(rect.Min.X, rect.Min.Y + slot.OffsetY.Current));
+                        var tipSize = new Vector2(MathF.Max(2f, MathF.Ceiling(slot.Width.Current)), MathF.Max(2f, MathF.Ceiling(slot.Height.Current)));
+                        var tipMax = Snap(tipMin + tipSize);
+                        var tipRect = new RectF(tipMin, tipMax);
+                        using var overlayScope = new OverlayScope(fg, tipRect);
+                        DrawSoftShadow(fg, tipMin, tipRect.Size, rounding, pressed: false, hovered: true, alphaScale: cardBgAlpha);
+                        fg.AddRectFilled(tipMin, tipMax, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * cardBgAlpha)), rounding);
+                        fg.PushClipRect(tipMin + new Vector2(1f, 1f), tipMax - new Vector2(1f, 1f), false);
+                        var textStart = tipMin + new Vector2(9f, 6f) * s;
+                        if(slot.PrevText != null) {
+                            var k = Math.Clamp(slot.TextFade.Current, 0f, 1f);
+                            DrawTooltipText(fg, textStart, maxW, slot.PrevText, WithAlpha(Text, cardTextAlpha * (1f - k)));
+                            DrawTooltipText(fg, textStart, maxW, slot.Text, WithAlpha(Text, cardTextAlpha * k));
+                        } else {
+                            DrawTooltipText(fg, textStart, maxW, slot.Text, WithAlpha(Text, cardTextAlpha));
+                        }
+                        fg.PopClipRect();
+                        fg.AddRect(tipMin, tipMax, ImGui.GetColorU32(WithAlpha(Border, Border.W * cardBgAlpha)), rounding, ImDrawFlags.None, 1f);
+                    }
+                }
+            } else {
+                using var overlayScope = new OverlayScope(fg, rect);
+                DrawSoftShadow(fg, rect.Min, rect.Size, rounding, pressed: false, hovered: true, alphaScale: bgAlpha);
+                fg.AddRectFilled(rect.Min, rect.Max, ImGui.GetColorU32(WithAlpha(PopupBg, PopupBg.W * bgAlpha)), rounding);
+                fg.PushClipRect(rect.Min + new Vector2(1f, 1f), rect.Max - new Vector2(1f, 1f), false);
 
-            if(frame.TooltipAlpha > 0.005f && activeTooltipText.Length > 0)
-                DrawTooltipText(fg, rect.Min + new Vector2(9f, 6f) * s, 340f * s, activeTooltipText, WithAlpha(Text, frame.TooltipAlpha));
+                if(frame.TooltipAlpha > 0.005f && tooltipSlots.Count > 0)
+                    DrawTooltipText(fg, rect.Min + new Vector2(9f, 6f) * s, 340f * s, tooltipSlots[0].Text, WithAlpha(Text, frame.TooltipAlpha));
 
-            if(frame.MenuAlpha > 0.005f && drawMenuContent != null)
-                drawMenuContent(fg, rect, frame.MenuAlpha);
+                if(frame.MenuAlpha > 0.005f && drawMenuContent != null)
+                    drawMenuContent(fg, rect, frame.MenuAlpha);
 
-            fg.PopClipRect();
-            fg.AddRect(rect.Min, rect.Max, ImGui.GetColorU32(WithAlpha(Border, Border.W * bgAlpha)), rounding, ImDrawFlags.None, 1f);
+                fg.PopClipRect();
+                fg.AddRect(rect.Min, rect.Max, ImGui.GetColorU32(WithAlpha(Border, Border.W * bgAlpha)), rounding, ImDrawFlags.None, 1f);
+            }
         } finally {
             CurrentDark = prevDark;
         }
