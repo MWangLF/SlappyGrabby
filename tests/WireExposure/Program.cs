@@ -139,7 +139,7 @@ static class Program {
     static readonly (int, Vector3, uint, Vector3) Aim = (1, new(1.234f, -2.125f, 3), uint.MaxValue, new(.1251f, -.25f, .5f));
     const string Jiggle = ""","jg":[1,2,1,0.5],"jgd":[0.1,0.3],"jgs":[0,1,2,3],"mo":[1,20,0,0.1,0.2,0,0,1,0,0,1,0,40,0.1,0.5,0,50,0.04,0,1],"ho":[1,1,1,1],"hg":[0,1],"bf":0.5""";
     static string JiggleFor(IWire wire) => wire is NewUI ? Jiggle.Replace("0,1],\"ho\"", "0,1,0,0],\"ho\"") : Jiggle;
-    const string FluidText = ",\"lq\":[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1,1]";
+    const string FluidText = ",\"lq\":[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1,1,0]";
     static string FragmentFor(IWire sender, string fragment, bool suppress = false) {
         if(sender is not NewUI || suppress) return fragment;
         if(fragment.Length == 0) return FluidText;

@@ -57,10 +57,7 @@ public sealed partial class Plugin {
                 if(UiTheme.SoftButton("alignreset", "重置")) { by = Vector3.Zero; turn = 0f; changed = true; }
                 Tip("清除本次微调，保留自动对齐的位置和朝向。");
             } finally { ImGui.EndDisabled(); }
-            var resetMidY = MathF.Floor(ImGui.GetItemRectMin().Y + ImGui.GetItemRectSize().Y * 0.5f);
-            ImGui.SameLine();
-            ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, MathF.Floor(resetMidY - ImGui.GetTextLineHeight() * 0.5f)));
-            ImGui.TextDisabled(ready ? "需要 SimpleHeels" : "参与 DPS 后可调节");
+            UiTheme.SameLineCenteredText(ready ? "需要 SimpleHeels" : "参与 DPS 后可调节", UiTheme.TextMuted);
             if(!ready || !changed || !float.IsFinite(by.X) || !float.IsFinite(by.Y) || !float.IsFinite(by.Z) || !float.IsFinite(turn)) return;
             plugin.alignNudge = by;
             plugin.alignNudgeTurn = WrapDegrees(turn);

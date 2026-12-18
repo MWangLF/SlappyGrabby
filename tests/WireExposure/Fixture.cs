@@ -15,6 +15,7 @@ sealed class Fixture : IWire {
 // FIELDS
 #if WIRE1464
         public int SquirtStarts = -1, MilkStarts = -1;
+        public volatile int MilkByHand;
         public bool MilkDripping, PussyDripping;
         public FluidLook? Fluids;
         public (int Hole, Vector3 At, float Width)[] Puddles = Array.Empty<(int, Vector3, float)>();
@@ -157,13 +158,18 @@ sealed class Fixture : IWire {
     private uint climaxAimSentOn = 4294967295;
 #endif
 #if WIRE1464
+    private readonly System.Diagnostics.Stopwatch clock = new();
+    private string GrabTitsState() => string.Empty;
+    private string MilkKeyState() => string.Empty;
+    private void ReceiveGrabTits(RemotePlayer remote, JsonElement d) { }
+    private static void ReceiveMilkKey(RemotePlayer remote, JsonElement d) { }
     private readonly Settings mainConfig = new();
     private int squirtSent = 0, milkSent = 0;
     private string puddleState = string.Empty;
     private readonly FluidRun squirtRun = new(), milkRun = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, bool Milk)> remoteFluidStarts = new();
     private const float CumPuddleMost = 4f;
-    private sealed class FluidRun { public bool Steady = false; }
+    private sealed class FluidRun { public bool Steady = false; public double HandUntil = -100, FullUntil = -100; public int Sides = 3; }
     private sealed class FluidLook {
         public bool SquirtSet = false, MilkSet = false;
         public Vector3 SquirtSpot = Vector3.Zero, MilkSpot = Vector3.Zero;

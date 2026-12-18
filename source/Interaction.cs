@@ -445,12 +445,18 @@ public sealed partial class Plugin {
             void AddCircle(int z, ZoneDef zone, Vector3 centre, Vector3 outward, Vector3 spin, Vector3 slapWay, float alongAt = float.NaN, float lever = 0, string? hairLock = null) {
                 var world = rootAt + Vector3.Transform(centre * rootScale, rootTurn);
                 if(!everything && Vector3.Distance(camera, world) > config.MaxDistance * Math.Max(0.6f, size)) return;
-                if(!GameGui.WorldToScreen(world, out var screen)) return;
-                // the circle's size on screen: its radius, side-on to the camera
-                var view = SafeNormal(world - camera, Vector3.UnitZ);
-                var side = SafeNormal(Vector3.Cross(view, Vector3.UnitY), Vector3.UnitX);
-                if(!GameGui.WorldToScreen(world + side * zone.Radius * size, out var edge)) return;
-                var pixels = Math.Clamp(Vector2.Distance(screen, edge), 6f, 400f);
+                Vector2 screen = default;
+                var pixels = 0f;
+                if(GameGui.WorldToScreen(world, out var projected)) {
+                    // the circle's size on screen: its radius, side-on to the camera
+                    var view = SafeNormal(world - camera, Vector3.UnitZ);
+                    var side = SafeNormal(Vector3.Cross(view, Vector3.UnitY), Vector3.UnitX);
+                    if(GameGui.WorldToScreen(world + side * zone.Radius * size, out var edge)) {
+                        screen = projected;
+                        pixels = Math.Clamp(Vector2.Distance(projected, edge), 6f, 400f);
+                    }
+                }
+                if(!everything && pixels <= 0f) return;
                 into.Add(new Target(actor, z, world, screen, pixels, outward, spin, size, rootTurn, rootScale, slapWay, up, alongAt, lever, hairLock));
             }
             for(var z = 0; z < ZoneDef.All.Length; z++) {
@@ -550,7 +556,7 @@ public sealed partial class Plugin {
             var any = false;
             foreach(var spring in body.Springs) if(spring != null) { any = true; break; }
             if(!any && press?.Target.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
-                Array.IndexOf(deltaActors, actor) < 0 && body.Pre == null) bodies.Remove(actor);
+                Array.IndexOf(deltaActors, actor) < 0 && Array.IndexOf(fluidDeltaActors, actor) < 0 && body.Pre == null) bodies.Remove(actor);
         }
     }
 
@@ -728,7 +734,7 @@ public sealed partial class Plugin {
         ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
         foreach(var one in new[] { t, both }) {
             GrabRules.Slap(SpringFor(BodyFor(one.Actor), one.Zone), SlapInto(one), one.Outward, one.SpinAxis, one.Size, Strength * boost, random);
-            if(config.ShowCircles) slapRings.Add((one.Screen, one.Pixels, now));
+            if(config.ShowCircles && one.Pixels > 0f) slapRings.Add((one.Screen, one.Pixels, now));
         }
         SlapSound(t);
     }
@@ -744,7 +750,7 @@ public sealed partial class Plugin {
         var partner = PartnerZone(t.Zone);
         if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * boost, random);
-        if(config.ShowCircles) slapRings.Add((t.Screen, t.Pixels, now));
+        if(config.ShowCircles && t.Pixels > 0f) slapRings.Add((t.Screen, t.Pixels, now));
         SlapSound(t);
     }
 

@@ -66,6 +66,48 @@ internal static partial class UiTheme {
     public static void Label(Vector2 startCenterY, float width, string text, Vector4 color) =>
         Label(ImGui.GetWindowDrawList(), startCenterY, width, text, color);
 
+    /// <summary>Pixel-snapped Y coordinate that vertically centers a single line of text within a row of given height.</summary>
+    public static float CenterTextY(float rowTopY, float rowHeight) =>
+        MathF.Floor(rowTopY + (rowHeight - ImGui.GetTextLineHeight()) * 0.5f);
+
+    /// <summary>Draws single-line text on the same line, vertically centered against the previous item's bounding box.</summary>
+    public static void SameLineCenteredText(string text, Vector4? color = null, float offsetFromStartX = 0f, float spacing = -1f) {
+        var prevMin = ImGui.GetItemRectMin();
+        var prevH = ImGui.GetItemRectMax().Y - prevMin.Y;
+        ImGui.SameLine(offsetFromStartX, spacing);
+        var curX = ImGui.GetCursorScreenPos().X;
+        ImGui.SetCursorScreenPos(new Vector2(curX, CenterTextY(prevMin.Y, prevH)));
+        if(color is { } c) ImGui.TextColored(c, text);
+        else ImGui.TextUnformatted(text);
+    }
+
+    /// <summary>Draws single-line text at a given row origin, vertically centered within rowHeight.</summary>
+    public static void CenteredTextAt(Vector2 rowOrigin, float rowHeight, string text, Vector4? color = null) {
+        ImGui.SetCursorScreenPos(new Vector2(rowOrigin.X, CenterTextY(rowOrigin.Y, rowHeight)));
+        if(color is { } c) ImGui.TextColored(c, text);
+        else ImGui.TextUnformatted(text);
+    }
+
+    /// <summary>Draws a label + animated Switch pair with both vertically centered inside the same row height.</summary>
+    public static bool InlineSwitch(string id, string label, ref bool value, Vector4? labelColor = null, float gap = 8f, float rowHeight = 0f) {
+        var s = Scale;
+        var swW = MathF.Round(32f * s);
+        var swH = MathF.Round(18f * s);
+        var lineH = ImGui.GetTextLineHeight();
+        var h = MathF.Max(rowHeight, MathF.Max(swH, lineH));
+        var start = Snap(ImGui.GetCursorScreenPos());
+        var labelW = ImGui.CalcTextSize(label).X;
+        var gapPx = MathF.Round(gap * s);
+        ImGui.BeginGroup();
+        CenteredTextAt(start, h, label, labelColor);
+        ImGui.SetCursorScreenPos(new Vector2(MathF.Floor(start.X + labelW + gapPx), MathF.Floor(start.Y + (h - swH) * 0.5f)));
+        var changed = Switch(id, ref value);
+        ImGui.SetCursorScreenPos(start);
+        ImGui.Dummy(new Vector2(MathF.Ceiling(labelW + gapPx + swW), h));
+        ImGui.EndGroup();
+        return changed;
+    }
+
     // ------------------------------------------------------------------ crisp vector cat emblem
 
     /// <summary>Smooth cat emblem from embedded atlas (with vector fallback): open eyes in light peach, sleepy closed eyes in dark violet.</summary>
@@ -703,9 +745,7 @@ internal static partial class UiTheme {
         if(visibleLabel.Length > 0) ImGui.BeginGroup();
         var changed = AnimatedCombo(label, key, ref index, items, MathF.Max(1f, width), entry.Anim, DeltaTime, highlight);
         if(visibleLabel.Length > 0) {
-            ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(visibleLabel);
+            SameLineCenteredText(visibleLabel, spacing: ImGui.GetStyle().ItemInnerSpacing.X);
             ImGui.EndGroup();
         }
         return changed;
@@ -900,9 +940,7 @@ internal static partial class UiTheme {
         DrawChevron(draw, new Vector2(pos.X + size.X - 11f * s, pos.Y + h * 0.5f), 8f * s, anim.ChevronProgress, highlight ? Highlight : TextMuted);
 
         if(visibleLabel.Length > 0) {
-            ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(visibleLabel);
+            SameLineCenteredText(visibleLabel, spacing: ImGui.GetStyle().ItemInnerSpacing.X);
             ImGui.EndGroup();
         }
 
@@ -1235,6 +1273,7 @@ internal static partial class UiTheme {
         public readonly AnimatedPopupAnimation Anim = new();
         public bool JustOpened;
         public int LastFrame;
+        public int DrawnFrame = -1;
     }
 
     private readonly record struct PopupFrame(
@@ -1299,7 +1338,9 @@ internal static partial class UiTheme {
     public static bool BeginPopup(string id, float minWidth = 140f) {
         var key = ImGui.GetID("##apop_" + id);
         if(!Popups.TryGetValue(key, out var entry) || !entry.Anim.Visible) return false;
-        entry.LastFrame = ImGui.GetFrameCount();
+        var frame = ImGui.GetFrameCount();
+        if(entry.DrawnFrame == frame) return false;
+        entry.LastFrame = frame;
 
         var justOpened = entry.JustOpened;
         entry.JustOpened = false;
@@ -1378,6 +1419,7 @@ internal static partial class UiTheme {
             ImGui.PopStyleColor(2);
             return false;
         }
+        entry.DrawnFrame = frame;
         var wdl = ImGui.GetWindowDrawList();
         var rounding = PopupRounding;
         if(bgAlpha > 0.005f) {
@@ -1583,7 +1625,7 @@ internal static partial class UiTheme {
     public static void CancelAllOverlays(bool clear = false) {
         CancelAllCombos(clear);
         closingMenu = null;
-        foreach(var p in Popups.Values) p.Anim.Cancel();
+        foreach(var p in Popups.Values) { p.Anim.Cancel(); p.DrawnFrame = -1; }
         Overlay.Cancel();
         requestedTooltips.Clear();
         tooltipSlots.Clear();

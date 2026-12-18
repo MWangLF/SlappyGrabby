@@ -475,9 +475,7 @@ public sealed partial class Plugin {
 
     // The settings window keeps this switch next to Stop All, outside the scrolling list.
     private bool DrawSyncAutoSwitch() {
-        ImGui.TextColored(UiTheme.TextMuted, "自动配对");
-        ImGui.SameLine(0, MathF.Round(8f * UiScale));
-        var changed = UiTheme.Switch("syncAuto", ref config.AutoPair);
+        var changed = UiTheme.InlineSwitch("syncAuto", "自动配对", ref config.AutoPair, UiTheme.TextMuted);
         if(changed) SayAutoOff();
         UiTheme.Hint("双方都开启后，附近通过 Lightless、Snowcloak 或 PlayerSync 同步的玩家会自动配对。\n不会加入直接配对列表。离开附近或关闭此开关后，自动配对结束。");
         return changed;
@@ -511,27 +509,38 @@ public sealed partial class Plugin {
         using(UiTheme.Card("sync_status_card", config.PurpleTheme, 12f)) {
             width = MathF.Floor(UiTheme.InnerAvailWidth);
             left = ImGui.GetCursorPosX();
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(UiTheme.TextMuted, "我的同步码");
+            var rowH = MathF.Max(MathF.Round(24f * s), ImGui.GetFrameHeight());
+            var iconSide = MathF.Round(24f * s);
+            var rowAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var x = rowAt.X;
+            UiTheme.CenteredTextAt(new Vector2(x, rowAt.Y), rowH, "我的同步码", UiTheme.TextMuted);
             UiTheme.Hint("每个角色都有自己的同步码和配对列表。");
-            if(labelWidth + codeWidth <= width) ImGui.SameLine(0, MathF.Round(8f * s));
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(syncUid.Length > 0 ? UiTheme.Text : UiTheme.TextMuted, code);
+            var codeInline = labelWidth + codeWidth <= width;
+            float codeY;
+            if(codeInline) {
+                x += ImGui.CalcTextSize("我的同步码").X + MathF.Round(8f * s);
+                codeY = rowAt.Y;
+            } else {
+                x = rowAt.X;
+                codeY = rowAt.Y + rowH + ImGui.GetStyle().ItemSpacing.Y;
+            }
+            UiTheme.CenteredTextAt(new Vector2(x, codeY), rowH, code, syncUid.Length > 0 ? UiTheme.Text : UiTheme.TextMuted);
             if(syncUid.Length > 0) {
-                ImGui.SameLine(0, MathF.Round(4f * s));
+                ImGui.SetCursorScreenPos(new Vector2(x + ImGui.CalcTextSize(code).X + MathF.Round(4f * s), MathF.Floor(codeY + (rowH - iconSide) * 0.5f)));
                 var copied = DateTime.UtcNow < codeCopiedUntil;
                 if(SyncIcon("copy", copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy, copied ? "已复制" : "复制同步码", copied ? UiTheme.Success : UiTheme.Highlight)) {
                     ImGui.SetClipboardText(code);
                     codeCopiedUntil = DateTime.UtcNow.AddSeconds(1.5);
                 }
             }
-            if(labelWidth + codeWidth + statusWidth + 8f * s <= width) ImGui.SameLine();
-            ImGui.SetCursorPosX(left + MathF.Max(0f, width - statusWidth));
-            ImGui.TextColored(!config.SyncEnabled ? UiTheme.TextMuted : status == "已连接" ? UiTheme.Success : UiTheme.Warning, statusLabel);
-            ImGui.SameLine(0, MathF.Round(8f * s));
-            var swChanged = UiTheme.Switch("syncEnabled", ref config.SyncEnabled);
+            var statusInline = codeInline && labelWidth + codeWidth + statusWidth + 8f * s <= width;
+            var statusY = statusInline ? rowAt.Y : codeY + rowH + ImGui.GetStyle().ItemSpacing.Y;
+            var statusColor = !config.SyncEnabled ? UiTheme.TextMuted : status == "已连接" ? UiTheme.Success : UiTheme.Warning;
+            ImGui.SetCursorScreenPos(new Vector2(rowAt.X + MathF.Max(0f, width - statusWidth), statusY));
+            var swChanged = UiTheme.InlineSwitch("syncEnabled", statusLabel, ref config.SyncEnabled, statusColor, gap: 8f, rowHeight: rowH);
             if(swChanged && !config.SyncEnabled) StopSync();
             UiTheme.Hint("连接同步后，你和配对玩家可以看到彼此的互动。关闭后只有自己能看到。\n" + status);
+            ImGui.SetCursorScreenPos(new Vector2(rowAt.X, statusY + rowH + ImGui.GetStyle().ItemSpacing.Y));
             if(walkProblem.Length > 0) ImGui.TextColored(UiTheme.Danger, walkProblem);
             if(!config.SyncEnabled) return swChanged;
             if(statusLabel != status) ImGui.TextWrapped(status);
@@ -783,9 +792,13 @@ public sealed partial class Plugin {
         }
         var deleting = false;
         if(UiTheme.BeginPopup("pairMenu", 230f * UiScale)) {
-            ImGui.TextUnformatted(FormatUid(pair.Uid));
-            ImGui.SameLine();
-            if(SyncIcon("copyPeer", FontAwesomeIcon.Copy, "复制对方的同步码", UiTheme.Accent)) ImGui.SetClipboardText(FormatUid(pair.Uid));
+            var uidText = FormatUid(pair.Uid);
+            var uidRow = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var iconSide = MathF.Round(24f * UiScale);
+            UiTheme.CenteredTextAt(uidRow, iconSide, uidText);
+            ImGui.SetCursorScreenPos(new Vector2(uidRow.X + ImGui.CalcTextSize(uidText).X + ImGui.GetStyle().ItemSpacing.X, uidRow.Y));
+            if(SyncIcon("copyPeer", FontAwesomeIcon.Copy, "复制对方的同步码", UiTheme.Accent)) ImGui.SetClipboardText(uidText);
+            ImGui.SetCursorScreenPos(new Vector2(uidRow.X, uidRow.Y + iconSide + ImGui.GetStyle().ItemSpacing.Y));
             ImGui.SetNextItemWidth(210 * UiScale);
             var enter = ImGui.InputTextWithHint("##note", "名字 / 备注", ref pairNoteDraft, 40, ImGuiInputTextFlags.EnterReturnsTrue);
             if(UiTheme.SoftButton("saveNote", "保存备注", width: 210 * UiScale) || enter) {
@@ -832,11 +845,17 @@ public sealed partial class Plugin {
         var resetWidth = ImGui.CalcTextSize("恢复默认").X + 18 * s;
         var title = $"允许{name}直接进行的互动";
         if(ImGui.CalcTextSize(title).X + resetWidth + 8 * s > width) title = "允许的互动";
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextColored(UiTheme.TextMuted, title);
-        if(ImGui.CalcTextSize(title).X + resetWidth + 8 * s <= width) ImGui.SameLine();
-        ImGui.SetCursorPosX(left + MathF.Max(0, width - resetWidth));
-        if(UiTheme.SoftButton("defaults", "恢复默认", width: resetWidth, height: 28 * s)) UiTheme.OpenPopup("resetPermissions");
+        var resetHeight = MathF.Round(28f * s);
+        var titleRow = UiTheme.Snap(ImGui.GetCursorScreenPos());
+        var inlineReset = ImGui.CalcTextSize(title).X + resetWidth + 8 * s <= width;
+        if(inlineReset) {
+            UiTheme.CenteredTextAt(titleRow, resetHeight, title, UiTheme.TextMuted);
+            ImGui.SetCursorScreenPos(new Vector2(titleRow.X + MathF.Max(0f, width - resetWidth), titleRow.Y));
+        } else {
+            ImGui.TextColored(UiTheme.TextMuted, title);
+            ImGui.SetCursorPosX(left + MathF.Max(0, width - resetWidth));
+        }
+        if(UiTheme.SoftButton("defaults", "恢复默认", width: resetWidth, height: resetHeight)) UiTheme.OpenPopup("resetPermissions");
         var changed = ConfirmPairAction("resetPermissions", name, "将此人的七项授权恢复为你的默认设置？", "恢复");
         if(changed) {
             hands = config.DefHandsOk; carry = config.DefCarryOk; kiss = config.DefKissOk; leash = config.DefLeashOk;

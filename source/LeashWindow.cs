@@ -366,23 +366,26 @@ public sealed partial class Plugin {
                 using(UiTheme.Card("pose_leash_list", config.PurpleTheme, 12f)) {
                     var remove = -1;
                     var changed = false;
+                    var btnH = MathF.Round(22f * s);
+                    var gap = MathF.Round(6f * s);
                     for(var i = 0; i < plugin.poseLeashes.Count; i++) {
                         var (holder, line) = plugin.poseLeashes[i];
-                        if(UiTheme.ToolButton($"poseleashx{i}", Dalamud.Interface.FontAwesomeIcon.Times, "移除", MathF.Round(22f * s), danger: true)) remove = i;
-                        ImGui.SameLine(0f, MathF.Round(6f * s));
-                        if(UiTheme.SoftButton($"poseleashside{i}", line.Side == 0 ? "左手" : "右手", width: MathF.Round(46f * s), height: MathF.Round(22f * s))) {
+                        var rowAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+                        if(UiTheme.ToolButton($"poseleashx{i}", Dalamud.Interface.FontAwesomeIcon.Times, "移除", btnH, danger: true)) remove = i;
+                        ImGui.SameLine(0f, gap);
+                        if(UiTheme.SoftButton($"poseleashside{i}", line.Side == 0 ? "左手" : "右手", width: MathF.Round(46f * s), height: btnH)) {
                             line.Side = 1 - line.Side;
                             changed = true;
                         }
                         UiTheme.Hint("在哪只手上——点击可换成另一只。");
-                        ImGui.SameLine(0f, MathF.Round(6f * s));
-                        ImGui.AlignTextToFramePadding();
-                        ImGui.TextUnformatted($"{NameOfActor(holder)} → {NameOfActor(line.Actor)} ({LeashTypeName(line.Skin)}{(line.Length < 0.995f ? $", {line.Length * 100:0}%" : string.Empty)})");
+                        UiTheme.SameLineCenteredText($"{NameOfActor(holder)} → {NameOfActor(line.Actor)} ({LeashTypeName(line.Skin)}{(line.Length < 0.995f ? $", {line.Length * 100:0}%" : string.Empty)})", spacing: gap);
                         if(line.SpotRest != null) {
-                            ImGui.SameLine(0f, MathF.Round(6f * s));
-                            if(UiTheme.SoftButton($"poseleashclip{i}", "扣回原位", height: MathF.Round(22f * s))) { line.SpotRest = null; line.SpotOut = 0; }
+                            ImGui.SameLine(0f, gap);
+                            ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, rowAt.Y));
+                            if(UiTheme.SoftButton($"poseleashclip{i}", "扣回原位", height: btnH)) { line.SpotRest = null; line.SpotOut = 0; }
                             UiTheme.Hint("扣子在你手动选的位置上——点击可放回原位。");
                         }
+                        ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + btnH + ImGui.GetStyle().ItemSpacing.Y));
                     }
                     if(remove >= 0) { plugin.poseLeashes.RemoveAt(remove); changed = true; }
                     if(changed) plugin.PoseLeashesChanged();

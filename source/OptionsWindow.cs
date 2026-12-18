@@ -173,11 +173,13 @@ public sealed partial class Plugin {
             var s = Scale;
             var width = UiTheme.InnerAvailWidth;
             var buttonWidth = ImGui.CalcTextSize("完整 DPS").X + 48 * s;
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("DPS 设置（18+）");
-            ImGui.SameLine(ImGui.GetCursorPosX() + width - buttonWidth);
-            if(UiTheme.SoftButton("dpsconfig", "完整 DPS", FontAwesomeIcon.Cog, buttonWidth)) plugin.dpsWindow.ShowPanel(UiPanelState.ButtonCenter);
+            var btnH = MathF.Round(26f * s);
+            var headerAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            UiTheme.CenteredTextAt(headerAt, btnH, "DPS 设置（18+）");
+            ImGui.SetCursorScreenPos(new Vector2(headerAt.X + width - buttonWidth, headerAt.Y));
+            if(UiTheme.SoftButton("dpsconfig", "完整 DPS", FontAwesomeIcon.Cog, buttonWidth, btnH)) plugin.dpsWindow.ShowPanel(UiPanelState.ButtonCenter);
             UiTheme.Hint("在完整 DPS 窗口中展开「设置」，即可打开「部位设置」。");
+            ImGui.SetCursorScreenPos(new Vector2(headerAt.X, headerAt.Y + btnH + ImGui.GetStyle().ItemSpacing.Y));
             if(Client.IsGPosing) {
                 plugin.FollowGposeTarget();
                 plugin.DrawGposeProfilePicker(s);
@@ -195,7 +197,7 @@ public sealed partial class Plugin {
                 var wrap = width < save + align + 140 * s;
                 var combo = Math.Clamp(width - save - (wrap ? 0 : align), 1f, 270 * s);
                 var start = ImGui.GetCursorPosX();
-                changed = InlineSwitch("自动对齐", ref config.AutoAlign);
+                changed = InlineSwitch("自动对齐", ref config.AutoAlign, wrap ? 0f : ImGui.GetFrameHeight());
                 if(!wrap) {
                     ImGui.SameLine();
                     ImGui.SetCursorPosX(start + width - combo - save);
@@ -220,20 +222,24 @@ public sealed partial class Plugin {
             var start = ImGui.GetCursorPosX();
             var width = UiTheme.InnerAvailWidth;
             var labelWidth = MathF.Max(32 * s, ImGui.CalcTextSize("攻").X + 8 * s);
+            var spotH = MathF.Round(26 * s);
             for(var role = 0; role < 2; role++) {
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(role == 0 ? "攻" : "受");
+                var rowAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+                UiTheme.CenteredTextAt(rowAt, spotH, role == 0 ? "攻" : "受");
                 Tip(role == 0 ? "你是攻方，目标是受方。" : "目标是攻方，你是受方。");
-                ImGui.SameLine(0f, labelWidth - ImGui.GetItemRectSize().X);
-                plugin.settingsWindow.DrawDpsSpots(width - labelWidth, MathF.Round(26 * s), role == 1, targetOrder: DpsGoOrder);
+                ImGui.SetCursorScreenPos(new Vector2(rowAt.X + labelWidth, rowAt.Y));
+                plugin.settingsWindow.DrawDpsSpots(width - labelWidth, spotH, role == 1, targetOrder: DpsGoOrder, drawPicker: false);
                 ImGui.SetCursorPosX(start);
                 Rule();
             }
+            plugin.settingsWindow.DrawDpsPartPicker();
             if(UiTheme.SoftButton("dpsstop", "停止", FontAwesomeIcon.Stop, danger: true)) plugin.DpsStopAll();
             Tip("结束你和其他人正在进行的动作。也可用 /slappy stop，或走开 5 米。");
             const string note = "选中目标后使用，配对玩家需授权。";
-            if(width >= ImGui.GetItemRectSize().X + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(note).X) ImGui.SameLine();
-            ImGui.TextColored(UiTheme.TextMuted, note);
+            if(width >= ImGui.GetItemRectSize().X + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(note).X)
+                UiTheme.SameLineCenteredText(note, UiTheme.TextMuted);
+            else
+                ImGui.TextColored(UiTheme.TextMuted, note);
             Rule();
             plugin.settingsWindow.DrawCumGroup(width);
         }
@@ -1073,7 +1079,10 @@ public sealed partial class Plugin {
             for(var i = 0; i < plugin.dpsPose.Count; i++) {
                 var (giver, receiver, spot) = plugin.dpsPose[i];
                 if(ImGui.SmallButton($"x##dpsposex{i}")) remove = i;
+                var btnMinY = ImGui.GetItemRectMin().Y;
+                var btnH = ImGui.GetItemRectSize().Y;
                 ImGui.SameLine();
+                ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, UiTheme.CenterTextY(btnMinY, btnH)));
                 var rim = plugin.DpsPoseRim(giver, receiver, spot);
                 var text = rim ? $"{NameOfActor(receiver)} 舔 {NameOfActor(giver)} 的后庭"
                     : DpsHand(spot) ? $"{NameOfActor(receiver)} 的{DpsNames[spot]} → {NameOfActor(giver)}"
@@ -1084,7 +1093,10 @@ public sealed partial class Plugin {
                 ImGui.TextUnformatted(text);
                 ImGui.PopTextWrapPos();
                 if(!DpsHand(spot) && spot != DpsTits && !rim && plugin.DpsInsideNow(giver, receiver, spot) is { } inside) {
-                    if(room >= ImGui.CalcTextSize(text).X + ImGui.GetStyle().ItemSpacing.X + 110 * Scale) ImGui.SameLine();
+                    if(room >= ImGui.CalcTextSize(text).X + ImGui.GetStyle().ItemSpacing.X + 110 * Scale) {
+                        ImGui.SameLine();
+                        ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, UiTheme.CenterTextY(btnMinY, btnH)));
+                    }
                     ImGui.ProgressBar(Math.Clamp(inside / 0.25f, 0f, 1f), new Vector2(MathF.Min(110 * Scale, UiTheme.InnerAvailWidth), ImGui.GetTextLineHeight()), $"{(inside * 100f):0.0} 厘米");
                 }
             }
@@ -1093,20 +1105,17 @@ public sealed partial class Plugin {
                 var ci = 0;
                 foreach(var carry in plugin.sceneCarries.ToArray()) {
                     if(ImGui.SmallButton($"x##scenecarry{ci++}")) plugin.SceneCarryRemove(carry.Carrier, carry.One.Target);
-                    ImGui.SameLine();
-                    ImGui.TextUnformatted($"{NameOfActor(carry.Carrier)} 抱起 {NameOfActor(carry.One.Target)}");
+                    UiTheme.SameLineCenteredText($"{NameOfActor(carry.Carrier)} 抱起 {NameOfActor(carry.One.Target)}");
                 }
                 var hi = 0;
                 foreach(var (g, r, h) in plugin.GposeHandHolds()) {
                     if(ImGui.SmallButton($"x##scenehold{hi++}")) h.Releasing = true;
-                    ImGui.SameLine();
-                    ImGui.TextUnformatted($"{NameOfActor(g)} 牵 {NameOfActor(r)} 的手");
+                    UiTheme.SameLineCenteredText($"{NameOfActor(g)} 牵 {NameOfActor(r)} 的手");
                 }
                 var li = 0;
                 foreach(var (holder, line) in plugin.poseLeashes.ToArray()) {
                     if(ImGui.SmallButton($"x##poseleash{li++}")) plugin.GposeLeashRemove(holder, line.Actor);
-                    ImGui.SameLine();
-                    ImGui.TextUnformatted($"{NameOfActor(holder)} → {NameOfActor(line.Actor)}（{(line.Balloon ? "气球" : "牵引绳")}）");
+                    UiTheme.SameLineCenteredText($"{NameOfActor(holder)} → {NameOfActor(line.Actor)}（{(line.Balloon ? "气球" : "牵引绳")}）");
                 }
             }
         }
@@ -1181,12 +1190,8 @@ public sealed partial class Plugin {
         private static readonly string[] Layers = { "裸体层", "内衣层" };
         private int layer;
 
-        private static bool InlineSwitch(string label, ref bool value) {
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(label);
-            ImGui.SameLine(0, 9 * Scale);
-            return UiTheme.Switch(label, ref value);
-        }
+        private static bool InlineSwitch(string label, ref bool value, float rowHeight = 0f) =>
+            UiTheme.InlineSwitch(label, label, ref value, gap: 9f, rowHeight: rowHeight);
 
         private bool Undress(Settings config) {
             plugin.LoadWearables();
@@ -1195,12 +1200,13 @@ public sealed partial class Plugin {
             var start = ImGui.GetCursorPosX();
             var partialWidth = ImGui.CalcTextSize("局部脱衣").X + 48 * s;
             var switches = partialWidth + ImGui.CalcTextSize("启用内衣层").X + 68 * s;
+            var segH = MathF.Round(MathF.Max(26f * s, ImGui.GetTextLineHeight() + 9f * s));
             UiTheme.Segments("undresslayer", Layers, ref layer, MathF.Max(160 * s, MathF.Min(width - switches - 16 * s, width * 0.42f)));
             ImGui.SameLine(start + width - switches);
-            var changed = InlineSwitch("启用内衣层", ref config.UnderwearOn);
+            var changed = InlineSwitch("启用内衣层", ref config.UnderwearOn, segH);
             Tip("开启后，衣服会先脱成内衣层，再脱一次才到裸体层。");
             ImGui.SameLine(start + width - partialWidth);
-            changed |= InlineSwitch("局部脱衣", ref config.PartialUndress);
+            changed |= InlineSwitch("局部脱衣", ref config.PartialUndress, segH);
             Tip("当你的 Mod 提供了对应部件选项时，只脱下手所在位置的局部衣物。");
             var underwear = layer == 1;
             Title(underwear ? "内衣层装备替换" : "裸体层装备替换", "通过 Glamourer 更改自己角色的外观");
@@ -1214,13 +1220,16 @@ public sealed partial class Plugin {
             UiTheme.EndScrollArea();
             ImGui.Spacing();
             var actions = MathF.Min(width, 240f * s);
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(UiTheme.TextMuted, $"共 {UndressRows.Length} 个部位");
-            ImGui.SameLine(start + width - actions);
-            if(UiTheme.SoftButton("dressTarget", "为目标穿好", width: MathF.Floor(actions * 0.46f), height: MathF.Round(28f * s))) plugin.RedressTargetCommand();
+            var footerAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+            var btnH = MathF.Round(28f * s);
+            var btnGap = MathF.Round(6f * s);
+            var targetW = MathF.Floor(actions * 0.46f);
+            UiTheme.CenteredTextAt(footerAt, btnH, $"共 {UndressRows.Length} 个部位", UiTheme.TextMuted);
+            ImGui.SetCursorScreenPos(new Vector2(footerAt.X + width - actions, footerAt.Y));
+            if(UiTheme.SoftButton("dressTarget", "为目标穿好", width: targetW, height: btnH)) plugin.RedressTargetCommand();
             Tip("只为当前目标穿回衣物（配对玩家按授权处理）。");
-            ImGui.SameLine(0, MathF.Round(6f * s));
-            if(UiTheme.SoftButton("redress", "重新穿好", FontAwesomeIcon.Redo, width: MathF.Floor(actions * 0.54f - 6f * s), height: MathF.Round(28f * s), primary: true)) plugin.RedressCommand();
+            ImGui.SetCursorScreenPos(new Vector2(footerAt.X + width - actions + targetW + btnGap, footerAt.Y));
+            if(UiTheme.SoftButton("redress", "重新穿好", FontAwesomeIcon.Redo, width: MathF.Floor(actions * 0.54f - btnGap), height: btnH, primary: true)) plugin.RedressCommand();
             Tip("把自己脱下的衣物穿回，保留后来手动换过的部位。");
             return changed;
         }

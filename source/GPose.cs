@@ -485,7 +485,7 @@ public sealed partial class Plugin {
             if(ImGui.Checkbox("手部锁定##gposelock", ref locked)) {
                 if(locked) plugin.handLock = true; else plugin.UnlockGrabs();
             }
-            if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
+            if(plugin.config.HandLockKey != 0) UiTheme.SameLineCenteredText($"({ComboLabel(plugin.config.HandLockKey)})", UiTheme.TextMuted);
             // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)
             ImGui.Checkbox("弯腰跪下够到##gposecrouch", ref plugin.gposeCrouch);
             // (off: this window stays shut going into GPose - /slappy dps still brings it up)
@@ -513,8 +513,11 @@ public sealed partial class Plugin {
                 ImGui.Separator();
                 foreach(var who in others) {
                     if(!plugin.ObjectAlive(who)) continue;
-                    ImGui.TextUnformatted(plugin.NameOf(who));
-                    ImGui.SameLine();
+                    var rowAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+                    var smallH = ImGui.GetTextLineHeight();
+                    var name = plugin.NameOf(who);
+                    UiTheme.CenteredTextAt(rowAt, smallH, name);
+                    ImGui.SetCursorScreenPos(new Vector2(rowAt.X + ImGui.CalcTextSize(name).X + ImGui.GetStyle().ItemSpacing.X, rowAt.Y));
                     if(ImGui.SmallButton($"导出姿势##gposeexport{who}")) plugin.exportAsked.Add(who);
                     ImGui.SameLine();
                     if(ImGui.SmallButton($"松开##gposeletgo{who}") && plugin.gposeHands.TryGetValue(who, out var set))

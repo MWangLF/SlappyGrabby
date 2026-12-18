@@ -205,7 +205,10 @@ public sealed partial class Plugin {
     private static readonly HashSet<(nint From, nint On, int Which)> dpsFingerNone = new();
     internal bool DpsAnal(nint from, nint on, int which) => dpsAnal.Contains((from, on, which));
     private readonly Dictionary<nint, float> dpsWeight = new();
-    private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m)
+    private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m - eased)
+    private readonly Dictionary<nint, float> dpsShaftRaw = new();      // (...as measured, not eased - debug logging)
+    private readonly Dictionary<nint, int> dpsShaftSeen = new();       // (...the frame it was last measured)
+    private const float DpsShaftEase = 2f;   // (s to make up most of a change in it)
     // setting a spot up
     internal int dpsPicking = -1;
     internal nint dpsPickActor;          // (GPose: whose spot's being clicked...)
@@ -277,21 +280,44 @@ public sealed partial class Plugin {
         var me = Objects.LocalPlayer?.Address ?? 0;
         var target = Targets.Target?.Address ?? 0;
         var who = DpsHand(which) && (target == 0 || target == me) ? me : PairOfCopy(target) is var real and not 0 ? real : target;
-        return myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && (who == me || m.Bottom == bottom)) is { } m ? m.Anal : null;
+        if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && (who == me || m.Bottom == bottom)) is { } direct) return direct.Anal;
+        if(!DpsHand(which) && (target == 0 || target == me) && myDps.FirstOrDefault(m => m.Hole == which && m.Bottom == bottom) is { } active) return active.Anal;
+        return null;
+    }
+
+    /// <summary>Stops the active DPS matching <paramref name="which"/> and <paramref name="bottom"/> (current target first, then active match).</summary>
+    internal bool DpsStopSpot(int which, bool bottom) {
+        if(Objects.LocalPlayer is not { } self) return false;
+        var target = Targets.Target?.Address ?? 0;
+        var who = DpsHand(which) && (target == 0 || target == self.Address) ? self.Address : PairOfCopy(target) is var real and not 0 ? real : target;
+        if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && (who == self.Address || m.Bottom == bottom)) is { } direct) {
+            DpsStop(direct, "已停止。");
+            return true;
+        }
+        if(myDps.FirstOrDefault(m => m.Hole == which && (m.Target == self.Address || m.Bottom == bottom)) is { } active) {
+            DpsStop(active, "已停止。");
+            return true;
+        }
+        var me = SelfActor()?.Address ?? self.Address;
+        foreach(var (from, on, spot, _) in dpsNow) {
+            if(spot != which) continue;
+            if(bottom ? on == me : from == me) { DpsEnd(from, on, spot); return true; }
+        }
+        return false;
     }
 
     private bool dpsAnalNext;   // (the one being started: on the butthole - till it's begun)
 
     /// <summary>(The mouth, a hand) started on the butthole (<paramref name="anal"/>) or the front - the same one again,
     /// the other way: switched over; the same way: stopped.</summary>
-    internal void DpsCommand(int which, bool bottom, bool anal) {
+    internal void DpsCommand(int which, bool bottom, bool anal, Vector2? button = null) {
         if((which == 2 || DpsHand(which)) && Objects.LocalPlayer is { } self) {
             var target = Targets.Target?.Address ?? 0;
             var who = DpsHand(which) && (target == 0 || target == self.Address) ? self.Address : PairOfCopy(target) is var real and not 0 ? real : target;
             if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && (who == self.Address || m.Bottom == bottom)) is { } going && going.Anal != anal) { going.Anal = anal; return; }
         }
         dpsAnalNext = anal && (which == 2 || DpsHand(which));
-        DpsCommand(which, bottom);
+        DpsCommand(which, bottom, button);
         dpsAnalNext = false;
     }
 
@@ -311,7 +337,11 @@ public sealed partial class Plugin {
             DpsBegin(self.Address, string.Empty, which, false, button);
             return;
         }
-        if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] 先选中目标。"); return; }
+        if(Targets.Target is not { } target || target.Address == self.Address) {
+            if(myDps.FirstOrDefault(m => m.Hole == which && m.Bottom == bottom) is { } active) { DpsStop(active, "已停止。"); return; }
+            Say("[Slappy & Grabby] 先选中目标。");
+            return;
+        }
         var who = PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
         // (the same again with them: that one stops - the rest go on)
         if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && m.Bottom == bottom) is { } again) { DpsStop(again, "已停止。"); return; }
@@ -363,6 +393,8 @@ public sealed partial class Plugin {
         foreach(var old in myDps.ToArray()) {
             // (both hands at once - on one shaft, yours or theirs: the other hand goes on)
             if(DpsHand(which) && DpsHand(old.Hole) && old.Hole != which && old.Target == who && old.Bottom == bottom) continue;
+            // (a mouth and a hand on the same one: both - a rimjob or a lick while fingering them, sucking while stroking it)
+            if(old.Target == who && old.Bottom == bottom && ((which == 2 && DpsHand(old.Hole)) || (old.Hole == 2 && DpsHand(which)))) continue;
             // (yours between someone's breasts, and someone else's too: both at once - Tits.cs)
             if(which == DpsTits && old.Hole == DpsTits && !bottom && !old.Bottom && old.Target != who) continue;
             // (your one shaft in one place - but a mouth or a hand on your pussy or anus isn't on it: a rimjob going on
@@ -454,6 +486,7 @@ public sealed partial class Plugin {
         cumAiming = false;
         titsComeDue.Clear();
         var any = myDps.Count > 0;
+        if(grabTitsOf != 0) StopGrabTits("stopped.");   // (Grab Tits too)
         DpsStop(string.Empty);
         var mine = MyIdent();
         foreach(var remote in remotes.Values) {
@@ -881,7 +914,14 @@ public sealed partial class Plugin {
         foreach(var (from, on, which, hole) in list) {
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
             // (a mouth on her pussy: no shaft to bend into it - Oral.cs; its ease starts from nothing if it turns to a bob)
-            if(which == 2 && OralOnPussy(from, on)) { dpsWeight.Remove(from); continue; }
+            if(which == 2 && OralOnPussy(from, on)) {
+                // (its ease keyed by the one licked: theirs into someone else at the same time - a shaft in a mouth while
+                // they're rimmed - keeps its own; taken away every frame, that shaft never got into the mouth)
+                var shaftElsewhere = false;
+                foreach(var (f, o, w, _) in list) if(f == from && (o != on || w != which) && !DpsHand(w) && !(w == 2 && OralOnPussy(f, o))) { shaftElsewhere = true; break; }
+                if(!shaftElsewhere) dpsWeight.Remove(from);
+                continue;
+            }
             // (one shaft between several pairs of breasts: bent into the first one's - the first to start)
             if(which == DpsTits && ((titsLead.TryGetValue(from, out var lead) && lead != on) || !titsBent.Add(from))) continue;
             try { DpsBend(from, on, which, hole); }
@@ -955,8 +995,16 @@ public sealed partial class Plugin {
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
         // (how long it is, m - for the head bobbing on it: Oral.cs)
-        if(dpsShaftMetres.Count > 64) dpsShaftMetres.Clear();
-        dpsShaftMetres[from] = length * size;
+        if(dpsShaftMetres.Count > 64) { dpsShaftMetres.Clear(); dpsShaftRaw.Clear(); dpsShaftSeen.Clear(); }
+        var metres = length * size;
+        dpsShaftRaw[from] = metres;
+        // (eased: the measure moves about from frame to frame - with how deep it is, the shaft's own bounce, Customize+ -
+        // and a head bobbing on it (Oral.cs) went back and forth with it each frame. Never jumped to: only a shaft not
+        // measured for a moment starts from what it measures)
+        var recent = dpsShaftSeen.TryGetValue(from, out var seenAt) && seenAt >= renderFrame - 60;
+        dpsShaftMetres[from] = recent && dpsShaftMetres.TryGetValue(from, out var easedWas) && easedWas > 0.01f && float.IsFinite(easedWas)
+            ? easedWas + (metres - easedWas) * MathF.Min(1f, Math.Clamp(lastDt, 0f, 0.1f) / DpsShaftEase) : metres;
+        dpsShaftSeen[from] = renderFrame;
         var baseAt = places[0];
         var toEntry = entry - baseAt;
         var far = toEntry.Length();

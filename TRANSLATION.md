@@ -13,6 +13,9 @@
 
 发布前按 `InternalName` 定位 UI 条目，并核对项目、包内清单和索引的 `IconUrl`。发布后分别检查 `refs/heads/ui-purple` 和 `refs/tags/ui-purple`。分支与标签同名，引用时使用完整路径。旧包按发布提交取回，带版本参数的滚动地址仍会返回当前附件。
 
+- 历次上游同步中记录的后续 Corruption 联动候选统一汇总于 [docs/Corruption联动候选.md](docs/Corruption联动候选.md)，后续同步新增候选也统一追加到该文档。
+- 已规划待实现的 UI 功能待办记录于 [docs/待办事项.md](docs/待办事项.md)。
+
 ### UI 版发布记录
 
 | 日期（UTC+8） | UI 版本 | 上游基线 | 源码与安装包 | 主分支索引 | 维护记录 |
@@ -23,7 +26,8 @@
 | 2026-12-17 | 0.1.1439 | 0.1.1438 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1438（本地演员/GPose 场景动作/对齐/重置）、重做演员侧边栏并修复国服演员识别](docs/UI-0.1.1439.md) |
 | 2026-12-18 | 0.1.1465 | 0.1.1464 | [4320f82](https://github.com/MWangLF/SlappyGrabby/commit/4320f82) | [a4b5d57](https://github.com/MWangLF/SlappyGrabby/commit/a4b5d57) | [同步主线 0.1.1464（液体系统/通用授权提示/打扫表情/速度同步与单项重置扩展）、统一文字对齐与多悬浮窗过渡动画并记录后续 Corr 候选](docs/UI-0.1.1465.md) |
 | 2026-12-18 | 0.1.1466 | 0.1.1464 | [22393c7](https://github.com/MWangLF/SlappyGrabby/commit/22393c7) | [9457b5f](https://github.com/MWangLF/SlappyGrabby/commit/9457b5f) | [修复子窗口展开/收回卫月毛玻璃模糊残影与换色波纹失效，补全多视口/副屏坐标、防停靠与样式隔离防护](docs/UI-0.1.1466.md) |
-| 2026-12-19 | 0.1.1467 | 0.1.1464 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [修复心形面板二级按钮展开时顶部裁切、提前收回与药丸标签重叠问题](docs/UI-0.1.1467.md) |
+| 2026-12-19 | 0.1.1467 | 0.1.1464 | [393fdc5](https://github.com/MWangLF/SlappyGrabby/commit/393fdc5) | [164312b](https://github.com/MWangLF/SlappyGrabby/commit/164312b) | [修复心形面板二级按钮展开时顶部裁切、提前收回与药丸标签重叠问题](docs/UI-0.1.1467.md) |
+| 2026-12-19 | 0.1.1515 | 0.1.1514 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1514（抓胸/挤奶/POV+ 等）、修复镜头外抓胸、DPS 二级菜单与全页面垂直对齐](docs/UI-0.1.1515.md) |
 
 下文的主线同步、版本和推送步骤仅适用于普通中文版。
 

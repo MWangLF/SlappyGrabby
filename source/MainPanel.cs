@@ -263,6 +263,7 @@ public sealed partial class Plugin {
         }
 
         private bool DpsActive() {
+            if(plugin.GrabbingTits) return true;
             foreach(var which in DpsTileOrder)
                 if(plugin.GivingIn(which) || plugin.ReceivingIn(which)) return true;
             return false;
@@ -355,7 +356,8 @@ public sealed partial class Plugin {
             var rightBlock = stopW + moreSide + MathF.Round(6f * s);
 
             if(activeTab == MainTab.Sync && config.Enabled && config.SyncEnabled) {
-                ImGui.SetCursorScreenPos(new Vector2(at.X, MathF.Floor(mid - 9f * s)));
+                var autoH = MathF.Max(MathF.Round(18f * s), ImGui.GetTextLineHeight());
+                ImGui.SetCursorScreenPos(new Vector2(at.X, MathF.Floor(mid - autoH * 0.5f)));
                 changed = plugin.DrawSyncAutoSwitch();
             } else {
                 var status = !config.Enabled ? "已暂停" : !config.SyncEnabled ? "同步已关闭" : plugin.SyncStatus;

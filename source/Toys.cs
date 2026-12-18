@@ -257,12 +257,11 @@ public sealed partial class Plugin {
                         changed = true;
                     }
                     ImGui.PopID();
-                    if(nameW > width) {
-                        ImGui.SameLine();
-                        ImGui.TextUnformatted(device.Shown);
-                    }
-                    if(nameW + gap + ImGui.CalcTextSize(motors).X <= width) ImGui.SameLine(0, gap);
-                    ImGui.TextColored(UiTheme.TextMuted, motors);
+                    if(nameW > width) UiTheme.SameLineCenteredText(device.Shown);
+                    if(nameW + gap + ImGui.CalcTextSize(motors).X <= width)
+                        UiTheme.SameLineCenteredText(motors, UiTheme.TextMuted, spacing: gap);
+                    else
+                        ImGui.TextColored(UiTheme.TextMuted, motors);
                 }
             }
         }

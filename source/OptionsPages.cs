@@ -273,6 +273,19 @@ public sealed partial class Plugin {
                 Rule();
                 changed |= UiTheme.SwitchRow("动态插入系统（18+）", ref config.DpsOn);
                 Tip("关闭后，你不会参与或看到配对玩家的 DPS 互动。");
+                Rule();
+                changed |= UiTheme.SwitchRow("POV+ 调整（第一人称下隐藏头部）", ref config.PovHead, "第一人称视角下将头部缩小并下移到颈部，仅本机可见。");
+                Tip("在第一人称视角下将自己的头部（头发、脸部、耳朵、帽子）缩小并下移到颈部，\n避免使用 POV+ 等第一人称插件看身体时看到头部内部。仅在你的屏幕上生效。");
+                if(config.PovHead) {
+                    var sink = Math.Clamp(config.PovHeadSink, -50f, 100f);
+                    if(Slider("头部下移", ref sink, -50f, 100f, " 厘米")) { config.PovHeadSink = sink; changed = true; }
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.PovHeadSink = 15f; changed = true; }
+                    Tip("右键：恢复默认（15 厘米）。");
+                    var size = Math.Clamp(config.PovHeadSize, 1f, 100f);
+                    if(Slider("头部大小", ref size, 1f, 100f, "%")) { config.PovHeadSize = size; changed = true; }
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.PovHeadSize = 1f; changed = true; }
+                    Tip("右键：恢复默认（1%）。");
+                }
             }
             Title("Corruption 联动", plugin.linkStatus);
             using(UiTheme.Card("opt_general_corruption", dark, 12f)) {
@@ -319,15 +332,12 @@ public sealed partial class Plugin {
         private static bool ConsentRow(string label, FontAwesomeIcon icon, ref bool allow, ref bool deny) {
             var s = Scale;
             var width = MathF.Floor(UiTheme.InnerAvailWidth);
-            var start = ImGui.GetCursorPosX();
             var controls = MathF.Floor(MathF.Min(width - 96f * s, MathF.Max(280f * s, width * 0.62f)));
             var pos = UiTheme.Snap(ImGui.GetCursorScreenPos());
-            var rowH = MathF.Round(26f * s);
+            var rowH = MathF.Round(MathF.Max(26f * s, ImGui.GetTextLineHeight() + 9f * s));
             UiTheme.DrawIcon(ImGui.GetWindowDrawList(), icon, new Vector2(pos.X + MathF.Round(9f * s), pos.Y + rowH * 0.5f), UiTheme.Highlight);
-            ImGui.SetCursorPosX(start + MathF.Round(24f * s));
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(label);
-            ImGui.SameLine(start + width - controls);
+            UiTheme.CenteredTextAt(new Vector2(pos.X + MathF.Round(24f * s), pos.Y), rowH, label);
+            ImGui.SetCursorScreenPos(new Vector2(pos.X + width - controls, pos.Y));
             var state = allow ? 0 : deny ? 2 : 1;
             if(!UiTheme.Segments(label, ConsentLabels, ref state, controls, consent: true)) return false;
             allow = state == 0;

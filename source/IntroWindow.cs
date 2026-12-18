@@ -142,8 +142,7 @@ public sealed partial class Plugin {
                     ImGui.SameLine(115 * s);
                     result |= ImGui.Checkbox($"自动拒绝##introdeny{label}", ref deny);
                 }
-                ImGui.SameLine(225 * s);
-                ImGui.TextColored(T.Muted, what);
+                UiTheme.SameLineCenteredText(what, T.Muted, offsetFromStartX: 225 * s);
                 return result;
             }
         }

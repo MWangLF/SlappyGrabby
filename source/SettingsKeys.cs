@@ -123,6 +123,7 @@ public sealed partial class Plugin {
                     changed |= Row(19, "DPS 高潮", ref config.ClimaxKey, true, false, ref none, "同大心形按钮：在 DPS 中让同场所有人一起高潮，否则只让自己高潮。（/slappy dps climax）");
                     changed |= Row(20, "单独高潮", ref config.CumKey, true, false, ref none, "同心形按钮的「高潮」：仅自己高潮。（/slappy cum）");
                     changed |= Row(21, "定向射精", ref config.CumAimKey, true, false, ref none, "同心形按钮的「定向射精」：随后点击要射向的位置。（/slappy cum aim）");
+                    changed |= Row(22, "挤奶", ref config.MilkKey, true, false, ref none, "手抓在胸部上时按住（自己或他人的均可）：挤压并挤出乳汁，松开停止。\n仅对被抓住的那一侧生效，且需对方在「液体」设置中开启乳汁。");
                     break;
             }
             ImGui.PopStyleVar();

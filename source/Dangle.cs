@@ -676,21 +676,23 @@ public sealed partial class Plugin {
             var changed = false;
             using(UiTheme.Card("dangle_parts_card", plugin.config.PurpleTheme, 12f)) {
                 var inner = MathF.Floor(UiTheme.InnerAvailWidth);
-                var startX = ImGui.GetCursorPosX();
                 var btnW = MathF.Round(66f * s);
+                var btnH = MathF.Round(22f * s);
                 var gap = MathF.Round(6f * s);
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextColored(UiTheme.Highlight, "松垂部位与强度");
-                ImGui.SameLine(startX + MathF.Max(0f, inner - btnW * 2f - gap));
-                if(UiTheme.SoftButton("dangle_all_on", "全选", width: btnW, height: MathF.Round(22f * s))) {
+                var headerAt = UiTheme.Snap(ImGui.GetCursorScreenPos());
+                UiTheme.CenteredTextAt(headerAt, btnH, "松垂部位与强度", UiTheme.Highlight);
+                var btnX = headerAt.X + MathF.Max(0f, inner - btnW * 2f - gap);
+                ImGui.SetCursorScreenPos(new Vector2(btnX, headerAt.Y));
+                if(UiTheme.SoftButton("dangle_all_on", "全选", width: btnW, height: btnH)) {
                     plugin.config.DangleParts = SelfLalafell ? (LooseAll & ~LoosePenis) : LooseAll;
                     changed = true;
                 }
-                ImGui.SameLine(0f, gap);
-                if(UiTheme.SoftButton("dangle_all_off", "清空", width: btnW, height: MathF.Round(22f * s))) {
+                ImGui.SetCursorScreenPos(new Vector2(btnX + btnW + gap, headerAt.Y));
+                if(UiTheme.SoftButton("dangle_all_off", "清空", width: btnW, height: btnH)) {
                     plugin.config.DangleParts = 0;
                     changed = true;
                 }
+                ImGui.SetCursorScreenPos(new Vector2(headerAt.X, headerAt.Y + btnH + ImGui.GetStyle().ItemSpacing.Y));
                 ImGui.Spacing();
                 changed |= plugin.DrawDangleParts(MathF.Max(84f, (inner - 170f * s) / s));
             }

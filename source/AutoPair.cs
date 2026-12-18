@@ -210,10 +210,17 @@ public sealed partial class Plugin {
                 "不会加入你的配对列表；牵手和牵引绳仍会先征求同意。");
         if(!config.AutoPair) return changed;
         var found = autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "（未找到同步插件）";
+        var prevMinY = ImGui.GetItemRectMin().Y;
+        var prevH = ImGui.GetItemRectSize().Y;
         ImGui.SameLine();
         // (past the card's edge beside the toggle: under it)
-        if(layoutWidth > 0 && ImGui.CalcTextSize(found).X > ToCardEdge()) ImGui.NewLine();
-        ImGui.TextDisabled(found);
+        if(layoutWidth > 0 && ImGui.CalcTextSize(found).X > ToCardEdge()) {
+            ImGui.NewLine();
+            ImGui.TextDisabled(found);
+        } else {
+            ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, UiTheme.CenterTextY(prevMinY, prevH)));
+            ImGui.TextDisabled(found);
+        }
         return changed;
     }
 

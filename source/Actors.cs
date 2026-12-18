@@ -1440,12 +1440,13 @@ public sealed partial class Plugin {
                                     ImGui.TextColored(UiTheme.TextSoft, "下蹲");
                                     ImGui.SameLine(crouchX + labelW);
                                     ImGui.SetNextItemWidth(ctrlW);
-                                    ImGui.SliderFloat("##actorcrouch", ref down, 0f, 100f, "%.0f%%");
-                                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) down = 0f;
+                                    // (only when moved here: risen on the knees - the wheel's - is past the slider's end, and stays as it is)
+                                    var crouchMoved = ImGui.SliderFloat("##actorcrouch", ref down, 0f, 100f, "%.0f%%");
+                                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { down = 0f; crouchMoved = true; }
                                     UiTheme.Hint("右键：恢复站立。");
 
+                                    if(crouchMoved && !ledNow) ActorCrouchPut(picked, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
                                     if(!ledNow) {
-                                        ActorCrouchPut(picked, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
                                         picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
                                         picked.Turn = WrapDegrees(turn);
                                     }

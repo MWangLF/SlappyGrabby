@@ -129,10 +129,10 @@ public sealed partial class Plugin {
         if(actor->Alpha == appliedAlpha) actor->Alpha = priorAlpha;
     }
 
-    /// <summary>Every frame (after the DPS list's made): a DPS you're in just started - the window up.</summary>
+    /// <summary>Every frame (after the DPS list's made): a DPS or Grab Tits you're in just started - the window up if auto-open is enabled.</summary>
     private void DpsWindowFollow(nint self) {
-        var inIt = false;
-        foreach(var (from, on, _, _) in dpsNow) if(from == self || on == self) { inIt = true; break; }
+        var inIt = GrabbingTits;
+        if(!inIt) foreach(var (from, on, _, _) in dpsNow) if(from == self || on == self) { inIt = true; break; }
         if(inIt && !dpsWindowWasIn && config.DpsAutoOpen) dpsWindow.OpenIfClosed();
         dpsWindowWasIn = inIt;
     }
