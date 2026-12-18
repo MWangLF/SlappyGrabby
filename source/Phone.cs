@@ -86,11 +86,12 @@ public sealed partial class Plugin {
         if(!phoneNoticeOpen) return;
         var scale = UiScale;
         var view = ImGui.GetMainViewport();
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(view.Pos + view.Size * 0.5f, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
         ImGui.SetNextWindowSize(new Vector2(356 * scale, 0), ImGuiCond.Always);
         var open = true;
         using var _ = UiTheme.PushWindow(config.PurpleTheme, panel: true);
-        if(ImGui.Begin("手机 - 请注意###SlappyPhoneNotice", ref open, ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)) {
+        if(ImGui.Begin("手机 - 请注意###SlappyPhoneNotice", ref open, ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoDocking)) {
             UiTheme.SubWindowHeader("手机 · 提示", () => open = false, Dalamud.Interface.FontAwesomeIcon.MobileAlt);
             UiTheme.PanelRule();
             ImGui.Spacing();
@@ -1148,11 +1149,12 @@ public sealed partial class Plugin {
         var stackAbove = 82 * scale;
         barAt = Vector2.Clamp(barAt, viewport.Pos + new Vector2(0, stackAbove), viewport.Pos + viewport.Size - buttons);
         DrawSignBar(barAt, buttons.X);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(barAt, ImGuiCond.Always);
         ImGui.SetNextWindowSize(buttons, ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0.35f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
         using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 22 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 14 * scale);

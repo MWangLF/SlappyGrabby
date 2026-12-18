@@ -67,12 +67,14 @@ public sealed partial class Plugin {
         protected virtual bool ManageFrontOrder => false;
         internal bool PanelVisible => IsOpen && !Panel.Docked && !Panel.Animating;
 
-        protected PanelWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, flags) {
+        protected PanelWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, flags | ImGuiWindowFlags.NoDocking) {
             this.plugin = plugin;
             var separator = name.IndexOf("###", StringComparison.Ordinal);
             var id = separator < 0 ? name : name[(separator + 3)..];
             Panel = new(id, plugin.sideTabs);
             plugin.panels.Add(id, this);
+            AllowClickthrough = AllowPinning = AllowBackgroundBlur = false;
+            ForceMainWindow = true;
             DisableFadeInFadeOut = true;
         }
 

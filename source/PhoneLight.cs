@@ -103,11 +103,12 @@ public sealed partial class Plugin {
         var size = 30 * scale;
         // (just left of the faces' bar - it's centred over the row; the same height)
         var at = new Vector2(rowAt.X + (rowWidth - facesWidth) / 2 - size - 6 * scale, rowAt.Y - size - 6 * scale);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(at, ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(size, size), ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0.35f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
         using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, size / 2);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(3 * scale, 3 * scale));

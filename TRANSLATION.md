@@ -21,7 +21,8 @@
 | 2026-12-16 | 0.1.1357 | 0.1.1356 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1356、侧边磨砂标签、主页淡入淡出及联动兼容加固](docs/UI-0.1.1357.md) |
 | 2026-12-17 | 0.1.1386 | 0.1.1385 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1385（DPS 音效/后庭/自慰高潮/实时速度）并保留既有兼容](docs/UI-0.1.1386.md) |
 | 2026-12-17 | 0.1.1439 | 0.1.1438 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1438（本地演员/GPose 场景动作/对齐/重置）、重做演员侧边栏并修复国服演员识别](docs/UI-0.1.1439.md) |
-| 2026-12-18 | 0.1.1465 | 0.1.1464 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1464（液体系统/通用授权提示/打扫表情/速度同步与单项重置扩展）、统一文字对齐与多悬浮窗过渡动画并记录后续 Corr 候选](docs/UI-0.1.1465.md) |
+| 2026-12-18 | 0.1.1465 | 0.1.1464 | [4320f82](https://github.com/MWangLF/SlappyGrabby/commit/4320f82) | [a4b5d57](https://github.com/MWangLF/SlappyGrabby/commit/a4b5d57) | [同步主线 0.1.1464（液体系统/通用授权提示/打扫表情/速度同步与单项重置扩展）、统一文字对齐与多悬浮窗过渡动画并记录后续 Corr 候选](docs/UI-0.1.1465.md) |
+| 2026-12-18 | 0.1.1466 | 0.1.1464 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [修复子窗口展开/收回卫月毛玻璃模糊残影与换色波纹失效，补全多视口/副屏坐标、防停靠与样式隔离防护](docs/UI-0.1.1466.md) |
 
 下文的主线同步、版本和推送步骤仅适用于普通中文版。
 

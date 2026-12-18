@@ -354,11 +354,12 @@ public sealed partial class Plugin {
         var at = new Vector2(phoneBarAt.X, phoneBarAt.Y - height - 6 * scale);
         DrawExpressionBar(at, width);
         DrawTorchButton(at, width, Faces().Count > 0 ? MathF.Min(width, 320 * scale) : 0);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(at, ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(width, height), ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0.35f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
         using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 17 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 11 * scale);

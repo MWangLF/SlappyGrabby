@@ -67,13 +67,14 @@ public sealed partial class Plugin {
         if(config.HeartAt.X < 0 || config.HeartAt.Y < 0) config.HeartAt = view.Size * new Vector2(0.62f, 0.55f);
         config.HeartAt = Vector2.Clamp(config.HeartAt, new Vector2(pad - heart / 2), view.Size - new Vector2(pad + heart / 2));
         var windowSize = new Vector2(pad * 2 + heart * 0.2f, pad * 2 + heart * 0.2f);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(view.Pos + config.HeartAt + new Vector2(heart / 2) - windowSize / 2, ImGuiCond.Always);
         ImGui.SetNextWindowSize(windowSize, ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, Math.Clamp(config.HeartOpacity, 0.1f, 1f));   // (the Climax UI's opacity - its pictures and words)
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
-            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoDocking;
         if(ImGui.Begin("##slappyclimaxheart", flags)) {
             var origin = ImGui.GetWindowPos();
             var centre = origin + windowSize / 2;

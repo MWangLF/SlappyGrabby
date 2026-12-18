@@ -46,9 +46,10 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowSize(new Vector2(304, 262) * s, ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(284, 210) * s, new Vector2(4000));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+                    ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoDocking;
         if(focusKiss) { ImGui.SetNextWindowFocus(); focusKiss = false; }
         if(kissPanel.Animating) flags |= ImGuiWindowFlags.NoInputs;
+        UiTheme.PinToMainViewport();
         kissPanel.BeforeBegin();
         if(ImGui.Begin("亲吻###GrabbySlappyKiss", ref open, flags)) {
             using var content = kissPanel.BeginContent();

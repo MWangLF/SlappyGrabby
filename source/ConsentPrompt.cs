@@ -67,9 +67,10 @@ public sealed partial class Plugin {
         }
 
         var viewport = ImGui.GetMainViewport();
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking;
         using var theme = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         var visible = ImGui.Begin($"##{id}prompt", flags);
         try {

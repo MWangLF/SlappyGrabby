@@ -90,11 +90,12 @@ public sealed partial class Plugin {
         var barAt = fightBarDrag ?? (config.FightBarAt is { } set ? viewport.Pos + set * viewport.Size
             : viewport.Pos + new Vector2((viewport.Size.X - bar.X) / 2, viewport.Size.Y * 0.74f));
         barAt = Vector2.Clamp(barAt, viewport.Pos, viewport.Pos + viewport.Size - bar);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(barAt, ImGuiCond.Always);
         ImGui.SetNextWindowSize(bar, ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0.4f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
         using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 8 * scale);
@@ -216,9 +217,10 @@ public sealed partial class Plugin {
     /// <summary>Knocked out: nothing to do but get up - once the wait's over.</summary>
     private void DrawKnockedOut(double now) {
         var viewport = ImGui.GetMainViewport();
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size * new Vector2(0.5f, 0.42f), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking;
         using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         if(!ImGui.Begin("##fightdown", flags)) { ImGui.End(); return; }
         ImGui.TextColored(UiTheme.DangerHover, "被打倒了！");

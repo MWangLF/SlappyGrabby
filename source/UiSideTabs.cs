@@ -355,6 +355,7 @@ internal sealed class UiSideTabs {
         var pad = 4 * UiTheme.Scale;
         var min = box.Min - new Vector2(side < 0 ? pad : 0, pad);
         var max = box.Max + new Vector2(side > 0 ? pad : 0, pad);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(UiTheme.Snap(min));
         ImGui.SetNextWindowSize(new Vector2(MathF.Ceiling(max.X), MathF.Ceiling(max.Y)) - UiTheme.Snap(min));
         bool visible = ImGui.Begin(tab.Window, noInputs ? Flags | ImGuiWindowFlags.NoInputs : Flags);
@@ -623,6 +624,7 @@ internal sealed class UiSideTabs {
         }
         var rect = RectF.CenteredAt(center, size, min, max);
         var pad = new Vector2(12 * s);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(UiTheme.Snap(rect.Min - pad));
         ImGui.SetNextWindowSize(size + 2 * pad);
         bool visible = ImGui.Begin("##GrabbySlappy.side.caption", Flags | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.Tooltip);

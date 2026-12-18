@@ -1131,6 +1131,7 @@ public sealed partial class Plugin {
 
         if(panelOn) {
             var panelX = right ? edgeX : edgeX - visibleW;
+            UiTheme.PinToMainViewport();
             ImGui.SetNextWindowPos(UiTheme.Snap(new Vector2(panelX, top)), ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(MathF.Max(visibleW, 1f), panelH), ImGuiCond.Always);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -1577,6 +1578,7 @@ public sealed partial class Plugin {
         var winMin = UiTheme.Snap(boxMin - new Vector2(right ? 0f : earPad, earPad));
         var winMax = new Vector2(MathF.Ceiling(boxMax.X + (right ? earPad : 0f)), MathF.Ceiling(boxMax.Y + earPad));
 
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(winMin, ImGuiCond.Always);
         ImGui.SetNextWindowSize(winMax - winMin, ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);

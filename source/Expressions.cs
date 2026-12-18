@@ -172,11 +172,12 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var height = 30 * scale;
         var width = MathF.Min(rowWidth, 320 * scale);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(new Vector2(below.X + (rowWidth - width) / 2, below.Y - height - 6 * scale), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(width, height), ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0.35f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
         using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 15 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 10 * scale);

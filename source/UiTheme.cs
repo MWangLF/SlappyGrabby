@@ -23,6 +23,17 @@ internal static partial class UiTheme {
     public static Vector2 Snap(Vector2 v) => new(MathF.Floor(v.X), MathF.Floor(v.Y));
     public static Vector4 WithAlpha(Vector4 c, float a) => new(c.X, c.Y, c.Z, Math.Clamp(a, 0f, 1f));
 
+    public static RectF MainViewportRect() {
+        var vp = ImGui.GetMainViewport();
+        var size = vp.Size.X > 0f && vp.Size.Y > 0f ? vp.Size : ImGui.GetIO().DisplaySize;
+        return new(vp.Pos, vp.Pos + size);
+    }
+
+    public static void PinToMainViewport() {
+        if((ImGui.GetIO().ConfigFlags & ImGuiConfigFlags.ViewportsEnable) != 0)
+            ImGui.SetNextWindowViewport(ImGui.GetMainViewport().ID);
+    }
+
     private static Vector4 Rgba(byte r, byte g, byte b, byte a = 255)
         => new(r / 255f, g / 255f, b / 255f, a / 255f);
 
@@ -108,6 +119,8 @@ internal static partial class UiTheme {
         float s = Scale;
         int vars = 0, cols = 0;
 
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 0.60f); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, MathF.Round(10f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, MathF.Round(9f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, MathF.Round(7f * s)); vars++;
@@ -116,14 +129,21 @@ internal static partial class UiTheme {
         ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, MathF.Round(5f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, MathF.Round(5f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Snap((mini ? new Vector2(10, 6) : panel ? new Vector2(14, 10) : floating ? new Vector2(8, 6) : new Vector2(10, 8)) * s)); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Snap(new Vector2(16f, 16f) * s)); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowTitleAlign, new Vector2(0f, 0.5f)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, Snap(new Vector2(8f, 5f) * s)); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, Snap(new Vector2(4f, 2f) * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Snap(new Vector2(6f, 5f) * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, Snap(new Vector2(5f, 4f) * s)); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.IndentSpacing, MathF.Round(18f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, MathF.Round(8f * s)); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.GrabMinSize, MathF.Round(12f * s)); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1f); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.ChildBorderSize, 0f); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0f); vars++;
         ImGui.PushStyleVar(ImGuiStyleVar.PopupBorderSize, 1f); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.ButtonTextAlign, new Vector2(0.5f, 0.5f)); vars++;
+        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, Vector2.Zero); vars++;
 
         var prevDark = CurrentDark;
         if(!drawingThemeFrame) ThemeTargetDark = darkPurple;
@@ -175,12 +195,21 @@ internal static partial class UiTheme {
         C(ImGuiCol.TabActive, Accent);
         C(ImGuiCol.TabUnfocused, TabUnfocused);
         C(ImGuiCol.TabUnfocusedActive, TabUnfocusedActive);
+        C(ImGuiCol.PlotLines, Accent);
+        C(ImGuiCol.PlotLinesHovered, AccentHover);
+        C(ImGuiCol.PlotHistogram, Accent);
+        C(ImGuiCol.PlotHistogramHovered, AccentHover);
         C(ImGuiCol.TableHeaderBg, TableHeaderBg);
         C(ImGuiCol.TableBorderStrong, TableBorderStrong);
         C(ImGuiCol.TableBorderLight, TableBorderLight);
         C(ImGuiCol.TableRowBg, Vector4.Zero);
         C(ImGuiCol.TableRowBgAlt, TableRowAlt);
         C(ImGuiCol.TextSelectedBg, WithAlpha(Accent, 0.32f));
+        C(ImGuiCol.DragDropTarget, Highlight);
+        C(ImGuiCol.NavHighlight, WithAlpha(BorderActive, 0.85f));
+        C(ImGuiCol.NavWindowingHighlight, WithAlpha(Highlight, 0.70f));
+        C(ImGuiCol.NavWindowingDimBg, WithAlpha(DropShadow, 0.25f));
+        C(ImGuiCol.ModalWindowDimBg, WithAlpha(DropShadow, 0.45f));
         return n;
     }
 

@@ -61,8 +61,9 @@ public sealed partial class Plugin {
         private void ConfigureSize() {
             Mini ??= new MiniWindow(this);
             Transition ??= new TransitionWindow(this);
-            Flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+            Flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoDocking;
             AllowClickthrough = AllowPinning = AllowBackgroundBlur = false;
+            ForceMainWindow = true;
             DisableFadeInFadeOut = true;
             Size = DefaultMainSize;
             SizeCondition = ImGuiCond.FirstUseEver;
@@ -138,12 +139,12 @@ public sealed partial class Plugin {
 
         private void BeginMiniMorph() {
             var s = Scale;
-            var display = ImGui.GetIO().DisplaySize;
-            var mainRect = lastMainRect ?? RectF.CenteredAt(display * 0.5f, DefaultMainSize * s, Vector2.Zero, display);
+            var vp = UiTheme.MainViewportRect();
+            var mainRect = lastMainRect ?? RectF.CenteredAt(vp.Center, DefaultMainSize * s, vp.Min, vp.Max);
             var miniSize = DefaultMiniSize * s;
             var targetMini = lastMiniRect is { } prevMini
                 ? new RectF(prevMini.Min, prevMini.Min + miniSize)
-                : WindowModeTransition.DefaultMiniRect(mainRect, miniSize, display);
+                : WindowModeTransition.DefaultMiniRect(mainRect, miniSize, vp.Size, vp.Min);
             pendingMiniPos = targetMini.Min;
             DisableWindowSounds = true;
             IsOpen = false;
@@ -157,15 +158,15 @@ public sealed partial class Plugin {
             CloseBindMenu();
             UiTheme.CancelAllOverlays();
             var s = Scale;
-            var display = ImGui.GetIO().DisplaySize;
+            var vp = UiTheme.MainViewportRect();
             var mainSize = lastMainRect?.Size ?? DefaultMainSize * s;
             var miniSize = DefaultMiniSize * s;
             var miniRect = lastMiniRect ?? (modeTransition.Active ? modeTransition.MiniRect
-                : lastMainRect is { } knownMain ? WindowModeTransition.DefaultMiniRect(knownMain, miniSize, display)
-                : RectF.CenteredAt(display * 0.5f, miniSize, Vector2.Zero, display));
+                : lastMainRect is { } knownMain ? WindowModeTransition.DefaultMiniRect(knownMain, miniSize, vp.Size, vp.Min)
+                : RectF.CenteredAt(vp.Center, miniSize, vp.Min, vp.Max));
             var targetMain = lastMainRect is { } prevMain
-                ? RectF.CenteredAt(prevMain.Center, mainSize, Vector2.Zero, display)
-                : WindowModeTransition.DefaultMainRect(miniRect, mainSize, display);
+                ? RectF.CenteredAt(prevMain.Center, mainSize, vp.Min, vp.Max)
+                : WindowModeTransition.DefaultMainRect(miniRect, mainSize, vp.Size, vp.Min);
             pendingMainPos = targetMain.Min;
             pendingMainSize = targetMain.Size;
             DisableWindowSounds = true;
@@ -565,7 +566,8 @@ public sealed partial class Plugin {
             bindMenuJustOpened = true;
             bindMenuHoveredRow = -1;
             var size = MeasureBindMenuSize(activeBindMenu.Value);
-            bindMenuOrigin = SecondaryOverlayAnimation.PositionNearCursor(ImGui.GetMousePos(), size, ImGui.GetIO().DisplaySize, Scale).Min;
+            var vp = UiTheme.MainViewportRect();
+            bindMenuOrigin = SecondaryOverlayAnimation.PositionNearCursor(ImGui.GetMousePos(), size, vp.Size, Scale, vp.Min).Min;
             UiTheme.OverlayAnim.OpenContextMenu(new RectF(bindMenuOrigin, bindMenuOrigin + size));
         }
 
@@ -664,7 +666,8 @@ public sealed partial class Plugin {
             var dt = UiTheme.DeltaTime;
             var size = MeasureBindMenuSize(m);
             var pad = new Vector2(6f * Scale);
-            var origin = Vector2.Clamp(bindMenuOrigin, pad, Vector2.Max(pad, ImGui.GetIO().DisplaySize - size - pad));
+            var vp = UiTheme.MainViewportRect();
+            var origin = Vector2.Clamp(bindMenuOrigin, vp.Min + pad, Vector2.Max(vp.Min + pad, vp.Max - size - pad));
             UiTheme.OverlayAnim.UpdateContextMenuTarget(new RectF(origin, origin + size));
             UiTheme.OverlayAnim.StepContextMenu(dt);
             var frame = UiTheme.OverlayAnim.CurrentFrame;
@@ -688,6 +691,7 @@ public sealed partial class Plugin {
             var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
                         ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoSavedSettings |
                         ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking;
+            UiTheme.PinToMainViewport();
             ImGui.SetNextWindowPos(frame.Rect.Min, ImGuiCond.Always);
             ImGui.SetNextWindowSize(Vector2.Max(new Vector2(8f), frame.Rect.Size), ImGuiCond.Always);
             if(bindMenuJustOpened) {
@@ -696,6 +700,7 @@ public sealed partial class Plugin {
             }
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(0f, MathF.Round(5f * s)));
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
             ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
             ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
@@ -713,7 +718,7 @@ public sealed partial class Plugin {
             }
             ImGui.End();
             ImGui.PopStyleColor(2);
-            ImGui.PopStyleVar(3);
+            ImGui.PopStyleVar(4);
         }
 
         internal void DrawBindContextMenu(ImDrawListPtr fg, RectF rect, float alpha) {
@@ -766,8 +771,9 @@ public sealed partial class Plugin {
                 Size = DefaultMiniSize;
                 SizeCondition = ImGuiCond.Always;
                 Flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar |
-                        ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;
+                        ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking;
                 AllowClickthrough = AllowPinning = AllowBackgroundBlur = false;
+                ForceMainWindow = true;
                 DisableFadeInFadeOut = DisableWindowSounds = true;
             }
 
@@ -856,6 +862,7 @@ public sealed partial class Plugin {
                         ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBackground |
                         ImGuiWindowFlags.NoInputs;
                 AllowClickthrough = AllowPinning = AllowBackgroundBlur = RespectCloseHotkey = false;
+                ForceMainWindow = true;
                 DisableFadeInFadeOut = DisableWindowSounds = true;
             }
 

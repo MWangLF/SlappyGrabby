@@ -225,13 +225,13 @@ public sealed class ComboPopupAnimation {
     public float BackgroundAlpha => IsOpen ? (fromTooltip.HasValue ? float.Lerp(fromAlpha, 1f, Alpha) : Alpha)
         : Visible ? closing.Background(CloseDuration) : 0f;
 
-    public void Open(RectF anchorRect, float fullHeight, float displayHeight, RectF? tooltip = null, float alpha = 0f) {
+    public void Open(RectF anchorRect, float fullHeight, float displayHeight, RectF? tooltip = null, float alpha = 0f, float displayMinY = 0f) {
         fromTooltip = tooltip;
         fromAlpha = alpha;
         AnchorRect = anchorRect;
         FullHeight = MathF.Max(1f, fullHeight);
-        var spaceBelow = displayHeight - anchorRect.Max.Y - 6f;
-        var spaceAbove = anchorRect.Min.Y - 6f;
+        var spaceBelow = displayMinY + displayHeight - anchorRect.Max.Y - 6f;
+        var spaceAbove = anchorRect.Min.Y - displayMinY - 6f;
         OpeningUpward = displayHeight > 0f && spaceBelow < FullHeight && spaceAbove > spaceBelow;
         hasHoveredRow = false;
         if(!Visible) tween.ResetFrom(0f, 1f, OpenDuration);
@@ -294,12 +294,12 @@ public sealed class ComboPopupAnimation {
         return true;
     }
 
-    public RectF CurrentPopupRect(float minWidth, float displayWidth, float gap = 2f) {
+    public RectF CurrentPopupRect(float minWidth, float displayWidth, float gap = 2f, float displayMinX = 0f) {
         var width = MathF.Max(minWidth, AnchorRect.Size.X);
         var height = MathF.Max(1f, FullHeight);
         var x = AnchorRect.Min.X;
         if(displayWidth > 0f)
-            x = Math.Clamp(x, 4f, MathF.Max(4f, displayWidth - width - 4f));
+            x = Math.Clamp(x, displayMinX + 4f, MathF.Max(displayMinX + 4f, displayMinX + displayWidth - width - 4f));
         var y = OpeningUpward ? AnchorRect.Min.Y - gap - height : AnchorRect.Max.Y + gap;
         var rect = new RectF(new(x, y), new(x + width, y + height));
         if(fromTooltip is { } from) {
@@ -377,20 +377,20 @@ public sealed class WindowModeTransition {
         blend.Clear();
     }
 
-    public static RectF DefaultMiniRect(RectF mainRect, Vector2 miniSize, Vector2 displaySize) {
+    public static RectF DefaultMiniRect(RectF mainRect, Vector2 miniSize, Vector2 displaySize, Vector2 displayMin = default) {
         var min = new Vector2(mainRect.Min.X, mainRect.Min.Y);
-        return ClampToDisplay(min, miniSize, displaySize);
+        return ClampToDisplay(min, miniSize, displaySize, displayMin);
     }
 
-    public static RectF DefaultMainRect(RectF miniRect, Vector2 mainSize, Vector2 displaySize) {
+    public static RectF DefaultMainRect(RectF miniRect, Vector2 mainSize, Vector2 displaySize, Vector2 displayMin = default) {
         var min = new Vector2(miniRect.Min.X, miniRect.Min.Y);
-        return ClampToDisplay(min, mainSize, displaySize);
+        return ClampToDisplay(min, mainSize, displaySize, displayMin);
     }
 
-    private static RectF ClampToDisplay(Vector2 min, Vector2 size, Vector2 displaySize) {
+    private static RectF ClampToDisplay(Vector2 min, Vector2 size, Vector2 displaySize, Vector2 displayMin) {
         if(displaySize.X > 0f && displaySize.Y > 0f) {
-            min.X = Math.Clamp(min.X, 0f, MathF.Max(0f, displaySize.X - size.X));
-            min.Y = Math.Clamp(min.Y, 0f, MathF.Max(0f, displaySize.Y - size.Y));
+            min.X = Math.Clamp(min.X, displayMin.X, MathF.Max(displayMin.X, displayMin.X + displaySize.X - size.X));
+            min.Y = Math.Clamp(min.Y, displayMin.Y, MathF.Max(displayMin.Y, displayMin.Y + displaySize.Y - size.Y));
         }
         return new(min, min + size);
     }
@@ -434,18 +434,22 @@ public sealed class SecondaryOverlayAnimation {
     public bool IsContextMenuVisible => kind == SecondaryOverlayKind.ContextMenu && Visible;
     public Frame CurrentFrame => hasCachedFrame ? cachedFrame : ComputeFrame();
 
-    public static RectF PositionNearCursor(Vector2 cursor, Vector2 size, Vector2 displaySize, float scale = 1f) {
+    public static RectF PositionNearCursor(Vector2 cursor, Vector2 size, Vector2 displaySize, float scale = 1f, Vector2 displayMin = default) {
         var pad = 6f * scale;
         var pos = cursor + new Vector2(12f * scale, 10f * scale);
         if(displaySize.X > 0f) {
-            if(pos.X + size.X > displaySize.X - pad)
+            var minX = displayMin.X + pad;
+            var maxX = displayMin.X + displaySize.X - size.X - pad;
+            if(pos.X + size.X > displayMin.X + displaySize.X - pad)
                 pos.X = cursor.X - size.X - 10f * scale;
-            pos.X = Math.Clamp(pos.X, pad, MathF.Max(pad, displaySize.X - size.X - pad));
+            pos.X = Math.Clamp(pos.X, minX, MathF.Max(minX, maxX));
         }
         if(displaySize.Y > 0f) {
-            if(pos.Y + size.Y > displaySize.Y - pad)
+            var minY = displayMin.Y + pad;
+            var maxY = displayMin.Y + displaySize.Y - size.Y - pad;
+            if(pos.Y + size.Y > displayMin.Y + displaySize.Y - pad)
                 pos.Y = cursor.Y - size.Y - 8f * scale;
-            pos.Y = Math.Clamp(pos.Y, pad, MathF.Max(pad, displaySize.Y - size.Y - pad));
+            pos.Y = Math.Clamp(pos.Y, minY, MathF.Max(minY, maxY));
         }
         return new(pos, pos + size);
     }
@@ -761,7 +765,7 @@ public sealed class AnimatedPopupAnimation {
         }
     }
 
-    public void UpdateMeasuredSize(Vector2 fullSize, Vector2 displaySize, float scale = 1f, float dt = 0f) {
+    public void UpdateMeasuredSize(Vector2 fullSize, Vector2 displaySize, float scale = 1f, float dt = 0f, Vector2 displayMin = default) {
         var w = MathF.Max(24f, MathF.Ceiling(fullSize.X));
         var h = MathF.Max(20f, MathF.Ceiling(fullSize.Y));
         if(!hasMeasured) {
@@ -779,12 +783,16 @@ public sealed class AnimatedPopupAnimation {
         var pad = 6f * scale;
         var pos = anchorPos;
         if(displaySize.X > 0f) {
-            if(pos.X + cur.X > displaySize.X - pad) pos.X = displaySize.X - cur.X - pad;
-            pos.X = Math.Clamp(pos.X, pad, MathF.Max(pad, displaySize.X - cur.X - pad));
+            var minX = displayMin.X + pad;
+            var maxX = displayMin.X + displaySize.X - cur.X - pad;
+            if(pos.X + cur.X > displayMin.X + displaySize.X - pad) pos.X = maxX;
+            pos.X = Math.Clamp(pos.X, minX, MathF.Max(minX, maxX));
         }
         if(displaySize.Y > 0f) {
-            if(pos.Y + cur.Y > displaySize.Y - pad) pos.Y = displaySize.Y - cur.Y - pad;
-            pos.Y = Math.Clamp(pos.Y, pad, MathF.Max(pad, displaySize.Y - cur.Y - pad));
+            var minY = displayMin.Y + pad;
+            var maxY = displayMin.Y + displaySize.Y - cur.Y - pad;
+            if(pos.Y + cur.Y > displayMin.Y + displaySize.Y - pad) pos.Y = maxY;
+            pos.Y = Math.Clamp(pos.Y, minY, MathF.Max(minY, maxY));
         }
         targetRect = new RectF(pos, pos + cur);
     }

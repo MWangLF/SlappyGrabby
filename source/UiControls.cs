@@ -686,12 +686,12 @@ internal static partial class UiTheme {
             }
     }
 
-    private static void OpenCombo(ComboPopupAnimation anim, RectF anchor, float height, float displayHeight) {
+    private static void OpenCombo(ComboPopupAnimation anim, RectF anchor, float height, float displayHeight, float displayMinY = 0f) {
         var tip = Overlay.CurrentFrame;
         var morph = tip.Kind == SecondaryOverlayKind.Tooltip && tip.BgAlpha > 0.02f;
         CancelTooltip();
         Overlay.CloseContextMenu();
-        anim.Open(anchor, height, displayHeight, morph ? tip.Rect : null, tip.BgAlpha);
+        anim.Open(anchor, height, displayHeight, morph ? tip.Rect : null, tip.BgAlpha, displayMinY);
     }
 
     public static bool Combo(string label, ref int index, string[] items, float width, bool highlight = false) {
@@ -734,7 +734,8 @@ internal static partial class UiTheme {
 
         var anchor = new RectF(pos, pos + size);
         var padY = MathF.Round(4f * s);
-        var display = ImGui.GetIO().DisplaySize;
+        var vp = MainViewportRect();
+        var display = vp.Size;
         var contentHeight = items.Length * h + padY * 2f + 2f;
         var maxPopupHeight = MathF.Max(h * 4f + padY * 2f + 2f, MathF.Min(280f * s, display.Y > 0f ? display.Y * 0.45f : 280f * s));
         var fullHeight = MathF.Min(contentHeight, maxPopupHeight);
@@ -752,7 +753,7 @@ internal static partial class UiTheme {
             if(anim.IsOpen) { anim.Close(); keepHostFocus = true; }
             else {
                 CloseOtherCombos(anim);
-                OpenCombo(anim, anchor, fullHeight, display.Y);
+                OpenCombo(anim, anchor, fullHeight, display.Y, vp.Min.Y);
                 justOpened = true;
             }
         } else if(anim.Visible && ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId)) {
@@ -769,7 +770,7 @@ internal static partial class UiTheme {
             return false;
         }
 
-        var popupRect = anim.CurrentPopupRect(popupWidth, display.X, MathF.Round(3f * s));
+        var popupRect = anim.CurrentPopupRect(popupWidth, display.X, MathF.Round(3f * s), vp.Min.X);
         if(anim.IsOpen && !justOpened) {
             var mouse = ImGui.GetMousePos();
             var inPopup = mouse.X >= popupRect.Min.X && mouse.X <= popupRect.Max.X &&
@@ -787,11 +788,13 @@ internal static partial class UiTheme {
                         ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoSavedSettings |
                         ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking;
             if(!scrollable) flags |= ImGuiWindowFlags.NoScrollWithMouse;
+            PinToMainViewport();
             ImGui.SetNextWindowPos(popupRect.Min, ImGuiCond.Always);
             ImGui.SetNextWindowSize(popupRect.Size, ImGuiCond.Always);
             if(justOpened) ImGui.SetNextWindowFocus();
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(0f, padY));
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
             ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
             ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
@@ -817,7 +820,7 @@ internal static partial class UiTheme {
             }
             ImGui.End();
             ImGui.PopStyleColor(2);
-            ImGui.PopStyleVar(3);
+            ImGui.PopStyleVar(4);
         }
 
         if(keepHostFocus) ImGui.SetWindowFocus();
@@ -903,7 +906,8 @@ internal static partial class UiTheme {
             ImGui.EndGroup();
         }
 
-        var display = ImGui.GetIO().DisplaySize;
+        var vp = MainViewportRect();
+        var display = vp.Size;
         var maxH = MathF.Min(maxHeight * s, display.Y > 0f ? MathF.Max(120f * s, display.Y * 0.55f) : maxHeight * s);
         var fullH = entry.MeasuredHeight > 1f ? MathF.Min(entry.MeasuredHeight, maxH) : MathF.Min(180f * s, maxH);
         var anchor = new RectF(pos, pos + size);
@@ -916,7 +920,7 @@ internal static partial class UiTheme {
                 // (its content was measured last frame: now open at the right height)
                 entry.PendingOpen = false;
                 CloseOtherCombos(anim);
-                OpenCombo(anim, anchor, fullH, display.Y);
+                OpenCombo(anim, anchor, fullH, display.Y, vp.Min.Y);
                 justOpened = true;
             } else if(entry.PendingFrame == frameNow) measuring = true;   // (the click frame: measure its content invisibly)
             else entry.PendingOpen = false;                                // (it stopped being drawn before opening)
@@ -931,7 +935,7 @@ internal static partial class UiTheme {
                     entry.PendingFrame = frameNow;
                     measuring = true;
                 } else {
-                    OpenCombo(anim, anchor, fullH, display.Y);
+                    OpenCombo(anim, anchor, fullH, display.Y, vp.Min.Y);
                     justOpened = true;
                 }
             }
@@ -952,7 +956,7 @@ internal static partial class UiTheme {
         }
 
         var popW = MathF.Ceiling(MathF.Max(size.X, minPopupWidth > 0f ? minPopupWidth : size.X));
-        var popupRect = anim.CurrentPopupRect(popW, display.X, MathF.Round(3f * s));
+        var popupRect = anim.CurrentPopupRect(popW, display.X, MathF.Round(3f * s), vp.Min.X);
         if(wasOpen && !justOpened) {
             var mouse = ImGui.GetMousePos();
             var inPopup = mouse.X >= popupRect.Min.X && mouse.X <= popupRect.Max.X &&
@@ -978,6 +982,7 @@ internal static partial class UiTheme {
         var boxSz = measuring
             ? new Vector2(MathF.Ceiling(popW), MathF.Min(maxH, display.Y > 0f ? MathF.Max(20f, display.Y - 20f) : maxH))
             : new Vector2(MathF.Max(8f, MathF.Ceiling(popupRect.Size.X)), MathF.Max(8f, MathF.Ceiling(popupRect.Size.Y)));
+        PinToMainViewport();
         ImGui.SetNextWindowPos(boxMin - new Vector2(pad), ImGuiCond.Always);
         ImGui.SetNextWindowSize(boxSz + new Vector2(pad * 2f), ImGuiCond.Always);
         ImGuiP.SetNextWindowScroll(Vector2.Zero);
@@ -987,10 +992,11 @@ internal static partial class UiTheme {
         ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad + innerX, pad + innerY));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
         var begun = ImGui.Begin($"##acust_{key:X8}", flags);
         if(!begun) {
             ImGui.End();
-            ImGui.PopStyleVar(2);
+            ImGui.PopStyleVar(3);
             ImGui.PopStyleColor(2);
             return false;
         }
@@ -1030,7 +1036,7 @@ internal static partial class UiTheme {
         ImGui.EndChild();
         ImGui.PopStyleVar();
         ImGui.End();
-        ImGui.PopStyleVar(2);
+        ImGui.PopStyleVar(3);
         ImGui.PopStyleColor(2);
         if(f.KeepHostFocus) ImGui.SetWindowFocus();
         if(!f.Entry.Anim.IsOpen && f.Entry.Anim.Visible)
@@ -1328,7 +1334,8 @@ internal static partial class UiTheme {
 
         // Transparent fullscreen click-catcher behind the open popup so outside clicks only dismiss it
         // and never leak through to re-trigger the opener or underlying buttons.
-        var display = ImGui.GetIO().DisplaySize;
+        var vp = MainViewportRect();
+        var display = vp.Size;
         if(!closing && display.X > 0f && display.Y > 0f) {
             var backdropFlags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground |
                                 ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
@@ -1336,7 +1343,8 @@ internal static partial class UiTheme {
                                 ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoNav;
             if(justOpened) ImGui.SetNextWindowFocus();
             else backdropFlags |= ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus;
-            ImGui.SetNextWindowPos(Vector2.Zero, ImGuiCond.Always);
+            PinToMainViewport();
+            ImGui.SetNextWindowPos(vp.Min, ImGuiCond.Always);
             ImGui.SetNextWindowSize(display, ImGuiCond.Always);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
@@ -1348,6 +1356,7 @@ internal static partial class UiTheme {
             ImGui.PopStyleVar(2);
         }
 
+        PinToMainViewport();
         ImGui.SetNextWindowPos(boxMin - new Vector2(pad), ImGuiCond.Always);
         ImGui.SetNextWindowSize(boxSz + new Vector2(pad * 2f), ImGuiCond.Always);
         // Keep the content width stable as the clip expands. A focused search field can otherwise
@@ -1361,10 +1370,11 @@ internal static partial class UiTheme {
         ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad + innerX, pad + innerY));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
         var begun = ImGui.Begin($"##apopw_{key:X8}", flags);
         if(!begun) {
             ImGui.End();
-            ImGui.PopStyleVar(2);
+            ImGui.PopStyleVar(3);
             ImGui.PopStyleColor(2);
             return false;
         }
@@ -1391,8 +1401,9 @@ internal static partial class UiTheme {
         if(!f.Closing) {
             var measured = ImGui.GetItemRectSize();
             if(measured.X > 1f || measured.Y > 1f) {
+                var vp = MainViewportRect();
                 var full = new Vector2(MathF.Max(f.MinWidth, measured.X + f.InnerX * 2f), measured.Y + f.InnerY * 2f);
-                f.Entry.Anim.UpdateMeasuredSize(full, ImGui.GetIO().DisplaySize, Scale, DeltaTime);
+                f.Entry.Anim.UpdateMeasuredSize(full, vp.Size, Scale, DeltaTime, vp.Min);
             }
         } else {
             EndClosingContent();
@@ -1400,7 +1411,7 @@ internal static partial class UiTheme {
         ImGui.GetWindowDrawList().PopClipRect();
         ImGui.PopStyleVar();
         ImGui.End();
-        ImGui.PopStyleVar(2);
+        ImGui.PopStyleVar(3);
         ImGui.PopStyleColor(2);
     }
 
@@ -1513,7 +1524,8 @@ internal static partial class UiTheme {
 
     public static RectF MeasureTooltipRect(string text, Vector2 cursor) {
         var (_, size) = WrapTooltipLines(text, 340f * Scale);
-        return SecondaryOverlayAnimation.PositionNearCursor(cursor, size, ImGui.GetIO().DisplaySize, Scale);
+        var vp = MainViewportRect();
+        return SecondaryOverlayAnimation.PositionNearCursor(cursor, size, vp.Size, Scale, vp.Min);
     }
 
     private static RectF MeasureTooltipStack(IReadOnlyList<string> tips, Vector2 cursor) {
@@ -1528,7 +1540,8 @@ internal static partial class UiTheme {
             totalHeight += size.Y;
             if(i > 0) totalHeight += gap;
         }
-        return SecondaryOverlayAnimation.PositionNearCursor(cursor, new Vector2(maxWidth, totalHeight), ImGui.GetIO().DisplaySize, s);
+        var vp = MainViewportRect();
+        return SecondaryOverlayAnimation.PositionNearCursor(cursor, new Vector2(maxWidth, totalHeight), vp.Size, s, vp.Min);
     }
 
     public static void DrawTooltipText(ImDrawListPtr draw, Vector2 start, float maxWidth, string text, Vector4 color) {
@@ -1774,6 +1787,16 @@ internal static partial class UiTheme {
 
     /// <summary>Called once per frame after WindowSystem.Draw() to step & render foreground combos/tooltips/context menus.</summary>
     public static void EndFrameOverlays(Action<ImDrawListPtr, RectF, float>? drawMenuContent = null, bool menuAlreadyStepped = false) {
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Snap(new Vector2(6f, 5f) * Scale));
+        try {
+            EndFrameOverlaysCore(drawMenuContent, menuAlreadyStepped);
+        } finally {
+            ImGui.PopStyleVar(2);
+        }
+    }
+
+    private static void EndFrameOverlaysCore(Action<ImDrawListPtr, RectF, float>? drawMenuContent, bool menuAlreadyStepped) {
         EndComboFrame();
         EndPopupFrame();
         var frameCount = ImGui.GetFrameCount();

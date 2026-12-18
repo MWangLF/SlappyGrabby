@@ -124,6 +124,80 @@ partial class Program {
             $"{id} morph={sawMorph} focus={sawFocus} scroll={sawScroll} drawn={drawn}");
     }
 
+    private static void TestDalamudStyleIsolation() {
+        ImGuiHelpers.GlobalScale = 1f;
+        var style = ImGui.GetStyle();
+        var origAlpha = style.Alpha;
+        var origDisabled = style.DisabledAlpha;
+        var origMinSize = style.WindowMinSize;
+        var origCellPad = style.CellPadding;
+        var origItemSpacing = style.ItemSpacing;
+        var origBtnAlign = style.ButtonTextAlign;
+        try {
+            style.Alpha = 0.25f;
+            style.DisabledAlpha = 0.05f;
+            style.WindowMinSize = new Vector2(220f, 180f);
+            style.CellPadding = new Vector2(40f, 30f);
+            style.ItemSpacing = new Vector2(36f, 28f);
+            style.ButtonTextAlign = new Vector2(0f, 0f);
+
+            Start(new Vector2(300f, 300f));
+            using(UiTheme.PushWindow(true, panel: true)) {
+                var s = ImGui.GetStyle();
+                Check(MathF.Abs(s.Alpha - 1f) < 1e-4f, $"PushWindow alpha leaked: {s.Alpha}");
+                Check(MathF.Abs(s.DisabledAlpha - 0.60f) < 1e-4f, $"PushWindow DisabledAlpha leaked: {s.DisabledAlpha}");
+                Check(s.WindowMinSize.X <= 20f && s.WindowMinSize.Y <= 20f, $"PushWindow WindowMinSize leaked: {s.WindowMinSize}");
+                Check(s.CellPadding.X <= 6f && s.CellPadding.Y <= 4f, $"PushWindow CellPadding leaked: {s.CellPadding}");
+                Check(s.ItemSpacing.X <= 8f && s.ItemSpacing.Y <= 6f, $"PushWindow ItemSpacing leaked: {s.ItemSpacing}");
+                Check(MathF.Abs(s.ButtonTextAlign.X - 0.5f) < 1e-4f && MathF.Abs(s.ButtonTextAlign.Y - 0.5f) < 1e-4f, $"PushWindow ButtonTextAlign leaked: {s.ButtonTextAlign}");
+                ImGui.SetNextWindowPos(Origin, ImGuiCond.Always);
+                ImGui.SetNextWindowSize(new Vector2(300f, 200f), ImGuiCond.Always);
+                ImGui.Begin("StyleGuardTest", Flags);
+                UiTheme.CursorHint("line1\nline2");
+                ImGui.End();
+            }
+            UiTheme.EndFrameOverlays();
+            Check(MathF.Abs(ImGui.GetStyle().Alpha - 0.25f) < 1e-4f, "EndFrameOverlays leaked Alpha style stack");
+            Check(MathF.Abs(ImGui.GetStyle().ItemSpacing.Y - 28f) < 1e-4f, "EndFrameOverlays leaked ItemSpacing style stack");
+            ImGui.Render();
+            UiTheme.CancelAllOverlays(clear: true);
+        } finally {
+            style.Alpha = origAlpha;
+            style.DisabledAlpha = origDisabled;
+            style.WindowMinSize = origMinSize;
+            style.CellPadding = origCellPad;
+            style.ItemSpacing = origItemSpacing;
+            style.ButtonTextAlign = origBtnAlign;
+        }
+
+        // Verify non-zero main viewport origin (Multi-Viewport / secondary monitor) clamping.
+        var vpMin = new Vector2(1920f, 120f);
+        var vpSize = new Vector2(1280f, 720f);
+        var tipRect = SecondaryOverlayAnimation.PositionNearCursor(new Vector2(3190f, 830f), new Vector2(200f, 60f), vpSize, 1f, vpMin);
+        Check(tipRect.Min.X >= vpMin.X && tipRect.Max.X <= vpMin.X + vpSize.X && tipRect.Min.Y >= vpMin.Y && tipRect.Max.Y <= vpMin.Y + vpSize.Y,
+            $"PositionNearCursor escaped offset viewport: {tipRect.Min}..{tipRect.Max}");
+
+        var combo = new ComboPopupAnimation();
+        var anchor = new RectF(new Vector2(3050f, 780f), new Vector2(3180f, 804f));
+        combo.Open(anchor, 160f, vpSize.Y, displayMinY: vpMin.Y);
+        Check(combo.OpeningUpward, "ComboPopupAnimation should open upward near bottom of offset viewport");
+        combo.Step(1f);
+        var cRect = combo.CurrentPopupRect(220f, vpSize.X, 3f, vpMin.X);
+        Check(cRect.Min.X >= vpMin.X && cRect.Max.X <= vpMin.X + vpSize.X, $"ComboPopupRect escaped offset viewport: {cRect.Min}..{cRect.Max}");
+
+        var pop = new AnimatedPopupAnimation();
+        pop.Open(new Vector2(3150f, 810f));
+        pop.UpdateMeasuredSize(new Vector2(240f, 160f), vpSize, 1f, 0f, vpMin);
+        Check(pop.TargetRect.Min.X >= vpMin.X && pop.TargetRect.Max.X <= vpMin.X + vpSize.X &&
+              pop.TargetRect.Min.Y >= vpMin.Y && pop.TargetRect.Max.Y <= vpMin.Y + vpSize.Y,
+            $"PopupWindowAnimation escaped offset viewport: {pop.TargetRect.Min}..{pop.TargetRect.Max}");
+
+        var mini = WindowModeTransition.DefaultMiniRect(new RectF(new Vector2(3100f, 800f), new Vector2(3500f, 1200f)), new Vector2(316f, 46f), vpSize, vpMin);
+        Check(mini.Min.X >= vpMin.X && mini.Max.X <= vpMin.X + vpSize.X && mini.Min.Y >= vpMin.Y && mini.Max.Y <= vpMin.Y + vpSize.Y,
+            $"DefaultMiniRect escaped offset viewport: {mini.Min}..{mini.Max}");
+        Console.WriteLine("PASS Dalamud style isolation and offset-viewport bounds");
+    }
+
     static unsafe void Main() {
         var ctx = ImGui.CreateContext();
         var io = ImGui.GetIO();
@@ -150,6 +224,7 @@ partial class Program {
         TestPanelLifecycle();
         TestMenuTransitions();
         TestThemeReveal();
+        TestDalamudStyleIsolation();
         ImGui.DestroyContext(ctx);
     }
 }
