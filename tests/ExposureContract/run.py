@@ -9,7 +9,9 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SENDER = HERE.parents[1] / 'source'
-CORE = HERE.parents[3] / 'corruption-compat' / 'Corruption.Core'
+CORE = next((p for p in (HERE.parents[3] / 'corruption' / 'compat' / 'Corruption.Core',
+                         HERE.parents[3] / 'corruption-compat' / 'Corruption.Core') if p.is_dir()),
+            HERE.parents[3] / 'corruption' / 'compat' / 'Corruption.Core')
 
 
 def receiver_parts():

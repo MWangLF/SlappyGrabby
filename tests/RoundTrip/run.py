@@ -11,7 +11,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 UI = HERE.parents[1] / 'source'
-NORMAL = HERE.parents[2] / 'fork' / 'source'
+NORMAL = next((p for p in (HERE.parents[2] / 'main' / 'source', HERE.parents[2] / 'fork' / 'source') if p.is_dir()),
+              HERE.parents[2] / 'main' / 'source')
 
 
 def newest(parent):
@@ -37,7 +38,7 @@ def models(src, *, simulate_normal=False):
 
     version = one(r'(?<=<AssemblyVersion>)[0-9.]+(?=</AssemblyVersion>)', 'GrabbySlappy.csproj')
     if src == NORMAL:
-        print(f'Ordinary Settings from fork/source {version}', flush=True)
+        print(f'Ordinary Settings from {NORMAL.parent.name}/source {version}', flush=True)
     declarations = [f'''using System;
 using System.Collections.Generic;
 using System.Numerics;
