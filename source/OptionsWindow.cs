@@ -128,7 +128,7 @@ public sealed partial class Plugin {
         public void ShowGeneral() { IsOpen = true; selectGeneral = true; }
 
         /// <summary>The General tab: on or off, where, and the plugin's chat lines.</summary>
-        private static bool General(Settings config) {
+        private bool General(Settings config) {
             var changed = false;
             ImGui.Spacing();
             changed |= ImGui.Checkbox("开启", ref config.Enabled);
@@ -147,6 +147,22 @@ public sealed partial class Plugin {
             changed |= ImGui.Checkbox("在服务器信息栏显示", ref config.ServerInfoBar);
             changed |= ImGui.Checkbox("动态插入系统（18+）", ref config.DpsOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("关闭：完全没有 DPS——没人的会进入你，你的也不会进入任何人，你也看不到配对的。");
+            ImGui.Spacing();
+            ImGui.Separator();
+            ImGui.Spacing();
+            ImGui.TextDisabled("用第一人称 POV+ 插件时仍会看到自己头的一部分，所以顺手在这里加了个可选项");
+            changed |= ImGui.Checkbox("POV+ 调整（第一人称下隐藏头部）", ref config.PovHead);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("在第一人称视角下将自己的头部（头发、脸部、耳朵、帽子）缩小并下移到颈部，\n避免第一人称看身体时看到头部内部。仅在你的屏幕上生效。");
+            if(config.PovHead) {
+                ImGui.Indent();
+                ImGui.SetNextItemWidth(200 * Scale);
+                changed |= ImGui.SliderFloat("头部下移##povsink", ref config.PovHeadSink, -50f, 100f, "%.0f 厘米");
+                changed |= plugin.ResetIconMine("PovHeadSink");
+                ImGui.SetNextItemWidth(200 * Scale);
+                changed |= ImGui.SliderFloat("头部大小##povsize", ref config.PovHeadSize, 1f, 100f, "%.0f%%");
+                changed |= plugin.ResetIconMine("PovHeadSize");
+                ImGui.Unindent();
+            }
             return changed;
         }
 
@@ -545,7 +561,7 @@ public sealed partial class Plugin {
             }
             // (the butthole, the pussy: they open round it - each lit while something's in it)
             changed |= HoleHeader(6, "后庭###dpsbutthole", 1, ref config.ButtholeOpens, ref config.ButtholeStrength, ref config.ButtholeGapes, config);
-            changed |= HoleHeader(7, "阴部###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes, null);
+            changed |= HoleHeader(7, "阴部###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes, null, config);
             if(DpsSection(8, "面部表情###dpsfaces", takingLow || givingLow || plugin.GivingIn(2) || givingHand || titsBusy)) {
                 ImGui.Indent();
                 changed |= plugin.DrawFaces();
@@ -784,6 +800,12 @@ public sealed partial class Plugin {
         /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
         private bool PenisSettings(Settings config) {
             var changed = false;
+            if(ImGui.Checkbox(plugin.EditingAnActor ? "该演员有柱体##ihavepenis" : "我有柱体##ihavepenis", ref config.IHavePenis)) {
+                if(config.IHavePenis) config.IHavePussy = false;   // (the two: one or the other)
+                changed = true;
+            }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("即使身上未检测到，也始终视为拥有柱体。\n关闭：照常从角色模型检测。");
+            changed |= plugin.ResetIcon("IHavePenis");
             changed |= ImGui.Checkbox("动态软硬##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("无人触碰时逐渐变软，被触碰时重新变硬。");
             changed |= plugin.ResetIcon("PenisRests");
@@ -812,7 +834,7 @@ public sealed partial class Plugin {
                 if(ImGui.InputInt("##penissoftcums", ref cums)) { config.PenisSoftAfterCums = Math.Clamp(cums, 1, 10); changed = true; }
                 changed |= plugin.ResetIcon("PenisSoftens", "PenisSoftAfterCums");
                 ImGui.SameLine();
-                ImGui.TextUnformatted(config.PenisSoftAfterCums == 1 ? "time" : "次数");
+                ImGui.TextUnformatted("次");
                 if(config.PenisRests) {
                     ImGui.SetNextItemWidth(220 * Scale);
                     changed |= ImGui.SliderFloat("保持硬度时长##penisstays", ref config.PenisStaysHard, 0.5f, 30f, "%.1f 分钟");
@@ -922,10 +944,19 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A spot's own dropdown: whether it opens round it, and how much - lit while something's in it.</summary>
-        private bool HoleHeader(int section, string label, int which, ref bool opens, ref float strength, ref bool gapes, Settings? belly) {
+        private bool HoleHeader(int section, string label, int which, ref bool opens, ref float strength, ref bool gapes, Settings? belly, Settings? pussyOf = null) {
             var changed = false;
             if(!DpsSection(section, label, TakingIn(which))) return false;
             ImGui.Indent();
+            // (the pussy's: counted as having one whatever's found on the body - and so no penis: "I have a penis" off)
+            if(pussyOf != null) {
+                if(ImGui.Checkbox(plugin.EditingAnActor ? "该演员有阴部##ihavepussy" : "我有阴部##ihavepussy", ref pussyOf.IHavePussy)) {
+                    if(pussyOf.IHavePussy) pussyOf.IHavePenis = false;
+                    changed = true;
+                }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("即使身上未检测到，也始终视为拥有阴部（且无柱体）。\n关闭：照常从角色模型检测。");
+                changed |= plugin.ResetIcon("IHavePussy");
+            }
             changed |= ImGui.Checkbox($"张开##holeopens{which}", ref opens);
             ImGui.SameLine(130 * Scale);
             ImGui.SetNextItemWidth(160 * Scale);

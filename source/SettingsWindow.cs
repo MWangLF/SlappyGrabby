@@ -508,7 +508,7 @@ public sealed partial class Plugin {
                     if(over >= 0 && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) ImGui.SetTooltip(over == 0 ? "左手" : "右手");
                     continue;
                 }
-                var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
+                var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
                 var spot = Array.Find(CompactSpots, s => s.Which == which);
                 if(names ? TextTile($"{key}{which}", DpsShortSpots[which], w, round, lit, wordLit) : RoundTile($"dps{key}{which}", null, spot.Letter, round, lit, Amber, AmberLit))
                     DpsSpotClicked(which, bottom);
@@ -600,7 +600,7 @@ public sealed partial class Plugin {
 
         /// <summary>A spot's tile clicked: the mouth and hands ask which part first - the rest start at once.</summary>
         private void DpsSpotClicked(int which, bool bottom) {
-            if(which != 2 && !DpsHand(which)) { plugin.DpsCommand(which, bottom); return; }
+            if(which != 2 && !DpsHand(which) && which != DpsTits) { plugin.DpsCommand(which, bottom); return; }
             partPickWhich = which;
             partPickBottom = bottom;
             partPickOpen = true;
@@ -611,6 +611,16 @@ public sealed partial class Plugin {
             if(partPickOpen) { ImGui.OpenPopup("##dpspart"); partPickOpen = false; }
             if(!ImGui.BeginPopup("##dpspart")) return;
             var which = partPickWhich;
+            // (the breasts: your hands on them - or a titjob)
+            if(which == DpsTits) {
+                ImGui.TextDisabled("胸部");
+                var titjob = partPickBottom ? plugin.ReceivingIn(DpsTits) : plugin.GivingIn(DpsTits);
+                if(ImGui.Selectable("抓胸##titsgrab", plugin.GrabbingTits)) { plugin.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(plugin.GrabbingTits ? "松手。" : "用双手抓住目标的胸部（未选中目标时为自己）——\n揉捏、揉转、拉扯和上下晃动。");
+                if(ImGui.Selectable("乳交##titsjob", titjob)) { plugin.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
+                ImGui.EndPopup();
+                return;
+            }
             var going = plugin.DpsAnalGoing(which, partPickBottom);
             var front = plugin.DpsFrontWord(which, partPickBottom);
             ImGui.TextDisabled(which == 2 ? "嘴对准" : DpsHand(which) ? (which == DpsLeftHand ? "左手对准" : "右手对准") : DpsNames[which]);
@@ -1066,6 +1076,7 @@ public sealed partial class Plugin {
                     changed |= KeyRow(19, "DPS 高潮", ref config.ClimaxKey, true, false, ref none, "同大心形按钮：在 DPS 中让同场所有人一起高潮，否则只让自己高潮。（/slappy dps climax）");
                     changed |= KeyRow(20, "单独高潮", ref config.CumKey, true, false, ref none, "同心形按钮的「高潮」：仅自己高潮。（/slappy cum）");
                     changed |= KeyRow(21, "定向射精", ref config.CumAimKey, true, false, ref none, "同心形按钮的「定向射精」：随后点击要射向的位置。（/slappy cum aim）");
+                    changed |= KeyRow(22, "挤奶", ref config.MilkKey, true, false, ref none, "手抓在胸部上时按住（自己或他人的均可）：挤压并挤出乳汁，松开停止。\n仅对被抓住的那一侧生效，且需对方在「液体」设置中开启乳汁。");
                 ImGui.EndTable();
             }
             if(Group("手机", "##keysphone")) {
@@ -1169,6 +1180,7 @@ public sealed partial class Plugin {
             else if(which == 19) config.ClimaxKey = combo;
             else if(which == 20) config.CumKey = combo;
             else if(which == 21) config.CumAimKey = combo;
+            else if(which == 22) config.MilkKey = combo;
             else config.Key = combo;
             plugin.Save();
         }
@@ -1183,6 +1195,7 @@ public sealed partial class Plugin {
 
         private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowPicks = new();
         private readonly Dictionary<int, Action> rowCogs = new();
+        private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowModes = new();   // (a row's modes: where the depth goes - Grab Tits)
         private static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
         private static string[]? carryOrderNames;
         private static readonly string[] DpsWindowSpots = { "阴部", "后庭", "口部", "左手", "右手", "乳交" };
@@ -1396,6 +1409,12 @@ public sealed partial class Plugin {
             // (GPose: the other things posed there - one carried, a leash, a balloon: ended here too)
             rowPicks.Clear();
             rowCogs.Clear();
+            rowModes.Clear();
+            // (Grab Tits: your hands on them - what they do, picked where the depth would be)
+            if(plugin.GrabbingTits) {
+                rowModes[rows.Count] = (Plugin.GrabTitsModeNames, plugin.config.GrabTitsMode, to => { plugin.SetGrabTitsMode(to); });
+                rows.Add((plugin.GrabTitsWho, Amber, -1, null, null, null, () => plugin.ToggleGrabTits(), null, "抓胸"));
+            }
             if(Client.IsGPosing) {
                 foreach(var carry in plugin.sceneCarries.ToArray()) {
                     var (c, d, sc) = (carry.Carrier, carry.One.Target, carry);
@@ -1532,7 +1551,36 @@ public sealed partial class Plugin {
                 Tip("结束这一项");
                 // (how deep - a bar and the centimetres - or how fast)
                 var metricRight = closeAt.X - 12 * Scale;
-                if(slide is { } sliding && metricRight - x > 44 * Scale) {
+                if(rowModes.TryGetValue(i, out var modes) && metricRight - x > 44 * Scale) {
+                    // (its modes: picked right here)
+                    var comboWidth = 0f;
+                    foreach(var name in modes.Names) comboWidth = MathF.Max(comboWidth, ImGui.CalcTextSize(name).X);
+                    comboWidth = MathF.Min(comboWidth + ImGui.GetFrameHeight() + 28 * Scale, metricRight - x);
+                    ImGui.SetCursorScreenPos(new Vector2(metricRight - comboWidth, at.Y + (height - ImGui.GetFrameHeight()) / 2));
+                    DpsComboStyle(true);
+                    ImGui.SetNextItemWidth(comboWidth);
+                    var current = modes.Current;
+                    if(ImGui.Combo($"##dpsnowmode{i}", ref current, modes.Names, modes.Names.Length) && current != modes.Current) modes.Set(current);
+                    DpsComboStyle(false);
+                    Tip("手部动作模式——循环：依次切换每种动作");
+                    // (how fast: in the room left of the modes)
+                    var speedRight = metricRight - comboWidth - 8 * Scale;
+                    if(speedRight - x > 40 * Scale) {
+                        var speedWidth = MathF.Min(speedRight - x, 170 * Scale);
+                        ImGui.SetCursorScreenPos(new Vector2(speedRight - speedWidth, at.Y + (height - ImGui.GetFrameHeight()) / 2));
+                        ImGui.SetNextItemWidth(speedWidth);
+                        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
+                        ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
+                        var speed = Math.Clamp(plugin.config.GrabTitsSpeed, 0.25f, 3f) * 100f;
+                        var speedFormat = ImGui.CalcTextSize("速度 300%").X + 14 * Scale <= speedWidth ? "速度 %.0f%%" : "%.0f%%";
+                        if(ImGui.SliderFloat($"##dpsnowspeed{i}", ref speed, 25f, 300f, speedFormat)) plugin.config.GrabTitsSpeed = Math.Clamp(speed / 100f, 0.25f, 3f);
+                        if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
+                        if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) { plugin.config.GrabTitsSpeed = Math.Clamp(MathF.Round((speed + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f / 100f, 0.25f, 3f); plugin.Save(); }
+                        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { plugin.config.GrabTitsSpeed = 1f; plugin.Save(); }
+                        ImGui.PopStyleVar(2);
+                        Tip("手部动作速度——右键：恢复 100%");
+                    }
+                } else if(slide is { } sliding && metricRight - x > 44 * Scale) {
                     // (its speed, set right here - by you or the one it's with: both see it)
                     var right = metricRight;
                     var sliderLeft = x;
@@ -1616,11 +1664,11 @@ public sealed partial class Plugin {
                 Tip("开始前先与对方对齐——SimpleHeels 会移动你，动画也会与对方同步。");
                 if(rows.Count > 0) {
                     // (Stop all: between the switch and Auto align - only while something's going on)
-                    var stopSize = new Vector2(ImGui.CalcTextSize("全部停止").X + 20 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
+                    var stopSize = new Vector2(ImGui.CalcTextSize("停止").X + 14 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
                     var alignWidth = ImGui.CalcTextSize("自动对齐").X + 8 * Scale + 36 * Scale;
-                    var stopX = MathF.Max(segAt.X + segmentWidth + 8 * Scale, left + inner - alignWidth - 14 * Scale - stopSize.X);
+                    var stopX = MathF.Max(segAt.X + segmentWidth + 8 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
                     ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
-                    if(DpsPill("dpsstopall", "全部停止", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
+                    if(DpsPill("dpsstopall", "停止", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
                     Tip("结束所有与你有关的进行中项目——你的，以及别人在你身上的。");
                 }
                 ImGui.SetCursorScreenPos(afterSwitch);

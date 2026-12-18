@@ -1030,10 +1030,11 @@ public sealed partial class Plugin {
                     var down = (picked != null ? ActorCrouchNow(picked) : 0f) / CrouchMost * 100f;
                     ImGui.SetCursorPosX(x);
                     ImGui.SetNextItemWidth(sliderWidth);
-                    ImGui.SliderFloat("下蹲##actorcrouch", ref down, 0f, 100f, "%.0f%%");
-                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) down = 0f;
+                    // (only when moved here: risen on the knees - the wheel's - is past the slider's end, and stays as it is)
+                    var crouchMoved = ImGui.SliderFloat("下蹲##actorcrouch", ref down, 0f, 100f, "%.0f%%");
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { down = 0f; crouchMoved = true; }
                     if(ImGui.IsItemHovered()) ImGui.SetTooltip("右键：恢复站立。");
-                    if(!ledNow && picked != null) ActorCrouchPut(picked, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
+                    if(crouchMoved && !ledNow && picked != null) ActorCrouchPut(picked, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
                     if(!ledNow && picked != null) {
                         picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
                         picked.Turn = WrapDegrees(turn);
