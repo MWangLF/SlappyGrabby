@@ -22,6 +22,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         nameof(Settings.TitsBob), nameof(Settings.TitsDepth), nameof(Settings.TitsMirror)];
     private static readonly string[] Local1356 = [nameof(Settings.PenisBendMost), nameof(Settings.PenisCollides), nameof(Settings.HolesFit)];
     private static readonly string[] Added1356 = [.. Preset1356, .. Local1356];
+    private static readonly string[] Added1519 = [nameof(Settings.IHavePussy), nameof(Settings.IHavePenis)];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -51,6 +52,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             CarryNudges = [0.1f, -0.2f, 0.3f], CarryTurns = [-180f, 12.25f, 0f, 33.5f, -9.75f, 180f],
             PenisSoftOut = -1.25f, PenisSoftUp = 2.75f, PenisSwingSides = 47.5f, StatsOn = false,
             CumSplats = false, CumAmount = 1.75f, PenisBendMost = 37.5f, PenisCollides = false, HolesFit = false,
+            IHavePussy = true, IHavePenis = false,
             TitsMove = 1.25f, TitsBob = 2.5f, TitsDepth = -.025f, TitsMirror = true, DpsSpeed = 3f,
             UndressAs = { [3] = new() { Item = 42, Dye1 = 5 } },
             CharacterSyncs = { [Other] = new() {
@@ -109,10 +111,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var name in Added1297.Concat(Added1356).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
+        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
                                                                nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)]))
             Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
-        foreach(var name in Added1356.Concat([nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)])) {
+        foreach(var name in Added1356.Concat(Added1519).Concat([nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)])) {
             var expectedValue = typeof(Settings).GetField(name)!.GetValue(ui);
             Check(expectedValue is bool b ? main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == b
                                          : main[name]?.Type == JTokenType.Float && (float)main[name]! == (float)expectedValue!);
@@ -143,6 +145,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             CarryTurns: { Length: 0 }, PenisSoftOut: 0f, PenisSoftUp: 0f, PenisSwingSides: 35f, StatsOn: true });
         Check(defaults.LipsOffset == System.Numerics.Vector3.Zero);
         Check(defaults is { CumSplats: true, CumAmount: 2f, PenisBendMost: 60f, PenisCollides: true, HolesFit: true,
+                            IHavePussy: false, IHavePenis: false,
                             TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f, TitsMirror: false, DpsSpeed: 1f });
         Same(defaults, new Settings());
         var store = new SharedConfigStore(root);
@@ -249,6 +252,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         (ui.PenisSoftOut, ui.PenisSoftUp, ui.PenisSwingSides) = (3.25f, -0.5f, 19.75f);
         ui.StatsOn = true;
         ui.CumSplats = ui.PenisCollides = ui.HolesFit = true;
+        (ui.IHavePussy, ui.IHavePenis) = (false, true);
         ui.TitsMirror = false;
         (ui.TitsMove, ui.TitsBob, ui.TitsDepth) = (2f, 3f, .04f);
         (ui.PenisBendMost, ui.CumAmount, ui.DpsSpeed) = (45f, 2.25f, 4f);
@@ -284,6 +288,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         (ordinary.PenisSoftOut, ordinary.PenisSoftUp, ordinary.PenisSwingSides) = (-0.75f, 1.25f, 0f);
         ordinary.StatsOn = false;
         ordinary.CumSplats = ordinary.PenisCollides = ordinary.HolesFit = false;
+        (ordinary.IHavePussy, ordinary.IHavePenis) = (true, false);
         ordinary.TitsMirror = true;
         (ordinary.TitsMove, ordinary.TitsBob, ordinary.TitsDepth) = (0f, .75f, -.04f);
         (ordinary.PenisBendMost, ordinary.CumAmount, ordinary.DpsSpeed) = (70f, .5f, 0f);
@@ -446,7 +451,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
                       DpsSpeed: 3f, CumAmount: 1.75f, HolesFit: true, PenisCollides: true, PenisBendMost: 25f, PurpleTheme: true });
         phase = "old preset missing new fields";
         fixture.Apply(new() { Settings = "{\"DpsSpeed\":2,\"CumAmount\":1,\"TitsMove\":\"invalid\"}" });
-        Check(ui is { DpsSpeed: 2f, CumAmount: 1f, CumSplats: false, TitsMirror: true, TitsMove: 1.25f, TitsBob: 2.5f, TitsDepth: -.025f });
+        Check(ui is { DpsSpeed: 2f, CumAmount: 1f, CumSplats: true, TitsMirror: false, TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f });
         phase = "UI preset back to ordinary";
         ui.DpsSpeed = 4f;
         preset.Settings = fixture.Preset();
@@ -457,7 +462,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         var back = new N.SaveFixture(target);
         back.Apply(ordinary.DpsPresets!.Single());
         Check(back.dpsPose.Count == 1 && back.dpsPose[0] == (1, 2, 5));
-        Check(target is { CumSplats: false, TitsMirror: true, TitsMove: 1.25f, TitsBob: 2.5f, TitsDepth: -.025f,
+        Check(target is { CumSplats: true, TitsMirror: false, TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f,
                           DpsSpeed: 4f, CumAmount: 1f, PenisBendMost: 60f });
         Check(JToken.DeepEquals(JObject.Parse(back.Preset()), JObject.Parse(preset.Settings)));
     }
@@ -552,7 +557,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             p => p.MissingSettings(false, true, missing: Added1356, version: 1297), TypeNameAssemblyFormatHandling.Full);
         Run("1298 legacy UI missing 1356 fields", TypeNameHandling.Auto,
             p => p.MissingSettings(false, true, legacy: true, missing: Added1356));
-        foreach(var field in Added1297.Concat(Added1356).Append(nameof(Settings.CumAmount)))
+        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Append(nameof(Settings.CumAmount)))
             Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing: [field]));
         foreach(var (revision, amount, expected) in new[] { (7, 1f, 2f), (7, .75f, .75f), (8, 1.0005f, 2f),
                                                            (8, 1.002f, 1.002f), (9, 1f, 1f), (10, 1f, 1f) })

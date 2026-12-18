@@ -88,6 +88,11 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
         var config = mainConfig;''',
         one(r'^        if\(config\.PenisDefaults < 8\) [^\n]+\n(?: *//[^\n]*\n)*        if\(config\.PenisDefaults < 9\) [^\n]+', 'Plugin.cs'),
         '    }',
+        one(r'^    internal static readonly Settings SettingsDefaults = [^\n]+;', 'DpsReset.cs'),
+        one(r'^    private static readonly Dictionary<\(Type, string\), FieldInfo\?> resetFieldCache = [^\n]+;', 'DpsReset.cs'),
+        one(r'^    private static FieldInfo\? ResetField\(.*?^    \}', 'DpsReset.cs'),
+        one(r'^    private static bool ResetRead\(.*?^    \}', 'DpsReset.cs'),
+        one(r'^    private static void ResetPut\(.*?^    \}', 'DpsReset.cs'),
         one(r'^    private static readonly string\[\] DpsPresetFields = .*?^    private static readonly JsonSerializerOptions DpsPresetJson = [^\n]+;', 'DpsPresets.cs'),
         one(r'^    private string DpsPresetSave\(\) \{.*?^    \}', 'DpsPresets.cs'),
         one(r'^    private void DpsPresetLoad\(DpsPreset preset\) \{.*?^    \}', 'DpsPresets.cs')])

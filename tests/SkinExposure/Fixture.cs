@@ -134,6 +134,8 @@ public sealed partial class Plugin {
     }
     private sealed class SkinCloud {
         internal bool Done = true;
+        internal int Read = 1;
+        internal Dictionary<long, List<int>>? RestGrid = null;
         internal readonly List<string> BoneNames = new();
         internal readonly Dictionary<string, (Vector3 At, Quaternion Turn)> Rest = new();
         internal readonly List<SkinVertex> Vertices = new();
@@ -143,6 +145,10 @@ public sealed partial class Plugin {
         internal bool[]? GenitalBone;
         internal int[] FrameStamp = [];
     }
+    private readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen);
+    private static IEnumerable<int> RestNear(SkinCloud cloud, Vector3 rest) => System.Linq.Enumerable.Range(0, cloud.Vertices.Count);
+    private KeptAnchor SkinAnchorOf(nint actor, int read, int vertex) => default;
+    private bool SkinPointStill(nint actor, ref int read, ref int vertex, ref int[] around, KeptAnchor anchor) => true;
     private readonly Dictionary<nint, SkinCloud> skins = new();
     private void MakePatches(SkinCloud cloud) => throw new NotSupportedException();
     private unsafe bool SkinBoneNow(int body, FakePose* pose, SkinCloud cloud, int bone, out Matrix4x4 transform) {
@@ -160,7 +166,7 @@ public sealed partial class Plugin {
         cloud.Patches = [.. cloud.Patches!, (i, at, 0.04f)];
         cloud.PatchPoints = [.. cloud.PatchPoints, new[] { i }];
         var point = new SkinVertex { Index = i, MainBone = i, Rest = at, RestNormal = -Vector3.UnitZ,
-            Kind = ZoneKind.Skin, Area = TouchArea.None, Bones = [i], Weights = [1f] };
+            Kind = ZoneKind.Skin, Area = TouchArea.None, Bones = [i], Weights = [1f], OwnSkin = true, Model = 0 };
         cloud.Vertices.Add(point);
         return point;
     }

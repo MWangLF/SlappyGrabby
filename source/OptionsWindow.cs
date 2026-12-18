@@ -447,7 +447,7 @@ public sealed partial class Plugin {
             }
             // (the butthole, the pussy: they open round it - each lit while something's in it)
             if(body) changed |= HoleHeader(6, "后庭###dpsbutthole", 1, ref config.ButtholeOpens, ref config.ButtholeStrength, ref config.ButtholeGapes, config);
-            if(body) changed |= HoleHeader(7, "阴部###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes, null);
+            if(body) changed |= HoleHeader(7, "阴部###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes, null, config);
             if(sound && DpsSection(8, "面部表情###dpsfaces", reacting)) {
                 ImGui.Indent();
                 changed |= plugin.DrawFaces();
@@ -764,6 +764,11 @@ public sealed partial class Plugin {
         /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
         private bool PenisSettings(Settings config) {
             var changed = false;
+            if(UiTheme.SwitchRow(plugin.EditingAnActor ? "该演员有柱体##ihavepenis" : "我有柱体##ihavepenis", ref config.IHavePenis, reset: () => plugin.ResetIcon("IHavePenis"))) {
+                if(config.IHavePenis) config.IHavePussy = false;   // (the two: one or the other)
+                changed = true;
+            }
+            UiTheme.Hint("即使身上未检测到，也始终视为拥有柱体。\n关闭：照常从角色模型检测。");
             changed |= ImGui.Checkbox("动态软硬##penisrests", ref config.PenisRests);
             Tip("无人触碰时逐渐变软，被触碰时重新变硬。");
             changed |= plugin.ResetIcon("PenisRests");
@@ -900,10 +905,18 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A spot's own dropdown: whether it opens round it, and how much - lit while something's in it.</summary>
-        private bool HoleHeader(int section, string label, int which, ref bool opens, ref float strength, ref bool gapes, Settings? belly) {
+        private bool HoleHeader(int section, string label, int which, ref bool opens, ref float strength, ref bool gapes, Settings? belly, Settings? pussyOf = null) {
             var changed = false;
             if(!DpsSection(section, label, TakingIn(which))) return false;
             ImGui.Indent();
+            // (the pussy's: counted as having one whatever's found on the body - and so no penis: "I have a penis" off)
+            if(pussyOf != null) {
+                if(UiTheme.SwitchRow(plugin.EditingAnActor ? "该演员有阴部##ihavepussy" : "我有阴部##ihavepussy", ref pussyOf.IHavePussy, reset: () => plugin.ResetIcon("IHavePussy"))) {
+                    if(pussyOf.IHavePussy) pussyOf.IHavePenis = false;
+                    changed = true;
+                }
+                Tip("即使身上未检测到，也始终视为拥有阴部（且无柱体）。\n关闭：照常从角色模型检测。");
+            }
             var x = ImGui.GetCursorPosX();
             var width = UiTheme.InnerAvailWidth;
             changed |= ImGui.Checkbox($"张开##holeopens{which}", ref opens);

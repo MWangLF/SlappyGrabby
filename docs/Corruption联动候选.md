@@ -47,6 +47,10 @@
 - `0.1.1438`：场景自动对齐（`SceneAlign.cs`）、口交距离视觉偏移（`OralLickGap`/`OralRimGap`）、GPose 配对名映射（`GposePairsFind`，仅本地设置显示、非授权证明）、DPS 设置重置（`DpsReset.cs`）。
 - `0.1.1464`：通用授权提示（`ConsentPrompt.cs`，仅更换 Toast/弹窗展示）、DPS 速度链同步改进（`DpsSpeed.cs`）。
 - `0.1.1514`：POV+ 第一人称隐藏头部（`PovHead.cs`，纯本地骨骼缩放）、`HeadWatch.cs` 诊断追踪、蹲姿/跪姿与柱体长度平滑滤波。
+- `0.1.1519`（`UI-0.1.1520`）：
+  - **换装保留精液与衣物遮挡暂隐藏**（`SkinPoints.cs`、`CumKeep.cs`、`Climax.cs`、`CumStrands.cs`：`KeptAnchor` / `KeptWornOver` / `SkinPointStill`）：换装重读皮肤后仅更新本地视觉落点，不重复触发 `NoteSkinContact`（`layer`），被新衣物遮挡隐藏也不触发 `CleanUpCum`（`clean`）；纯本地渲染优化，不纳入当前联动（仅若未来 Corruption 自身新增「被衣物遮挡 / 外露可见度」状态维度时再单独评估）。
+  - **「我有柱体 / 我有阴部」覆盖开关**（`Plugin.cs` `IHavePenis`/`IHavePussy`、`PenisMode.cs`、`HandDps.cs`）：仅覆盖本地/演员模型部位检测，不改变 Corruption 受孕判定的「真实 0 号阴部孔位 + 唯一合法授权」门槛。
+  - **完整 DPS 预设还原**（`DpsPresets.cs`）、**胸骨朝向泌乳修正**（`FluidTest.cs`）与 **登出清理防崩**（`LineUp.cs` `ClearDpsWatch` / `WorldSteady`）：均属本地设置、视觉方向或稳定性修复，不涉及联动。
 
 ---
 

@@ -27,7 +27,8 @@
 | 2026-12-18 | 0.1.1465 | 0.1.1464 | [4320f82](https://github.com/MWangLF/SlappyGrabby/commit/4320f82) | [a4b5d57](https://github.com/MWangLF/SlappyGrabby/commit/a4b5d57) | [同步主线 0.1.1464（液体系统/通用授权提示/打扫表情/速度同步与单项重置扩展）、统一文字对齐与多悬浮窗过渡动画并记录后续 Corr 候选](docs/UI-0.1.1465.md) |
 | 2026-12-18 | 0.1.1466 | 0.1.1464 | [22393c7](https://github.com/MWangLF/SlappyGrabby/commit/22393c7) | [9457b5f](https://github.com/MWangLF/SlappyGrabby/commit/9457b5f) | [修复子窗口展开/收回卫月毛玻璃模糊残影与换色波纹失效，补全多视口/副屏坐标、防停靠与样式隔离防护](docs/UI-0.1.1466.md) |
 | 2026-12-19 | 0.1.1467 | 0.1.1464 | [393fdc5](https://github.com/MWangLF/SlappyGrabby/commit/393fdc5) | [164312b](https://github.com/MWangLF/SlappyGrabby/commit/164312b) | [修复心形面板二级按钮展开时顶部裁切、提前收回与药丸标签重叠问题](docs/UI-0.1.1467.md) |
-| 2026-12-19 | 0.1.1515 | 0.1.1514 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1514（抓胸/挤奶/POV+ 等）、修复镜头外抓胸、DPS 二级菜单与全页面垂直对齐](docs/UI-0.1.1515.md) |
+| 2026-12-19 | 0.1.1515 | 0.1.1514 | [c26d414](https://github.com/MWangLF/SlappyGrabby/commit/c26d414) | [d262900](https://github.com/MWangLF/SlappyGrabby/commit/d262900) | [同步主线 0.1.1514（抓胸/挤奶/POV+ 等）、修复镜头外抓胸、DPS 二级菜单与全页面垂直对齐](docs/UI-0.1.1515.md) |
+| 2026-12-19 | 0.1.1520 | 0.1.1519 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1519（换装保留精液/我有柱体与阴部开关/完整 DPS 预设/胸骨泌乳方向与登出防崩）](docs/UI-0.1.1520.md) |
 
 下文的主线同步、版本和推送步骤仅适用于普通中文版。
 
