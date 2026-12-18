@@ -63,16 +63,22 @@ public sealed partial class Plugin {
         var small = 40f * scale;          // (the little ones)
         var reach = heart * 0.72f;        // (how far out the little ones sit - corner to corner)
         var pad = reach + small;          // (room round the heart for them)
+        // (secondary buttons such as Shoot milk extend above Cum; size the host window to cover their full hover radius)
+        var cornerDist = reach / MathF.Sqrt(2f) * 1.25f;
+        var half = MathF.Ceiling(MathF.Max(pad + heart * 0.1f, cornerDist + small * 1.85f));
         var view = ImGui.GetMainViewport();
+        var vp = UiTheme.MainViewportRect();
         if(config.HeartAt.X < 0 || config.HeartAt.Y < 0) config.HeartAt = view.Size * new Vector2(0.62f, 0.55f);
-        config.HeartAt = Vector2.Clamp(config.HeartAt, new Vector2(pad - heart / 2), view.Size - new Vector2(pad + heart / 2));
-        var windowSize = new Vector2(pad * 2 + heart * 0.2f, pad * 2 + heart * 0.2f);
+        var margin = MathF.Min(half, MathF.Min(view.Size.X, view.Size.Y) * 0.45f);
+        config.HeartAt = Vector2.Clamp(config.HeartAt, new Vector2(margin - heart / 2), view.Size - new Vector2(margin + heart / 2));
+        var windowSize = new Vector2(half * 2f);
+        var heartAlpha = Math.Clamp(config.HeartOpacity, 0.1f, 1f);
         UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(view.Pos + config.HeartAt + new Vector2(heart / 2) - windowSize / 2, ImGuiCond.Always);
         ImGui.SetNextWindowSize(windowSize, ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, Math.Clamp(config.HeartOpacity, 0.1f, 1f));   // (the Climax UI's opacity - its pictures and words)
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, heartAlpha);   // (the Climax UI's opacity - its pictures and words)
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoDocking;
         if(ImGui.Begin("##slappyclimaxheart", flags)) {
@@ -85,7 +91,8 @@ public sealed partial class Plugin {
             // them; away from round the heart, they go back in. Coming at them from outside doesn't bring them out)
             var windowHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
             var onHeart = windowHovered && Vector2.Distance(mouse, centre) < heart * 0.45f;
-            var near = windowHovered && Vector2.Distance(mouse, centre) < pad + small * (heartAimOpen > 0.5f || heartAllOpen > 0.5f ? 0.7f : 0.2f);
+            var nearRadius = heartAimOpen > 0.5f || heartAllOpen > 0.5f ? half + small * 0.45f : pad + small * 0.2f;
+            var near = windowHovered && Vector2.Distance(mouse, centre) < nearRadius;
             heartArmed = onHeart || (heartArmed && near);
             heartOpen += ((heartArmed ? 1f : 0f) - heartOpen) * (1f - MathF.Exp(-dt * 12f));
             // the heart
@@ -166,6 +173,7 @@ public sealed partial class Plugin {
             var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
             var mine = actor == 0 || actor == me;   // (GPose, yourself targeted: yours)
             var pussy = !penis && (mine ? MeHasPussy : FluidActor(actor) && FingeredInWords(actor));   // (no penis, a pussy: the same button - it squirts)
+            var milkSide = mine ? mainConfig.LactateOnClimax && !SelfLalafell : FluidActor(actor) && SettingsFor(actor).LactateOnClimax;   // (yours - or the actor's targeted, by its settings)
             for(var b = 0; b < 4; b++) {
                 if(b == 0 && !penis && !pussy) continue;   // (Cum: only with something to come out of)
                 if(idle && (b == 1 || (b == 3 && !filled))) continue;   // (greyed: Cum and Clean up only - Push out too while full)
@@ -173,7 +181,7 @@ public sealed partial class Plugin {
                 var open = b == 2 && dirty ? 1f : heartOpen;
                 if(open < 0.02f) continue;
                 var ease = open * open * (3 - 2 * open);
-                var at = centre + corners[b] * reach / MathF.Sqrt(2f) * ease * 1.25f;
+                var at = centre + corners[b] * cornerDist * ease;
                 var usable = b switch { 2 => dirty, 3 => filled, _ => true };
                 var (name, label) = b switch { 0 => ("cum", pussy ? "喷液" : "高潮"), 1 => ("settings", "设置"), 2 => ("clean", "清理"), _ => ("push", "排出") };
                 ImGui.SetCursorScreenPos(at - new Vector2(small / 2));
@@ -184,13 +192,13 @@ public sealed partial class Plugin {
                 Image(draw, name + "_base", at, size, fade);
                 Image(draw, name, at, size * 0.7f, fade);
                 if(over) {
-                    // (its name, in a glass pill above it - or below, the bottom ones)
+                    // (its name, in a glass pill above it - or below, the bottom ones; side-step to the left when Shoot milk sits above Cum)
                     var textSize = ImGui.CalcTextSize(label);
                     var pill = new Vector2(textSize.X + 28f * scale, textSize.Y + 14f * scale);
-                    var pillAt = at + new Vector2(0, (corners[b].Y < 0 ? -1 : 1) * (small / 2 + pill.Y / 2 + 2f * scale));
-                    var wrap = HeartTexture("pill", pill.X).GetWrapOrEmpty();
-                    draw.AddImage(wrap.Handle, pillAt - pill / 2, pillAt + pill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
-                    draw.AddText(pillAt - textSize / 2, ImGui.GetColorU32(usable ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), label);
+                    var pillAt = b == 0 && !pussy && milkSide && heartAimOpen > 0.03f
+                        ? at + new Vector2(-(small / 2 + pill.X / 2 + 4f * scale), 0f)
+                        : at + new Vector2(0f, (corners[b].Y < 0 ? -1 : 1) * (small / 2 + pill.Y / 2 + 2f * scale));
+                    DrawHeartPill(label, pillAt, textSize, scale, usable, vp);
                 }
                 if(ImGui.IsItemClicked() && usable && ease > 0.8f) HeartButton(b, me, inDps, now);
                 if(b == 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 20;
@@ -220,17 +228,13 @@ public sealed partial class Plugin {
                             var allText = ImGui.CalcTextSize(allLabel);
                             var allPill = new Vector2(allText.X + 28f * scale, allText.Y + 14f * scale);
                             var allPillAt = allAt + new Vector2(0, allSmall / 2 + allPill.Y / 2 + 2f * scale);
-                            var allWrap = HeartTexture("pill", allPill.X).GetWrapOrEmpty();
-                            var over1 = ImGui.GetForegroundDrawList();
-                            over1.AddImage(allWrap.Handle, allPillAt - allPill / 2, allPillAt + allPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
-                            over1.AddText(allPillAt - allText / 2, ImGui.GetColorU32(anyFluid ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), allLabel);
+                            DrawHeartPill(allLabel, allPillAt, allText, scale, anyFluid, vp);
                         }
                         if(ImGui.IsItemClicked() && allEase > 0.8f && anyFluid) { CleanUpCum(); cleanSyncCount++; }   // (and you're clean on your pairs' screens too - the rest is your screen's only)
                     }
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
                 // (and Shoot milk beside it, with milk on: its own - squirting or cumming doesn't bring milk)
-                var milkSide = mine ? mainConfig.LactateOnClimax && !SelfLalafell : FluidActor(actor) && SettingsFor(actor).LactateOnClimax;   // (yours - or the actor's targeted, by its settings)
                 if(b == 0 && (!pussy || milkSide)) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as. Squirting: none)
                     if(over || heartAimOver || heartMilkOver) heartAimKeep = now + 0.45;
                     heartAimOpen += ((now < heartAimKeep && ease > 0.8f ? 1f : 0f) - heartAimOpen) * (1f - MathF.Exp(-dt * 14f));
@@ -251,10 +255,7 @@ public sealed partial class Plugin {
                             var milkText = ImGui.CalcTextSize(milkLabel);
                             var milkPill = new Vector2(milkText.X + 28f * scale, milkText.Y + 14f * scale);
                             var milkPillAt = milkAt + new Vector2(0, -(milkSmall / 2 + milkPill.Y / 2 + 2f * scale));
-                            var milkWrap = HeartTexture("pill", milkPill.X).GetWrapOrEmpty();
-                            var over1 = ImGui.GetForegroundDrawList();
-                            over1.AddImage(milkWrap.Handle, milkPillAt - milkPill / 2, milkPillAt + milkPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
-                            over1.AddText(milkPillAt - milkText / 2, ImGui.GetColorU32(Vector4.One), milkLabel);
+                            DrawHeartPill(milkLabel, milkPillAt, milkText, scale, true, vp);
                         }
                         if(ImGui.IsItemClicked() && milkEase > 0.8f) {
                             if(mine) { if(!milkRun.Flowing(now)) MilkStart(); }
@@ -281,11 +282,7 @@ public sealed partial class Plugin {
                             var aimText = ImGui.CalcTextSize(aimLabel);
                             var aimPill = new Vector2(aimText.X + 28f * scale, aimText.Y + 14f * scale);
                             var aimPillAt = aimAt + new Vector2(0, -(aimSmall / 2 + aimPill.Y / 2 + 2f * scale));
-                            var aimWrap = HeartTexture("pill", aimPill.X).GetWrapOrEmpty();
-                            // (over everything: it's up past the heart's own window, which would cut it off)
-                            var over0 = ImGui.GetForegroundDrawList();
-                            over0.AddImage(aimWrap.Handle, aimPillAt - aimPill / 2, aimPillAt + aimPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
-                            over0.AddText(aimPillAt - aimText / 2, ImGui.GetColorU32(Vector4.One), aimLabel);
+                            DrawHeartPill(aimLabel, aimPillAt, aimText, scale, true, vp);
                         }
                         if(ImGui.IsItemClicked() && aimEase > 0.8f && !ClimaxOn) CumAimBegin();
                         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 21;
@@ -320,6 +317,19 @@ public sealed partial class Plugin {
         min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
         var px = MathF.Round(size);
         draw.AddImage(wrap.Handle, min, min + new Vector2(px), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(tint.X, tint.Y, tint.Z, alpha)));
+    }
+
+    private void DrawHeartPill(string label, Vector2 pillAt, Vector2 textSize, float scale, bool usable, RectF vp) {
+        var pill = new Vector2(textSize.X + 28f * scale, textSize.Y + 14f * scale);
+        var pad = 4f * scale;
+        var min = vp.Min + pill / 2 + new Vector2(pad);
+        var max = vp.Max - pill / 2 - new Vector2(pad);
+        if(min.X <= max.X) pillAt.X = Math.Clamp(pillAt.X, min.X, max.X);
+        if(min.Y <= max.Y) pillAt.Y = Math.Clamp(pillAt.Y, min.Y, max.Y);
+        var wrap = HeartTexture("pill", pill.X).GetWrapOrEmpty();
+        var fg = ImGui.GetForegroundDrawList();
+        fg.AddImage(wrap.Handle, pillAt - pill / 2, pillAt + pill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
+        fg.AddText(pillAt - textSize / 2, ImGui.GetColorU32(usable ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), label);
     }
 
     /// <summary>The big heart pressed (or its key, or /slappy dps climax): in a DPS, the climax - everyone in it with you;
