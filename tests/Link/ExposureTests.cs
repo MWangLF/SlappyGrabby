@@ -38,17 +38,19 @@ public sealed partial class Plugin {
         Scenario("ass only", p => { p.Exposures(); p.dpsNow = [(2,1,1,new())]; p.other.Dps.Links = [("mine",1,false)]; p.Packet(1); }, "creampie/ass/False");
         Scenario("mouth excluded", p => { p.Exposures(); p.dpsNow = [(2,1,2,new())]; p.other.Dps.Links = [("mine",2,false)]; p.Packet(1); });
         Scenario("replayed inside", p => { p.Exposures(); p.autoReplaying = true; p.Packet(1); p.autoReplaying = false; p.Packet(1); });
+        Scenario("direct replayed inside", p => { p.Exposures(); p.directReplaying = true; p.Packet(1); p.directReplaying = false; p.Packet(1); });
         Scenario("inside through display copy", p => { p.Exposures(); p.other.Owner = p.copy = 3; p.dpsNow = [(3,1,0,new())]; p.Packet(1); p.Tick(); p.CheckSource(); }, "creampie/pussy/True");
         Scenario("old two-field direct link", p => p.Packet(1, raw: """{"dp":["mine",0]}"""), "Other@B");
         Scenario("acknowledged local request", p => {
             p.other.Dps.Links.Clear(); p.myDps.Add(new(2,"Other11",0,true)); p.other.Dps.Accepts.Add("mine"); p.Packet(1);
         }, "Other@B");
-        foreach(var json in new[] { "{}", """{"cg":["mine"]}""", """{"cla":[1,0,0,0,101,0,0,0]}""",
+        foreach(var json in new[] { "{}", """{"cg":["mine"]}""", """{"cgr":["mine"]}""", """{"cla":[1,0,0,0,101,0,0,0]}""",
             """{"dp":["mine",0,2]}""", """{"dp":["mine",1,0]}""", """{"dp":["mine",0,1]}""",
             """{"dp":["mine",0],"dpn":["mine"]}""", """{"dpm":[["mine",0],["unknown",1]]}""",
             """{"dp":["mine",0],"dpm":[["mine",1]]}""" })
             Scenario("later state cannot supply missing consent or rebind " + json, p => { p.Exposures(); p.Packet(1, raw: json); p.Packet(1); });
         Scenario("group cannot grant touch", p => { p.Exposures(); p.Packet(1, false, """{"cg":["mine"]}"""); p.Tick(); });
+        Scenario("cgr group cannot grant touch", p => { p.Exposures(); p.Packet(1, false, """{"cgr":["mine"]}"""); p.Tick(); });
         Scenario("chest never inside", p => { p.Exposures(); p.dpsNow = [(2,1,5,new())]; p.other.Dps.Links = [("mine",5,false)]; p.Packet(1); });
         Scenario("chest missed", p => { p.Shoot(5); });
         Scenario("chest contact uses actual site", p => p.NoteSkinContact(p.Shoot(5),2,1,2), "layer/bk/False");

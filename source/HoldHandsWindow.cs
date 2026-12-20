@@ -137,12 +137,13 @@ public sealed partial class Plugin {
         var partner = HandPartner();
         int sideKind = NudgeKind(partner, false), faceKind = NudgeKind(partner, true);
         Vector3 left = HoldNudge(0, sideKind), right = HoldNudge(1, sideKind), face = HoldNudge(2, faceKind);
-        return FormattableString.Invariant($",\"hn\":[{left.X:0.###},{left.Z:0.###},{right.X:0.###},{right.Z:0.###},{face.X:0.###},{face.Z:0.###},{holdNudgeAt:0.###}]");
+        // ("hnd": "hn" is who your hands just said no to, too - sent after this, it was the one read)
+        return FormattableString.Invariant($",\"hnd\":[{left.X:0.###},{left.Z:0.###},{right.X:0.###},{right.Z:0.###},{face.X:0.###},{face.Z:0.###},{holdNudgeAt:0.###}]");
     }
 
     private static void ReceiveHoldNudge(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        // 1273 may send both offsets and a denial list under "hn". TryGetProperty sees only
-        // the last one. Leave consent handling untouched and look for the numeric array here.
+        // 0.1.1610+ sends offsets under "hnd". Older clients (1273..1606) may send both offsets
+        // and a denial list under "hn", where TryGetProperty sees only the last one.
         static bool IsOffset(System.Text.Json.JsonElement value) {
             if(value.ValueKind != System.Text.Json.JsonValueKind.Array || value.GetArrayLength() != 7) return false;
             foreach(var part in value.EnumerateArray()) if(part.ValueKind != System.Text.Json.JsonValueKind.Number) return false;
@@ -150,12 +151,17 @@ public sealed partial class Plugin {
         }
         remote.HoldNudges = null;
         remote.HoldNudgeAt = 0;
-        if(!d.TryGetProperty("hn", out var list)) return;
-        if(!IsOffset(list)) {
-            foreach(var property in d.EnumerateObject())
-                if(property.NameEquals("hn") && IsOffset(property.Value)) list = property.Value;
-            if(!IsOffset(list)) return;
+        System.Text.Json.JsonElement list = default;
+        var found = d.TryGetProperty("hnd", out var hnd) && IsOffset(hnd);
+        if(found) list = hnd;
+        else if(d.TryGetProperty("hn", out var hn)) {
+            if(IsOffset(hn)) { list = hn; found = true; }
+            else {
+                foreach(var property in d.EnumerateObject())
+                    if(property.NameEquals("hn") && IsOffset(property.Value)) { list = property.Value; found = true; }
+            }
         }
+        if(!found) return;
         var v = new float[6];
         for(var i = 0; i < 6; i++) v[i] = list[i].ValueKind == System.Text.Json.JsonValueKind.Number && list[i].TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, -2f, 2f) : 0f;
         remote.HoldNudges = v;

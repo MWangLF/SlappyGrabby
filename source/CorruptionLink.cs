@@ -131,7 +131,7 @@ public sealed partial class Plugin {
             binding = new(remote, real, pc.EntityId, peer.Ident);
         }
         var candidate = new LinkEvent(epoch, Environment.TickCount64, LinkKind.Remote, real, self.Address, 0, binding, started);
-        var live = fresh && !autoReplaying && LinkAllowed() && TryGetAuthorizedOwner(remote.Uid, out var owner) && owner == real &&
+        var live = fresh && !autoReplaying && !directReplaying && LinkAllowed() && TryGetAuthorizedOwner(remote.Uid, out var owner) && owner == real &&
             (inside || mainConfig.CorruptionExposure && PairTouchAllowed(remote.Uid)) && CaptureDps(packet, remote, binding, ref candidate);
         linkEvents.Observe(candidate, inside, replay: !live);
     }
@@ -316,7 +316,7 @@ public sealed partial class Plugin {
 
     private bool ValidateLink(LinkEvent e, IPlayerCharacter me, out string name, out string world) {
         name = world = string.Empty;
-        if(e.Epoch != LinkEpoch || autoReplaying || me.Address != lastSession.Self || LocalCharacterId() != lastSession.Character ||
+        if(e.Epoch != LinkEpoch || autoReplaying || directReplaying || me.Address != lastSession.Self || LocalCharacterId() != lastSession.Character ||
            me.CurrentWorld.RowId != lastSession.World || Client.TerritoryType != lastSession.Territory || lastOptions != LinkOptions) return false;
         if(e.Kind is LinkKind.Clean or LinkKind.DripEnd or LinkKind.Reset)
             return mainConfig.CorruptionExposure && e.From == me.Address && e.On == me.Address;

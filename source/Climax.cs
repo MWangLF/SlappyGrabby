@@ -361,8 +361,9 @@ public sealed partial class Plugin {
 
     private void NoteActionOrigins(RemotePlayer remote, bool sequence) {
         var origin = actionOrigins.GetOrCreateValue(remote);
-        origin.Replay = autoReplaying;
-        var epoch = autoReplaying ? 0 : LinkEpoch;
+        var replaying = autoReplaying || directReplaying;
+        origin.Replay = replaying;
+        var epoch = replaying ? 0 : LinkEpoch;
         if(epoch != 0 && Client.IsGPosing) epoch = 0;
         if(sequence) {
             var queue = origin.Sequences ??= new();
@@ -370,8 +371,8 @@ public sealed partial class Plugin {
         }
         var wanted = remote.WantedLate ?? remote.Wanted;
         // A repeated packet cannot rearm the same swing after a lifecycle change.
-        if(wanted[0] is { SlapId: > 0 } left && (autoReplaying || origin.Left?.Id != left.SlapId)) origin.Left = new(left.SlapId, epoch);
-        if(wanted[1] is { SlapId: > 0 } right && (autoReplaying || origin.Right?.Id != right.SlapId)) origin.Right = new(right.SlapId, epoch);
+        if(wanted[0] is { SlapId: > 0 } left && (replaying || origin.Left?.Id != left.SlapId)) origin.Left = new(left.SlapId, epoch);
+        if(wanted[1] is { SlapId: > 0 } right && (replaying || origin.Right?.Id != right.SlapId)) origin.Right = new(right.SlapId, epoch);
     }
 
     private bool LiveSlapOrigin(RemotePlayer remote, HandHold hold) => actionOrigins.TryGetValue(remote, out var origin) &&
@@ -399,7 +400,7 @@ public sealed partial class Plugin {
             var inside = -1;
             var valid = cl[1].ValueKind == System.Text.Json.JsonValueKind.Number && cl[1].NumInt32(out inside) && inside is 0 or 1;
             var fresh = valid && remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts;
-            if(fresh) remoteClimaxes.Enqueue((remote, inside != 0, started, autoReplaying ? 0 : LinkEpoch));
+            if(fresh) remoteClimaxes.Enqueue((remote, inside != 0, started, autoReplaying || directReplaying ? 0 : LinkEpoch));
             remote.ClimaxStarts = started;
             // An aim is only sent for an outside shot. Conflicts and invalid flags consume the serial without credit.
             if(inside == 1 && remote.ClimaxAim?.Count == started) fresh = false;

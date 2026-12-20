@@ -274,7 +274,10 @@ public sealed partial class Plugin {
             var remote = p.AddSender(); p.speedGroup.Clear();
             using var doc = JsonDocument.Parse("""{"cg":["Self"]}""");
             ReceiveCumGroup(remote, doc.RootElement); p.UpdateCumGroup();
-            Check(p.CumGroupHas(Sender) && p.ShotTargets().Count(a => a == Sender) == 1, "incoming group or duplicate target");
+            Check(p.CumGroupHas(Sender) && p.ShotTargets().Count(a => a == Sender) == 1, "incoming legacy group or duplicate target");
+            using var doc2 = JsonDocument.Parse("""{"cg":[0,0,0,0,0,0,0,0,1],"cgr":["Self"]}""");
+            ReceiveCumGroup(remote, doc2.RootElement); p.UpdateCumGroup();
+            Check(p.CumGroupHas(Sender) && p.ShotTargets().Count(a => a == Sender) == 1, "incoming cgr group with cage cg");
             p.Vertex(Origin); p.OtherClimaxStart(Sender, false); p.NoContactFrames(60);
             Check(!p.foreignShooters.Contains(Sender) && p.Stuck && p.Pinned && p.otherClimaxes.Single().Exposure == null,
                   "unattributed group contact not exercised");

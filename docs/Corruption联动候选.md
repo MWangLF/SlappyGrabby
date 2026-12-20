@@ -63,6 +63,11 @@
   - **手部跟随 / 肘部摆动 / 手臂微抖与骨骼渲染顺序重排**（`StrokeFollow.cs`、`ElbowSwing.cs`、`ArmJitter.cs`、`Plugin.cs`）：纯骨骼姿态平滑与渲染管线优化。
   - **可拖动状态提示与覆盖游戏按键**（`StatusNotes.cs`、`Settings.OverrideGameKeybinds`、`KeyCombos.cs`）：纯界面提示与输入拦截辅助。
   - **游戏内右键配对菜单与独立权限窗**（`PairContextMenu.cs`、`PairSettingsMenu.cs`）：纯快捷暂停/权限 UI 入口，仅复用既有配对权限字段，不放宽任何 Corruption 授权门槛。
+- `0.1.1610`（`UI-0.1.1611`）：
+  - **同步协议 5 组键名冲突修复**（`FluidSync.cs` `pdl`、`CumGroup.cs` `cgr`、`Cages.cs` `NumInt32`、`Hug.cs` `hgi`、`RemoteHands.cs` `gtw`、`HoldHandsWindow.cs` `hnd`）：纯网络协议去重与向后兼容修复；`cgr` / `cg` 射精分组仍仅影响视觉落点，无法授予触碰或高潮授权。
+  - **直连配对加载前状态暂存与重放**（`Sync.cs` `DirectHold` / `RetryDirectHeld` / `directReplaying`）：仅恢复延迟加载时的视觉/外观基线，UI 版已将 `directReplaying` 纳入 `Climax.cs` 与 `CorruptionLink.cs` 的防重放守卫（与 `autoReplaying` 同级），防止延迟重放包触发 Corruption 联动；不涉及新联动候选。
+  - **关闭 DPS 时仍同步晃动/反应/射精外观**（`CumStyle.cs`、`Jiggle.cs`、`React.cs`）：纯视觉配置同步；`CorruptionLink.CaptureDps` 仍保持 `mainConfig.DpsOn` 门槛不变。
+  - **液体/替身全局临时 Mod 限时自动过期重试**（`LeashActor.cs`）与 **双手抓取自身另一只手臂位置/皮肤修复**（`Hands.cs`、`Interaction.cs`、`SkinPoints.cs`）：纯本地渲染与输入修复，不涉及联动。
 
 ---
 

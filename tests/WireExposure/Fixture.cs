@@ -31,6 +31,7 @@ sealed class Fixture : IWire {
 
     // No plugin, game objects, replay engine, IPC or downstream effects.
     private bool autoReplaying => false;
+    private bool directReplaying => false;
     private long LinkEpoch => 7;
     private readonly HashSet<RemotePlayer> actionOrigins = new();
     private void NoteActionOrigins(RemotePlayer remote, bool sequence) { }

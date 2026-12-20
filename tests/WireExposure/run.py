@@ -183,7 +183,8 @@ def run(work):
         labels = ('sync sends', 'HandsState fields', 'state builders', 'ClimaxSyncState fragment fields')
         for label, before, after in zip(labels, baseline, surface, strict=True):
             if name == 'NewUI':
-                # Upstream 0.1.1385 adds fa/RateState; 0.1.1606 adds td+g/pk/pt and RemoteToyState/CageState.
+                # Upstream 0.1.1385 adds fa/RateState; 0.1.1606 adds td+g/pk/pt and RemoteToyState/CageState;
+                # 0.1.1610 renames GrabTwist field gt -> gtw to avoid colliding with GrabTits' gt.
                 if label == 'HandsState fields':
                     # Remove exact upstream insertions: (td, g) after chain g, fa after fg, (pk, pt) after gh.
                     trimmed = list(after)
@@ -192,6 +193,9 @@ def run(work):
                         if pos < 0:
                             raise ValueError(f'NewUI missing {seq} hand field(s)')
                         del trimmed[pos:pos + len(seq)]
+                    if 'gtw' not in trimmed or 'gt' in trimmed:
+                        raise ValueError('NewUI expected GrabTwist key gtw (not gt)')
+                    trimmed[trimmed.index('gtw')] = 'gt'
                     after = trimmed
                 elif label == 'state builders':
                     expected_builders = ('RateState', 'RemoteToyState', 'CageState')

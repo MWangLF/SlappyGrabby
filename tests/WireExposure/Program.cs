@@ -73,10 +73,11 @@ static class Program {
     static void NativePacket(IWire sender, IWire receiver, Profile profile, Step step) {
         var context = $"{sender.GetType()} -> {receiver.GetType()} {profile} {step.Frame}";
         var extended = Modern(sender) && profile == Profile.Both;
+        var holdKey = sender is NewUI ? "hnd" : "hn";
         var expected = "{\"t\":\"state\",\"d\":{\"v\":1,\"h\":[]" +
             ",\"cys\":[[\"a\",0,0],[\"b\",1,2,[1,0.25,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.125,-0.5,1]]]" +
             (extended ? ",\"cyr\":[[\"b\",12.3,-45,200]]" : "") +
-            (profile != Profile.Denial ? ",\"hn\":[0.25,-0.25,0.5,-0.5,0.75,-0.75,123.5]" : "") +
+            (profile != Profile.Denial ? $",\"{holdKey}\":[0.25,-0.25,0.5,-0.5,0.75,-0.75,123.5]" : "") +
             (profile != Profile.Offsets ? ",\"hn\":[\"mine\"]" : "") + FragmentFor(sender, step.Fragment, step.Frame.Suppress) +
             ",\"pb\":[1,50,75,1],\"pp\":1,\"ps\":0.6,\"pd\":[1,0,1,8,0,1,22,66,1" +
             (Modern(sender) ? ",48,-1.25,2.5]" : "]") +
@@ -88,8 +89,11 @@ static class Program {
         if (outcome != step.Expected) throw new Exception($"{context}: expected {step.Expected}, got {outcome}");
 
         var readsBoth = receiver is OldUI1274 or UI1275 or UI1288 or UI1298 or NewUI;
+        var seesOffsets = sender is NewUI
+            ? profile != Profile.Denial && receiver is NewUI
+            : profile == Profile.Offsets || (profile == Profile.Both && readsBoth);
         var seesExtensions = extended && Modern(receiver);
-        var want = new NativeState(profile != Profile.Offsets, profile == Profile.Offsets || (profile == Profile.Both && readsBoth),
+        var want = new NativeState(profile != Profile.Offsets, seesOffsets,
             seesExtensions ? new Vector3(0.0123f, -0.025f, 0.03f) : null,
             seesExtensions ? new Vector3(12.3f, -45, 180) : default,
             !Modern(receiver) ? null : Modern(sender) ? (48, -1.25f, 2.5f) : (35, 0, 0));
@@ -168,13 +172,14 @@ static class Program {
             var current = Current(from);
             var both = current && Current(receiver);
             var seq = 11 + count++;
+            var groupKey = from is NewUI ? "cgr" : "cg";
             var body = "{\"v\":1,\"h\":[]" + (current && active
                 ? ",\"dp\":[\"mine\",5,1],\"dpm\":[[\"mine\",5,1],[\"other\",4,0]]"
                 : ",\"dp\":[\"other\",4,0],\"dpm\":[[\"other\",4,0]]") + JiggleFor(from) +
                 (current ? active ? ",\"tj\":[1.25,2.5,-0.025,1]" : ",\"tj\":[1.25,2.5,-0.025,0]" : "") +
                 DspFieldFor(from, input, speed) + $",\"dsq\":{seq}" +
                 FragmentFor(from, counters.Cl == 0 ? "" : Repeat.Fragment) +
-                (current && active ? AimText + ",\"cg\":[\"a-_\",\"b+/=\"]" : "") + StyleText +
+                (current && active ? AimText + $",\"{groupKey}\":[\"a-_\",\"b+/=\"]" : "") + StyleText +
                 (current && active ? ",\"csp\":1" : "") + "}";
             var wire = from.SendDps(new(counters.Cx, counters.Cl, true), input, seq, active,
                 active ? ["", "a-_", "invalid\"", "b+/=", "a-_", new string('x', 129)] : []);
@@ -182,9 +187,10 @@ static class Program {
             if (wire != expected) throw new Exception($"{from.GetType()} expected {expected}, got {wire}");
             using var doc = JsonDocument.Parse(wire);
             var readSpeed = speed.Length == 0 ? 1 : Math.Clamp(input, 0, both ? 4 : 2);
+            var seesGroup = active && (from is NewUI ? receiver is NewUI : both);
             CheckDps(receiver, $"{from.GetType()} #{seq}", doc.RootElement.GetProperty("d").GetRawText(), counters,
                 new(both && active ? "mine/5/True,other/4/False" : "other/4/False", readSpeed, seq, 11,
-                    both && active ? Aim : null, both && active ? "a-_,b+/=" : null,
+                    both && active ? Aim : null, seesGroup ? "a-_,b+/=" : null,
                     both ? (1.25f, 2.5f, -.025f, active) : null, BaselineStyle with { Splats = both && active }));
         }
         Send(sender, 1.004f, "", false, new(0, 0));
@@ -216,6 +222,11 @@ static class Program {
             Check(prefix + "[null,2]", empty);
             Check(prefix + "[1,1e100]", empty);
             Check("\"cg\":[0,\"\",\"ok\",null]" + AimText, empty with { Group = "ok", Aim = Aim });
+            if (peer is NewUI) {
+                Check("\"cgr\":[0,\"\",\"ok\",null]" + AimText, empty with { Group = "ok", Aim = Aim });
+                Check("\"cg\":[0,0,0,0,0,0,0,0,1],\"cgr\":[\"ok\"]" + AimText, empty with { Group = "ok", Aim = Aim });
+                Check("\"cg\":[0,0,0,0,0,0,0,0,1]", empty);
+            }
             Check("\"cg\":[" + string.Join(',', Enumerable.Repeat("\"a\"", 17)) + "],\"cla\":[1,0,0,0,1,4,0,1]", empty);
             foreach (var invalid in new[] { "[1,2]", "[1,0,0,0,-1,0,0,0]", "[1,0,0,0,4294967296,0,0,0]", "[1,0,null,0,1,0,0,0]", "[1,1e500,0,0,1,0,0,0]" })
                 Check("\"cla\":" + invalid, empty);
@@ -224,7 +235,8 @@ static class Program {
             var wire = create().SendDps(new(0, 0, false), 1, 0, true, ids);
             using var packet = JsonDocument.Parse(wire);
             var d = packet.RootElement.GetProperty("d");
-            if (d.TryGetProperty("cla", out _) || !d.GetProperty("cg").EnumerateArray().Select(e => e.GetString()).SequenceEqual(ids.Take(16)))
+            var sentGroupKey = peer is NewUI ? "cgr" : "cg";
+            if (d.TryGetProperty("cla", out _) || !d.GetProperty(sentGroupKey).EnumerateArray().Select(e => e.GetString()).SequenceEqual(ids.Take(16)))
                 throw new Exception($"{peer.GetType()} zero serial or group limit");
             var suppressed = create().SendDps(new(1, 1, true, Suppress: true), 1, 0, true, ids);
             var suppressedExpected = peer is NewUI

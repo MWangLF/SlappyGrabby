@@ -73,7 +73,7 @@ namespace GrabbySlappy {
         readonly List<MyDps> myDps = [];
         (nint From,nint On,int Which,DpsHole Hole)[] dpsNow = [(2,1,0,new())];
         string? blocked = null;
-        bool autoReplaying, authorized = true, consent = true, touch = true, InDuty = false, InCutscene = false;
+        bool autoReplaying, directReplaying, authorized = true, consent = true, touch = true, InDuty = false, InCutscene = false;
         bool SequenceWatching = false, SequenceOn = false, dpsPropOn = false, SelfLalafell = false;
         nint testClone = 0, copy;
         bool NoFollowHere => InDuty;
@@ -155,6 +155,7 @@ namespace GrabbySlappy {
             Scenario("lost consent", p => { p.Packet(1); p.ValidatePendingClimaxes(); p.consent = false; });
             Scenario("changed zone", p => { p.Packet(1); p.syncPeers["pair"] = ("20:10", "Other11"); });
             Scenario("replayed", p => { p.autoReplaying = true; p.Packet(2); p.autoReplaying = false; p.Packet(2); });
+            Scenario("direct replayed", p => { p.directReplaying = true; p.Packet(2); p.directReplaying = false; p.Packet(2); });
             Scenario("replayed impact", p => { p.actionOrigins[p.other] = new(true); p.ObserveCorruptionImpact(2,1,0); });
             Scenario("blocked by Cummy", p => { p.Packet(1); p.corruption!.Absent = false; p.Tick(); p.corruption.Absent = true; });
             Scenario("paused before call", p => { p.Packet(1); p.corruption!.Paused = true; });
