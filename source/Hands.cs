@@ -2535,10 +2535,21 @@ public sealed partial class Plugin {
             bodyUp = SafeNormal(chest - pelvis, Vector3.UnitY);
 
         PhaseEnd(ref phase);
-        for(var side = 0; side < 2; side++) {
+        // (a hand on its owner's other arm, that arm holding something too: the held arm is posed first - the hand lands on
+        // it where it is this frame. Posed after, the hand went to where the arm would be with nothing in it)
+        var leftLast = hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
+            onArm.ClickedCloud is { } armCloud && onArm.ClickedVertex >= 0 && onArm.ClickedVertex < armCloud.Vertices.Count &&
+            ArmOrHandSide(armCloud.Vertices[onArm.ClickedVertex].PartBone) == 1;
+        for(var nth = 0; nth < 2; nth++) {
+            var side = leftLast ? 1 - nth : nth;
             Phase(ref phase, "set: 1 hold, grip");
             var hold = hands[side];
             if(hold == null) continue;
+            // (the second hand, on its owner's own body: where the skin's bones are is kept for the frame once read - read
+            // before the first arm was posed, that arm's skin was still where the animation had it, and a hand on it went
+            // there. Read again, as the arm is now)
+            if(nth == 1 && hold.Actor == actor && hands[1 - side] != null && skins.TryGetValue(actor, out var ownSkinNow) && ownSkinNow.FrameStamp.Length > 0)
+                Array.Fill(ownSkinNow.FrameStamp, -1);
             // (an ear / the tail / a lock of hair: where it is now - just bent by its pull this frame (the physics, before
             // the hands) - not where the UI found it before that: the hand a frame behind what it holds)
             // (only while they're still there: reading a gone character's skeletons crashed the game)
