@@ -126,19 +126,21 @@ public sealed partial class Plugin {
                           : ImGui.GetStyle().Colors[(int)(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button)];
             draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 32);
             DrawTorchIcon(draw, centre, r * 0.78f, on);
-            if(hovered) ImGui.SetTooltip(phoneLightFailed
-                ? "当前游戏版本无法生成手电筒——已关闭。"
-                : $"手电筒{(on ? "已开" : "已关")}——自拍 / 后置时手机上的光，照亮你的脸（只有你能看到）。\n右键：亮度、照射距离、颜色。");
-            if(ImGui.BeginPopup("##phonelightset")) {
+            if(hovered) {
+                if(phoneLightFailed) PluginTip.Text("当前游戏版本无法使用手电筒。");
+                else PluginTip.Show("手电筒", "仅在自拍与后置模式下于你自己的屏幕上可见。",
+                    (on ? "关闭" : "开启", "左键"), ("亮度、距离与颜色", "右键"));
+            }
+            if(PluginTip.BeginPopup("##phonelightset")) {
                 var changed = false;
                 ImGui.SetNextItemWidth(160 * scale);
                 changed |= ImGui.SliderFloat("亮度##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
                 ImGui.SetNextItemWidth(160 * scale);
                 changed |= ImGui.SliderFloat("照亮距离##plr", ref config.PhoneLightRange, 0.3f, 5f, "%.2f 米");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("光线能照多远（以你角色体型为倍数）。");
+                if(ImGui.IsItemHovered()) PluginTip.Text("光线能照多远（以你角色体型为倍数）。");
                 ImGui.SetNextItemWidth(160 * scale);
                 changed |= ImGui.SliderFloat("距镜头##plo", ref config.PhoneLightOut, 0f, 0.5f, "%.2f 米");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("从摄像机朝你的脸方向移动（后置模式：朝视线方向）——数值越大，握持它的那只手上光照越少。");
+                if(ImGui.IsItemHovered()) PluginTip.Text("从摄像机朝你的脸方向移动（后置模式：朝视线方向）——数值越大，握持它的那只手上光照越少。");
                 var colour = config.PhoneLightColour;
                 if(ImGui.ColorEdit3("颜色##plc", ref colour, ImGuiColorEditFlags.NoInputs)) { config.PhoneLightColour = colour; changed = true; }
                 if(ImGui.Button("重置##plreset")) {
@@ -150,7 +152,7 @@ public sealed partial class Plugin {
                     changed = true;
                 }
                 if(changed) Save();
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
         }
         ImGui.End();

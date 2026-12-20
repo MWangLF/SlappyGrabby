@@ -119,7 +119,7 @@ public sealed partial class Plugin {
             ImGui.TextColored(T.Muted, "除非你希望所有配对都能这么做，否则别勾。");
             changed |= Row("牵手", ref config.DefHandsOk, ref config.AutoDenyHands, "别人牵起你的手，你跟着走");
             changed |= Row("牵引绳", ref config.DefLeashOk, ref config.AutoDenyLeash, "和牵手类似——只不过是被牵引绳拴着");
-            changed |= Row("抱起", ref config.DefCarryOk, ref config.AutoDenyCarry, "别人可以抱起你、带着你走");
+            changed |= Row("抱起", ref config.DefCarryOk, ref config.AutoDenyCarry, "别人可以抱起你、带着你走——或牵着你的尾巴拖走");
             Heading("亲吻与触碰", T.Teal);
             changed |= Row("亲吻", ref config.DefKissOk, ref config.AutoDenyKiss, "别人可以亲你");
             var noDeny = false;

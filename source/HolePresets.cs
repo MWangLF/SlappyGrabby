@@ -66,7 +66,7 @@ public sealed partial class Plugin {
         }
         ImGui.SameLine();
         if(ImGui.Button("保存##holepresetsave")) { if(holePresetName.Length == 0) holePresetName = $"穴 {presets.Count + 1}"; ImGui.OpenPopup("##holepresetname"); }
-        if(ImGui.BeginPopup("##holepresetname")) {
+        if(PluginTip.BeginPopup("##holepresetname")) {
             ImGui.TextUnformatted("把这些位置保存为：");
             ImGui.SetNextItemWidth(220 * scale);
             if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
@@ -87,10 +87,10 @@ public sealed partial class Plugin {
             if(name.Length == 0) ImGui.EndDisabled();
             ImGui.SameLine();
             if(ImGui.Button("取消##holepresetcancel")) ImGui.CloseCurrentPopup();
-            ImGui.EndPopup();
+            PluginTip.EndPopup();
         }
         if(holePresetDeleteAsk) { holePresetDeleteAsk = false; ImGui.OpenPopup("##holepresetdelete"); }
-        if(ImGui.BeginPopup("##holepresetdelete")) {
+        if(PluginTip.BeginPopup("##holepresetdelete")) {
             if(holePresetDelete < 0 || holePresetDelete >= presets.Count) ImGui.CloseCurrentPopup();
             else {
                 ImGui.TextUnformatted($"删除穴预设“{presets[holePresetDelete].Name}”？此操作无法撤销。");
@@ -108,7 +108,7 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 if(ImGui.Button("取消##holepresetno", new Vector2(90 * scale, 0))) { holePresetDelete = -1; ImGui.CloseCurrentPopup(); }
             }
-            ImGui.EndPopup();
+            PluginTip.EndPopup();
         } else if(!holePresetDeleteAsk) holePresetDelete = -1;
         return changed;
     }

@@ -590,7 +590,7 @@ public sealed partial class Plugin {
             if(ImGui.BeginCombo("##danglestyle", LooseStyles[at].Name)) {
                 for(var i = 0; i < LooseStyles.Length; i++) {
                     if(ImGui.Selectable(LooseStyles[i].Name + "##danglestyle" + i, i == at)) { config.DangleStyle = i; changed = true; }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(LooseStyles[i].Tip);
+                    if(ImGui.IsItemHovered()) PluginTip.Text(LooseStyles[i].Tip);
                 }
                 ImGui.EndCombo();
             }
@@ -644,7 +644,7 @@ public sealed partial class Plugin {
                         result = true;
                     }
                     if(lit) ImGui.PopStyleColor();
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{(k == 0 ? "左侧" : "右侧")}{label}：{(lit ? "松垂" : "保持原样")}");
+                    if(ImGui.IsItemHovered()) PluginTip.Text($"{(k == 0 ? "左侧" : "右侧")}{label}：{(lit ? "松垂" : "保持原样")}");
                 }
                 ImGui.PopStyleVar(2);
             }
@@ -659,12 +659,12 @@ public sealed partial class Plugin {
 
         protected override void DrawBody() {
             var changed = ImGui.Checkbox("保持布娃娃##permadangle", ref plugin.config.PermaDangle);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("使用「全部停止」或 /slappy stop 时，保留当前的布娃娃效果。");
+            if(ImGui.IsItemHovered()) PluginTip.Text("使用「全部停止」或 /slappy stop 时，保留当前的布娃娃效果。");
             ImGui.Separator();
             changed |= plugin.DrawDangleParts();
             ImGui.Spacing();
             changed |= ImGui.Checkbox("给 NPC 也启用（含过场动画）##danglenpcs", ref plugin.config.DangleNpcs);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("让镜头附近的 NPC 也有同样的松垂肢体——过场动画里则是其中所有人。仅在你的屏幕上。");
+            if(ImGui.IsItemHovered()) PluginTip.Text("让镜头附近的 NPC 也有同样的松垂肢体——过场动画里则是其中所有人。仅在你的屏幕上。");
             if(changed) plugin.Save();
         }
     }

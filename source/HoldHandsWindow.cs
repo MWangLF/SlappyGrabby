@@ -200,6 +200,9 @@ public sealed partial class Plugin {
             if(!mine[only]) return;   // (they hold your hand: their side moves it)
         }
         else if((people[0] != 0 && !mine[0]) || (people[1] != 0 && !mine[1])) { Say("[Slappy & Grabby] 是对方在牵你的手——这要由对方改。"); return; }
+        // (the hand they'd go to holds something else - a grab, a leash: that stays, nobody's moved onto it)
+        for(var s = 0; s < 2; s++)
+            if(people[1 - s] != 0 && people[s] == 0 && hands[s] is { Releasing: false }) { Say("[Slappy & Grabby] 那只手正忙着。"); return; }
         var old = new[] { hands[0], hands[1] };
         for(var s = 0; s < 2; s++) {
             var who = people[1 - s];
@@ -366,7 +369,7 @@ public sealed partial class Plugin {
                     if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
                     if(who == 0) continue;
                     if(clicked && dragFrom < 0) plugin.NextHoldPose(who);
-                    if(ImGui.BeginPopupContextItem($"##holdposes{side}")) { PosesMenu(self.Address, who, people); ImGui.EndPopup(); }
+                    if(PluginTip.BeginPopup($"##holdposes{side}", contextItem: true)) { PosesMenu(self.Address, who, people); PluginTip.EndPopup(); }
                     ImGui.SameLine(0, 3 * scale);
                     ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
                     ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));

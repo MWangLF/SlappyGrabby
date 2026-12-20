@@ -41,6 +41,7 @@ public sealed partial class Plugin {
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
                 gposeLockWas = handLock;
+                TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
                 handLock = true; GposeSaveHands(); GposeSceneEnter();
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
@@ -143,6 +144,7 @@ public sealed partial class Plugin {
             var copy = h.Copy();
             copy.Actor = onto;
             copy.Releasing = false;
+            copy.TailDrag = false;   // (a drag by the tail isn't taken into GPose: a plain hold there)
             return copy;
         }
         // yours
@@ -236,7 +238,7 @@ public sealed partial class Plugin {
             var hovered = ImGui.IsItemHovered();
             draw.AddRectFilled(at, at + size, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), style.WindowRounding, right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft);
             SettingsWindow.IconText(draw, at + size / 2, Dalamud.Interface.FontAwesomeIcon.Cog, style.Colors[(int)ImGuiCol.Text], 0.75f);
-            if(hovered) ImGui.SetTooltip(gposeDrawerOpen ? "收起集体动作设置" : "集体动作设置：手部锁定、弯腰跪下够到、松手、导出姿势");
+            if(hovered) PluginTip.Text(gposeDrawerOpen ? "收起集体动作设置" : "集体动作设置：手部锁定、弯腰跪下够到、松手、导出姿势");
         }
         ImGui.End();
     }
@@ -245,6 +247,11 @@ public sealed partial class Plugin {
         for(var s = 0; s < 2; s++) {
             hands[s] = preGposeHands[s] is { } h && ObjectAlive(h.Actor) ? h : null;
             preGposeHands[s] = null;
+            // (a drag by the tail's hand - nothing keeps it now, no mouse holds it: let go, not left stuck on the tail)
+            if(hands[s] is { TailDrag: true } dragged) {
+                dragged.TailDrag = false;
+                if(!dragged.Releasing) { LetPartGo(dragged); dragged.Releasing = true; }
+            }
         }
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
         gposeRetargeted.Clear();
@@ -301,7 +308,10 @@ public sealed partial class Plugin {
                 var json = PoseJson(who);
                 if(json == null) { exportSaid = "读不到对方的骨骼。"; continue; }
                 System.IO.Directory.CreateDirectory(PosesFolder);
-                var file = System.IO.Path.Combine(PosesFolder, $"pose_{DateTime.Now:yyyyMMdd_HHmmss}.pose");
+                // (two in the same second - both asked at once: _2, _3, not one written over the other)
+                var stamp = $"pose_{DateTime.Now:yyyyMMdd_HHmmss}";
+                var file = System.IO.Path.Combine(PosesFolder, $"{stamp}.pose");
+                for(var n = 2; System.IO.File.Exists(file); n++) file = System.IO.Path.Combine(PosesFolder, $"{stamp}_{n}.pose");
                 System.IO.File.WriteAllText(file, json);
                 exportSaid = "已保存 " + System.IO.Path.GetFileName(file);
                 Log.Information($"[gpose] pose saved: {file}");
@@ -387,7 +397,7 @@ public sealed partial class Plugin {
             // (the DPS: its own window - the same one as out of GPose, with the actors' panel beside it)
             ImGui.SameLine();
             if(ImGui.Button("DPS 窗口##gposedps")) plugin.dpsWindow.IsOpen = !plugin.dpsWindow.IsOpen;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("各角色的 DPS 设置，以及粉色面板里指定的攻受关系。");
+            if(ImGui.IsItemHovered()) PluginTip.Text("各角色的 DPS 设置，以及粉色面板里指定的攻受关系。");
             if(!ImGui.BeginTabBar("##gposetabs")) return;
             if(ImGui.BeginTabItem("抓取与亲吻")) { GrabKiss(); ImGui.EndTabItem(); }
             ImGui.EndTabBar();

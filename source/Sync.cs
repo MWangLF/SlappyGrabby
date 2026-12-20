@@ -176,6 +176,7 @@ public sealed partial class Plugin {
     /// true if they changed. The first character you log in with keeps the code from before codes were per character.</summary>
     private bool SwitchSyncCharacter(ulong character) {
         if(config.SyncOwner == character) return false;
+        ClearPairAudio();
         if(config.SyncOwner == 0) {
             config.SyncOwner = character;
             Save();
@@ -341,6 +342,10 @@ public sealed partial class Plugin {
                         Log.Warning($"[sync] pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
                     }
                     peer.Online = true;
+                    if(access == PairAccess.Direct && peer.Ident != ident && AudioPrefs.Overrides.ContainsKey(ident)) {
+                        PromoteAudio(uid, ident);
+                        Save();
+                    }
                     peer.Ident = ident;
                     peer.Zone = zone;
                     break;
@@ -372,18 +377,7 @@ public sealed partial class Plugin {
         }
     }
 
-    internal float layoutLeft, layoutWidth;
-
-    /// <summary>How wide a pairs table can be from where it starts: to the card's inner right edge (the window's rows end at
-    /// layoutLeft + layoutWidth; the card keeps its padding inside that) - and never past what the window has left.</summary>
-    private float PairsTableWidth(float natural) {
-        var avail = ImGui.GetContentRegionAvail().X;
-        if(layoutWidth <= 0) return MathF.Min(natural, avail);
-        return MathF.Max(MathF.Min(ToCardEdge(), avail), 50f);
-    }
-
-    // (from the cursor to the sync card's inner right edge)
-    private float ToCardEdge() => layoutLeft + layoutWidth - ImGui.GetCursorPosX() - 12f * SettingsWindow.Scale;
+    internal float layoutLeft;
 
     // (a text field on the sync card: a darker ground and an edge - the card is the theme's field colour, a plain field
     // doesn't show on it)
@@ -401,30 +395,44 @@ public sealed partial class Plugin {
         return width + ImGui.GetStyle().FramePadding.X * 2;
     }
 
-    /// <summary>The pairs table at its natural width (code, note, status, the three buttons with a gap before the bin).</summary>
-    private float PairsNaturalWidth() {
-        var style = ImGui.GetStyle();
-        var scale = UiScale;
-        var status = MathF.Max(ImGui.CalcTextSize("离线").X, ImGui.CalcTextSize("已暂停").X);
-        var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + style.ItemSpacing.X + 12 * scale + 12 * scale;
-        var scrollbar = config.SyncPairs.Count > 15 ? style.ScrollbarSize : 0;
-        return ImGui.CalcTextSize("XXXXX-XXXXX").X + 150 * scale + status + buttons + style.CellPadding.X * 8 + scrollbar;
+    // All lists share the same three controls: settings, sound and pause.
+    private static float PairButtonWidth() => MathF.Ceiling(ImGui.GetFrameHeight() * 1.25f);
+
+    private static float PairButtonsWidth() =>
+        3 * PairButtonWidth() + 2 * ImGui.GetStyle().ItemSpacing.X;
+
+    private static bool PairButton(string id, FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
+        var at = ImGui.GetCursorScreenPos();
+        var size = new Vector2(width > 0 ? width : PairButtonWidth(), ImGui.GetFrameHeight());
+        var clicked = ImGui.InvisibleButton("##" + id, size);
+        var hovered = ImGui.IsItemHovered();
+        var draw = ImGui.GetWindowDrawList();
+        if(hovered || ImGui.IsItemActive()) {
+            var bg = ImGui.IsItemActive() ? SettingsWindow.ChromeActive : SettingsWindow.ChromeHover;
+            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), 4 * UiScale);
+        }
+        SettingsWindow.IconText(draw, at + size / 2, icon, tint ?? (hovered ? SettingsWindow.White : new Vector4(0.82f, 0.82f, 0.84f, 1f)), 0.92f);
+        return clicked;
     }
 
-    /// <summary>The pairs' table: past 15 of them, 15 rows high with a scroll bar (not on down off the screen).</summary>
-    private bool PairsTable(int count) {
-        const int shown = 15;
-        var scroll = count > shown;
-        var rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2;
-        var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit | (scroll ? ImGuiTableFlags.ScrollY : ImGuiTableFlags.None);
-        return ImGui.BeginTable("##pairs", 4, flags, new Vector2(PairsTableWidth(PairsNaturalWidth()), scroll ? rowHeight * shown : 0));
+    private static bool PairPauseButton(bool paused) =>
+        PairButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, paused ? SettingsWindow.Amber : null);
+
+    private static bool BeginPairsTable(string id, bool direct) {
+        const ImGuiTableFlags flags = ImGuiTableFlags.SizingFixedFit;
+        if(!ImGui.BeginTable(id, direct ? 4 : 3, flags, new Vector2(ImGui.GetContentRegionAvail().X, 0))) return false;
+        ImGui.TableSetupColumn("名称", ImGuiTableColumnFlags.WidthStretch);
+        if(direct) ImGui.TableSetupColumn("同步码", ImGuiTableColumnFlags.WidthFixed, ImGui.CalcTextSize("WWWWW-WWWWW").X * 0.85f);
+        ImGui.TableSetupColumn("状态", ImGuiTableColumnFlags.WidthFixed, PairStatusWidth());
+        ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, PairButtonsWidth());
+        return true;
     }
 
     /// <summary>A small button with an icon (FontAwesome) on it - tinted, if a colour's given.</summary>
-    private static bool IconButton(string id, Dalamud.Interface.FontAwesomeIcon icon, Vector4? tint = null) {
+    private static bool IconButton(string id, Dalamud.Interface.FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
         SharpFonts.PushIcon();
         if(tint is { } colour) ImGui.PushStyleColor(ImGuiCol.Text, colour);
-        var clicked = ImGui.Button($"{icon.ToIconString()}##{id}");
+        var clicked = ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
         if(tint != null) ImGui.PopStyleColor();
         ImGui.PopFont();
         return clicked;
@@ -474,27 +482,27 @@ public sealed partial class Plugin {
     private bool DrawSyncDevSettings() {
         var changed = false;
         if(ImGui.Checkbox("跟随牵我手的配对玩家", ref config.FollowWhenLed)) changed = true;
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("牵着你的配对玩家走开时，由游戏自带的 /follow 跟着对方。");
+        if(ImGui.IsItemHovered()) PluginTip.Text("牵着你的配对玩家走开时，由游戏自带的 /follow 跟着对方。");
         if(ImGui.Checkbox("与牵我手的配对玩家一起走（代替 /follow）", ref config.WalkWithPair)) changed = true;
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("配对玩家牵着你走时：你的角色会通过游戏自带的移动输入走在对方身边。");
+        if(ImGui.IsItemHovered()) PluginTip.Text("配对玩家牵着你走时：你的角色会通过游戏自带的移动输入走在对方身边。");
         if(ImGui.Checkbox("牵手时缓步走", ref config.WalkWhenHolding)) changed = true;
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("牵着别人时：自动开启走路模式（松手后恢复原状）。");
+        if(ImGui.IsItemHovered()) PluginTip.Text("牵着别人时：自动开启走路模式（松手后恢复原状）。");
         var width = 200 * UiScale;
         var trail = config.LeadTrail * 100f;
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("落后距离", ref trail, 0f, 100f, "%.0f%%")) { config.LeadTrail = trail / 100f; changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("你牵着的人走起来之后，离你肩膀多远跟在后面。");
+        if(ImGui.IsItemHovered()) PluginTip.Text("你牵着的人走起来之后，离你肩膀多远跟在后面。");
         var start = config.LeadStart * 100f;
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("起步追赶量", ref start, 0f, 100f, "%.0f%%")) { config.LeadStart = start / 100f; changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("你起步时对方初始的落后量和拖拽感。");
+        if(ImGui.IsItemHovered()) PluginTip.Text("你起步时对方初始的落后量和拖拽感。");
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("追赶时间", ref config.LeadSettle, 0.2f, 8f, "%.1f 秒")) changed = true;
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("从起步追赶量过渡到正常落后 / 拖拽需要多久。");
+        if(ImGui.IsItemHovered()) PluginTip.Text("从起步追赶量过渡到正常落后 / 拖拽需要多久。");
         var drag = config.LeadDrag * 100f;
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("拖拽感", ref drag, 0f, 100f, "%.0f%%")) { config.LeadDrag = drag / 100f; changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("对方跟随你的步伐有多迟钝。");
+        if(ImGui.IsItemHovered()) PluginTip.Text("对方跟随你的步伐有多迟钝。");
         if(ImGui.Checkbox("与我同行的配对玩家：使用对方真实角色（被牵引定位，并非复制体）", ref config.RealPairs)) changed = true;
         ImGui.BeginDisabled(config.RealPairs);
         if(ImGui.Checkbox("把我牵着的配对玩家显示为复制体（更平滑）", ref config.PairCopies)) changed = true;
@@ -521,45 +529,19 @@ public sealed partial class Plugin {
 
     /// <summary>(Settings:) connecting, your code, your pairs.</summary>
     private bool DrawSyncSettings() {
-        var changed = false;
-        if(ImGui.Checkbox("连接同步", ref config.SyncEnabled)) {
-            if(!config.SyncEnabled) StopSync();
-            changed = true;
-        }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("连接到 Slappy & Grabby 服务器，这样与你配对的玩家能看到你的抓取、牵引绳和手机——你也能看到他们的。\n关闭：只有你自己能看到你做的动作。");
-        if(config.SyncEnabled) changed |= DrawAutoPairToggle();
-        if(walkProblem.Length > 0) ImGui.TextColored(new System.Numerics.Vector4(1f, 0.5f, 0.4f, 1f), walkProblem);
-        if(!config.SyncEnabled) {
-            ImGui.TextDisabled("未连接。");
-            return changed;
-        }
-        var status = SyncStatus;
-        var good = status == "已连接";
-        ImGui.TextColored(good ? new Vector4(0.5f, 1f, 0.5f, 1f) : new Vector4(1f, 0.8f, 0.4f, 1f), status);
-        if(syncProblem.Length > 0) ImGui.TextColored(new Vector4(1f, 0.5f, 0.5f, 1f), syncProblem);
+        var changed = DrawSyncToolbar();
+        if(walkProblem.Length > 0) ImGui.TextWrapped(walkProblem);
+        if(!config.SyncEnabled) return changed;
+        if(syncProblem.Length > 0) ImGui.TextWrapped(syncProblem);
 
-        ImGui.TextUnformatted("你的同步码：");
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("这个角色的同步码——你的每个角色各有自己的同步码和配对。");
-        ImGui.SameLine();
-        if(syncUid.Length > 0) {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), FormatUid(syncUid));
-            ImGui.SameLine();
-            if(ImGui.SmallButton("复制##synccode")) ImGui.SetClipboardText(FormatUid(syncUid));
-        } else ImGui.TextDisabled("（连接后显示）");
-
-        ImGui.SetNextItemWidth(140 * UiScale);
-        CardFieldBegin();
-        var enter = ImGui.InputTextWithHint("##addpair", "XXXXX-XXXXX", ref addPairText, 16, ImGuiInputTextFlags.EnterReturnsTrue);
-        CardFieldEnd();
-        ImGui.SameLine();
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("好友的同步码。双方都要添加对方的码——只有双方都添加后才会配对。");
-        if(ImGui.Button("添加配对") || enter) {
-            var uid = CleanUid(addPairText);
+        if(DrawPairEntry(out var uid)) {
             if(uid.Length == 0) addPairProblem = "这不是同步码（10 位字母 / 数字）。";
             else if(uid == syncUid) addPairProblem = "这是你自己的同步码。";
             else if(config.SyncPairs.Any(p => p.Uid == uid)) addPairProblem = "已经添加过了。";
             else if(config.SyncPairs.Count >= 200) addPairProblem = "配对数量已达上限（200）。";
             else {
+                foreach(var (ident, pin) in config.CodePins)
+                    if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) PromoteAudio(uid, ident);
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
                 addPairText = addPairProblem = string.Empty;
@@ -569,121 +551,157 @@ public sealed partial class Plugin {
         }
         if(addPairProblem.Length > 0) ImGui.TextColored(new Vector4(1f, 0.5f, 0.5f, 1f), addPairProblem);
 
-        // a search: only the pairs that match, whichever list they're in - the drop-downs out of the way meanwhile
         ImGui.Spacing();
-        ImGui.SetNextItemWidth(-1);
-        CardFieldBegin();
-        ImGui.InputTextWithHint("##pairsearch", "搜索配对（名字、备注或代码）", ref pairSearch, 60);
-        CardFieldEnd();
-        var find = pairSearch.Trim();
-        if(find.Length > 0) {
-            bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
-            var direct = config.SyncPairs.Where(p => Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid))).ToList();
-            var auto = config.AutoPair ? AutoRows().FindAll(r => Match(r.Name)) : new();
-            if(direct.Count == 0 && auto.Count == 0) ImGui.TextDisabled("没有匹配的配对。");
-            if(direct.Count > 0) changed |= DirectPairsTable(direct);
-            if(auto.Count > 0) changed |= DrawAutoTable("##autofound", auto, false);
-            return changed;
-        }
-        // your pairs (added by code) - a drop-down, open to start with
-        var pairsOpen = ImGui.CollapsingHeader($"直接配对（{config.SyncPairs.Count}）###directpairs", ImGuiTreeNodeFlags.DefaultOpen);
-        if(!pairsOpen) {
-        } else if(config.SyncPairs.Count == 0) {
-            ImGui.TextDisabled("还没有配对。");
-        } else changed |= DirectPairsTable(config.SyncPairs);
-        changed |= DrawAutoPairs();
+        changed |= DrawPairViewport(DrawPairSearch());
         return changed;
+    }
+
+    private float pairContentHeight;
+
+    private bool DrawPairViewport(bool searchChanged) {
+        // Keep the search field outside the one scrollable area shared by all groups.
+        var style = ImGui.GetStyle();
+        var limit = 10 * (ImGui.GetFrameHeight() + 2 * style.CellPadding.Y);
+        var height = pairContentHeight > 0 ? MathF.Min(pairContentHeight, limit) : limit;
+        // (all of it fits: nothing to scroll - else the wheel nudged the first group up under the search field)
+        var fits = pairContentHeight > 0 && pairContentHeight <= limit;
+        var flags = ImGui.GetIO().KeyCtrl || fits ? ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None;
+        if(fits) flags |= ImGuiWindowFlags.NoScrollbar;
+        ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, style.ScrollbarSize * 0.75f);
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab, SettingsWindow.ChromeHover with { W = 0.55f });
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabHovered, SettingsWindow.ChromeHover);
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabActive, SettingsWindow.ChromeActive);
+        var visible = ImGui.BeginChild("##pairlists", new Vector2(0, height), false, flags);
+        ImGui.PopStyleColor(3);
+        ImGui.PopStyleVar();
+        try {
+            if(!visible) return false;
+            if(searchChanged || fits) ImGui.SetScrollY(0);
+            // Measure once, including table padding and the current fold state, for the next frame.
+            var start = ImGui.GetCursorPosY();
+            var changed = DrawPairLists(pairSearch.Trim(), searchChanged);
+            pairContentHeight = MathF.Ceiling(MathF.Max(ImGui.GetFrameHeight(), ImGui.GetCursorPosY() - start));
+            return changed;
+        } finally { ImGui.EndChild(); }
+    }
+
+    private void SetDirectPaused(SyncPair pair, bool paused) {
+        if(pair.Paused == paused) return;
+        pair.Paused = paused;
+        if(paused) {
+            autoPairUids.Remove(pair.Uid);
+            DropRemote(pair.Uid);
+            if(syncPeers.TryGetValue(pair.Uid, out var peer)) peer.Online = false;
+        } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
+        SendPairs();
     }
 
     private string pairSearch = string.Empty;
 
-    /// <summary>The direct pairs' buttons' width: settings, pause - and the bin a gap away.</summary>
-    private float PairButtonsWidth() =>
-        IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X * 2 + 12 * UiScale;
+    private static void BeginPairRow(float width) {
+        ImGui.TableNextRow();
+        ImGui.TableNextColumn();
+        var padding = ImGui.GetStyle().CellPadding;
+        var top = ImGui.GetCursorScreenPos() - padding;
+        var bottom = top + new Vector2(width, ImGui.GetFrameHeight() + 2 * padding.Y);
+        if(ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(top, bottom, false))
+            ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.085f)));
+    }
 
-    /// <summary>The direct pairs given, as a table: code, note, status, the buttons.</summary>
+    private static bool PairName(string name, float labelX) {
+        var at = ImGui.GetCursorScreenPos();
+        var size = new Vector2(MathF.Max(1f, ImGui.GetContentRegionAvail().X), ImGui.GetFrameHeight());
+        var clicked = ImGui.InvisibleButton("##name", size);
+        // Keep the entire cell clickable, including the space underneath the group icon.
+        at.X = labelX;
+        var color = name.Length == 0 ? ImGuiCol.TextDisabled : ImGuiCol.Text;
+        ImGui.GetWindowDrawList().AddText(at + new Vector2(0, (size.Y - ImGui.GetTextLineHeight()) / 2),
+            ImGui.GetColorU32(color), name.Length == 0 ? "添加备注" : name);
+        return clicked;
+    }
+
+    private bool DirectOnline(SyncPair pair) =>
+        !pair.Paused && syncPeers.TryGetValue(pair.Uid, out var peer) && peer.Online;
+
+    // Reuse the identity index, never scan the object table for each row.
+    private string DirectName(SyncPair pair) =>
+        syncPeers.TryGetValue(pair.Uid, out var peer) && byIdent.TryGetValue(peer.Ident, out var address) &&
+        identCache.TryGetValue(address, out var known) && known.Ident == peer.Ident ? known.Name : string.Empty;
+
+    private string pairNoteDraft = string.Empty;
+
+    private bool DirectPairName(SyncPair pair, float labelX) {
+        var name = DirectName(pair);
+        var display = name.Length > 0 ? name : pair.Note;
+        PairName(display, labelX);
+        if(ImGui.IsItemHovered()) {
+            if(ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) {
+                pairNoteDraft = pair.Note;
+                ImGui.OpenPopup("##editnote");
+            } else {
+                var detail = name.Length > 0 && pair.Note.Length > 0 && name != pair.Note ? pair.Note : null;
+                PluginTip.Show(display.Length > 0 ? display : null, detail, ("编辑备注", "双击左键"));
+            }
+        }
+        if(!PluginTip.BeginPopup("##editnote")) return false;
+        ImGui.TextDisabled($"{FormatUid(pair.Uid)} 的备注");
+        if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+        ImGui.SetNextItemWidth(16 * ImGui.GetFontSize());
+        var enter = ImGui.InputTextWithHint("##note", "名称或备注", ref pairNoteDraft, 40, ImGuiInputTextFlags.EnterReturnsTrue);
+        var save = ImGui.Button("保存") || enter;
+        ImGui.SameLine();
+        if(ImGui.Button("取消") || save) ImGui.CloseCurrentPopup();
+        PluginTip.EndPopup();
+        if(!save || pair.Note == pairNoteDraft) return false;
+        pair.Note = pairNoteDraft;
+        return true;
+    }
+
+    private static void PairCode(string uid) {
+        var code = FormatUid(uid);
+        var at = ImGui.GetCursorScreenPos();
+        var height = ImGui.GetFrameHeight();
+        var textSize = ImGui.CalcTextSize(code) * 0.85f;
+        var copied = ImGui.InvisibleButton("##copycode", new Vector2(textSize.X, height));
+        if(copied) ImGui.SetClipboardText(code);
+        var hovered = ImGui.IsItemHovered();
+        SettingsWindow.BigText(ImGui.GetWindowDrawList(), at + new Vector2(0, (height - textSize.Y) / 2), code,
+            hovered ? SettingsWindow.Sky : new Vector4(0.72f, 0.73f, 0.76f, 1f), 0.85f);
+        if(copied) PluginTip.Text("已复制！");
+        else if(hovered) PluginTip.Action("复制同步码");
+    }
+
     private bool DirectPairsTable(List<SyncPair> pairs) {
+        var width = ImGui.GetContentRegionAvail().X;
         var changed = false;
-        if(!PairsTable(pairs.Count)) return false;
-            ImGui.TableSetupColumn("同步码", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("备注", ImGuiTableColumnFlags.WidthStretch);   // (the note: whatever's left - narrow windows keep the buttons)
-            ImGui.TableSetupColumn("状态", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, PairButtonsWidth());   // (the buttons - the trash can at the far right)
+        var labelX = ImGui.GetCursorScreenPos().X + PairLabelInset;
+        if(!BeginPairsTable("##pairs", true)) return false;
             SyncPair? remove = null;
             foreach(var pair in pairs) {
                 ImGui.PushID(pair.Uid);
-                ImGui.TableNextRow();
+                BeginPairRow(width);
+                changed |= DirectPairName(pair, labelX);
                 ImGui.TableNextColumn();
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(FormatUid(pair.Uid));
+                PairCode(pair.Uid);
                 ImGui.TableNextColumn();
-                ImGui.SetNextItemWidth(-1);
-                if(ImGui.InputTextWithHint("##note", "名字 / 备注", ref pair.Note, 40)) changed = true;
+                PairStatus(pair.Paused, DirectOnline(pair));
+                var muted = PairIndicators(pair.Uid, pair, ref changed);
                 ImGui.TableNextColumn();
-                ImGui.AlignTextToFramePadding();
-                syncPeers.TryGetValue(pair.Uid, out var peer);
-                if(pair.Paused) {
-                    ImGui.TextColored(new Vector4(1f, 0.75f, 0.35f, 1f), "已暂停");
-                } else if(peer is { Online: true }) {
-                    ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), "在线");
-                } else {
-                    ImGui.TextDisabled("离线");
-                }
-                ImGui.TableNextColumn();
-                // this pair's settings: a gear - its drop-down has the whitelist ticks
-                if(IconButton("settings", Dalamud.Interface.FontAwesomeIcon.Cog)) ImGui.OpenPopup("##pairsettings");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("这个配对的设置");
-                if(ImGui.BeginPopup("##pairsettings")) {
-                    if(ImGui.Checkbox("牵手", ref pair.HandsOk)) { changed = true; if(!pair.HandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow; } ConsentTip("Hands");
-                    if(ImGui.Checkbox("牵引绳", ref pair.LeashOk)) changed = true; ConsentTip("Leash");
-                    if(ImGui.Checkbox("抱起", ref pair.CarryOk)) changed = true; ConsentTip("Carry");
-                    if(ImGui.Checkbox("亲吻", ref pair.KissOk)) changed = true; ConsentTip("Kiss");
-                    if(ImGui.Checkbox("脱衣", ref pair.UndressOk)) changed = true; ConsentTip("Undress");
-                    if(ImGui.Checkbox("DPS", ref pair.DpsOk)) changed = true; ConsentTip("DPS");
-                    if(ImGui.Checkbox("触碰", ref pair.TouchOk)) changed = true; ConsentTip("Touch");
-                    ImGui.Separator();
-                    if(ImGui.Button("恢复默认##pairreset")) {
-                        if(pair.HandsOk && !config.DefHandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow;
-                        pair.HandsOk = config.DefHandsOk; pair.LeashOk = config.DefLeashOk; pair.CarryOk = config.DefCarryOk; pair.KissOk = config.DefKissOk;
-                        pair.UndressOk = config.DefUndressOk; pair.DpsOk = config.DefDpsOk; pair.TouchOk = config.DefTouchOk;
-                        changed = true;
-                    }
-                    ImGui.EndPopup();
-                }
+                changed |= PairSettingsMenu(pair.Uid, pair, out var unpair);
+                if(unpair) remove = pair;
+                changed |= PairSpeaker(pair.Uid, muted);
                 ImGui.SameLine();
-                if(IconButton("pause", pair.Paused ? Dalamud.Interface.FontAwesomeIcon.Play : Dalamud.Interface.FontAwesomeIcon.Pause)) {
-                    pair.Paused = !pair.Paused;
+                if(PairPauseButton(pair.Paused)) {
+                    SetDirectPaused(pair, !pair.Paused);
                     changed = true;
-                    if(pair.Paused) {
-                        autoPairUids.Remove(pair.Uid);
-                        DropRemote(pair.Uid);
-                        if(syncPeers.TryGetValue(pair.Uid, out var paused)) paused.Online = false;
-                    } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
-                    SendPairs();
                 }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(pair.Paused ? "恢复：重新配对——你们又能看到彼此了。" : "暂停：暂时不配对（对方看不到你的，你也看不到对方的）——但不会删除对方。");
-                ImGui.SameLine();
-                // (the trash can over at the right edge - a gap between it and the rest)
-                SharpFonts.PushIcon();
-                var trashWidth = ImGui.CalcTextSize(FontAwesomeIcon.Trash.ToIconString()).X + ImGui.GetStyle().FramePadding.X * 2;
-                ImGui.PopFont();
-                var trashFrom = ImGui.GetCursorPosX();
-                ImGui.SetCursorPosX(MathF.Max(trashFrom + 12 * UiScale, trashFrom + ImGui.GetContentRegionAvail().X - trashWidth));
-                if(IconButton("remove", Dalamud.Interface.FontAwesomeIcon.Trash, new Vector4(1f, 0.35f, 0.35f, 1f))) ImGui.OpenPopup("##removepair");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("删除这个配对");
-                if(ImGui.BeginPopup("##removepair")) {
-                    ImGui.TextUnformatted($"要把 {(pair.Note.Length > 0 ? pair.Note : FormatUid(pair.Uid))} 从配对中删除吗？");
-                    ImGui.TextDisabled("之后需要重新互相添加同步码。");
-                    ImGui.Spacing();
-                    if(ImGui.Button("删除##yes", new Vector2(90 * UiScale, 0))) { remove = pair; ImGui.CloseCurrentPopup(); }
-                    ImGui.SameLine();
-                    if(ImGui.Button("取消##no", new Vector2(90 * UiScale, 0))) ImGui.CloseCurrentPopup();
-                    ImGui.EndPopup();
-                }
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, "暂停会停止双向同步，但保留该配对。", (pair.Paused ? "恢复同步" : "暂停同步", "左键"));
                 ImGui.PopID();
             }
             ImGui.EndTable();
             if(remove != null) {
+                AudioPrefs.Set(remove.Uid, null);
+                StopPairAudio(remove.Uid);
                 config.SyncPairs.Remove(remove);
                 autoPairUids.Remove(remove.Uid);
                 ForgetPeer(remove.Uid);

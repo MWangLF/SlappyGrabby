@@ -34,6 +34,7 @@ public sealed partial class Plugin {
         public bool FromYou;       // (not from a file: you, as you were when it was made - a clone of you)
         public int Stage;          // (1 being read - not drawn yet; 2 its mods on, waiting to be drawn; 3 all on)
         public int Checks;         // (looked at again after it's all on: whether it kept it)
+        public bool OthersCollection;   // (given another collection by someone else - Brio, by hand: theirs, left alone)
         public double Since;
     }
 
@@ -807,10 +808,16 @@ public sealed partial class Plugin {
     private unsafe void ActorLookCheck(ActorOne actor, ActorLook look, ushort index) {
         if(((GameObjectStruct*)actor.Address)->DrawObject == null || look.Read is not { } read) return;
         var redrawn = false;
-        if(look.Collection != Guid.Empty)
+        // (its own collection given again only at the first look - just made, a redraw may have lost it. Later, another
+        // collection on it is someone's choice (Brio, by hand - other mods, animations): left alone. Given ours back each
+        // time, the two took turns drawing it again, on and on)
+        if(look.Collection != Guid.Empty && !look.OthersCollection)
             try {
                 var (valid, _, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(index);
-                if(valid && id != look.Collection) {
+                if(valid && id != look.Collection && look.Checks > 1) {
+                    look.OthersCollection = true;
+                    Log.Warning($"[actor] {actor.Label} was given another collection - left on it");
+                } else if(valid && id != look.Collection) {
                     var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", look.Collection, index, true);
                     Interface.GetIpcSubscriber<int, int, object?>("Penumbra.RedrawObject.V5").InvokeAction(index, 0);
                     redrawn = true;
@@ -822,8 +829,6 @@ public sealed partial class Plugin {
                 var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
                 if(LoggingOn || answer != 0) Log.Warning($"[actor] {actor.Label}: its look put on again ({answer}){(redrawn ? ", after drawing it again" : string.Empty)}");
             } catch(Exception) { }
-        // (drawn again: looked at once more after)
-        if(redrawn && look.Checks >= 2) look.Checks = 1;
         look.Since = clock.Elapsed.TotalSeconds;
     }
 
@@ -900,17 +905,17 @@ public sealed partial class Plugin {
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "演员");
             if(ActorControlOn) { ImGui.SameLine(); ImGui.TextColored(new Vector4(1f, 0.25f, 0.25f, 1f), "正在控制演员！"); }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("出现在你身边的角色，仅在你自己屏幕上显示。\n可以抓取、牵手、拴牵引绳或抱起——它会跟着你一起走。");
+            if(ImGui.IsItemHovered()) PluginTip.Text("出现在你身边的角色，仅在你自己屏幕上显示。\n可以抓取、牵手、拴牵引绳或抱起——它会跟着你一起走。");
             // (Spawn actor: not made yet - what it's to be picked first)
             ImGui.SetCursorPosX(x);
             ImGui.BeginDisabled(actors.Count >= ActorsMost);
             if(ImGui.Button("生成演员##actor", new Vector2(inner, 0))) ImGui.OpenPopup("##actorpick");
             ImGui.EndDisabled();
-            if(ImGui.BeginPopup("##actorpick")) {
+            if(PluginTip.BeginPopup("##actorpick")) {
                 if(ImGui.Selectable("你的克隆体")) SpawnActorClone();
                 if(ImGui.Selectable("从 MCDF 文件载入…"))
                     actorFiles.OpenFileDialog("选择 MCDF 文件", "MCDF{.mcdf}", (ok, path) => { if(ok && !string.IsNullOrEmpty(path)) SpawnActorFromFile(path); });
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
             // (each one: clicked - targeted; the x: gone)
             nint gone = 0;
@@ -935,7 +940,7 @@ public sealed partial class Plugin {
                         }
                     }
                     if(chosen) ImGui.PopStyleColor();
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(chosen ? "当前摆姿势所扮演的演员：抓取、亲吻、设置和心形都归它。\n点击：切回你自己。" : "点击：以这个演员的身份摆姿势。");
+                    if(ImGui.IsItemHovered()) PluginTip.Show(null, chosen ? "当前以该演员的身份进行抓取、亲吻、摆姿与设置。" : null, (chosen ? "切回你自己" : "扮演该演员", "左键"));
                     if(ours != null) {
                         ImGui.SameLine(x + inner - closeWidth);
                         if(ImGui.Button($"x##actorgoneg{address}")) gone = address;
@@ -962,8 +967,8 @@ public sealed partial class Plugin {
                     }
                 }
                 if(isPicked) ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(isPicked ? "点击：取消选择。" : a.GameTargets || !a.Drawn ? "点击：选中并设为游戏目标——下方显示它的设置。"
-                    : $"点击：选中——下方显示它的设置。\n游戏无法将其设为目标（{a.GameSays}）。");
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, isPicked ? null : a.GameTargets || !a.Drawn ? "下方显示其设置。"
+                    : $"下方显示其设置。游戏无法将其设为目标（{a.GameSays}）。", (isPicked ? "取消选择" : a.GameTargets || !a.Drawn ? "选中并设为目标" : "选中演员", "左键"));
                 ImGui.SameLine(x + inner - closeWidth);
                 if(ImGui.Button($"x##actorgone{a.Address}")) gone = a.Address;
             }
@@ -982,11 +987,17 @@ public sealed partial class Plugin {
                 ImGui.BeginDisabled(picked == null);
                 var copying = picked is { Anim: not 0 };
                 if(ImGui.Button(copying ? "释放动画##actor" : "设置动画##actor") && picked != null) { if(copying) ActorFreeAnim(picked); else ActorCopyAnim(picked); }
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "请先在上方选中一个演员。" : copying ? "恢复它自己的动画。" : "让它锁定在你当前的动画上并保持。" );
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                    if(picked == null) PluginTip.Text("请先在上方选中一个演员。");
+                    else PluginTip.Action(copying ? "恢复原本的动画" : "让演员保持你当前的动画");
+                }
                 ImGui.SameLine();
                 var looking = picked is { TargetsYou: true };
                 if(ImGui.Button(looking ? "取消注视你##actor" : "注视你##actor") && picked != null) picked.TargetsYou = !looking;
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "请先在上方选中一个演员。" : looking ? "它会停止注视你。" : "它会以你为目标：头部和视线跟着你移动。");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                    if(picked == null) PluginTip.Text("请先在上方选中一个演员。");
+                    else PluginTip.Action(looking ? "停止注视你" : "头部与视线跟随你");
+                }
                 // (the mouse's grabs, slaps and kisses: this actor's, while it's picked - off unless ticked)
                 if(picked != null && !posing) {   // (GPose: the one clicked above is the one controlled - nothing to tick)
                     ImGui.SameLine();
@@ -995,7 +1006,7 @@ public sealed partial class Plugin {
                         picked.HandsOn = theirHands;
                         if(!theirHands && !handLock) ActorHandsDrop(picked);
                     }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("选中该演员时，鼠标的抓取、拍打和亲吻由这个演员执行，而非你自己——\n心形按钮也归它：高潮、定向射精、清理、排出。\n你自己的手保持原样。仅在你屏幕上生效，配对玩家不会看到。");
+                    if(ImGui.IsItemHovered()) PluginTip.Text("选中该演员时，鼠标的抓取、拍打和亲吻由这个演员执行，而非你自己——\n心形按钮也归它：高潮、定向射精、清理、排出。\n你自己的手保持原样。仅在你屏幕上生效，配对玩家不会看到。");
                 }
                 ImGui.EndDisabled();
                 // (a clone of you stays as you were when it was made - made you again, as you are now, only when asked)
@@ -1004,13 +1015,13 @@ public sealed partial class Plugin {
                     ImGui.BeginDisabled(picked.Look.Stage != 3);
                     if(ImGui.Button("更新外观##actor")) ActorLookRenew(picked);
                     ImGui.EndDisabled();
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("把当前外观重新应用到该克隆体上。\n否则它保持生成时的外观。");
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("把当前外观重新应用到该克隆体上。\n否则它保持生成时的外观。");
                 }
                 // (moved a little from where it stands - not while it's led: that puts it back)
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorOffsetOpen);
                 actorOffsetOpen = ImGui.TreeNodeEx("演员偏移##actoroffset", ImGuiTreeNodeFlags.NoTreePushOnOpen);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("在原位移动或下蹲选中的演员。\n被牵手、拴住或抱起时，偏移会恢复为零。");
+                if(ImGui.IsItemHovered()) PluginTip.Text("在原位移动或下蹲选中的演员。\n被牵手、拴住或抱起时，偏移会恢复为零。");
                 if(actorOffsetOpen) {
                     var ledNow = picked == null || ActorLed(picked.Address);
                     ImGui.BeginDisabled(ledNow);
@@ -1033,7 +1044,7 @@ public sealed partial class Plugin {
                     // (only when moved here: risen on the knees - the wheel's - is past the slider's end, and stays as it is)
                     var crouchMoved = ImGui.SliderFloat("下蹲##actorcrouch", ref down, 0f, 100f, "%.0f%%");
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { down = 0f; crouchMoved = true; }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("右键：恢复站立。");
+                    if(ImGui.IsItemHovered()) PluginTip.Action("恢复站立", "右键");
                     if(crouchMoved && !ledNow && picked != null) ActorCrouchPut(picked, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
                     if(!ledNow && picked != null) {
                         picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
@@ -1048,7 +1059,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorSceneOpen);
                 actorSceneOpen = ImGui.TreeNodeEx("DPS 场景##actorscene", ImGuiTreeNodeFlags.NoTreePushOnOpen);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("在你和你的演员之间指定攻方、受方与部位。");
+                if(ImGui.IsItemHovered()) PluginTip.Text("在你和你的演员之间指定攻方、受方与部位。");
                 if(actorSceneOpen) {
                     var cast = new List<(nint Address, string Name)>();
                     // (GPose: every actor there - you among them, by name)
@@ -1081,14 +1092,14 @@ public sealed partial class Plugin {
                     ImGui.BeginDisabled(!ok);
                     if(ImGui.Button("添加##actorscene", new Vector2(70 * scale, 0))) { if(!config.DpsOn) { config.DpsOn = true; Save(); } DpsPoseAdd(sceneGiver, sceneReceiver, sceneSpot); }
                     ImGui.EndDisabled();
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("攻方的插入受方的部位。\n手部：受方的手放在攻方身上。");
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("攻方的插入受方的部位。\n手部：受方的手放在攻方身上。");
                     ImGui.SameLine();
                     if(ImGui.Button("全部清除##actorscene")) dpsPose.Clear();
                     // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
                     ImGui.SetCursorPosX(x);
                     var auto = config.AutoAlign;
                     if(ImGui.Checkbox("自动对齐##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("添加阴部或后庭动作时：攻方会被移动并转向对准该部位（若受方是你且不在集体动作中，无法自动对齐）。\n在集体动作中可用对齐微调继续调整。");
+                    if(ImGui.IsItemHovered()) PluginTip.Text("添加阴部或后庭动作时：攻方会被移动并转向对准该部位（若受方是你且不在集体动作中，无法自动对齐）。\n在集体动作中可用对齐微调继续调整。");
                     var remove = -1;
                     for(var i = 0; i < dpsPose.Count; i++) {
                         var (giver, receiver, spot) = dpsPose[i];
@@ -1126,7 +1137,7 @@ public sealed partial class Plugin {
         var hovered = ImGui.IsItemHovered();
         draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? new Vector4(0.95f, 0.45f, 0.72f, 1f) : pink), rounding, outerCorners);
         SettingsWindow.IconText(draw, tabAt + tabSize / 2, Dalamud.Interface.FontAwesomeIcon.User, Vector4.One, 0.75f);   // (a person: the actors)
-        if(hovered) ImGui.SetTooltip(actorDrawerOpen ? "收起演员面板" : "演员：身边的克隆体或来自 MCDF 文件的外观");
+        if(hovered) PluginTip.Text(actorDrawerOpen ? "收起演员面板" : "演员：身边的克隆体或来自 MCDF 文件的外观");
         ImGui.End();
     }
 
@@ -1178,9 +1189,11 @@ internal static class McdfReader {
             if(root.TryGetProperty("Files", out var list) && list.ValueKind == JsonValueKind.Array)
                 foreach(var one in list.EnumerateArray()) {
                     if(one.ValueKind != JsonValueKind.Object || !one.TryGetProperty("Length", out var size) || !size.TryGetInt64(out var bytes) || bytes < 0) throw new InvalidDataException("文件数据损坏");
+                    // (checked before adding: a huge length would wrap the total round to below the cap)
+                    if(bytes > MostBytes - total) throw new InvalidDataException("文件过大");
                     total += bytes;
                     files.Add((Paths(one), bytes));
-                    if(files.Count > MostFiles || total > MostBytes) throw new InvalidDataException("文件过大");
+                    if(files.Count > MostFiles) throw new InvalidDataException("文件过大");
                 }
             if(root.TryGetProperty("FileSwaps", out var swaps) && swaps.ValueKind == JsonValueKind.Array)
                 foreach(var one in swaps.EnumerateArray()) {

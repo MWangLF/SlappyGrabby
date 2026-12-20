@@ -32,8 +32,46 @@ public sealed partial class Plugin {
             if(ImGui.IsItemDeactivatedAfterEdit() || changed && !ImGui.IsAnyItemActive()) plugin.Save();
         }
 
+        private string expressionName = "ahegao";
+        public override void OnClose() => plugin.exprDemoAsk = -1;
+
         public override void Draw() {
             var p = plugin;
+            // (your face as posed now - by a posing tool - saved as an expression)
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Expression");
+            ImGui.SameLine(110);
+            ImGui.SetNextItemWidth(140);
+            ImGui.InputText("##exprname", ref expressionName, 40);
+            ImGui.SameLine();
+            if(ImGui.Button("Capture my face##expr")) p.ExpressionCapture(expressionName);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Customize+ off; saved to the plugin folder's expressions");
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Style");
+            ImGui.SameLine(110);
+            ImGui.BeginDisabled(!p.config.Enabled || SelfLalafell);
+            if(ImGui.Button("Prev##expr")) p.SelectExpression(p.exprStyleIndex - 1);
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(220);
+            var selected = p.exprStyleIndex;
+            if(ImGui.Combo("##exprstyle", ref selected, ExprStyleNames, ExprStyleNames.Length)) p.SelectExpression(selected);
+            ImGui.SameLine();
+            if(ImGui.Button("Next##expr")) p.SelectExpression(p.exprStyleIndex + 1);
+            ImGui.SetCursorPosX(110);
+            if(ImGui.Button(p.exprCycling ? "Replay this##expr" : "Demo##expr")) p.SelectExpression(p.exprStyleIndex);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Preview this style on yourself for 30 seconds.");
+            ImGui.SameLine();
+            if(ImGui.Button($"Play all {Previews.Value.Length}##expr")) p.exprDemoAsk = 2;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Play each named expression once for six seconds.");
+            ImGui.SameLine();
+            ImGui.BeginDisabled(!p.ExpressionDemoOn);
+            if(ImGui.Button("Stop##exprdemo")) p.exprDemoAsk = -1;
+            ImGui.EndDisabled();
+            ImGui.EndDisabled();
+            if(p.ExpressionDemoOn) {
+                ImGui.SameLine();
+                ImGui.TextDisabled($"{System.Math.Max(0, System.Math.Ceiling(p.exprDemoUntil - p.clock.Elapsed.TotalSeconds))}s left");
+            }
             // (drips out of a spot - on your screen only)
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("滴落");
@@ -77,7 +115,7 @@ public sealed partial class Plugin {
             ImGui.Checkbox("持续进行##squirt", ref p.squirtLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 1 ? "正在选择…##squirtpick" : "选择位置##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("点击自己身上喷出的位置。未选择时使用阴部位置（配置穴）。");
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, "未选择时使用「配置穴」中的阴部位置。", ("在身上选择位置", "左键"));
             if(p.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("清除##squirtpick")) { p.mainConfig.SquirtSpotSet = false; p.Save(); } }
             FluidSliders("squirt", ref p.mainConfig.SquirtAim, ref p.mainConfig.SquirtAimSide, ref p.mainConfig.SquirtPower);
             ImGui.AlignTextToFramePadding();
@@ -88,7 +126,7 @@ public sealed partial class Plugin {
             ImGui.Checkbox("持续进行##milk", ref p.milkLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 2 ? "正在选择…##milkpick" : "选择位置##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("点击乳头——另一侧胸部会使用对应位置。未选择时使用两侧乳尖。");
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, "另一侧胸部会同步使用对应位置。未选择时使用两侧乳尖。", ("选择一侧乳头", "左键"));
             if(p.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("清除##milkpick")) { p.mainConfig.MilkSpotSet = false; p.Save(); } }
             FluidSliders("milk", ref p.mainConfig.MilkAim, ref p.mainConfig.MilkAimSide, ref p.mainConfig.MilkPower);
             p.DrawFluidSpots();

@@ -86,7 +86,7 @@ public sealed partial class Plugin {
         remote.Sign = 0;
         if(!d.TryGetProperty("sg", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 1) return;
         var full = a.GetArrayLength() >= 7;
-        float V(int i, float lo, float hi, float fallback) => (i == 0 || full) && a[i].TryGetSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
+        float V(int i, float lo, float hi, float fallback) => (i == 0 || full) && a[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
         var sign = (int)V(0, 0, SignKeys.Length, 0);
         if(sign < 1) return;
         var def = SignDefault(sign);
@@ -334,7 +334,7 @@ public sealed partial class Plugin {
                 var ok = true;
                 for(var j = 0; j < SignJoints.Length && ok; j++) {
                     if(!sign.Value.TryGetProperty(SignJoints[j], out var v) || v.GetArrayLength() != 6) { ok = false; break; }
-                    for(var i = 0; i < 6; i++) values[j * 6 + i] = v[i].TryGetSingle(out var x) && float.IsFinite(x) ? x : 0;
+                    for(var i = 0; i < 6; i++) values[j * 6 + i] = v[i].NumSingle(out var x) && float.IsFinite(x) ? x : 0;
                 }
                 if(ok) { got[sign.Name] = values; count++; }
             }
@@ -378,7 +378,7 @@ public sealed partial class Plugin {
                 if(on) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(case4.X * 0.8f, case4.Y * 0.8f, case4.Z * 0.8f, 1));
                 if(ImGui.Button(SignLabels[i] + "##sign" + i, size)) mySign = on ? 0 : i + 1;
                 if(on) ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(on ? "再次点击可放下。" : $"用你的{(config.PhoneRightHand ? "左" : "右")}手打这个手势。");
+                if(ImGui.IsItemHovered()) PluginTip.Action(on ? "放下手势" : $"用{(config.PhoneRightHand ? "左" : "右")}手打手势");
             }
         }
         ImGui.End();

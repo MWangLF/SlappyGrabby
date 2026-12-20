@@ -212,7 +212,7 @@ public sealed partial class Plugin {
         var saved = config;
         config = own;
         try {
-            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
+            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState(own) + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
         } finally { config = saved; }
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror) {
@@ -270,7 +270,7 @@ public sealed partial class Plugin {
                 }
             ImGui.EndCombo();
         }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip(Client.IsGPosing ? "仅限集体动作：为你自己和场上每个演员单独调整 DPS 设置——退出集体动作后会自动恢复。\n选中某角色时，可用上方预设栏保存或载入。"
+        if(ImGui.IsItemHovered()) PluginTip.Text(Client.IsGPosing ? "仅限集体动作：为你自己和场上每个演员单独调整 DPS 设置——退出集体动作后会自动恢复。\n选中某角色时，可用上方预设栏保存或载入。"
             : "这些 DPS 设置属于谁：你自己，还是某个演员自己的设置。\n演员的设置不会保留——请在其被选中时用预设栏保存。");
         ImGui.Spacing();
     }

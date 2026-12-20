@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
@@ -51,6 +52,11 @@ public sealed partial class Plugin {
 
     private string keyJobFind = string.Empty;
 
+    private const string OverrideGameKeybindsTip =
+        "按下 Slappy 按键时不再触发游戏原本绑定的功能。\n" +
+        "例如：将手部锁定设为 L 时，按下只会锁定双手，不会打开通讯贝。\n" +
+        "仅在 Slappy 按键生效时有效，打字时不受影响。鼠标键与 Ctrl / Alt / Shift 不会被拦截。";
+
     /// <summary>Above the keys: the jobs they work on, and the other conditions.</summary>
     private bool DrawKeyConditions(float scale) {
         var changed = false;
@@ -72,7 +78,7 @@ public sealed partial class Plugin {
             ImGui.EndCombo();
         }
         if(ImGui.Button("额外条件")) ImGui.OpenPopup("##keyconditions");
-        if(ImGui.BeginPopup("##keyconditions")) {
+        if(PluginTip.BeginPopup("##keyconditions")) {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("仅在以下界面布局中生效：");
             for(var i = 0; i < 4; i++) {
@@ -83,7 +89,9 @@ public sealed partial class Plugin {
                 changed = true;
             }
             changed |= ImGui.Checkbox("拔出武器时一律不生效", ref config.KeybindNoWeapon);
-            ImGui.EndPopup();
+            changed |= PermissionCheck("覆盖游戏按键", FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
+            if(ImGui.IsItemHovered()) PluginTip.Show("覆盖游戏按键", OverrideGameKeybindsTip, (config.OverrideGameKeybinds ? "禁用" : "启用", "左键"));
+            PluginTip.EndPopup();
         }
         return changed;
     }

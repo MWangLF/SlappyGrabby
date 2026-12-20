@@ -21,7 +21,7 @@ public sealed partial class Plugin {
             this.plugin = plugin;
             Size = new Vector2(540, 640);
             SizeCondition = ImGuiCond.FirstUseEver;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(420, 120), MaximumSize = new Vector2(4000, 4000) };
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(460, 120), MaximumSize = new Vector2(4000, 4000) };
         }
 
         // (closed - even mid DPS: the align nudge in again; opened again it starts in)
@@ -92,12 +92,12 @@ public sealed partial class Plugin {
                         ImGui.SetNextItemWidth(MathF.Max(60 * global, full - ImGui.GetCursorPosX() - toySize.X - 12 * global));
                         var percent = (1f - plugin.holeSeeThrough) * 100f;
                         if(ImGui.SliderFloat("##holeseethrough", ref percent, 0f, 85f, "%.0f%%")) plugin.holeSeeThrough = 1f - Math.Clamp(percent, 0f, 85f) / 100f;
-                        if(ImGui.IsItemHovered()) ImGui.SetTooltip("让自己的角色半透明，方便调整穴的位置。仅在此窗口打开时生效，只有你能看到。");
+                        if(ImGui.IsItemHovered()) PluginTip.Text("让自己的角色半透明，方便调整穴的位置。仅在此窗口打开时生效，只有你能看到。");
                         if(!SelfLalafell || Client.IsGPosing) {   // (as the presets: no DPS for a Lalafell outside GPose)
                             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + full - toySize.X, rowAt.Y));
                             var toyOn = plugin.dpsPropOn;
                             if(toyOn ? SettingsWindow.DpsHazardPill("holetoy", toyLabel, toySize) : SettingsWindow.DpsPill("holetoy", toyLabel, toySize, SettingsWindow.DpsPinkLit, true)) plugin.dpsPropOn = !toyOn;
-                            if(ImGui.IsItemHovered()) ImGui.SetTooltip(toyOn ? "收起测试玩具" : "一根只在你屏幕上出现的粉色玩具，自己进出——你会像对配对玩家那样对它作出反应");
+                            if(ImGui.IsItemHovered()) PluginTip.Text(toyOn ? "收起测试玩具" : "一根只在你屏幕上出现的粉色玩具，自己进出——你会像对配对玩家那样对它作出反应");
                         }
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
                     }
@@ -210,7 +210,7 @@ public sealed partial class Plugin {
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("对齐微调");
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(posing ? "移动并旋转当前设置所对应的演员（未选中则为你自己）。若已自动对齐，则在对齐结果的基础上调整。"
+            if(ImGui.IsItemHovered()) PluginTip.Text(posing ? "移动并旋转当前设置所对应的演员（未选中则为你自己）。若已自动对齐，则在对齐结果的基础上调整。"
                 : ready ? "微调自己的位置和朝向。若已自动对齐，则在对齐结果的基础上调整。" : "仅在你参与 DPS 时可用。");
             var changed = false;
             var by = posing ? place?.Nudge ?? Vector3.Zero : alignNudge;
@@ -224,7 +224,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemWidth(sliderWidth);
                 changed |= ImGui.DragFloat($"{label}##{id}", ref value, speed, 0f, 0f, format);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("左右拖动调整，按住 Shift 加速，按住 Alt 精调。\n按住 Ctrl 点击可直接输入数值。");
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, "左右拖动以调整。", ("加速", "Shift + 拖动"), ("精调", "Alt + 拖动"), ("输入数值", "Ctrl + 左键"));
             }
             Row("下 / 上", "aligny", ref by.Y, 0.05f, "%.2f cm");
             Row("后 / 前", "alignz", ref by.Z, 0.05f, "%.2f cm");
@@ -250,7 +250,7 @@ public sealed partial class Plugin {
         // (pointing the way it'll go: out, away from the DPS window - in, back toward it)
         var pointsLeft = right ? alignDrawerOpen : !alignDrawerOpen;
         SettingsWindow.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, style.Colors[(int)ImGuiCol.Text], 0.8f);
-        if(hovered) ImGui.SetTooltip(alignDrawerOpen ? "收起对齐微调面板" : "对齐微调，可在 DPS 中微调自己的位置和朝向");
+        if(hovered) PluginTip.Text(alignDrawerOpen ? "收起对齐微调面板" : "对齐微调，可在 DPS 中微调自己的位置和朝向");
         ImGui.End();
     }
 
