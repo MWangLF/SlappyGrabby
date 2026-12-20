@@ -6,6 +6,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using GrabbySlappy;
 
 // run.py inserts each revision's declarations and SendHands payload expression.
 sealed class Fixture : IWire {
@@ -108,6 +109,8 @@ sealed class Fixture : IWire {
     private static string MyIdent() => "mine";
     private static string IdentOf(nint actor) => "";
     private static bool CarryAccepted(string uid) => false;
+    private static bool DragsMyTail(RemotePlayer remote, nint self, bool check) => false;
+    private static bool TailDragAccepted(string uid) => false;
     private static object? CarryOf(nint actor) => null;
 
     // Empty synthetic roster. The native consent builder still emits live denials.
@@ -115,7 +118,7 @@ sealed class Fixture : IWire {
     private readonly Dictionary<string, (bool Online, string Zone)> syncPeers = new();
     private string lastHere = "", syncUid = "mine";
     private static class Objects { public static Person? LocalPlayer => null; }
-    private sealed class Person { public (int RowId, string Name) CurrentWorld => (0, ""); }
+    private sealed class Person { public nint Address => 0; public (int RowId, string Name) CurrentWorld => (0, ""); }
     private static class Client { public static int TerritoryType => 0; }
     private static class Log { public static void Warning(string message) { } }
     private bool holdHandsDown = false;

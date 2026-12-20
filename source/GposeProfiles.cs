@@ -232,7 +232,7 @@ public sealed partial class Plugin {
         var saved = config;
         config = own;
         try {
-            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
+            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState(own) + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
         } finally { config = saved; }
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror) {

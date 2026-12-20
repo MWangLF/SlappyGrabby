@@ -347,7 +347,7 @@ public sealed partial class Plugin {
 
         private static readonly string[] ConsentModes = { "Dalamud 弹出提示", "居中窗口" };
 
-        private static bool Consent(Settings config) {
+        internal static bool Consent(Settings config) {
             Title("授权提示方式");
             bool changed;
             using(UiTheme.Card("opt_consent_mode", config.PurpleTheme, 12f)) {

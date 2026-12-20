@@ -417,12 +417,19 @@ public sealed partial class Plugin {
                 var title = holding ? "正在牵手" : h.Leash ? "牵引绳" : h.Finger ? "阴道" : zone.Name;
                 activities.Add(new($"hand{side}", title, $"{hand} · {plugin.NameOf(h.Actor)}", "松手", () => plugin.EndHandFromUi(side)));
             }
-            if(plugin.KissingNow(out var kissed))
+            if(plugin.kissTimedOn != 0 && plugin.kissTimedEnd == DateTime.MaxValue)
+                activities.Add(new("kiss", "亲吻", $"等待 {plugin.NameOf(plugin.kissTimedOn)} 回应", "取消", plugin.EndKissFromUi));
+            else if(plugin.KissingNow(out var kissed))
                 activities.Add(new("kiss", "亲吻中", plugin.NameOf(kissed), "结束", plugin.EndKissFromUi));
             if(plugin.hugOn != 0)
                 activities.Add(new("hug", "拥抱中", plugin.NameOf(plugin.hugOn), "松开", plugin.HugRelease));
             foreach(var c in plugin.carries)
-                activities.Add(new($"carry{c.Target:X}", "抱起中", c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target), "放下", () => plugin.CarryStopOne(c, string.Empty)));
+                activities.Add(new($"carry{c.Target:X}", c.On ? "抱起中" : "抱起", (c.On ? "" : "等待 ") + (c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target)), c.On ? "放下" : "取消", () => plugin.CarryStopOne(c, string.Empty)));
+            if(plugin.tailDrag is { } td)
+                activities.Add(new("taildrag", "牵尾拖动", td.Name.Length > 0 ? td.Name : plugin.NameOf(td.Real), "松手", () => plugin.TailDragStop("你松开了对方的尾巴。")));
+            var remoteIdx = 0;
+            foreach(var (remoteLabel, remoteStop) in plugin.RemoteToyRows())
+                activities.Add(new($"remotetoy{remoteIdx++}", "玩具遥控", remoteLabel, "停止", remoteStop));
             foreach(var l in plugin.leashLines)
                 activities.Add(new($"line{l.Actor:X}", "牵引绳", plugin.NameOf(l.Actor), "解开", () => plugin.UnclipLeash(l.Actor)));
             if(plugin.leashLines.Count == 0 && plugin.leashCarry)
@@ -582,6 +589,7 @@ public sealed partial class Plugin {
             5 => plugin.config.HoldHandsKey,
             8 => plugin.config.KissKey,
             13 => plugin.config.CarryKey,
+            23 => plugin.config.TailDragKey,
             15 => plugin.config.LipKissKey,
             16 => plugin.config.HugKey,
             14 => plugin.config.LeashKey,
@@ -594,6 +602,7 @@ public sealed partial class Plugin {
                 case 5: cfg.HoldHandsKey = value; break;
                 case 8: cfg.KissKey = value; break;
                 case 13: cfg.CarryKey = value; break;
+                case 23: cfg.TailDragKey = value; break;
                 case 15: cfg.LipKissKey = value; break;
                 case 16: cfg.HugKey = value; break;
                 case 14: cfg.LeashKey = value; break;

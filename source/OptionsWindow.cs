@@ -16,6 +16,11 @@ public sealed class HandStroke {
     public float FingerLeft, FingerHigh, FingerForward;   // fingering, moved off her pussy: toward her left / right, up / down her, her front / her back (metres, 5 cm at most)
     public float Thick;           // the shaft taken as this much thicker for the grip (metres, on its radius)
     public int Thumb;             // the thumb toward: 0 the tip, 1 the base
+    public int Motion;                // on a penis: 0 by itself (tapped if it's the flaccid one), 1 always stroked, 2 always tapped
+    public float PatSpeed = 60f;      // a flaccid penis: pats a minute
+    public float PatStrength = 0.5f;  // ...how hard (0.1 - 1)
+    public float PatTurn, PatTilt, PatRoll;    // ...the hand turned round them (from their left / right), tilted, rolled (degrees)
+    public float PatLeft, PatUp, PatForward;   // ...the hand moved: toward their left / up / out in front (metres)
 }
 
 /// <summary>What a piece of clothing turns into when it's taken off (nothing, unless picked) - and its dyes.</summary>
@@ -761,8 +766,28 @@ public sealed partial class Plugin {
         private static readonly string[] CumStyleNames = { "仅丝束", "丝束 + 液滴" };
         private static readonly string[] CumShapeNames = { "平滑", "飞溅" };
 
-        /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
+        private static readonly string[] CageSquirtStyles = { "水柱", "喷溅" };
+
+        /// <summary>The Penis dropdown - and at its bottom, the cages set up.</summary>
         private bool PenisSettings(Settings config) {
+            var changed = PenisSettingsBody(config);
+            if(!plugin.EditingAnActor && ImGui.TreeNode("贞操锁设置##cagesetup")) {
+                if(SelfActor() is { } me && plugin.CageOf(me.Address) is { } cage)
+                    ImGui.TextDisabled($"已穿戴贞操锁：{(cage.Item != 0 && plugin.wearableNames != null && plugin.wearableNames.TryGetValue(cage.Item, out var n) ? n : "已配置")}——射精与滴落从锁孔流出。");
+                changed |= UiTheme.SwitchRow("锁内喷液##cagesquirt", ref config.CageSquirt, reset: () => plugin.ResetIcon("CageSquirt"));
+                UiTheme.Hint("穿戴贞操锁高潮时：从锁孔喷出透明液体而非精液。");
+                if(config.CageSquirt) {
+                    changed |= UiTheme.Combo("喷液方式##cagesquirtstyle", ref config.CageSquirtStyle, CageSquirtStyles, 130 * Scale);
+                }
+                if(UiTheme.SoftButton("setupcages", "配置贞操锁", FontAwesomeIcon.Lock)) plugin.cageWindow.ShowPanel();
+                UiTheme.Hint("选择作为贞操锁的装备，并设置每件的锁孔与滴落位置。");
+                ImGui.TreePop();
+            }
+            return changed;
+        }
+
+        /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
+        private bool PenisSettingsBody(Settings config) {
             var changed = false;
             if(UiTheme.SwitchRow(plugin.EditingAnActor ? "该演员有柱体##ihavepenis" : "我有柱体##ihavepenis", ref config.IHavePenis, reset: () => plugin.ResetIcon("IHavePenis"))) {
                 if(config.IHavePenis) config.IHavePussy = false;   // (the two: one or the other)

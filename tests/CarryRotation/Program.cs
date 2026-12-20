@@ -22,6 +22,10 @@ public sealed partial class Plugin {
     }
     private readonly Dictionary<string, RemotePlayer> remotes = new();
     private readonly Dictionary<string, DateTime> carryDenied = new();
+    private sealed class Actor { public nint Address; }
+    private static class Objects { public static Actor? LocalPlayer => null; }
+    private static bool DragsMyTail(RemotePlayer remote, nint self, bool check) => false;
+    private static bool TailDragAccepted(string uid) => false;
     private static string MyIdent() => "self";
     private static string IdentOf(nint owner) => "peer";
     private static bool CarryAccepted(string uid) => false;
@@ -43,6 +47,8 @@ public sealed partial class Plugin {
         public static bool Segments(string id, string[] labels, ref int selected, float w) => false;
     }
     private static class ImGui {
+        public sealed class IO { public bool KeyShift, KeyAlt; }
+        public static IO GetIO() => new();
         public static readonly Dictionary<string, (float X, float Width)> Sliders = new();
         public static string Edit = "";
         private static float x, origin, width, right;
@@ -72,29 +78,36 @@ public sealed partial class Plugin {
     }
 
     private void Controls() {
-        Check(CarryData.Poses.Length == 12 && CarryMost == 4, "fixture expects four slots by twelve poses");
+        Check(CarryData.Poses.Length == 15 && CarryMost == 4, "fixture expects four slots by fifteen poses");
         var old = config.CarryNudges = Enumerable.Range(0, 108).Select(i => i / 100f).ToArray();
-        for(int slot = 0; slot < 4; slot++) for(int kind = 0; kind < 12; kind++) {
+        for(int slot = 0; slot < 4; slot++) for(int kind = 0; kind < 15; kind++) {
             int i = 3 * (9 * slot + kind);
             var want = kind < 9 ? new Vector3(old[i], old[i+1], old[i+2]) : default;
-            Check(CarryNudges[CarryNudgeAt(slot, kind)] == want, "legacy slot migration");
+            Check(CarryNudges[CarryNudgeAt(slot, kind)] == want, "legacy 9-pose slot migration");
+        }
+        var old12 = Enumerable.Range(0, 144).Select(i => i / 100f).ToArray();
+        var mig12 = new Plugin { config = { CarryNudges = old12, CarryTurns = old12 } };
+        for(int slot = 0; slot < 4; slot++) for(int kind = 0; kind < 15; kind++) {
+            int i = 3 * (12 * slot + kind);
+            var want = kind < 12 ? new Vector3(old12[i], old12[i+1], old12[i+2]) : default;
+            Check(mig12.CarryNudges[CarryNudgeAt(slot, kind)] == want && mig12.CarryTurns[CarryNudgeAt(slot, kind)] == want, "legacy 12-pose slot migration");
         }
         Check(CarryTurns.All(v => v == default) && config.CarryNudges == old && saves == 0, "lazy migration");
         var shortConfig = new Plugin();
         shortConfig.config.CarryTurns = new float[108];
         shortConfig.config.CarryTurns[27] = 90;
-        Check(shortConfig.CarryTurns[9].X == 90 && shortConfig.CarryTurns[12] == default, "turns have no legacy stride");
+        Check(shortConfig.CarryTurns[15].X == 90 && shortConfig.CarryTurns[9] == default, "turns follow legacy stride migration");
         var invalid = new Plugin();
         invalid.config.CarryTurns = [1, float.NaN, 3, 4, 2, float.PositiveInfinity, 181, -250, 5, 12, 8];
         Check(invalid.CarryTurns[2] == new Vector3(180, -180, 5) && invalid.CarryTurns.Count(v => v != default) == 1, "invalid / truncated angles");
         Check(ReadCarryNudges([float.NaN, 1, 2, -4, 0, 8])[1] == new Vector3(-2, 0, 2), "position limits");
 
-        var target = new CarryOne { Slot = 3, Kind = 11, Fit = new CarryFit { Kind = 11 }, On = true, To = "A" };
+        var target = new CarryOne { Slot = 3, Kind = 14, Fit = new CarryFit { Kind = 14 }, On = true, To = "A" };
         carries.Add(target);
         carries.Add(new CarryOne { Slot = 1, Kind = 3, On = true });
         carryNudgeSlot = 3;
         CarryTurns[15] = new Vector3(99);
-        CarryNudges[47] = new Vector3(0.5f);
+        CarryNudges[59] = new Vector3(0.5f);
         foreach(var w in new[] { 320, 520 }) {
             UiTheme.InnerAvailWidth = w;
             ImGui.Sliders.Clear();
@@ -105,13 +118,13 @@ public sealed partial class Plugin {
             Check((sliders["##carryrotx"].X > sliders["##carrydevx"].X + sliders["##carrydevx"].Width) == (w == 520), "responsive layout");
         }
         UpdateFit(target);
-        Check(saves == 1 && config.CarryNudges.Length == 144 && config.CarryTurns.Length == 144 && config.CarryTurns[141] == 180, "save after edit");
+        Check(saves == 1 && config.CarryNudges.Length == 180 && config.CarryTurns.Length == 180 && config.CarryTurns[177] == 180, "save after edit");
         Check(target.Fit.Turn.X == 180 && target.Fit.Nudge.X == 0.5f && CarryState().Contains("\"cyr\""), "edit reaches fit and wire");
         ImGui.Sliders.Clear(); ImGui.Edit = ""; UiTheme.Reset = true;
         CarryDevDraw();
         UpdateFit(target);
         Check(saves == 2 && target.Fit.Turn == default && target.Fit.Nudge == default && !CarryState().Contains("\"cyr\""), "reset clears both and omits cyr");
-        Check(config.CarryTurns[45] == 99 && config.CarryNudges[45] == old[36] && config.CarryTurns[141] == 0 && config.CarryNudges[141] == 0, "reset scope");
+        Check(config.CarryTurns[45] == 99 && config.CarryNudges[45] == old[27] && config.CarryTurns[177] == 0 && config.CarryNudges[177] == 0, "reset scope");
         Console.WriteLine("PASS migration, finite limits, responsive widths, edit, reset and persistence");
     }
 

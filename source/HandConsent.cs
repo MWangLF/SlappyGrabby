@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private static readonly Dictionary<string, string> consentTips = new() {
         ["Hands"] = "牵手。\n勾选：对方可以不询问就牵起你的手一起走。\n未勾选：每次都会先询问你。\n只有双方都勾选，才会跳过询问。",
         ["Leash"] = "牵引绳。\n勾选：对方可以不询问就把你拴在牵引绳上。\n未勾选：每次都会先询问你。",
-        ["Carry"] = "抱起。\n勾选：对方可以不询问就抱起你。\n未勾选：每次都会先询问你。",
+        ["Carry"] = "抱起——以及牵着你的尾巴拖走。\n勾选：对方可以不询问就抱起你或牵尾巴拖走你。\n未勾选：每次都会先询问你。",
         ["Kiss"] = "亲吻。\n勾选：对方可以不询问就亲你。\n未勾选：会先询问你——始终接受 / 接受一次 / 拒绝。",
         ["Undress"] = "脱衣。\n勾选：手放在你身上时，对方的脱衣键会直接脱掉那一件，不再询问。\n未勾选：会先询问你。\n实际是在你自己的游戏里通过 Glamourer 完成；/slappy redress 可全部穿回。",
         ["DPS"] = "DPS。\n勾选：对方可以不询问就对你使用 DPS。\n未勾选：每次都会先询问你。",
@@ -23,7 +23,7 @@ public sealed partial class Plugin {
     };
 
     internal static void ConsentTip(string which) {
-        if(ImGui.IsItemHovered() && consentTips.TryGetValue(which, out var text)) ImGui.SetTooltip(text);
+        if(ImGui.IsItemHovered() && consentTips.TryGetValue(which, out var text)) PluginTip.Text(text);
     }
 
     private readonly HashSet<string> handsOnce = new();                     // accepted once - till the hands part

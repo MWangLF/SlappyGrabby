@@ -183,15 +183,22 @@ def run(work):
         labels = ('sync sends', 'HandsState fields', 'state builders', 'ClimaxSyncState fragment fields')
         for label, before, after in zip(labels, baseline, surface, strict=True):
             if name == 'NewUI':
-                # Upstream 0.1.1385 adds the butthole hand flag (fa) and the live-rate state builder (rk/rw).
+                # Upstream 0.1.1385 adds fa/RateState; 0.1.1606 adds td+g/pk/pt and RemoteToyState/CageState.
                 if label == 'HandsState fields':
-                    if 'fa' not in after:
-                        raise ValueError('NewUI missing fa hand field')
-                    after = [f for f in after if f != 'fa']
+                    # Remove exact upstream insertions: (td, g) after chain g, fa after fg, (pk, pt) after gh.
+                    trimmed = list(after)
+                    for seq in (['td', 'g'], ['fa'], ['pk', 'pt']):
+                        pos = next((i for i in range(len(trimmed) - len(seq) + 1) if trimmed[i:i + len(seq)] == seq), -1)
+                        if pos < 0:
+                            raise ValueError(f'NewUI missing {seq} hand field(s)')
+                        del trimmed[pos:pos + len(seq)]
+                    after = trimmed
                 elif label == 'state builders':
-                    if 'RateState' not in after:
-                        raise ValueError('NewUI missing RateState builder')
-                    after = [b for b in after if b != 'RateState']
+                    expected_builders = ('RateState', 'RemoteToyState', 'CageState')
+                    for builder in expected_builders:
+                        if builder not in after:
+                            raise ValueError(f'NewUI missing {builder} builder')
+                    after = [b for b in after if b not in expected_builders]
             if before != after:
                 raise ValueError(f'{name}: {label} differ from upstream, review the wire format')
     print('PASS: sync send sites, HandsState keys/builders and cl/cx wiring', flush=True)
@@ -202,6 +209,7 @@ def run(work):
                                    encoding='utf-8')
     subprocess.run([dotnet, compiler, '/noconfig', '/nologo', '/nostdlib+', '/nullable:enable',
                     '/warnaserror+', '@refs.rsp', '/out:Wire.dll', HERE / 'Program.cs',
+                    ROOT / 'source/JsonNumbers.cs',
                     *(name + '.cs' for name, _ in VERSIONS)], cwd=work, check=True)
     (work / 'Wire.runtimeconfig.json').write_text(
         '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}',

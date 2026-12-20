@@ -16,6 +16,8 @@
 | C-02 | **无柱体高潮 / 喷液高潮与独立「喷奶」** | `0.1.1464` (`UI-0.1.1465`) | `ClimaxHeart.cs`、`FluidTest.cs` | 无柱体走正常高潮路径时仍走既有 `NoteLocalClimaxStart`；单独点击心形旁「喷奶」仅视觉泌乳，不上报 | 可评估为喷液高潮或独立喷奶增加可选兴奋度联动 |
 | C-03 | **抓胸（Grab Tits）持续揉捏 / 晃动** | `0.1.1514` (`UI-0.1.1515`) | `GrabTits.cs` (`GrabbedTitsNow` / `gt`) | 仅视觉、表情、叫声与配对同步，未接入兴奋度 | 当本人处于已授权配对（或自身）的 `GrabbedTitsNow(me)` 时，可评估纳入既有 5 秒节流窗口缓慢累计兴奋度 |
 | C-04 | **抓胸高潮（对方按心形触发你高潮）** | `0.1.1514` (`UI-0.1.1515`) | `GrabTits.cs` (`GrabTitsClimax` → `SoloSeqStart`) | 对方按心形通过 `"gt"` 计数在己方触发 `SoloSeqStart()`，走自慰积蓄路径，未上报 Corr | 后续若纳入「同步本人高潮」，需严格区分合法配对来源与 GPose / 测试克隆体，并防重放 |
+| C-05 | **玩具遥控（Remote Toy，`/slappy remote`）** | `0.1.1606` (`UI-0.1.1607`) | `RemoteToy.cs`、`RemoteToyProps.cs` (`rt` / `RemoteToyState`) | 配对玩家通过手机界面遥控你穿戴的震动棒 / 肛塞 / 锁精环 / 乳夹（6 种模式与强度）并驱动身体抖动与真实玩具，当前未接入兴奋度 | 可评估在「本人穿戴遥控玩具 + 合法已授权配对遥控」时纳入既有 5 秒节流窗口按强度累计兴奋度；需严格区分本地自测与远端已授权遥控 |
+| C-06 | **软态柱体拍弄（Penis Pat）** | `0.1.1606` (`UI-0.1.1607`) | `PenisPat.cs`、`HandDps.cs` (`pk` / `pt`) | 在手部 DPS 菜单对软态柱体进行拍弄，当前仅视觉摆动与同步，未接入兴奋度 | 可评估作为轻度持续触碰纳入既有 5 秒节流兴奋度窗口，不触发精液或受孕 |
 
 ---
 
@@ -27,6 +29,8 @@
 | F-02 | **液体系统（喷液 / 泌乳 / 持续滴奶 / 阴部滴液 / 水坑）** | `0.1.1464` (`UI-0.1.1465`) | `FluidTest.cs`、`FluidSync.cs`、`FluidPick.cs` (`lq` / `pd`) | 8 米内配对可见的纯视觉效果，不产生 Exposure 事件、不触发受孕、不改 `cl`/`cx` | 若未来 Corruption 兼容版新增乳汁/喷液/湿润类 Exposure kind 或状态，应使用**新协议版本 / 新 kind + 独立开关**，绝不复用精液 `layer` |
 | F-03 | **挤奶按键（手挤单/双侧泌乳）** | `0.1.1514` (`UI-0.1.1515`) | `MilkKey.cs` (`mk`、`lq` 第 21 位 `MilkByHand`) | 仅按侧触发视觉泌乳并同步配对，不上报 Corr | 与 F-02 合并评估；需区分自己手挤与已授权配对手挤，且受对方液体开关约束 |
 | F-04 | **`/sweep` 地面打扫** | `0.1.1464` (`UI-0.1.1465`) | `SweepCum.cs` (`SweepFloor`) | 明确跳过角色身上的痕迹（`group.Owner != 0`），仅清理地面精液/拉丝/水坑，不触发 `clean` | 符合「仅本人身上清理上报 `clean`」的既有契约；若未来 Corr 扩展环境/地面卫生状态可作候选（注意远端扫地仅凭表情判定，无互动授权） |
+| F-05 | **贞操锁高潮与锁内喷液（Chastity Cage & Cage Squirt）** | `0.1.1606` (`UI-0.1.1607`) | `Cages.cs`、`Climax.cs` (`CageSquirt` / `CageSquirtMode` / `cg`)、`FluidTest.cs` | 穿戴配置为贞操锁的装备时从锁孔射精/滴落；开启「锁内喷液」后 `EmitPulse` 跳过精液发射改喷透明液体，不产生精液 `layer`/`creampie`；普通锁孔射精仍走既有真实皮肤命中 | 既有 Exposure v1 边界天然保持一致；若未来 Corruption 扩展贞操锁约束状态或非精液液体 kind，可按新 kind + 独立开关评估，绝不复用精液 `layer`/`creampie` |
+| F-06 | **反应表情、吐舌与口水丝（Faces / Tongue / Drool）** | `0.1.1606` (`UI-0.1.1607`) | `Faces.cs`、`FaceDynamics.cs`、`TongueRig.cs`、`Drool.cs` (`fm`) | 8 种攻受表情风格、吐舌与嘴唇/舌尖口水丝，当前纯视觉与同步，不产生 Exposure 事件 | 若未来 Corruption 新增唾液/口水类痕迹或表情驱动状态，可作为独立新 kind 评估，不复用精液 `layer` |
 
 ---
 
@@ -51,6 +55,14 @@
   - **换装保留精液与衣物遮挡暂隐藏**（`SkinPoints.cs`、`CumKeep.cs`、`Climax.cs`、`CumStrands.cs`：`KeptAnchor` / `KeptWornOver` / `SkinPointStill`）：换装重读皮肤后仅更新本地视觉落点，不重复触发 `NoteSkinContact`（`layer`），被新衣物遮挡隐藏也不触发 `CleanUpCum`（`clean`）；纯本地渲染优化，不纳入当前联动（仅若未来 Corruption 自身新增「被衣物遮挡 / 外露可见度」状态维度时再单独评估）。
   - **「我有柱体 / 我有阴部」覆盖开关**（`Plugin.cs` `IHavePenis`/`IHavePussy`、`PenisMode.cs`、`HandDps.cs`）：仅覆盖本地/演员模型部位检测，不改变 Corruption 受孕判定的「真实 0 号阴部孔位 + 唯一合法授权」门槛。
   - **完整 DPS 预设还原**（`DpsPresets.cs`）、**胸骨朝向泌乳修正**（`FluidTest.cs`）与 **登出清理防崩**（`LineUp.cs` `ClearDpsWatch` / `WorldSteady`）：均属本地设置、视觉方向或稳定性修复，不涉及联动。
+- `0.1.1606`（`UI-0.1.1607`）：
+  - **抓尾与牵尾拖动**（`TailDrag.cs`、`TailFit.cs`、`td`）：纯肢体抓取与牵引互动，与牵手/抱起同属非液体移动玩法，不涉及精液或受孕。
+  - **3 种新抱姿与抱姿步长迁移**（`CarryData.cs`、`Carry.cs`）：新增正面托举 / 单手托举 / 倒立 69 仅属抱起姿态与渲染/数组步长迁移（未进入 DPS / 高潮状态机）。
+  - **多玩具独立通道路由与伸缩器按深度驱动**（`ToyLink.cs`、`ToyMixer.cs`、`Toys.cs`）：纯本机 Buttplug 硬件路由输出。
+  - **动态叫声与单配对音频静音**（`MoanDynamics.cs`、`PairAudio.cs`）：纯本机音频节奏与静音控制。
+  - **手部跟随 / 肘部摆动 / 手臂微抖与骨骼渲染顺序重排**（`StrokeFollow.cs`、`ElbowSwing.cs`、`ArmJitter.cs`、`Plugin.cs`）：纯骨骼姿态平滑与渲染管线优化。
+  - **可拖动状态提示与覆盖游戏按键**（`StatusNotes.cs`、`Settings.OverrideGameKeybinds`、`KeyCombos.cs`）：纯界面提示与输入拦截辅助。
+  - **游戏内右键配对菜单与独立权限窗**（`PairContextMenu.cs`、`PairSettingsMenu.cs`）：纯快捷暂停/权限 UI 入口，仅复用既有配对权限字段，不放宽任何 Corruption 授权门槛。
 
 ---
 

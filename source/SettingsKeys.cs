@@ -13,7 +13,32 @@ public sealed partial class Plugin {
         // Settings and the introduction share these cards. BindPopup still owns a four-column table.
         internal bool DrawKeys(Settings config) {
             TickKeyCapture();
-            var changed = plugin.DrawKeyConditions(Scale);
+            var changed = false;
+            // (where the hand lock and mirror hands status shows: on screen, toast, server info bar)
+            {
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("显示按键状态提示");
+                using var noteCard = UiTheme.Card("keyStatusNotes", config.PurpleTheme, 12f);
+                bool Way(string label, Settings.NoteWays way, string tip) {
+                    var on = (config.StatusNoteWays & way) != 0;
+                    var hit = ImGui.Checkbox($"{label}##noteway{(int)way}", ref on);
+                    UiTheme.Hint(tip);
+                    if(hit) config.StatusNoteWays = on ? config.StatusNoteWays | way : config.StatusNoteWays & ~way;
+                    return hit;
+                }
+                changed |= Way("屏幕悬浮", Settings.NoteWays.OnScreen, "在游戏画面上显示已开启的模式与按键。可直接拖动到任意位置（或输入 /slappy move）。");
+                ImGui.SameLine();
+                changed |= Way("弹出通知", Settings.NoteWays.Toast, "通过 Dalamud 通知显示。仅勾选此项时，通知会一直保持直到模式结束。");
+                ImGui.SameLine();
+                changed |= Way("服务器信息栏", Settings.NoteWays.InfoBar, "在服务器信息栏显示锁定与镜像状态——点击即可切换该模式，灰色表示关闭。");
+                if((config.StatusNoteWays & Settings.NoteWays.OnScreen) != 0) {
+                    ImGui.SameLine();
+                    changed |= ImGui.Checkbox("锁定位置##noteslocked", ref config.NotesLocked);
+                    UiTheme.Hint("将屏幕上的状态提示固定在当前位置。关闭后可随意拖动。");
+                }
+            }
+            ImGui.Spacing();
+            changed |= plugin.DrawKeyConditions(Scale);
             ImGui.Spacing();
             UiTheme.Segments("keyGroups", KeyGroups, ref keyGroup);
             ImGui.Spacing();
@@ -111,6 +136,7 @@ public sealed partial class Plugin {
                 case 2:
                     changed |= Row(5, "牵手", ref config.HoldHandsKey, true, false, ref none, "你的目标（5 米内）：牵起对方的手；对着已经牵着的人：松手。\n手里拿着牵引绳：改为把绳子扣在对方身上。");
                     changed |= Row(13, "抱起", ref config.CarryKey, true, false, ref none, "目标：抱起——或放下。");
+                    changed |= Row(23, "牵尾拖动", ref config.TailDragKey, true, false, ref none, "目标：一只手抓住对方的尾巴，走动时牵着尾巴拖走对方——或松手。（/slappy tail）");
                     changed |= Row(14, "牵引绳", ref config.LeashKey, true, false, ref none, "牵引绳菜单。");
                     break;
                 case 3:

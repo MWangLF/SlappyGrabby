@@ -20,6 +20,7 @@ public sealed partial class Plugin {
     private void Frame(int ms = 10) {
         clock.TickCount64 += ms;
         UpdateTitsCome();
+        PoseClimaxShafts();
         ApplyClimax();
     }
 
@@ -61,6 +62,10 @@ public sealed partial class Plugin {
     private bool? Fingered(nint actor) => null;
     private bool ObjectAlive(nint actor) => actor != 0;
     private nint testClone;
+    private nint pullGiver => Sender;
+    private int CageSquirtMode(nint actor) => 0;
+    private object? CageOf(nint actor) => null;
+    private nint ShooterOf(nint from) => from != 0 ? from : SelfActor()?.Address ?? 0;
     private readonly List<(nint From, nint On, int Which, int Hole)> dpsNow = new(), handStrokesNow = new();
     private sealed class RemotePlayer(nint owner) {
         public nint Owner => owner;

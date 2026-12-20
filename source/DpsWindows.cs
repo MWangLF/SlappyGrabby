@@ -18,7 +18,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             Size = new Vector2(540, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(440, 260), MaximumSize = new Vector2(4000, 4000) };
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(460, 260), MaximumSize = new Vector2(4000, 4000) };
         }
 
         protected override bool ManageFrontOrder => true;

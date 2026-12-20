@@ -73,10 +73,11 @@ public sealed partial class Plugin {
         toyStopWas = down || CapturingKey != 0;
         if(pressed) { ToysPanic("the stop key"); return; }
         config.ToysDevicesOff ??= new();
+        config.ToysRoutes ??= new();
         var url = config.ToysUrl.Trim();
         if(toyLink != null && toyLink.Url != url) CloseToyLink();
         // (a new one only once the old has stopped its toys and let go - two clients at once don't mix)
-        if(toyLink == null && toyLinksClosing.Count == 0) toyLink = new ToyLink(url, text => Log.Debug($"[toys] {text}"), config.ToysDevicesOff);
+        if(toyLink == null && toyLinksClosing.Count == 0) toyLink = new ToyLink(url, text => Log.Debug($"[toys] {text}"), config.ToysDevicesOff, config.ToysRoutes);
         if(toyLink == null) { toyHits.Clear(); return; }
         toyLink.SetMax(config.ToysMax);
         var me = ToySelf()?.Address ?? 0;
@@ -86,18 +87,20 @@ public sealed partial class Plugin {
             var given = hit.From == me;
             if(hit.Kind == ToyHit.Plap) {
                 var strength = MathF.Max(taken && config.ToysPlapsTaken ? config.ToysPlapsStrength : 0f, given && config.ToysPlapsGiven ? config.ToysPlapsStrength : 0f);
-                if(strength > 0f) toyLink.Pulse(strength * (0.35f + 0.65f * MathF.Min(hit.Size / 1.5f, 1f)), ToyPlapSeconds);
+                if(strength > 0f) toyLink.Pulse(ToyChannel.Impacts, strength * (0.35f + 0.65f * MathF.Min(hit.Size / 1.5f, 1f)), ToyPlapSeconds);
             } else {
                 var strength = MathF.Max(taken && config.ToysSlapsTaken ? config.ToysSlapsStrength : 0f, given && config.ToysSlapsGiven ? config.ToysSlapsStrength : 0f);
-                if(strength > 0f) toyLink.Pulse(strength * Math.Clamp(0.7f * hit.Size, 0.2f, 1f), ToySlapSeconds);
+                if(strength > 0f) toyLink.Pulse(ToyChannel.Slaps, strength * Math.Clamp(0.7f * hit.Size, 0.2f, 1f), ToySlapSeconds);
             }
         }
-        var steady = 0f;
+        // (how deep: as it is for a stroker, of the Depth row's strength for the level)
+        var depth = 0f;
         if((clock.ElapsedTicks - Volatile.Read(ref toyDepthTicks)) / (double)Stopwatch.Frequency < ToyDepthFresh) {
-            if(config.ToysDepthTaken) steady = toyDepthTaken;
-            if(config.ToysDepthGiven) steady = MathF.Max(steady, toyDepthGiven);
+            if(config.ToysDepthTaken) depth = toyDepthTaken;
+            if(config.ToysDepthGiven) depth = MathF.Max(depth, toyDepthGiven);
         }
-        toyLink.SetSteady(steady * config.ToysDepthStrength);
+        toyLink.SetRemote(config.ToysRemoteTaken ? remoteToyFelt * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f);   // (a pair's toy remote on yours - RemoteToy.cs)
+        toyLink.SetSteady(depth * config.ToysDepthStrength, depth);
     }
 
     /// <summary>The stop key: a panic key - whatever job, HUD layout or weapon the other keys are kept to.</summary>
@@ -237,8 +240,8 @@ public sealed partial class Plugin {
             if(UiTheme.SoftButton("toysscan", "扫描", FontAwesomeIcon.Search, buttonW)) link?.Scan();
             UiTheme.Hint("重新搜索玩具——请先开启你的玩具。");
             ImGui.SameLine(0, gap);
-            if(UiTheme.SoftButton("toystest", "测试", FontAwesomeIcon.Heartbeat, buttonW)) link?.Pulse(1f, 0.5, 0.5);
-            UiTheme.Hint("以最大强度震动半秒。");
+            if(UiTheme.SoftButton("toystest", "测试", FontAwesomeIcon.Heartbeat, buttonW)) link?.Pulse(ToyChannel.Test, 1f, 0.5, 0.5);
+            UiTheme.Hint("以最大强度震动半秒——伸缩器会伸缩一次。");
             ImGui.EndDisabled();
             // (the toys found: each ticked unless you've unticked it)
             if(link != null && connected) {
@@ -249,19 +252,47 @@ public sealed partial class Plugin {
                     var device = devices[i];
                     var on = !config.ToysDevicesOff.Contains(device.Name);
                     var nameW = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(device.Shown).X;
-                    var motors = $"{device.Motors} 个马达";
+                    var motors = device.Strokes ? (device.Motors == 1 ? "伸缩器" : $"{device.Motors} 个马达，含伸缩器") : $"{device.Motors} 个马达";
                     ImGui.PushID(i);
                     if(ImGui.Checkbox((nameW <= width ? device.Shown : "") + $"##toydevice{device.Name}", ref on)) {
                         if(on) config.ToysDevicesOff.Remove(device.Name); else config.ToysDevicesOff.Add(device.Name);
                         link.SetDevicesOff(config.ToysDevicesOff);
                         changed = true;
                     }
-                    ImGui.PopID();
                     if(nameW > width) UiTheme.SameLineCenteredText(device.Shown);
                     if(nameW + gap + ImGui.CalcTextSize(motors).X <= width)
                         UiTheme.SameLineCenteredText(motors, UiTheme.TextMuted, spacing: gap);
                     else
                         ImGui.TextColored(UiTheme.TextMuted, motors);
+                    var route = config.ToysRoutes.TryGetValue(device.Name, out var kept) && kept != null ? kept : new ToyRoute();
+                    var routeChanged = false;
+                    ImGui.Indent();
+                    ImGui.BeginDisabled(!on);
+                    if(device.Strokes && device.LevelMotors) {
+                        routeChanged |= ImGui.Checkbox($"伸缩跟随深度##toystrokes{device.Name}", ref route.Strokes);
+                        UiTheme.Hint("伸缩器随插入深度移动：完全插入时到底，抽出时回顶。\n由下方「深度」行的承受 / 施加决定对象——不受该行强度或最大强度缩放。\n方向反了？请在 Intiface Central 中为该设备开启 Reverse。\n关闭：改为按强度等级驱动，与普通震动玩具相同。");
+                    }
+                    ImGui.BeginDisabled(device.Strokes && (route.Strokes || !device.LevelMotors) && !device.OtherMotors);
+                    routeChanged |= ImGui.Checkbox($"撞击##toyroutep{device.Name}", ref route.Impacts);
+                    UiTheme.Hint("该玩具随撞击震动（对应下方「撞击」行）。");
+                    ImGui.SameLine();
+                    routeChanged |= ImGui.Checkbox($"深度##toyrouted{device.Name}", ref route.Depth);
+                    UiTheme.Hint("该玩具随插入深度震动（对应下方「深度」行）。");
+                    ImGui.SameLine();
+                    routeChanged |= ImGui.Checkbox($"拍打##toyroutes{device.Name}", ref route.Slaps);
+                    UiTheme.Hint("该玩具随拍打震动（对应下方「拍打」行）。");
+                    ImGui.SameLine();
+                    routeChanged |= ImGui.Checkbox($"遥控##toyrouter{device.Name}", ref route.Remote);
+                    UiTheme.Hint("该玩具响应配对玩家的玩具遥控（对应下方「遥控」行）。");
+                    ImGui.EndDisabled();
+                    ImGui.EndDisabled();
+                    ImGui.Unindent();
+                    if(routeChanged) {
+                        config.ToysRoutes[device.Name] = route;
+                        link.SetRoutes(config.ToysRoutes);
+                        changed = true;
+                    }
+                    ImGui.PopID();
                 }
             }
         }
@@ -325,6 +356,20 @@ public sealed partial class Plugin {
             changed |= Row("撞击", "plaps", ref config.ToysPlapsTaken, ref config.ToysPlapsGiven, ref config.ToysPlapsStrength, "DPS 每次撞击震动一下——越用力越强。");
             changed |= Row("深度", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "DPS 插入越深、持续震动越强。\n不含口部。");
             changed |= Row("拍打", "slaps", ref config.ToysSlapsTaken, ref config.ToysSlapsGiven, ref config.ToysSlapsStrength, "每次拍打震动一下。");
+            // (a pair's toy remote on your toys: only ever taken)
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("遥控");
+            const string remoteTip = "配对玩家使用玩具遥控（/slappy remote）控制你的玩具时：你的实体玩具会同步震动。";
+            UiTheme.Hint(remoteTip);
+            ImGui.SameLine(left + takenX - ImGui.GetFrameHeight() / 2);
+            changed |= ImGui.Checkbox("##toysremotetaken", ref config.ToysRemoteTaken);
+            UiTheme.Hint(remoteTip);
+            ImGui.SameLine(left + sliderX);
+            changed |= ToyStrengthSlider("##toysremotestrength", ref config.ToysRemoteStrength, width - sliderX);
+            ImGui.Spacing();
+            if(UiTheme.SoftButton("open_remote_toy", "打开玩具遥控（/slappy remote）", FontAwesomeIcon.MobileAlt, primary: false))
+                remoteToyWindow.ShowPanel();
+            UiTheme.Hint("遥控配对玩家的玩具，或配置你自己的被遥控玩具。");
             ImGui.Spacing();
             ImGui.TextDisabled("仅响应与你有关的互动——不含他人。所有数据不会离开本机。");
         }

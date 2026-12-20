@@ -57,7 +57,7 @@ def run(work):
                                    encoding='utf-8')
     subprocess.run([dotnet, compiler, '/noconfig', '/nologo', '/nostdlib+', '/nullable:enable',
                     '/warnaserror+', '/nowarn:0649', '@refs.rsp', '/out:CarryRotation.dll',
-                    HERE / 'Program.cs', SOURCE / 'CarryData.cs', 'Extracted.cs'], cwd=work, check=True)
+                    HERE / 'Program.cs', SOURCE / 'CarryData.cs', SOURCE / 'JsonNumbers.cs', 'Extracted.cs'], cwd=work, check=True)
     (work / 'CarryRotation.runtimeconfig.json').write_text(
         '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}',
         encoding='utf-8')

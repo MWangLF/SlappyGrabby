@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> UI 重做版 **0.1.1520** 基于上游 **0.1.1519**，使用雾紫与白桃粉双主题。
+> UI 重做版 **0.1.1607** 基于上游 **0.1.1606**，使用雾紫与白桃粉双主题。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -60,7 +60,8 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 乳交 / 后庭 /
 - **设置重置与口交距离**：DPS 设置各分区标题右侧可一键恢复该分区默认值，单项滑条或下拉旁的重置箭头可恢复默认（也可右键）；「舔穴」新增嘴与阴部/后庭距离（-20..20 厘米）。添加阴部/后庭集体动作时可开启「自动对齐」移动并对准攻方，之后仍可用对齐微调继续调整。
 - **液体系统**：新增喷液与乳汁效果，可在 DPS 设置「液体」页选择喷出位置并调整粗细、滴落与高潮触发方式；心形按钮新增「喷液 / 喷奶」，抓胸与挤奶按键也支持触发乳汁；8 米内配对玩家可见；使用 `/sweep` 表情可扫掉脚边的精液。
 - **抓胸（Grab Tits）与 POV+ 调整**：DPS 的「胸部」菜单新增抓胸模式（循环 / 揉捏 / 揉转 / 拉扯 / 晃动，带独立速度滑块与心形高潮联动）；「设置 → 通用」新增「POV+ 调整」，第一人称下隐藏自身头部并可调下移与缩放。
-- **DPS 预设、部位开关与换装保留**：DPS 预设保存并还原全部 DPS 设置（缺失项恢复默认）；「柱体 / 阴部」设置新增「我有柱体 / 我有阴部」手动覆盖开关；身上保留的精液在换装后维持显示，被衣物遮挡时暂隐藏、脱回原位重新显示。
+- **DPS 预设、部位开关与换装保留**：DPS 预设保存并还原全部 DPS 设置（含已启用的贞操锁，缺失项恢复默认）；「柱体 / 阴部」设置新增「我有柱体 / 我有阴部」手动覆盖开关；身上保留的精液在换装后维持显示，被衣物遮挡时暂隐藏、脱回原位重新显示。
+- **玩具遥控、贞操锁、表情口水与尾巴交互**：支持手机遥控配对玩家的玩具（`/slappy remote`）及多马达/伸缩器每设备独立通道路由；支持将穿戴装备配置为贞操锁（锁孔射精/滴落与锁内喷液）；面部表情新增攻受各 8 种反应风格、吐舌与口水丝（可点选舌尖/嘴唇附着点）；支持抓尾与牵尾拖动（`/slappy tail`）、软态柱体拍弄、3 种新抱姿（正面托举 / 单手托举 / 倒立 69）；支持单配对音频静音、游戏内右键配对菜单（暂停/独立权限）、可拖动按键状态提示（`/slappy move`）及覆盖游戏按键选项。
 - **授权提示**：在「设置 → 授权」中可切换授权请求为 Dalamud 弹出提示或居中窗口。
 - **统计**　在「设置 → 统计」中查看、暂停记录或清零。暂停保留已有数据，清零需两次确认，普通版和 UI 版都会受影响。统计窗口分 SFW / NSFW 两页，记录拍打、牵手、牵引绳、亲吻、拥抱、打斗、撞击、吮吸、撸动、脱衣、射精与高潮次数（仅本机统计）。
 - **其他**：支持在 PvP 大厅使用（对局中仍禁用）；整条 DPS 链的速度与高潮同步。
@@ -105,6 +106,9 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 乳交 / 后庭 /
 | `/slappy milk [loop]`（或 `lactate [loop]`） | 立即泌乳（加 `loop` 持续泌乳） |
 | `/slappy fluids stop` | 停止喷液与泌乳效果 |
 | `/slappy grabtits`（或 `grab tits`） | 开关抓胸（对着目标，或不选目标对自己使用） |
+| `/slappy tail` | 牵着目标的尾巴拖动（配对玩家或 NPC）；再次输入松手 |
+| `/slappy remote`（或 `remote stop`） | 打开玩具遥控窗口（遥控目标的玩具或配置自己的玩具）；`remote stop` 停止遥控 |
+| `/slappy move` | 拖动屏幕上的按键状态提示框到任意位置 |
 | `/slappy group` | 将当前目标（配对玩家）加入或移出射精分组（仅视觉范围，最多 16 人） |
 | `/slappy group clear` | 清空当前射精分组 |
 | `/slappy clean`（或 `clean all`） | 清理周围全部射精痕迹 |
@@ -120,7 +124,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 乳交 / 后庭 /
 | `/slappy stop`（或 `letgo` / `let go` / `let go all` / `letgoall`） | 松开一切：手、牵引绳、与任何人的同行，并从别人的牵引绳上脱离 |
 | `/slappy debug` | 开关调试日志（反馈 bug 用） |
 
-开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`。
+开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`、`cumactors`、`sticks`、`bend log [秒数]`。
 
 命令别名（完全等价）：`/grabby`、`/slappygrabby`、`/slappyandgrabby`、`/slappy&grabby`。
 

@@ -52,6 +52,11 @@ public sealed partial class Plugin {
 
     private string keyJobFind = string.Empty;
 
+    private const string OverrideGameKeybindsTip =
+        "按下 Slappy 按键时不再触发游戏原本绑定的功能。\n" +
+        "例如：将手部锁定设为 L 时，按下只会锁定双手，不会打开通讯贝。\n" +
+        "仅在 Slappy 按键生效时有效，打字时不受影响。鼠标键与 Ctrl / Alt / Shift 不会被拦截。";
+
     /// <summary>Above the keys: the jobs they work on, and the other conditions.</summary>
     private bool DrawKeyConditions(float scale) {
         var changed = false;
@@ -113,9 +118,16 @@ public sealed partial class Plugin {
 
         ImGui.SameLine(0, gap);
         if(UiTheme.SoftButton("keyExtra", "额外条件", width: extraW)) UiTheme.OpenPopup("##keyconditions");
-        if(config.KeybindNoWeapon) UiTheme.Hint("拔出武器时一律不生效");
-        if(UiTheme.BeginPopup("##keyconditions", 190f * scale)) {
+        if(config.KeybindNoWeapon || config.OverrideGameKeybinds) {
+            var notes = new List<string>();
+            if(config.KeybindNoWeapon) notes.Add("拔出武器时一律不生效");
+            if(config.OverrideGameKeybinds) notes.Add("覆盖游戏按键已开启");
+            UiTheme.Hint(string.Join("\n", notes));
+        }
+        if(UiTheme.BeginPopup("##keyconditions", 210f * scale)) {
             changed |= ImGui.Checkbox("拔出武器时一律不生效", ref config.KeybindNoWeapon);
+            changed |= PermissionCheck("覆盖游戏按键", Dalamud.Interface.FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
+            UiTheme.Hint(OverrideGameKeybindsTip);
             UiTheme.EndPopup();
         }
         return changed;

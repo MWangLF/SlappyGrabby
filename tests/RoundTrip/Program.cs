@@ -23,6 +23,19 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     private static readonly string[] Local1356 = [nameof(Settings.PenisBendMost), nameof(Settings.PenisCollides), nameof(Settings.HolesFit)];
     private static readonly string[] Added1356 = [.. Preset1356, .. Local1356];
     private static readonly string[] Added1519 = [nameof(Settings.IHavePussy), nameof(Settings.IHavePenis)];
+    private static readonly string[] Added1606Bool = [
+        nameof(Settings.OverrideGameKeybinds), nameof(Settings.CageSquirt), nameof(Settings.FaceTongue),
+        nameof(Settings.FaceGiverTongue), nameof(Settings.FaceDrool), nameof(Settings.NotesLocked),
+        nameof(Settings.ToysRemoteTaken), nameof(Settings.RemoteToyPhone), nameof(Settings.RemoteToyHands),
+        nameof(Settings.RemoteToyShake)
+    ];
+    private static readonly string[] Added1606Int = [
+        nameof(Settings.CageSquirtStyle), nameof(Settings.FaceStyle), nameof(Settings.FaceGiverStyle),
+        nameof(Settings.TailDragKey)
+    ];
+    private static readonly string[] Added1606 = [.. Added1606Bool, .. Added1606Int,
+        nameof(Settings.StatusNoteWays), nameof(Settings.Cages), nameof(Settings.PairAudio),
+        nameof(Settings.ToysRoutes), nameof(Settings.RemoteToys)];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -53,6 +66,13 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             PenisSoftOut = -1.25f, PenisSoftUp = 2.75f, PenisSwingSides = 47.5f, StatsOn = false,
             CumSplats = false, CumAmount = 1.75f, PenisBendMost = 37.5f, PenisCollides = false, HolesFit = false,
             IHavePussy = true, IHavePenis = false,
+            OverrideGameKeybinds = true, CageSquirt = true, CageSquirtStyle = 1,
+            FaceStyle = 3, FaceTongue = true, FaceGiverStyle = 2, FaceGiverTongue = true, FaceDrool = true,
+            StatusNoteWays = N.Settings.NoteWays.OnScreen | N.Settings.NoteWays.Toast, NotesLocked = true,
+            TailDragKey = 76, ToysRemoteTaken = false, RemoteToyPhone = false, RemoteToyHands = false, RemoteToyShake = false,
+            Cages = [new() { Id = "cage0001", On = true, Name = "样本锁", Slot = 7, Item = 1234, Model = 56, Variant = 2, Pitch = 35f, Yaw = -5f }],
+            PairAudio = { [Owner] = new() { AllMuted = false, DirectMuted = true, AutoMuted = false, Overrides = { ["keep"] = false } } },
+            ToysRoutes = { ["SampleToy"] = new() { Slaps = false, Strokes = false } },
             TitsMove = 1.25f, TitsBob = 2.5f, TitsDepth = -.025f, TitsMirror = true, DpsSpeed = 3f,
             UndressAs = { [3] = new() { Item = 42, Dye1 = 5 } },
             CharacterSyncs = { [Other] = new() {
@@ -111,9 +131,13 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
+        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
                                                                nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)]))
             Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
+        foreach(var name in Added1606Bool)
+            Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == (bool)typeof(Settings).GetField(name)!.GetValue(ui)!);
+        foreach(var name in Added1606Int)
+            Check(main[name]?.Type == JTokenType.Integer && (int)main[name]! == (int)typeof(Settings).GetField(name)!.GetValue(ui)!);
         foreach(var name in Added1356.Concat(Added1519).Concat([nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)])) {
             var expectedValue = typeof(Settings).GetField(name)!.GetValue(ui);
             Check(expectedValue is bool b ? main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == b
@@ -146,6 +170,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(defaults.LipsOffset == System.Numerics.Vector3.Zero);
         Check(defaults is { CumSplats: true, CumAmount: 2f, PenisBendMost: 60f, PenisCollides: true, HolesFit: true,
                             IHavePussy: false, IHavePenis: false,
+                            OverrideGameKeybinds: false, CageSquirt: false, CageSquirtStyle: 0,
+                            FaceStyle: 0, FaceTongue: false, FaceGiverStyle: 0, FaceGiverTongue: false, FaceDrool: false,
+                            StatusNoteWays: N.Settings.NoteWays.OnScreen, NotesLocked: false, TailDragKey: 0,
+                            ToysRemoteTaken: true, RemoteToyPhone: true, RemoteToyHands: true, RemoteToyShake: true,
                             TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f, TitsMirror: false, DpsSpeed: 1f });
         Same(defaults, new Settings());
         var store = new SharedConfigStore(root);
@@ -557,7 +585,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             p => p.MissingSettings(false, true, missing: Added1356, version: 1297), TypeNameAssemblyFormatHandling.Full);
         Run("1298 legacy UI missing 1356 fields", TypeNameHandling.Auto,
             p => p.MissingSettings(false, true, legacy: true, missing: Added1356));
-        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Append(nameof(Settings.CumAmount)))
+        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Append(nameof(Settings.CumAmount)))
             Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing: [field]));
         foreach(var (revision, amount, expected) in new[] { (7, 1f, 2f), (7, .75f, .75f), (8, 1.0005f, 2f),
                                                            (8, 1.002f, 1.002f), (9, 1f, 1f), (10, 1f, 1f) })

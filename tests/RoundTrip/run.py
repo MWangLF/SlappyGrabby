@@ -62,11 +62,14 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
         'OptionsWindow': ['HandStroke', 'UndressPiece'], 'PhonePose': ['PhonePose'],
         'Dps': ['DpsHole'], 'DpsPresets': ['DpsPreset', 'DpsPresetPair'],
         'HolePresets': ['HolePreset'], 'HandSigns': ['SignPlace'],
+        'Cages': ['CageSetup'], 'PairAudio': ['PairAudioSettings'],
+        'ToyLink': ['ToyRoute'], 'RemoteToy': ['RemoteToyGear'],
     }.items():
         declarations.extend(model(file, name) for name in names)
     # This empty container preserves the nested type's CLR name. No initializer or plugin code.
     declarations.extend(['public static class Plugin {', model('LeashSkins', 'LeashSkinLook'),
-                         one(r'^ +internal const string DefaultToysUrl = "[^"\n]*";', 'Toys.cs'), '}'])
+                         one(r'^ +internal const string DefaultToysUrl = "[^"\n]*";', 'Toys.cs'),
+                         one(r'^ +internal static RemoteToyGear\[\] RemoteToyDefaults\(\) => .*?^ +\};', 'RemoteToy.cs'), '}'])
     # Both assemblies run their own preset and migration code. No plugin constructor,
     # services, live actors or file access. Only the UI side needs the save path.
     declarations.insert(0, 'using System.Linq;\nusing System.Text.Json;\nusing System.Reflection;')
@@ -82,6 +85,7 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
     private void DpsPoseAdd(nint from, nint to, int spot) => dpsPose.Add((from, to, spot));
     private static void Say(string text) { }
     private static void Save() { }
+    private static void ClearPairAudio() { }
     public string Preset() => DpsPresetSave();
     public void Apply(DpsPreset preset) => DpsPresetLoad(preset);
     public void Migrate() {

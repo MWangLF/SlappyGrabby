@@ -58,6 +58,7 @@ def extract():
     take(c, '    private sealed class OtherClimax', '    private int climaxStartCount;')
     method(c, 'internal void OtherClimaxStart')
     take(c, '    private bool climaxInside;')
+    method(c, 'private void PoseClimaxShafts')
     take(c, '    private unsafe void ApplyClimax()', '        // onto the two stand-ins\' bones')
     chunks.append('    }')  # stop before rendering
     take(c, '    private void EmitPulse(', '    private unsafe void ThrobShaft(')

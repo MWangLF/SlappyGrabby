@@ -27,6 +27,8 @@ public sealed partial class Plugin {
         public float Tilt = float.NaN;
         public float Speed = float.NaN, Amount, Phase;
         public Vector2 Nudge;
+        public int PatMode;         // (stroking: 0 by itself, 1 always stroked, 2 always tapped - "pk")
+        public Vector3 PatTurn;     // (tapping a flaccid penis: the hand turned round them / tilted / rolled, degrees - "pt")
         public float FingerHigh;    // (fingering: up her - its own key, "gh": an older client takes "gn" only as two)
         public float Thick;
         public bool ThumbToBase;
@@ -37,6 +39,7 @@ public sealed partial class Plugin {
         public bool Leash;
         public int SlapId;          // (a slap by hand - which one; 0: a hold)
         public bool SlapGroup;
+        public bool TailDrag;       // (dragging them by the tail - "td": not a plain hold - TailDrag.cs)
         public string HairLock = string.Empty;   // (a lock of hair: which - its tip bone, "hb" - and where they have the held spot of it, "hd")
         public Vector3? HairSpot;
     }
@@ -139,12 +142,14 @@ public sealed partial class Plugin {
         public float BellyFill;                     // (how full their belly is - 0..1)
         public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
         public (float From, float To)? BellyDepth;          // (where their belly starts to swell, and is all the way - m)
-        public (bool On, float Strength)? Faces;                       // (their reactive faces - Faces.cs)
+        public (bool On, float Strength, int Style, bool Tongue, bool Drool, int GiverStyle, bool GiverTongue)? Faces;
+        public Vector3 FaceLipRest, FaceTongueRest;
         public (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Moans.cs)
         public (bool On, float At, float Give)? Knot;        // (their shaft's knot - Knot.cs)
         public string? GrabTitsTo;                           // (their hands on someone's breasts by Grab Tits: whose - "self" their own)
         public int GrabTitsClimaxSeen = -1;
         public bool GrabTitsClimaxNew;
+        public volatile bool DpsOkNow;                        // (DPS allowed with them now - worked out each frame on the UI: milking you by hand)
         public int SquirtStarts = -1, MilkStarts = -1;       // (their squirting / milk started - counted: a new one, shown - FluidSync.cs)
         public volatile int MilkByHand;                       // (their milk coming by hand now: which nipples - FluidSync.cs)
         public volatile (string To, int Sides)[] MilkHands = Array.Empty<(string, int)>();   // (whose breasts their hands milk - MilkKey.cs)
@@ -152,6 +157,8 @@ public sealed partial class Plugin {
         public FluidLook? Fluids;                            // (their liquids' spots, thickness, aim, power)
         public (int Hole, System.Numerics.Vector3 At, float Width)[] Puddles = Array.Empty<(int, System.Numerics.Vector3, float)>();   // (their drip puddles as they lie)
         public int HoleDrips = -1;                           // (their holes' drips: sent - a new one, shown - CumPullOut.cs)
+        public CageSetup? Cage;
+        public int CageSquirt;                               // (...coming in it: 0 cum, 1 a squirting stream, 2 a splash)                              // (the cage they wear, its hole and drip point - Cages.cs)
         public TipSettings? Tip;                             // (their shaft's tip as they set it up - TipSync.cs)
         public (bool On, int Sound, float Boost, bool Echo)? Plap;     // (their impact sound - Plaps.cs)
         public float? React;                                 // (how strongly their body takes an impact - React.cs)
@@ -262,6 +269,8 @@ public sealed partial class Plugin {
                 if(hold.SlapId != 0) text.Append(",\"sl\":").Append(hold.SlapId).Append(hold.SlapGroup ? ",\"sg\":1" : string.Empty);   // (a slap by hand)
                 if(hold.HasChain) text.Append(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
                 if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Hair) text.Append(HairHoldState(hold));
+                // (dragging them by the tail - TailDrag.cs: said so, and where along it; an older client takes it as a plain hold)
+                if(hold.TailDrag && !hold.HasChain) text.Append(",\"td\":1,\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
                 if(hold.GripFrom != 0) text.Append(",\"gf\":").Append(hold.GripFrom);
                 if(hold.Stroking) {
                     text.Append(",\"st\":1,\"gl\":").Append(F(Math.Clamp(config.PenisGripTilt, 0f, 60f)));
@@ -275,6 +284,8 @@ public sealed partial class Plugin {
                 if(hold.StrokeThick != 0) text.Append(",\"gk\":").Append(F(hold.StrokeThick));
                 if(hold.StrokeNudge != Vector2.Zero) text.Append(",\"gn\":[").Append(F(hold.StrokeNudge.X)).Append(',').Append(F(hold.StrokeNudge.Y)).Append(']');
                 if(hold.FingerHigh != 0) text.Append(",\"gh\":").Append(F(hold.FingerHigh));
+                if(hold.Stroking && hold.PatMode != 0) text.Append(",\"pk\":").Append(hold.PatMode);
+                if(hold.PatTurn != Vector3.Zero) text.Append(",\"pt\":[").Append(F(MathF.Round(hold.PatTurn.X))).Append(',').Append(F(MathF.Round(hold.PatTurn.Y))).Append(',').Append(F(MathF.Round(hold.PatTurn.Z))).Append(']');
                 if(hold.ClickedVertex >= 0 && hold.ClickedCloud is { } cloud && hold.ClickedVertex < cloud.Vertices.Count) {
                     var rest = cloud.Vertices[hold.ClickedVertex].Rest;
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
@@ -340,7 +351,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append('}').ToString();
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append('}').ToString();
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -420,14 +431,20 @@ public sealed partial class Plugin {
             var thickBy = Num(h, "gk", 0f);
             w.Thick = float.IsFinite(thickBy) ? Math.Clamp(thickBy, -0.02f, 0.04f) : 0f;
             if(h.TryGetProperty("gn", out var gn) && gn.ValueKind == JsonValueKind.Array && gn.GetArrayLength() == 2 &&
-               gn[0].TryGetSingle(out var nx) && gn[1].TryGetSingle(out var ny) && float.IsFinite(nx) && float.IsFinite(ny))
+               gn[0].NumSingle(out var nx) && gn[1].NumSingle(out var ny) && float.IsFinite(nx) && float.IsFinite(ny))
                 w.Nudge = new Vector2(Math.Clamp(nx, -0.1f, 0.1f), Math.Clamp(ny, -0.1f, 0.1f));
+            w.PatMode = Math.Clamp((int)Num(h, "pk", 0f), 0, 2);
+            w.PatTurn = Vector3.Zero;
+            if(h.TryGetProperty("pt", out var pt) && pt.ValueKind == JsonValueKind.Array && pt.GetArrayLength() == 3 && pt[0].NumSingle(out var ptx) &&
+               pt[1].NumSingle(out var pty) && pt[2].NumSingle(out var ptz) && float.IsFinite(ptx + pty + ptz))
+                w.PatTurn = new Vector3(Math.Clamp(ptx, -90f, 90f), Math.Clamp(pty, -60f, 60f), Math.Clamp(ptz, -90f, 90f));
             var highBy = Num(h, "gh", 0f);
             w.FingerHigh = float.IsFinite(highBy) ? Math.Clamp(highBy, -0.05f, 0.05f) : 0f;
             w.Wheel = Math.Clamp(w.Wheel, HandCloser, HandFurther);
             w.Elbow = Math.Clamp(Num(h, "e", 0), -150f, 150f);
             w.SlapId = Int(h, "sl", 0);
             w.SlapGroup = Int(h, "sg", 0) == 1;
+            w.TailDrag = Int(h, "td", 0) == 1 && ZoneDef.All[zone].Kind == ZoneKind.Tail;
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
@@ -451,7 +468,7 @@ public sealed partial class Plugin {
         remote.CarrySkin = KnownSkin(Str(d, "lks"));
         static Vector3? Spot(JsonElement l, string name) {
             if(!l.TryGetProperty(name, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 3 ||
-               !a[0].TryGetSingle(out var x) || !a[1].TryGetSingle(out var y) || !a[2].TryGetSingle(out var z)) return null;
+               !a[0].NumSingle(out var x) || !a[1].NumSingle(out var y) || !a[2].NumSingle(out var z)) return null;
             if(!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || MathF.Abs(x) >= 3 || MathF.Abs(y) >= 3 || MathF.Abs(z) >= 3) return null;
             return new Vector3(x, y, z);
         }
@@ -463,25 +480,25 @@ public sealed partial class Plugin {
                 leashes.Add(new WantedLeash {
                     To = to, Side = Math.Clamp(Int(l, "s", 1), 0, 1), Slot = Math.Clamp(Int(l, "n", 0), 0, LeashesPerHand - 1), Skin = KnownSkin(Str(l, "k")),
                     CuffFront = Int(l, "cf", 0) == 1, Balloon = Int(l, "bl", 0) == 1, Crotch = Int(l, "cr", 0) == 1, Ok = Int(l, "ok", 0) == 1, Nipple = Spot(l, "np"), Minion = Spot(l, "ms"),
-                    NippleOut = l.TryGetProperty("no", out var no) && no.TryGetSingle(out var noValue) && float.IsFinite(noValue) ? Math.Clamp(noValue, -0.03f, 0.06f) : 0f,
+                    NippleOut = l.TryGetProperty("no", out var no) && no.NumSingle(out var noValue) && float.IsFinite(noValue) ? Math.Clamp(noValue, -0.03f, 0.06f) : 0f,
                     Spot = Spot(l, "sp"),
-                    SpotOut = l.TryGetProperty("so", out var so) && so.TryGetSingle(out var soValue) && float.IsFinite(soValue) ? Math.Clamp(soValue, -0.3f, 0.3f) : 0f,
-                    Length = l.TryGetProperty("len", out var len) && len.TryGetSingle(out var lenValue) && float.IsFinite(lenValue) ? Math.Clamp(lenValue, 0.1f, 1f) : 1f,
+                    SpotOut = l.TryGetProperty("so", out var so) && so.NumSingle(out var soValue) && float.IsFinite(soValue) ? Math.Clamp(soValue, -0.3f, 0.3f) : 0f,
+                    Length = l.TryGetProperty("len", out var len) && len.NumSingle(out var lenValue) && float.IsFinite(lenValue) ? Math.Clamp(lenValue, 0.1f, 1f) : 1f,
                 });
             }
         remote.WantedLeashes = leashes;
         remote.Tune = null;
         if(d.TryGetProperty("lt", out var lt) && lt.ValueKind == JsonValueKind.Array && lt.GetArrayLength() >= 7) {
-            float V(int i, float lo, float hi, float fallback) => lt[i].TryGetSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
+            float V(int i, float lo, float hi, float fallback) => lt[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
             remote.Tune = new LeashTune(V(0, -0.03f, 0.08f, DefaultTune.NippleOut), V(1, -0.2f, 0.3f, DefaultTune.CrotchOut), V(2, -0.2f, 0.3f, DefaultTune.CrotchDown),
                 V(3, 0f, 1f, DefaultTune.RingAlong), V(4, 0.3f, 3f, DefaultTune.RingSize), V(5, -0.05f, 0.1f, DefaultTune.MinionOut), V(6, 0.5f, 3f, DefaultTune.Size));
         }
         remote.LeashMode = Int(d, "lm", 0);
         remote.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
         try { ReceiveHoldPoses(remote, d); } catch(Exception) { remote.HoldPoses = null; }
-        remote.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.TryGetDouble(out var hpaAt) && double.IsFinite(hpaAt) ? hpaAt : 0;
-        remote.LeashClearance = d.TryGetProperty("lkb", out var lkb) && lkb.TryGetSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
-        remote.LeashChainScale = d.TryGetProperty("lsc", out var lsc) && lsc.TryGetSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
+        remote.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? hpaAt : 0;
+        remote.LeashClearance = d.TryGetProperty("lkb", out var lkb) && lkb.NumSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
+        remote.LeashChainScale = d.TryGetProperty("lsc", out var lsc) && lsc.NumSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
         remote.LeashFrontMode = remote.LeashMode == 1;
         ReceivePhone(remote, d);
         ReceiveSign(remote, d);
@@ -493,6 +510,7 @@ public sealed partial class Plugin {
         ReceivePlap(remote, d);
         ReceiveKnot(remote, d);
         ReceiveTip(remote, d);
+        ReceiveCage(remote, d);
         ReceiveMoan(remote, d);
         ReceiveFaceMood(remote, d);
         ReceiveDpsSpeed(remote, d);
@@ -506,6 +524,7 @@ public sealed partial class Plugin {
         ReceiveUndress(remote, d);
         ReceiveHug(remote, d);
         try { ReceiveDps(remote, d); } catch(Exception) { }
+        try { ReceiveRemoteToy(remote, d); } catch(Exception) { }
         try { ReceiveCarry(remote, d); } catch(Exception) { }
         try { ReceiveKiss(remote, d); } catch(Exception) { }
         try { ReceiveTouch(remote, d); } catch(Exception) { }
@@ -569,14 +588,14 @@ public sealed partial class Plugin {
     }
 
     private static int Int(JsonElement e, string name, int fallback) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : fallback;
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.NumInt32(out var i) ? i : fallback;
 
     private static float Num(JsonElement e, string name, float fallback) =>
         e.TryGetProperty(name, out var v) && Finite(v) is { } f ? f : fallback;
 
     /// <summary>A number from a pair, if it's one and finite (not NaN / infinite / out of float's range).</summary>
     private static float? Finite(JsonElement v) =>
-        v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var f) && float.IsFinite(f) ? f : null;
+        v.ValueKind == JsonValueKind.Number && v.NumSingle(out var f) && float.IsFinite(f) ? f : null;
 
     /// <summary>Three numbers from a pair's array (from index <paramref name="at"/>, the array <paramref name="length"/>
     /// long) - all finite, or none.</summary>
@@ -598,6 +617,7 @@ public sealed partial class Plugin {
         leashOnce.Remove(uid);
         leashOnAt.Remove(uid);
         carryOnce.Remove(uid);
+        tailDragOnce.Remove(uid);
         kissOnce.Remove(uid);
         dpsOnce.Remove(uid);
         undressOnce.Remove(uid);
@@ -737,11 +757,14 @@ public sealed partial class Plugin {
                 } else if(!float.IsNaN(w.Grip) && MathF.Abs(w.Grip - hold.GripT) > 0.001f) {
                     hold.GripGoal = Math.Clamp(w.Grip, GripMin, GripMax);   // glides there (see RefreshHands)
                 }
+                hold.TailDrag = w.TailDrag;
                 hold.Wheel = w.Wheel;
                 hold.ElbowTwist = w.Elbow;
                 hold.GripFrom = w.GripFrom;
                 hold.StrokeNudge = w.Nudge;
                 hold.FingerHigh = w.FingerHigh;
+                hold.PatTurn = w.PatTurn;
+                hold.PatMode = w.PatMode;
                 hold.StrokeThick = w.Thick;
                 hold.ThumbToBase = w.ThumbToBase;
                 if(w.Stroking) hold.Stroking = true;   // (stroking on their screen: stroking here too - not left to whether this DPS is known here)

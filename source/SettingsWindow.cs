@@ -30,10 +30,36 @@ public sealed partial class Plugin {
         internal static Vector4 CardBg => UiTheme.CardBgFor(UiTheme.CurrentDark);
         internal static Vector4 TileBg => UiTheme.TileBgFor(UiTheme.CurrentDark);
         internal static Vector4 TileHover => UiTheme.TileHoverFor(UiTheme.CurrentDark);
+        internal static Vector4 ChromeHover => UiTheme.TileHover;
+        internal static Vector4 ChromeActive => UiTheme.AccentSoft;
         internal static Vector4 CardBorder => UiTheme.BorderFor(UiTheme.CurrentDark);
         internal static Vector4 ActiveBorder => UiTheme.BorderActiveFor(UiTheme.CurrentDark);
         internal static Vector4 Stop => UiTheme.Danger;
         internal static Vector4 StopHover => UiTheme.DangerHover;
+
+        internal static bool ActionTile(string id, FontAwesomeIcon? icon, string? text, Vector2 size,
+            bool lit, Vector4 accent, Vector4 fill, bool missing = false, bool coloured = false) {
+            var at = ImGui.GetCursorScreenPos();
+            var pressed = ImGui.InvisibleButton("##action" + id, size);
+            var hovered = ImGui.IsItemHovered();
+            var active = ImGui.IsItemActive();
+            var draw = ImGui.GetWindowDrawList();
+            var bg = lit ? (coloured ? fill : Vector4.Lerp(UiTheme.CardBg, fill, 0.35f)) : UiTheme.TileBg;
+            if(hovered) bg = active ? UiTheme.AccentSoft : Vector4.Lerp(bg, UiTheme.TileHover, 0.55f);
+            var round = UiTheme.ControlRounding;
+            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), round);
+            draw.AddRect(at, at + size, ImGui.GetColorU32(lit ? accent : hovered ? UiTheme.BorderActive : UiTheme.BorderSubtle), round);
+            var color = missing && !hovered ? Muted : lit && coloured ? UiTheme.OnAccent : White;
+            var labelSize = text == null ? Vector2.Zero : ImGui.CalcTextSize(text);
+            var center = at + size / 2;
+            if(icon is { } glyph) {
+                var iconColor = coloured && !lit ? accent : color;
+                IconText(draw, center - new Vector2(text == null ? 0 : (labelSize.X + 6 * Scale) / 2, 0), glyph, iconColor, 0.92f);
+                center.X += 11 * Scale;
+            }
+            if(text != null) draw.AddText(center - labelSize / 2, ImGui.GetColorU32(color), text);
+            return pressed;
+        }
 
         private int keysDrawnFrame = -1;
         internal bool CaptureVisible => keysDrawnFrame >= ImGui.GetFrameCount() - 1;
@@ -143,10 +169,10 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- right-click: the button's key and command
 
-        private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
+        private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
-            "hold" => "/slappy hold", "carry" => "/slappy carry", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
-            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", _ => string.Empty,
+            "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
+            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsTits => "tits", DpsLeftHand => "lhand", DpsRightHand => "rhand", _ => throw new ArgumentOutOfRangeException(nameof(which)) })}";
@@ -225,11 +251,26 @@ public sealed partial class Plugin {
             var going = plugin.DpsAnalGoing(which, partPickBottom);
             var front = plugin.DpsFrontWord(which, partPickBottom);
             ImGui.TextDisabled(which == 2 ? "嘴对准" : DpsHand(which) ? (which == DpsLeftHand ? "左手对准" : "右手对准") : DpsNames[which]);
-            if(ImGui.Selectable($"{front}##partfront", going == false)) {
-                if(going == false) plugin.DpsStopSpot(which, partPickBottom);
-                else plugin.DpsCommand(which, partPickBottom, false, UiPanelState.ButtonCenter);
+            // (your hand on a penis: stroked - or tapped, whether it's read as the flaccid one or not)
+            var tapPick = DpsHand(which) && plugin.HandIsMine(partPickBottom);
+            var tapping = tapPick && plugin.HandMotionOf(which) == 2;
+            if(ImGui.Selectable($"{front}##partfront", going == false && !tapping)) {
+                if(going == false && !tapping) plugin.DpsStopSpot(which, partPickBottom);
+                else {
+                    if(tapPick) plugin.SetHandMotion(which, 1);
+                    if(going != false) plugin.DpsCommand(which, partPickBottom, false, UiPanelState.ButtonCenter);
+                }
                 UiTheme.CloseCurrentPopup();
             }
+            if(tapPick && ImGui.Selectable("拍弄##parttap", going == false && tapping)) {
+                if(going == false && tapping) plugin.DpsStopSpot(which, partPickBottom);
+                else {
+                    plugin.SetHandMotion(which, 2);
+                    if(going != false) plugin.DpsCommand(which, partPickBottom, false, UiPanelState.ButtonCenter);
+                }
+                UiTheme.CloseCurrentPopup();
+            }
+            if(tapPick) UiTheme.Hint("用手拍弄而非撸动。");
             if(ImGui.Selectable($"后庭##partback", going == true)) {
                 if(going == true) plugin.DpsStopSpot(which, partPickBottom);
                 else plugin.DpsCommand(which, partPickBottom, true, UiPanelState.ButtonCenter);
@@ -292,6 +333,7 @@ public sealed partial class Plugin {
                 var changed = key switch {
                     5 => KeyRow(5, "按键", ref config.HoldHandsKey, true, false, ref none, "目标：牵起对方的手——再按一次：松手。"),
                     13 => KeyRow(13, "按键", ref config.CarryKey, true, false, ref none, "目标：抱起——或放下。"),
+                    23 => KeyRow(23, "按键", ref config.TailDragKey, true, false, ref none, "目标：牵着尾巴拖动——或松手。"),
                     15 => KeyRow(15, "按键", ref config.LipKissKey, true, false, ref none, config.LipKissToggle ? "按一下：与目标唇吻——再按一下：结束亲吻。" : "按住：与目标唇吻。"),
                     16 => KeyRow(16, "按键", ref config.HugKey, true, false, ref none, "抱住目标——再按一次：松开。"),
                     14 => KeyRow(14, "按键", ref config.LeashKey, true, false, ref none, "牵引绳菜单。"),
@@ -579,6 +621,7 @@ public sealed partial class Plugin {
             else if(which == 20) config.CumKey = combo;
             else if(which == 21) config.CumAimKey = combo;
             else if(which == 22) config.MilkKey = combo;
+            else if(which == 23) config.TailDragKey = combo;
             else config.Key = combo;
             plugin.Save();
         }
@@ -848,6 +891,8 @@ public sealed partial class Plugin {
                 rowModes[rows.Count] = (Plugin.GrabTitsModeNames, plugin.config.GrabTitsMode, to => { plugin.SetGrabTitsMode(to); });
                 rows.Add((plugin.GrabTitsWho, Amber, -1, null, null, null, () => plugin.ToggleGrabTits(), null, "抓胸"));
             }
+            // (the toy remote: yours on someone's toys, a pair's on yours - RemoteToy.cs)
+            foreach(var (remoteLabel, remoteStop) in plugin.RemoteToyRows()) rows.Add((remoteLabel, DpsPink, -1, null, null, null, remoteStop, null, "玩具遥控"));
             // (GPose: the other things posed there - one carried, a leash, a balloon: ended here too)
             if(Client.IsGPosing) {
                 foreach(var carry in plugin.sceneCarries.ToArray()) {
@@ -856,16 +901,16 @@ public sealed partial class Plugin {
                     rowCogs[rows.Count] = () => {
                         void Slide(string label, ref float value, float most, string format) {
                             ImGui.SetNextItemWidth(150 * Scale);
-                            ImGui.SliderFloat(label, ref value, -most, most, format);
+                            ImGui.DragFloat(label, ref value, Plugin.CarryDragStep(most > 10f ? 0.2f : 0.001f), -most, most, format);
                         }
                         ImGui.TextDisabled("被抱起者：位置");
                         Slide("左 / 右##scx", ref sc.Nudge.X, 2f, "%.3f 米");
                         Slide("上 / 下##scy", ref sc.Nudge.Y, 2f, "%.3f 米");
                         Slide("前 / 后##scz", ref sc.Nudge.Z, 2f, "%.3f 米");
                         ImGui.TextDisabled("旋转");
-                        Slide("前倾 / 后仰##scrx", ref sc.Turn.X, 180f, "%.0f\u00b0");
-                        Slide("转向##scry", ref sc.Turn.Y, 180f, "%.0f\u00b0");
-                        Slide("侧倾##scrz", ref sc.Turn.Z, 180f, "%.0f\u00b0");
+                        Slide("前倾 / 后仰##scrx", ref sc.Turn.X, 180f, "%.1f\u00b0");
+                        Slide("转向##scry", ref sc.Turn.Y, 180f, "%.1f\u00b0");
+                        Slide("侧倾##scrz", ref sc.Turn.Z, 180f, "%.1f\u00b0");
                         if(ImGui.Button("重置##screset")) { sc.Nudge = default; sc.Turn = default; }
                     };
                     rows.Add(($"{plugin.ShownNameOf(c)}  →  {plugin.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.SceneCarryRemove(c, d), null, "抱起"));
@@ -966,11 +1011,12 @@ public sealed partial class Plugin {
                     var cog = 20 * Scale;
                     var cogAt = new Vector2(x - 6 * Scale, at.Y + (height - cog) / 2);
                     ImGui.SetCursorScreenPos(cogAt);
-                    if(ImGui.InvisibleButton($"##dpsnowcog{i}", new Vector2(cog, cog))) UiTheme.OpenPopup($"##dpsnowcogpop{i}");
+                    var cogId = $"{word}|{who}";
+                    if(ImGui.InvisibleButton($"##dpsnowcog{cogId}", new Vector2(cog, cog))) UiTheme.OpenPopup($"##dpsnowcogpop{cogId}");
                     if(ImGui.IsItemHovered()) draw.AddCircleFilled(cogAt + new Vector2(cog / 2, cog / 2), cog / 2, ImGui.GetColorU32(TileHover), 20);
                     IconText(draw, cogAt + new Vector2(cog / 2, cog / 2), FontAwesomeIcon.Cog, ImGui.IsItemHovered() ? White : Muted, 0.8f);
                     Tip("此项的单独设置");
-                    if(UiTheme.BeginPopup($"##dpsnowcogpop{i}", 260 * Scale)) { cogBody(); UiTheme.EndPopup(); }
+                    if(UiTheme.BeginPopup($"##dpsnowcogpop{cogId}", 260 * Scale)) { cogBody(); UiTheme.EndPopup(); }
                     x += cog + 4 * Scale;
                 }
                 // (the x: this one over)

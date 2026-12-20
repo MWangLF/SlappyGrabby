@@ -37,28 +37,28 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Any thread) the DPS's own sounds for what just happened: as loud as set, heard close up.</summary>
-    private void DpsSoundEvent(DemoWhen when, int where, Vector3? at, float loud, int way, (nint On, int Which)? hole) {
+    private void DpsSoundEvent(nint source, DemoWhen when, int where, Vector3? at, float loud, int way, (nint On, int Which)? hole) {
         var now = clock.Elapsed.TotalSeconds;
         var stroke = when is DemoWhen.PushIn or DemoWhen.PullBack;
-        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(DpsStrokeSound, at, config.SndStrokeVolume * loud, way, HeardWithin(mainConfig.SndStrokeFar, 8f));
-        if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(DpsStrokeSound, at, config.SndTitsVolume * loud, way, mainConfig.SndTitsFar);
+        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(source, DpsStrokeSound, at, config.SndStrokeVolume * loud, way, HeardWithin(mainConfig.SndStrokeFar, 8f));
+        if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(source, DpsStrokeSound, at, config.SndTitsVolume * loud, way, mainConfig.SndTitsFar);
         if(when == DemoWhen.PullBack && where == DemoHoles && hole is { } h) {
             // (wetter: more often, and louder)
             var wet = HoleWetness(h, now, WetPerStroke);
             if(config.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
-                DpsSoundPlay(DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0, HeardWithin(mainConfig.SndSquelchFar, 3f));
+                DpsSoundPlay(source, DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0, HeardWithin(mainConfig.SndSquelchFar, 3f));
         }
         if(when == DemoWhen.ClimaxThrob) {
             if(where == DemoHoles && hole is { } filled) HoleWetness(filled, now, WetPerThrob);
-            if(config.SndThrobOn) DpsSoundPlay(DpsThrobSound, at, config.SndThrobVolume * loud, 0, HeardWithin(mainConfig.SndThrobFar, 10f));
+            if(config.SndThrobOn) DpsSoundPlay(source, DpsThrobSound, at, config.SndThrobVolume * loud, 0, HeardWithin(mainConfig.SndThrobFar, 10f));
         }
-        if(when == DemoWhen.PushIn && where == DemoFingers && config.SndFingerOn) DpsSoundPlay(DpsFingerSound, at, config.SndFingerVolume * loud, 0, HeardWithin(mainConfig.SndFingerFar, 5f));
-        if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(DpsHeartSound, null, config.SndHeartVolume * loud, 0, 30f);
+        if(when == DemoWhen.PushIn && where == DemoFingers && config.SndFingerOn) DpsSoundPlay(source, DpsFingerSound, at, config.SndFingerVolume * loud, 0, HeardWithin(mainConfig.SndFingerFar, 5f));
+        if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(source, DpsHeartSound, null, config.SndHeartVolume * loud, 0, 30f);
     }
 
-    private void DpsSoundPlay(DemoSound sound, Vector3? at, float volume, int way, float far) {
+    private void DpsSoundPlay(nint source, DemoSound sound, Vector3? at, float volume, int way, float far) {
         if(volume <= 0.001f || DemoTake(sound, DpsSoundPick, 0.5f, way) is not { } clip) return;
-        demoQueue.Enqueue((clip, at, Math.Clamp(volume, 0f, 2f), HeardWithin(far, DpsSoundFar), config.RoomEcho));
+        demoQueue.Enqueue((clip, at, Math.Clamp(volume, 0f, 2f), HeardWithin(far, DpsSoundFar), config.RoomEcho, source));
     }
 
     /// <summary>A "heard within" distance as set - something wrong with it: as it comes.</summary>

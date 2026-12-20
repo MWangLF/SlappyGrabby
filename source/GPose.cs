@@ -37,6 +37,7 @@ public sealed partial class Plugin {
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;
                 gposeLockWas = handLock;
+                TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
                 handLock = true; GposeSaveHands(); GposeSceneEnter();
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;
@@ -139,6 +140,7 @@ public sealed partial class Plugin {
             var copy = h.Copy();
             copy.Actor = onto;
             copy.Releasing = false;
+            copy.TailDrag = false;   // (a drag by the tail isn't taken into GPose: a plain hold there)
             return copy;
         }
         // yours
@@ -241,6 +243,11 @@ public sealed partial class Plugin {
         for(var s = 0; s < 2; s++) {
             hands[s] = preGposeHands[s] is { } h && ObjectAlive(h.Actor) ? h : null;
             preGposeHands[s] = null;
+            // (a drag by the tail's hand - nothing keeps it now, no mouse holds it: let go, not left stuck on the tail)
+            if(hands[s] is { TailDrag: true } dragged) {
+                dragged.TailDrag = false;
+                if(!dragged.Releasing) { LetPartGo(dragged); dragged.Releasing = true; }
+            }
         }
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
         gposeRetargeted.Clear();
@@ -297,7 +304,10 @@ public sealed partial class Plugin {
                 var json = PoseJson(who);
                 if(json == null) { exportSaid = "读不到对方的骨骼。"; continue; }
                 System.IO.Directory.CreateDirectory(PosesFolder);
-                var file = System.IO.Path.Combine(PosesFolder, $"pose_{DateTime.Now:yyyyMMdd_HHmmss}.pose");
+                // (two in the same second - both asked at once: _2, _3, not one written over the other)
+                var stamp = $"pose_{DateTime.Now:yyyyMMdd_HHmmss}";
+                var file = System.IO.Path.Combine(PosesFolder, $"{stamp}.pose");
+                for(var n = 2; System.IO.File.Exists(file); n++) file = System.IO.Path.Combine(PosesFolder, $"{stamp}_{n}.pose");
                 System.IO.File.WriteAllText(file, json);
                 exportSaid = "已保存 " + System.IO.Path.GetFileName(file);
                 Log.Information($"[gpose] pose saved: {file}");

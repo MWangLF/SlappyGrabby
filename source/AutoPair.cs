@@ -226,6 +226,16 @@ public sealed partial class Plugin {
 
     private AutoPairPref? AutoPrefFor(string ident) => ident.Length == 0 ? null : config.AutoPairPrefs.FirstOrDefault(p => p.Ident == ident);
 
+    private void SetAutoPaused(AutoPairPref pref, bool paused) {
+        if(pref.Paused == paused) return;
+        pref.Paused = paused;
+        if(paused) {
+            foreach(var uid in autoPairUids)
+                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) ForgetPeer(uid);
+        }
+        autoAskedAt = default;
+    }
+
     private AutoPairPref AutoPrefMake(string ident, string name) {
         var pref = AutoPrefFor(ident);
         if(pref == null) { config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk }); if(config.AutoPairPrefs.Count > 500) config.AutoPairPrefs.RemoveAt(0); }
@@ -250,20 +260,27 @@ public sealed partial class Plugin {
     private List<(string Ident, string Name, nint Address, int Status, bool Set)> AutoRows() {
         var rows = new List<(string, string, nint, int, bool)>();
         var seen = new HashSet<string>();
+        var audio = AudioPrefs;
         foreach(var uid in autoPairUids) {
             if(!AutoOnly(uid) || !syncPeers.TryGetValue(uid, out var peer) || peer.Ident.Length == 0 || !seen.Add(peer.Ident)) continue;
             var at = byIdent.TryGetValue(peer.Ident, out var a) ? a : 0;
             var name = autoNearby.TryGetValue(peer.Ident, out var near) ? near.Name : at != 0 ? NameOf(at) : AutoPrefFor(peer.Ident)?.Name ?? "附近的某人";
             var pref = AutoPrefFor(peer.Ident);
-            rows.Add((peer.Ident, name, at, 0, pref != null && AutoPrefSet(pref)));
+            rows.Add((peer.Ident, name, at, 0, (pref != null && AutoPrefSet(pref)) || audio.Overrides.ContainsKey(peer.Ident)));
         }
         // (paused ones - around or not - to resume; and anyone you've set anything for, gone: still there to change back)
         foreach(var pref in config.AutoPairPrefs) {
-            if(seen.Contains(pref.Ident) || !(pref.Paused || AutoPrefSet(pref))) continue;
+            if(seen.Contains(pref.Ident)) continue;
+            var configured = AutoPrefSet(pref) || audio.Overrides.ContainsKey(pref.Ident);
+            if(!pref.Paused && !configured) continue;
+            // Keep the old consent settings, but show only the direct row while paired by code.
+            if(config.CodePins.TryGetValue(pref.Ident, out var pin) && config.SyncPairs.Exists(p => p.Uid == pin.Uid)) continue;
             seen.Add(pref.Ident);
             var near = autoNearby.TryGetValue(pref.Ident, out var n) ? n : (Address: (nint)0, Name: string.Empty);
-            rows.Add((pref.Ident, near.Name.Length > 0 ? near.Name : pref.Name.Length > 0 ? pref.Name : "someone", near.Address, pref.Paused ? 1 : 2, AutoPrefSet(pref)));
+            rows.Add((pref.Ident, near.Name.Length > 0 ? near.Name : pref.Name.Length > 0 ? pref.Name : "someone", near.Address, pref.Paused ? 1 : 2, configured));
         }
+        foreach(var (ident, name) in audio.AutoNames)
+            if(seen.Add(ident)) rows.Add((ident, name, 0, 2, true));
         // (online first, then paused, then offline - each by name)
         rows.Sort((x, y) => x.Item4 != y.Item4 ? x.Item4.CompareTo(y.Item4) : string.Compare(x.Item2, y.Item2, StringComparison.OrdinalIgnoreCase));
         return rows;

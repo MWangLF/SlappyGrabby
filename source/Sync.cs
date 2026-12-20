@@ -152,6 +152,7 @@ public sealed partial class Plugin {
     private ulong syncFileFor;
     private void SwitchSyncCharacter(ulong character, CharacterSync? own) {
         var cfg = mainConfig;
+        if(cfg.SyncOwner != character) ClearPairAudio();
         if(cfg.SyncOwner != character && cfg.SyncOwner != 0 && cfg.SyncKey.Length != 0)
             cfg.CharacterSyncs[cfg.SyncOwner.ToString()] = new CharacterSync { Key = cfg.SyncKey, Pairs = cfg.SyncPairs };
         cfg.CharacterSyncs.Remove(character.ToString(), out var embedded);
@@ -317,6 +318,10 @@ public sealed partial class Plugin {
                         Log.Warning($"[sync] pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
                     }
                     peer.Online = true;
+                    if(access == PairAccess.Direct && peer.Ident != ident && AudioPrefs.Overrides.ContainsKey(ident)) {
+                        PromoteAudio(uid, ident);
+                        Save();
+                    }
                     peer.Ident = ident;
                     peer.Zone = zone;
                     break;
@@ -533,11 +538,20 @@ public sealed partial class Plugin {
                     codeCopiedUntil = DateTime.UtcNow.AddSeconds(1.5);
                 }
             }
-            var statusInline = codeInline && labelWidth + codeWidth + statusWidth + 8f * s <= width;
+            var statusInline = codeInline && labelWidth + codeWidth + statusWidth + 36f * s <= width;
             var statusY = statusInline ? rowAt.Y : codeY + rowH + ImGui.GetStyle().ItemSpacing.Y;
             var statusColor = !config.SyncEnabled ? UiTheme.TextMuted : status == "已连接" ? UiTheme.Success : UiTheme.Warning;
+            var audioMutedAll = AudioPrefs.AllMuted;
+            ImGui.SetCursorScreenPos(new Vector2(rowAt.X + MathF.Max(0f, width - statusWidth - iconSide - MathF.Round(6f * s)), MathF.Floor(statusY + (rowH - iconSide) * 0.5f)));
+            var swChanged = false;
+            if(SyncIcon("muteAllPairs", audioMutedAll ? FontAwesomeIcon.VolumeMute : FontAwesomeIcon.VolumeUp,
+                audioMutedAll ? "全部配对音效已静音（点击恢复）" : "静音全部配对音效", audioMutedAll ? UiTheme.Danger : UiTheme.TextMuted)) {
+                AudioPrefs.AllMuted = !audioMutedAll;
+                RefreshPairAudio();
+                swChanged = true;
+            }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + MathF.Max(0f, width - statusWidth), statusY));
-            var swChanged = UiTheme.InlineSwitch("syncEnabled", statusLabel, ref config.SyncEnabled, statusColor, gap: 8f, rowHeight: rowH);
+            swChanged |= UiTheme.InlineSwitch("syncEnabled", statusLabel, ref config.SyncEnabled, statusColor, gap: 8f, rowHeight: rowH);
             if(swChanged && !config.SyncEnabled) StopSync();
             UiTheme.Hint("连接同步后，你和配对玩家可以看到彼此的互动。关闭后只有自己能看到。\n" + status);
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, statusY + rowH + ImGui.GetStyle().ItemSpacing.Y));
@@ -598,6 +612,8 @@ public sealed partial class Plugin {
             else if(config.SyncPairs.Any(p => p.Uid == uid)) addPairProblem = "已经添加过了。";
             else if(config.SyncPairs.Count >= 200) addPairProblem = "配对数量已达上限（200）。";
             else {
+                foreach(var (ident, pin) in config.CodePins)
+                    if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) PromoteAudio(uid, ident);
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
                 addPairText = addPairProblem = pairSearch = string.Empty;
@@ -625,27 +641,45 @@ public sealed partial class Plugin {
         return open;
     }
 
+    private void SetDirectPaused(SyncPair pair, bool paused) {
+        if(pair.Paused == paused) return;
+        pair.Paused = paused;
+        if(paused) {
+            autoPairUids.Remove(pair.Uid);
+            DropRemote(pair.Uid);
+            if(syncPeers.TryGetValue(pair.Uid, out var peer)) peer.Online = false;
+        } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
+        SendPairs();
+    }
+
+    // Reuse the identity index, never scan the object table for each row.
+    private string DirectName(SyncPair pair) =>
+        syncPeers.TryGetValue(pair.Uid, out var peer) && byIdent.TryGetValue(peer.Ident, out var address) &&
+        identCache.TryGetValue(address, out var known) && known.Ident == peer.Ident ? known.Name : string.Empty;
+
     private bool DrawSyncRoster() {
         var find = pairSearch.Trim();
         var searching = find.Length > 0;
         bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
-        var direct = searching ? config.SyncPairs.FindAll(p => Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid))) : config.SyncPairs;
+        var direct = searching ? config.SyncPairs.FindAll(p => Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid)) || Match(DirectName(p))) : config.SyncPairs;
         var changed = false;
         if((!searching || direct.Count > 0) && SyncGroup("直接配对", direct.Count.ToString(), ref directOpen, searching)) {
             if(direct.Count == 0) ImGui.TextDisabled("还没有配对。点击“添加配对”输入好友的同步码。");
             SyncPair? remove = null;
             foreach(var pair in direct) {
                 using var card = UiTheme.Card(pair.Uid, UiTheme.CurrentDark, 12);
-                var name = string.IsNullOrWhiteSpace(pair.Note) ? FormatUid(pair.Uid) : pair.Note.Trim();
+                var liveName = DirectName(pair);
+                var name = liveName.Length > 0 ? liveName : string.IsNullOrWhiteSpace(pair.Note) ? FormatUid(pair.Uid) : pair.Note.Trim();
                 var online = syncPeers.TryGetValue(pair.Uid, out var peer) && peer.Online;
-                if(DrawPairHeader(pair.Uid, name, pair.Paused ? 1 : online ? 0 : 2, true)) {
-                    pair.Paused = !pair.Paused;
-                    if(pair.Paused) {
-                        autoPairUids.Remove(pair.Uid);
-                        DropRemote(pair.Uid);
-                        if(peer != null) peer.Online = false;
-                    } else ForgetPeer(pair.Uid);
-                    SendPairs();
+                var muted = AudioPrefs.Muted(pair.Uid, true, false);
+                var (pauseClicked, muteClicked) = DrawPairHeader(pair.Uid, name, pair.Paused ? 1 : online ? 0 : 2, true, muted: muted);
+                if(pauseClicked) {
+                    SetDirectPaused(pair, !pair.Paused);
+                    changed = true;
+                }
+                if(muteClicked) {
+                    AudioPrefs.Set(pair.Uid, !muted);
+                    RefreshPairAudio();
                     changed = true;
                 }
                 changed |= DrawPairMenu(pair, ref remove);
@@ -658,6 +692,8 @@ public sealed partial class Plugin {
             }
             if(remove != null) {
                 if(expandedPair == remove.Uid) expandedPair = string.Empty;
+                AudioPrefs.Set(remove.Uid, null);
+                StopPairAudio(remove.Uid);
                 config.SyncPairs.Remove(remove);
                 autoPairUids.Remove(remove.Uid);
                 ForgetPeer(remove.Uid);
@@ -689,19 +725,24 @@ public sealed partial class Plugin {
             foreach(var row in group) {
                 using var card = UiTheme.Card(row.Ident, UiTheme.CurrentDark, 12);
                 var paused = row.Status == 1;
-                if(DrawPairHeader(row.Ident, row.Name, row.Status, row.Set, row.Address, configured)) {
-                    AutoPrefMake(row.Ident, row.Name).Paused = !paused;
-                    if(!paused) {
-                        foreach(var uid in autoPairUids)
-                            if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == row.Ident) ForgetPeer(uid);
-                    }
-                    autoAskedAt = default;
+                var muted = AudioPrefs.Muted(row.Ident, false, AutoConfigured(row.Ident));
+                var (pauseClicked, muteClicked) = DrawPairHeader(row.Ident, row.Name, row.Status, row.Set, row.Address, configured, muted);
+                if(pauseClicked) {
+                    SetAutoPaused(AutoPrefMake(row.Ident, row.Name), !paused);
+                    changed = true;
+                }
+                if(muteClicked) {
+                    AudioPrefs.Set(row.Ident, !muted, row.Name);
+                    RefreshPairAudio();
                     changed = true;
                 }
                 if(row.Set) {
                     ImGui.SameLine(0, 4 * UiScale);
                     if(SyncIcon("forget", FontAwesomeIcon.Redo, "清除个人设置并取消暂停", UiTheme.TextMuted)) UiTheme.OpenPopup("forgetAuto");
                     if(ConfirmPairAction("forgetAuto", row.Name, "清除个人设置并取消暂停？", "清除")) {
+                        AudioPrefs.Set(row.Ident, null);
+                        StopPairAudio(row.Ident);
+                        RefreshPairAudio();
                         config.AutoPairPrefs.RemoveAll(p => p.Ident == row.Ident);
                         if(expandedPair == row.Ident) expandedPair = string.Empty;
                         autoAskedAt = default;
@@ -732,15 +773,15 @@ public sealed partial class Plugin {
 
     private bool expandedConfigured;
 
-    // Returns only pause/resume. The caller owns the last action and the actual pairing state.
-    private bool DrawPairHeader(string key, string name, int status, bool hasMore, nint address = 0, bool configured = false) {
+    // Returns pause and mute clicks. The caller owns the last action and the actual pairing state.
+    private (bool Pause, bool Mute) DrawPairHeader(string key, string name, int status, bool hasMore, nint address = 0, bool configured = false, bool muted = false) {
         var s = UiScale;
         var width = MathF.Floor(UiTheme.InnerAvailWidth);
         var left = ImGui.GetCursorPosX();
         var pos = UiTheme.Snap(ImGui.GetCursorScreenPos());
         var actionWidth = MathF.Round(ImGui.CalcTextSize("授权").X + 34f * s);
         var iconSide = MathF.Round(24f * s);
-        var buttons = actionWidth + (hasMore ? iconSide * 2 + 8f * s : iconSide + 4f * s);
+        var buttons = actionWidth + (hasMore ? iconSide * 3 + 12f * s : iconSide * 2 + 8f * s);
         var label = status == 1 ? "已暂停" : status == 2 ? "离线" : "在线";
         var color = status == 1 ? UiTheme.Warning : status == 2 ? UiTheme.TextMuted : UiTheme.Success;
         var labelSize = ImGui.CalcTextSize(label);
@@ -779,8 +820,12 @@ public sealed partial class Plugin {
         }
         UiTheme.Hint(isExpanded ? "收起个人授权" : "编辑个人授权");
         ImGui.SameLine(0, MathF.Round(4f * s));
-        return SyncIcon("pause", status == 1 ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
+        var muteClicked = SyncIcon("mute", muted ? FontAwesomeIcon.VolumeMute : FontAwesomeIcon.VolumeUp,
+            muted ? "已静音该配对（点击取消静音）" : "静音该配对的音效", muted ? UiTheme.Danger : UiTheme.TextMuted);
+        ImGui.SameLine(0, MathF.Round(4f * s));
+        var pauseClicked = SyncIcon("pause", status == 1 ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
             status == 1 ? "恢复配对" : "暂停配对，保留个人设置", UiTheme.TextMuted);
+        return (pauseClicked, muteClicked);
     }
 
     private bool DrawPairMenu(SyncPair pair, ref SyncPair? remove) {

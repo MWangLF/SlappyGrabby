@@ -112,7 +112,7 @@ public sealed partial class Plugin {
                 Save();
             }
             if(ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { fightBarDrag = null; config.FightBarAt = null; Save(); }
-            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) ImGui.SetTooltip("拖动可移动打斗条。双击：回到下方中间。");
+            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) PluginTip.Show("打斗条", null, ("移动", "拖动"), ("重置到下方居中", "双击左键"));
 
             var blockHeld = false;
             for(var i = 0; i < 6; i++) {
@@ -125,7 +125,7 @@ public sealed partial class Plugin {
 
             ImGui.SameLine();
             if(ImGui.Button("X##fightleave", small)) FightEnd("你已退出这场打斗。");
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("退出打斗（也可用 /slappy fight leave）。");
+            if(ImGui.IsItemHovered()) PluginTip.Text("退出打斗（也可用 /slappy fight leave）。");
         }
         ImGui.End();
         ImGui.PopStyleVar(2);
@@ -177,11 +177,11 @@ public sealed partial class Plugin {
             }
         }
         if(hovered) {
-            if(which == FightHeal) ImGui.SetTooltip($"治疗 [{FightKeyNames[which]}]\n+{FightHealBy} 生命——每 {FightHealCooldown:0} 秒。");
-            else if(which == FightBlock) ImGui.SetTooltip($"格挡 [{FightKeyNames[which]}]——按住\n受击伤害大减，且不会被打得摇晃。格挡时不能攻击。");
+            if(which == FightHeal) PluginTip.Text($"治疗 [{FightKeyNames[which]}]\n+{FightHealBy} 生命——每 {FightHealCooldown:0} 秒。");
+            else if(which == FightBlock) PluginTip.Text($"格挡 [{FightKeyNames[which]}]——按住\n受击伤害大减，且不会被打得摇晃。格挡时不能攻击。");
             else {
                 var move = FightMoves[which];
-                ImGui.SetTooltip($"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} 点伤害——每 {move.Cooldown:0.#} 秒。" +
+                PluginTip.Text($"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} 点伤害——每 {move.Cooldown:0.#} 秒。" +
                     (move.Stagger > 0 ? $"\n{move.Stagger * 100:0}% 几率使其失衡：{FightStaggerTime:0} 秒内无法移动或攻击。" : string.Empty));
             }
         }

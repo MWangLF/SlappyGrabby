@@ -44,6 +44,9 @@ public sealed partial class Plugin {
             if(ImGui.IsItemDeactivatedAfterEdit() || changed && !ImGui.IsAnyItemActive()) plugin.Save();
         }
 
+        private string expressionName = "ahegao";
+        public override void OnClose() => plugin.exprDemoAsk = -1;
+
         protected override void DrawPanel() {
             PanelHeader("DPS 测试工具", FontAwesomeIcon.Tint);
             UiTheme.PanelRule();
@@ -64,6 +67,45 @@ public sealed partial class Plugin {
             var p = plugin;
             var dark = p.config.PurpleTheme;
             var s = UiScale;
+            {
+                using var _ = UiTheme.Card("dpsdev_expr", dark);
+                UiTheme.SectionHeader("表情抓取与风格预览", dark, FontAwesomeIcon.Smile);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("Expression");
+                ImGui.SameLine(96 * s);
+                ImGui.SetNextItemWidth(130 * s);
+                ImGui.InputText("##exprname", ref expressionName, 40);
+                ImGui.SameLine();
+                if(ImGui.Button("Capture my face##expr")) p.ExpressionCapture(expressionName);
+                UiTheme.Hint("Customize+ off; saved to the plugin folder's expressions");
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("Style");
+                ImGui.SameLine(96 * s);
+                ImGui.BeginDisabled(!p.config.Enabled || SelfLalafell);
+                if(ImGui.Button("Prev##expr")) p.SelectExpression(p.exprStyleIndex - 1);
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(180 * s);
+                var selected = p.exprStyleIndex;
+                if(ImGui.Combo("##exprstyle", ref selected, ExprStyleNames, ExprStyleNames.Length)) p.SelectExpression(selected);
+                ImGui.SameLine();
+                if(ImGui.Button("Next##expr")) p.SelectExpression(p.exprStyleIndex + 1);
+                ImGui.SetCursorPosX(96 * s);
+                if(ImGui.Button(p.exprCycling ? "Replay this##expr" : "Demo##expr")) p.SelectExpression(p.exprStyleIndex);
+                UiTheme.Hint("Preview this style on yourself for 30 seconds.");
+                ImGui.SameLine();
+                if(ImGui.Button($"Play all {Previews.Value.Length}##expr")) p.exprDemoAsk = 2;
+                UiTheme.Hint("Play each named expression once for six seconds.");
+                ImGui.SameLine();
+                ImGui.BeginDisabled(!p.ExpressionDemoOn);
+                if(ImGui.Button("Stop##exprdemo")) p.exprDemoAsk = -1;
+                ImGui.EndDisabled();
+                ImGui.EndDisabled();
+                if(p.ExpressionDemoOn) {
+                    ImGui.SameLine();
+                    ImGui.TextDisabled($"{Math.Max(0, Math.Ceiling(p.exprDemoUntil - p.clock.Elapsed.TotalSeconds))}s left");
+                }
+            }
+            ImGui.Spacing();
             {
                 using var _ = UiTheme.Card("dpsdev_fluids", dark);
                 UiTheme.SectionHeader("液体与排出测试", dark, FontAwesomeIcon.Tint);
