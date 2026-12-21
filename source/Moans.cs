@@ -240,7 +240,7 @@ public sealed partial class Plugin {
         var changed = false;
         var scale = UiScale;
         const string tip = "你在 DPS 中的叫声——无论攻受：时不时会叫，撞击越猛叫得越多。\n从你头部发出；配对玩家也能听到。";
-        changed |= ImGui.Checkbox("##moanon", ref config.MoanOn);
+        changed |= UiToggle("##moanon", ref config.MoanOn);
         if(ImGui.IsItemHovered()) PluginTip.Text(tip);
         ImGui.SameLine();
         if(!config.MoanOn) ImGui.BeginDisabled();

@@ -1002,7 +1002,7 @@ public sealed partial class Plugin {
                 if(picked != null && !posing) {   // (GPose: the one clicked above is the one controlled - nothing to tick)
                     ImGui.SameLine();
                     var theirHands = picked.HandsOn;
-                    if(ImGui.Checkbox("控制演员##actor", ref theirHands)) {
+                    if(UiToggle("控制演员##actor", ref theirHands)) {
                         picked.HandsOn = theirHands;
                         if(!theirHands && !handLock) ActorHandsDrop(picked);
                     }
@@ -1098,7 +1098,7 @@ public sealed partial class Plugin {
                     // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
                     ImGui.SetCursorPosX(x);
                     var auto = config.AutoAlign;
-                    if(ImGui.Checkbox("自动对齐##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
+                    if(UiToggle("自动对齐##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
                     if(ImGui.IsItemHovered()) PluginTip.Text("添加阴部或后庭动作时：攻方会被移动并转向对准该部位（若受方是你且不在集体动作中，无法自动对齐）。\n在集体动作中可用对齐微调继续调整。");
                     var remove = -1;
                     for(var i = 0; i < dpsPose.Count; i++) {

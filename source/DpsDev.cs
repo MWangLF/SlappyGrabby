@@ -80,7 +80,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("后庭##driptest")) p.DripTestStart(1);
             ImGui.SameLine();
-            ImGui.Checkbox("持续滴落##driptest", ref p.dripLoop);
+            UiToggle("持续滴落##driptest", ref p.dripLoop);
             if(p.DripTestBusy) { ImGui.SameLine(); if(ImGui.Button("停止##driptest")) p.DripTestStop(); }
             // (a flood: pushed out of a hole)
             ImGui.BeginDisabled(p.ClimaxOn);
@@ -105,14 +105,15 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("后庭##stringdrip")) p.StringDripStart(1);
             ImGui.SameLine();
-            ImGui.Checkbox("持续进行##stringdrip", ref p.stringLoop);
+            UiToggle("持续进行##stringdrip", ref p.stringLoop);
             if(p.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("停止##stringdrip")) p.StringDripStop(); }
+            // (the new fluids: squirting out of the pussy, milk out of both nipples)
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("喷液");
             ImGui.SameLine(110);
             if(ImGui.Button("开始##squirt") && !p.SquirtStart()) Say("[Slappy & Grabby] 请先配置阴部位置（配置穴）");
             ImGui.SameLine();
-            ImGui.Checkbox("持续进行##squirt", ref p.squirtLoop);
+            UiToggle("持续进行##squirt", ref p.squirtLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 1 ? "正在选择…##squirtpick" : "选择位置##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "未选择时使用「配置穴」中的阴部位置。", ("在身上选择位置", "左键"));
@@ -123,7 +124,7 @@ public sealed partial class Plugin {
             ImGui.SameLine(110);
             if(ImGui.Button("开始##milk")) p.MilkStart();
             ImGui.SameLine();
-            ImGui.Checkbox("持续进行##milk", ref p.milkLoop);
+            UiToggle("持续进行##milk", ref p.milkLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 2 ? "正在选择…##milkpick" : "选择位置##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "另一侧胸部会同步使用对应位置。未选择时使用两侧乳尖。", ("选择一侧乳头", "左键"));

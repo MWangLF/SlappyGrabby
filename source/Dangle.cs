@@ -388,7 +388,8 @@ public sealed partial class Plugin {
         var self = SelfActor()?.Address ?? 0;
         var remote = actor == self ? null : RemoteFor(actor);
         var handBusy = new bool[2];
-        for(var side = 0; side < 2; side++) handBusy[side] = actor == self ? hands[side] != null : remote?.Hands[side] != null;
+        for(var side = 0; side < 2; side++) handBusy[side] = signArms.ContainsKey((actor, side)) ||
+            (actor == self ? hands[side] != null : remote?.Hands[side] != null);
         bool Skip(in LooseSpec l) {
             var right = l.Bone.EndsWith("_r");
             // (one side only: the other as the animation has it)
@@ -616,7 +617,7 @@ public sealed partial class Plugin {
             var strengths = DangleStrengths(config);
             var percent = strengths[slot] * 100f;
             var result = false;
-            if(ImGui.Checkbox(label + "##dangle", ref on)) {
+            if(UiToggle(label + "##dangle", ref on)) {
                 config.DangleParts = on ? config.DangleParts | bit : config.DangleParts & ~bit;
                 result = true;
             }
@@ -658,12 +659,12 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawBody() {
-            var changed = ImGui.Checkbox("保持布娃娃##permadangle", ref plugin.config.PermaDangle);
+            var changed = UiToggle("保持布娃娃##permadangle", ref plugin.config.PermaDangle);
             if(ImGui.IsItemHovered()) PluginTip.Text("使用「全部停止」或 /slappy stop 时，保留当前的布娃娃效果。");
             ImGui.Separator();
             changed |= plugin.DrawDangleParts();
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("给 NPC 也启用（含过场动画）##danglenpcs", ref plugin.config.DangleNpcs);
+            changed |= UiToggle("给 NPC 也启用（含过场动画）##danglenpcs", ref plugin.config.DangleNpcs);
             if(ImGui.IsItemHovered()) PluginTip.Text("让镜头附近的 NPC 也有同样的松垂肢体——过场动画里则是其中所有人。仅在你的屏幕上。");
             if(changed) plugin.Save();
         }

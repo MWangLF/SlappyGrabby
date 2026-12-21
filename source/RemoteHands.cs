@@ -75,6 +75,7 @@ public sealed partial class Plugin {
         public int ReceiverStarts = -1;                      // (how often their body's come - a new one: shown here, ReceiverClimax.cs)                         // (their own climax, fingering themselves: the one shown here - SoloClimax.cs)
         public (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;   // (their aimed climax, as sent: which of theirs, where - on whose skin)
         public string[]? CumGroup;   // (who they've grouped with, no DPS - CumGroup.cs)
+        public KeptSyncIn? KeptIn;   // (the cum on them as they send it - CumKeepSync.cs)
         public int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
         public int FloodStarts = -1;                         // (how many push-outs they've started - -1 not heard yet)
         public float DpsSpeed = 1f;                          // (the speed they set their DPS to - 1 none)
@@ -143,6 +144,8 @@ public sealed partial class Plugin {
         public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
         public (float From, float To)? BellyDepth;          // (where their belly starts to swell, and is all the way - m)
         public (bool On, float Strength, int Style, bool Tongue, bool Drool, int GiverStyle, bool GiverTongue)? Faces;
+        public (int Style, float Strength, bool Tongue, bool Drool)? IdleFace;   // their idle face (IdleFace.cs)
+        public float FaceTongueLift, IdleTongueLift;   // (their tongue tipped up / down, degrees - the DPS faces', the idle face's)
         public Vector3 FaceLipRest, FaceTongueRest;
         public (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Moans.cs)
         public (bool On, float At, float Give)? Knot;        // (their shaft's knot - Knot.cs)
@@ -181,6 +184,8 @@ public sealed partial class Plugin {
         public float[]? PhoneHeldShown;
         public int Sign;                                     // (the hand sign they're making - HandSigns.cs; 0: none)
         public SignPlace? SignHeld;
+        public SignChoice? RaisedSign;
+        public readonly (Vector3 Move, Quaternion Turn, Vector3 Elbow)?[] SignEdit = new (Vector3, Quaternion, Vector3)?[2];   // (their sign's edit, each hand: SignEdit.cs)
         public ushort Face;                                  // (the face pose they hold - Expressions.cs; 0: none)
         public int FacePlays;                      // (how their hold's drawn - eased to PhoneHeld, not snapped)
         public int PhoneHand;                                // (their phone hand: 0 left, 1 right - mirrored)
@@ -351,7 +356,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append('}').ToString();
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(IdleFaceState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}').ToString();
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -385,7 +390,10 @@ public sealed partial class Plugin {
         // at most ~10 a second (the last one always goes: it's built and sent once the wait is over)
         if((DateTime.UtcNow - lastStateAt).TotalSeconds < 0.1) return;
         var state = HandsState();
-        if(state == lastSentState) return;
+        // (a page of the cum on you, if one's due and there's room for it beside the rest: it goes even with nothing else
+        // changed - CumKeepSync.cs)
+        var page = state.Length <= MaxStateLength ? KeptSyncState(MaxStateLength - state.Length) : string.Empty;
+        if(state == lastSentState && page.Length == 0) return;
         if(state.Length > MaxStateLength) {
             if(!stateTooBigSaid) { stateTooBigSaid = true; Log.Warning($"[sync] what you hold is too much to send ({state.Length} characters) - not sent"); }
             return;
@@ -393,7 +401,7 @@ public sealed partial class Plugin {
         stateTooBigSaid = false;
         lastStateAt = DateTime.UtcNow;
         lastSentState = state;
-        sync.Send("{\"t\":\"state\",\"d\":" + state + "}");
+        sync.Send("{\"t\":\"state\",\"d\":" + (page.Length > 0 ? state[..^1] + page + "}" : state) + "}");
     }
 
     // ------------------------------------------------------------------ theirs
@@ -513,6 +521,7 @@ public sealed partial class Plugin {
         ReceiveCage(remote, d);
         ReceiveMoan(remote, d);
         ReceiveFaceMood(remote, d);
+        ReceiveIdleFace(remote, d);
         ReceiveDpsSpeed(remote, d);
         ReceiveRates(remote, d);
         ReceiveClimaxSync(remote, d);
@@ -521,6 +530,7 @@ public sealed partial class Plugin {
         ReceivePenisSoft(remote, d);
         ReceiveLips(remote, d);
         ReceiveCleanSync(remote, d);
+        ReceiveKeptSync(remote, d);
         ReceiveUndress(remote, d);
         ReceiveHug(remote, d);
         try { ReceiveDps(remote, d); } catch(Exception) { }
@@ -608,6 +618,7 @@ public sealed partial class Plugin {
     private void DropRemote(string uid) {
         if(!remotes.Remove(uid, out var remote)) return;
         handsOnce.Remove(uid);
+        keptSyncSeen.Remove(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
         handsJoinedAt.Remove(uid);
         leashOnce.Remove(uid);
         leashOnAt.Remove(uid);
@@ -642,6 +653,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI thread): each pair's hands onto what they hold, as they said.</summary>
     private void UpdateRemotes() {
+        KeptSyncHere();   // (whose bodies are a pair's here: for the cum on them as they sent it - CumKeepSync.cs)
         if(remotes.Count == 0) return;
         foreach(var (uid, remote) in remotes) {
             if(SenderAccess(uid) == PairAccess.None) {
@@ -657,6 +669,7 @@ public sealed partial class Plugin {
             remote.Owner = owner;
             // (walking with you as a copy on your screen: their hands drawn on the copy)
             if(remote.Owner != 0 && PairCopyOf(remote.Owner) is var copy and not 0) remote.Owner = copy;
+            KeptSyncHandOver(remote, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
             // their leashes: on whom, here
             var lines = new List<LeashLine>();
             var self = Objects.LocalPlayer?.Address ?? 0;

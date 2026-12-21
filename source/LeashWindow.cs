@@ -346,7 +346,7 @@ public sealed partial class Plugin {
                 }
                 if(ImGui.IsItemHovered()) PluginTip.Text("对方身上所有挂点都更靠近你（100%：保持原设置）。");
             }
-            if(ImGui.Checkbox("点击即猛拉", ref config.LeashYankOnClick)) plugin.Save();
+            if(UiToggle("点击即猛拉", ref config.LeashYankOnClick)) plugin.Save();
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "开启后，点击牵引绳上的玩家或其名字会猛拉牵引绳。关闭后，点击玩家仍是抓取或拍打。", ("右键名字打开猛拉菜单", "右键"));
             DrawHands();
         }
@@ -485,7 +485,7 @@ public sealed partial class Plugin {
             if(ImGui.SliderInt("绳子粗细", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
             if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
             if(ImGui.IsItemHovered()) PluginTip.Text("绳子更粗或更细。");
-            if(ImGui.Checkbox("点击即猛拉", ref config.LeashYankOnClick)) plugin.Save();
+            if(UiToggle("点击即猛拉", ref config.LeashYankOnClick)) plugin.Save();
             if(ImGui.IsItemHovered()) PluginTip.Action("点击气球或名字猛拉");
             DrawHands();
         }

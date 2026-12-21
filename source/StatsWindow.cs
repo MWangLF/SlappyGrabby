@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 // Your stats: counted on your own game only, never sent anywhere - a card each, given and taken side by side.
 public sealed partial class Plugin {
     internal Window statsWindow = null!;
+    private bool? requestedStatsTab;
 
     private sealed class StatsWindow : ZoomWindow {
 
@@ -18,30 +19,34 @@ public sealed partial class Plugin {
         private static readonly Vector4 HeartRed = new(0.92f, 0.16f, 0.2f, 1f);
         private static readonly Vector4 FlameOrange = new(1f, 0.6f, 0.12f, 1f);
 
+        internal readonly record struct StatRow(FontAwesomeIcon Icon, string What, Vector4 Colour,
+            System.Func<Settings,int> Given, string GivenLabel, System.Func<Settings,int> Taken, string TakenLabel);
+
+        internal static readonly StatRow[] sfw = {
+            new(FontAwesomeIcon.HandPaper, "拍打", T.Coral, c => c.StatSlapsGiven, "发出", c => c.StatSlapsTaken, "受到"),
+            new(FontAwesomeIcon.HandHoldingHeart, "牵手", T.Coral, c => c.StatHandsHeld, "次数", c => -1, string.Empty),
+            new(FontAwesomeIcon.Link, "牵引绳", T.Teal, c => c.StatLeashesClipped, "拴上", c => c.StatTimesLeashed, "被拴次数"),
+            new(FontAwesomeIcon.Heart, "亲吻", T.Teal, c => c.StatKissesGiven, "发出", c => c.StatKissesTaken, "收到"),
+            new(FontAwesomeIcon.Users, "拥抱", T.Coral, c => c.StatHugsGiven, "发出", c => c.StatHugsTaken, "收到"),
+            new(FontAwesomeIcon.FistRaised, "打斗", T.Teal, c => c.StatKills, "击败", c => c.StatDeaths, "倒地"),
+        };
+        internal static readonly StatRow[] nsfw = {
+            new(FontAwesomeIcon.Fire, "撞击", T.Amber, c => c.StatImpactsGiven, "发出", c => c.StatImpactsTaken, "受到"),
+            new(FontAwesomeIcon.Kiss, "吮吸", T.Amber, c => c.StatSucksGiven, "发出", c => c.StatSucksTaken, "受到"),
+            new(FontAwesomeIcon.HandRock, "撸动", T.Amber, c => c.StatStrokesGiven, "发出", c => c.StatStrokesTaken, "收到"),
+            new(FontAwesomeIcon.Tshirt, "被脱衣", T.Coral, c => c.StatUndressed, "次数", c => -1, string.Empty),
+            new(FontAwesomeIcon.Tint, "射精", T.White, c => c.StatFilled, "被内射", c => c.StatCame, "射出"),
+            new(FontAwesomeIcon.Heart, "高潮", HeartRed, c => c.StatClimaxes, "次数", c => -1, string.Empty),
+        };
+
         protected override void DrawBody() {
             var config = plugin.config;
             var s = T.Scale;
-            // (two tabs: the SFW ones, the NSFW ones)
-            var sfw = new (FontAwesomeIcon Icon, string What, Vector4 Colour, int Given, string GivenLabel, int Taken, string TakenLabel)[] {
-                (FontAwesomeIcon.HandPaper, "拍打", T.Coral, config.StatSlapsGiven, "发出", config.StatSlapsTaken, "受到"),
-                (FontAwesomeIcon.HandHoldingHeart, "牵手", T.Coral, config.StatHandsHeld, "次数", -1, string.Empty),
-                (FontAwesomeIcon.Link, "牵引绳", T.Teal, config.StatLeashesClipped, "拴上", config.StatTimesLeashed, "被拴次数"),
-                (FontAwesomeIcon.Heart, "亲吻", T.Teal, config.StatKissesGiven, "发出", config.StatKissesTaken, "收到"),
-                (FontAwesomeIcon.Users, "拥抱", T.Coral, config.StatHugsGiven, "发出", config.StatHugsTaken, "收到"),
-                (FontAwesomeIcon.FistRaised, "打斗", T.Teal, config.StatKills, "击败", config.StatDeaths, "倒地"),
-            };
-            var nsfw = new (FontAwesomeIcon Icon, string What, Vector4 Colour, int Given, string GivenLabel, int Taken, string TakenLabel)[] {
-                (FontAwesomeIcon.Fire, "撞击", T.Amber, config.StatImpactsGiven, "发出", config.StatImpactsTaken, "受到"),
-                (FontAwesomeIcon.Kiss, "吮吸", T.Amber, config.StatSucksGiven, "发出", config.StatSucksTaken, "受到"),
-                (FontAwesomeIcon.HandRock, "撸动", T.Amber, config.StatStrokesGiven, "发出", config.StatStrokesTaken, "收到"),
-                (FontAwesomeIcon.Tshirt, "被脱衣", T.Coral, config.StatUndressed, "次数", -1, string.Empty),
-                (FontAwesomeIcon.Tint, "射精", T.White, config.StatFilled, "被内射", config.StatCame, "射出"),
-                (FontAwesomeIcon.Heart, "高潮", HeartRed, config.StatClimaxes, "次数", -1, string.Empty),
-            };
             var rows = sfw;
             if(ImGui.BeginTabBar("##statstabs")) {
-                if(ImGui.BeginTabItem("SFW##statssfw")) { rows = sfw; ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("NSFW##statsnsfw")) { rows = nsfw; ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("SFW##statssfw", plugin.requestedStatsTab == false ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None)) { rows = sfw; ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("NSFW##statsnsfw", plugin.requestedStatsTab == true ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None)) { rows = nsfw; ImGui.EndTabItem(); }
+                plugin.requestedStatsTab = null;
                 ImGui.EndTabBar();
             }
             var width = 380 * s;
@@ -62,10 +67,12 @@ public sealed partial class Plugin {
                     var labelSize = ImGui.CalcTextSize(label);
                     draw.AddText(at + new Vector2(x - labelSize.X / 2, height - labelSize.Y - 7 * s), ImGui.GetColorU32(T.Muted), label);
                 }
-                if(row.Taken >= 0) {
-                    Number(width - 150 * s, row.Given, row.GivenLabel);
-                    Number(width - 55 * s, row.Taken, row.TakenLabel);
-                } else Number(width - 100 * s, row.Given, row.GivenLabel);
+                var given = row.Given(config);
+                var taken = row.Taken(config);
+                if(taken >= 0) {
+                    Number(width - 150 * s, given, row.GivenLabel);
+                    Number(width - 55 * s, taken, row.TakenLabel);
+                } else Number(width - 100 * s, given, row.GivenLabel);
                 ImGui.Dummy(new Vector2(width, height));
                 ImGui.Dummy(new Vector2(1, 2 * s));
             }

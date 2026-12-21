@@ -166,7 +166,7 @@ public sealed partial class Plugin {
         var changed = false;
         var scale = UiScale;
         ImGui.Spacing();
-        if(ImGui.Checkbox("连接我的玩具（18+）##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
+        if(UiToggle("连接我的玩具（18+）##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
         if(ImGui.IsItemHovered()) PluginTip.Text("你的玩具会随发生在你身上的互动震动——DPS 的撞击与深度、拍打。\n需要在本机运行 Intiface Central 并启动其服务器（intiface.com/central）。\n数据不会离开本机：只有你施加或承受的互动会传给你的玩具，不会发送到任何外部。");
         // (the address: taken once it's typed, not on every letter)
         if(!toyUrlEditing) toyUrlEdit = config.ToysUrl;
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
             if(devices.Length == 0) ImGui.TextDisabled("暂未找到玩具——请开启玩具后点击“扫描”。");
             foreach(var device in devices) {
                 var on = !config.ToysDevicesOff.Contains(device.Name);
-                if(ImGui.Checkbox($"{device.Shown}##toydevice{device.Name}", ref on)) {
+                if(UiToggle($"{device.Shown}##toydevice{device.Name}", ref on)) {
                     if(on) config.ToysDevicesOff.Remove(device.Name); else config.ToysDevicesOff.Add(device.Name);
                     link.SetDevicesOff(config.ToysDevicesOff);
                     changed = true;
@@ -222,21 +222,21 @@ public sealed partial class Plugin {
                 ImGui.BeginDisabled(!on);
                 // (a stroker a level can't drive: always strokes - no choice to show)
                 if(device.Strokes && device.LevelMotors) {
-                    routeChanged |= ImGui.Checkbox($"伸缩跟随深度##toystrokes{device.Name}", ref route.Strokes);
+                    routeChanged |= UiToggle($"伸缩跟随深度##toystrokes{device.Name}", ref route.Strokes);
                     if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("伸缩器随插入深度移动：完全插入时到底，抽出时回顶。\n由下方「深度」行的承受 / 施加决定对象——不受该行强度或最大强度缩放。\n方向反了？请在 Intiface Central 中为该设备开启 Reverse。\n关闭：改为按强度等级驱动，与普通震动玩具相同。");
                 }
                 // (a stroker and nothing else: nothing a level would drive)
                 ImGui.BeginDisabled(device.Strokes && (route.Strokes || !device.LevelMotors) && !device.OtherMotors);
-                routeChanged |= ImGui.Checkbox($"撞击##toyroutep{device.Name}", ref route.Impacts);
+                routeChanged |= UiToggle($"撞击##toyroutep{device.Name}", ref route.Impacts);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("该玩具随撞击震动（对应下方「撞击」行）。");
                 ImGui.SameLine();
-                routeChanged |= ImGui.Checkbox($"深度##toyrouted{device.Name}", ref route.Depth);
+                routeChanged |= UiToggle($"深度##toyrouted{device.Name}", ref route.Depth);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("该玩具随插入深度震动（对应下方「深度」行）。");
                 ImGui.SameLine();
-                routeChanged |= ImGui.Checkbox($"拍打##toyroutes{device.Name}", ref route.Slaps);
+                routeChanged |= UiToggle($"拍打##toyroutes{device.Name}", ref route.Slaps);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("该玩具随拍打震动（对应下方「拍打」行）。");
                 ImGui.SameLine();
-                routeChanged |= ImGui.Checkbox($"遥控##toyrouter{device.Name}", ref route.Remote);
+                routeChanged |= UiToggle($"遥控##toyrouter{device.Name}", ref route.Remote);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("该玩具响应配对玩家的玩具遥控（对应下方「遥控」行）。");
                 ImGui.EndDisabled();
                 ImGui.EndDisabled();
@@ -260,10 +260,10 @@ public sealed partial class Plugin {
             ImGui.TextUnformatted(name);
             if(ImGui.IsItemHovered()) PluginTip.Text(tip);
             ImGui.SameLine(80 * scale);
-            rowChanged |= ImGui.Checkbox($"承受##toys{id}taken", ref taken);
+            rowChanged |= UiToggle($"承受##toys{id}taken", ref taken);
             if(ImGui.IsItemHovered()) PluginTip.Text("发生在你身上时触发。");
             ImGui.SameLine(160 * scale);
-            rowChanged |= ImGui.Checkbox($"施加##toys{id}given", ref given);
+            rowChanged |= UiToggle($"施加##toys{id}given", ref given);
             if(ImGui.IsItemHovered()) PluginTip.Text("你对别人施加时触发。");
             ImGui.SameLine(240 * scale);
             ImGui.SetNextItemWidth(160 * scale);
@@ -281,7 +281,7 @@ public sealed partial class Plugin {
         const string remoteTip = "配对玩家使用玩具遥控（/slappy remote）控制你的玩具时：你的实体玩具会同步震动。";
         if(ImGui.IsItemHovered()) PluginTip.Text(remoteTip);
         ImGui.SameLine(80 * scale);
-        changed |= ImGui.Checkbox("承受##toysremotetaken", ref config.ToysRemoteTaken);
+        changed |= UiToggle("承受##toysremotetaken", ref config.ToysRemoteTaken);
         if(ImGui.IsItemHovered()) PluginTip.Text(remoteTip);
         ImGui.SameLine(240 * scale);
         ImGui.SetNextItemWidth(160 * scale);

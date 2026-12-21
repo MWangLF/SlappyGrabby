@@ -406,14 +406,14 @@ public sealed partial class Plugin {
         internal void GrabKiss() {
             var me = SelfActor();
             var locked = plugin.handLock;
-            if(ImGui.Checkbox("手部锁定##gposelock", ref locked)) {
+            if(UiToggle("手部锁定##gposelock", ref locked)) {
                 if(locked) plugin.handLock = true; else plugin.UnlockGrabs();
             }
             if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
             // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)
-            ImGui.Checkbox("弯腰跪下够到##gposecrouch", ref plugin.gposeCrouch);
-            // (off: this window stays shut going into GPose - /slappy dps still brings it up)
-            if(ImGui.Checkbox("集体动作时自动打开##gposeautoopen", ref plugin.config.GposeAutoOpen)) plugin.Save();
+            UiToggle("弯腰跪下够到##gposecrouch", ref plugin.gposeCrouch);
+            // (off: the DPS window isn't brought up going into GPose - up already, it stays; /slappy dps still brings it up)
+            if(UiToggle("集体动作时自动打开##gposeautoopen", ref plugin.config.GposeAutoOpen)) plugin.Save();
             // letting go: each hand, the kiss, or all of it
             var hands = plugin.hands;
             if(ImGui.Button("松开：左手##gposeletl") && hands[0] != null) hands[0]!.Releasing = true;

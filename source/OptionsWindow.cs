@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
@@ -20,6 +21,7 @@ public sealed class HandStroke {
     public float PatStrength = 0.5f;  // ...how hard (0.1 - 1)
     public float PatTurn, PatTilt, PatRoll;    // ...the hand turned round them (from their left / right), tilted, rolled (degrees)
     public float PatLeft, PatUp, PatForward;   // ...the hand moved: toward their left / up / out in front (metres)
+    public float ElbowStroke, ElbowFinger, ElbowPat;   // the elbow swung round the arm's line - stroking, fingering, tapping (degrees; HandDpsEdit.cs)
 }
 
 /// <summary>What a piece of clothing turns into when it's taken off (nothing, unless picked) - and its dyes.</summary>
@@ -105,75 +107,32 @@ public sealed partial class Plugin {
         dyes = dyeList;
     }
 
-    private sealed class OptionsWindow : Window {
+    private sealed partial class OptionsWindow : Window {
         private readonly Plugin plugin;
         private string itemFind = string.Empty, dyeFind = string.Empty;
         private const int MostShown = 250;
 
-        // (an ordinary window: one size for every tab, dragged bigger or smaller like any other - it scrolls when it's
-        // smaller than what's in it)
         public OptionsWindow(Plugin plugin) : base("Slappy & Grabby - 设置###GrabbySlappyOptions") {
             this.plugin = plugin;
-            Size = new System.Numerics.Vector2(640, 620);
+            Size = new Vector2(1040, 620);
             SizeCondition = ImGuiCond.FirstUseEver;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new System.Numerics.Vector2(360, 240), MaximumSize = new System.Numerics.Vector2(4000, 4000) };
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(360, 240), MaximumSize = new Vector2(4000, 4000) };
+            Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
         }
 
         private static float Scale => UiScale;
-
         internal bool collapseSpots = true;
-        private bool selectDps;
-        public override void OnOpen() { collapseSpots = true; }
-
-        /// <summary>(/slappy dps) The window up, on its DPS tab.</summary>
-        public void ShowDps() { IsOpen = true; selectDps = true; }
-
-        private bool selectGeneral;
-        /// <summary>(The main window's "Settings":) the window up, on its General tab.</summary>
-        public void ShowGeneral() { IsOpen = true; selectGeneral = true; }
-
-        /// <summary>The General tab: on or off, where, and the plugin's chat lines.</summary>
-        private bool General(Settings config) {
-            var changed = false;
-            ImGui.Spacing();
-            changed |= ImGui.Checkbox("开启", ref config.Enabled);
-            if(ImGui.IsItemHovered()) PluginTip.Text("抓取、拍打、牵手，以及配对玩家的手放在你身上。\n关闭：整个插件停止——一切松开，同步断开。\n战斗中与 PvP 中永不生效。");
-            ImGui.SameLine(0, 16 * Scale);
-            ImGui.BeginDisabled(!config.Enabled);
-            changed |= ImGui.Checkbox("集体动作中", ref config.InGpose);
-            if(ImGui.IsItemHovered()) PluginTip.Text("在集体动作中也可以抓取和拍打。");
-            ImGui.SameLine(0, 16 * Scale);
-            changed |= ImGui.Checkbox("副本中", ref config.InDuty);
-            if(ImGui.IsItemHovered()) PluginTip.Text("在副本中也可以抓取和拍打（战斗中不行）。\n在副本或 PvP 中无法被牵着走或拴着走。");
-            ImGui.EndDisabled();
-            ImGui.Spacing();
-            if(ImGui.Checkbox("关闭 Slappy 聊天提示", ref config.ChatMuted)) { ChatQuiet = config.ChatMuted; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("插件在聊天框里输出的内容——某条命令做了什么、谁在请求等等。\n命令列表（输入未知的 /slappy ...）仍会显示。");
-            changed |= ImGui.Checkbox("在服务器信息栏显示", ref config.ServerInfoBar);
-            changed |= ImGui.Checkbox("动态插入系统（18+）", ref config.DpsOn);
-            if(ImGui.IsItemHovered()) PluginTip.Text("关闭：完全没有 DPS——没人的会进入你，你的也不会进入任何人，你也看不到配对的。");
-            ImGui.Spacing();
-            ImGui.Separator();
-            ImGui.Spacing();
-            ImGui.TextDisabled("用第一人称 POV+ 插件时仍会看到自己头的一部分，所以顺手在这里加了个可选项");
-            changed |= ImGui.Checkbox("POV+ 调整（第一人称下隐藏头部）", ref config.PovHead);
-            if(ImGui.IsItemHovered()) PluginTip.Text("在第一人称视角下将自己的头部（头发、脸部、耳朵、帽子）缩小并下移到颈部，\n避免第一人称看身体时看到头部内部。仅在你的屏幕上生效。");
-            if(config.PovHead) {
-                ImGui.Indent();
-                ImGui.SetNextItemWidth(200 * Scale);
-                changed |= ImGui.SliderFloat("头部下移##povsink", ref config.PovHeadSink, -50f, 100f, "%.0f 厘米");
-                changed |= plugin.ResetIconMine("PovHeadSink");
-                ImGui.SetNextItemWidth(200 * Scale);
-                changed |= ImGui.SliderFloat("头部大小##povsize", ref config.PovHeadSize, 1f, 100f, "%.0f%%");
-                changed |= plugin.ResetIconMine("PovHeadSize");
-                ImGui.Unindent();
-            }
-            return changed;
+        public override void OnOpen() {
+            collapseSpots = true;
+            search = indexed = string.Empty;
+            resetPage = null;
+            drawer = modified = false;
+            pendingReset = null;
+            detailChanges.Clear();
+            scrollTop = true;
         }
 
-        private bool selectKeys;
-        /// <summary>(The main window's "Keybind configurations":) the window up, on its Keybinds tab.</summary>
-        public void ShowKeys() { IsOpen = true; selectKeys = true; }
+        public void ShowKeys() { IsOpen = true; Navigate(Page.Keybinds); }
 
         // (GPose: who's picked as the giver / the receiver, and the spot)
         private nint poseGiver, poseReceiver;
@@ -186,133 +145,95 @@ public sealed partial class Plugin {
             ("抱起", 2, 0, 0), ("牵手", 3, 0, 0), ("牵引绳", 4, 0, 0), ("气球", 5, 0, 0),
         };
 
-        public override void Draw() {
-            var config = plugin.config;
-            var changed = false;
-            if(ImGui.BeginTabBar("##slappyoptions")) {
-                var keysFlags = selectKeys ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-                selectKeys = false;
-                var generalFlags = selectGeneral ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-                selectGeneral = false;
-                if(ImGui.BeginTabItem("通用", generalFlags)) { changed |= General(config); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("按键", keysFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.settingsWindow.DrawKeys(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("抓取")) { ImGui.BeginDisabled(!config.Enabled); changed |= Grab(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("授权")) { ImGui.BeginDisabled(!config.Enabled); changed |= Consent(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("脱衣")) { ImGui.BeginDisabled(!config.Enabled); changed |= Undress(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                var dpsFlags = selectDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-                selectDps = false;
-                if(ImGui.BeginTabItem("DPS", dpsFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= Dps(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("玩具")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("行走")) { ImGui.BeginDisabled(!config.Enabled); changed |= Walking(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("音效")) {
-                    ImGui.BeginDisabled(!config.Enabled);
-                    changed |= Sound(config);
-                    // (the DPS's own, all of them - as in the DPS settings' Sounds)
-                    ImGui.Spacing();
-                    ImGui.TextColored(new Vector4(0.95f, 0.55f, 0.85f, 1f), "DPS");
-                    ImGui.Separator();
-                    ImGui.BeginDisabled(!config.SoundDps);
-                    changed |= DpsSoundsBody(config);
-                    ImGui.EndDisabled();
-                    ImGui.EndDisabled();
-                    ImGui.EndTabItem();
-                }
-                if(ImGui.BeginTabItem("统计")) { changed |= Stats(); ImGui.EndTabItem(); } else statsResetStep = 0;
-                ImGui.EndTabBar();
-            }
-            if(changed) plugin.Save();
-        }
-
         // ---------------------------------------------------------------- stats
 
         private int statsResetStep;   // (the reset: 0 not asked, 1 asked once, 2 asked twice)
 
-        private bool Stats() {
-            var main = plugin.mainConfig;
-            var changed = ImGui.Checkbox("记录统计数据（仅保存在本地，不会上传）##statson", ref main.StatsOn);
-            if(ImGui.IsItemHovered()) PluginTip.Text("关闭后停止计数，保留已有统计数据。");
-            if(ImGui.Button("查看统计##statsshow")) plugin.statsWindow.Toggle();
+        private bool showAdultStats;
+        private void OpenStats() {
+            plugin.requestedStatsTab = showAdultStats;
+            plugin.statsWindow.IsOpen = true;
+        }
+        private readonly (int Value, string? Text)[] statNumbers = new (int, string?)[12];
+
+        private string StatNumber(int slot, int value) {
+            ref var entry = ref statNumbers[slot];
+            if(entry.Text == null || entry.Value != value) entry = (value,value.ToString("N0"));
+            return entry.Text;
+        }
+
+        private void Stats(Settings c) {
+            var width = ImGui.GetContentRegionAvail().X;
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var half = (width-gap)/2;
+            if(ToolButton("SFW",FontAwesomeIcon.HandHoldingHeart,half,PageColour(Page.Walking),active: !showAdultStats)) showAdultStats = false;
+            ImGui.SameLine();
+            if(ToolButton("NSFW",FontAwesomeIcon.Fire,half,PageColour(Page.DPS),active: showAdultStats)) showAdultStats = true;
+
+            var rows = showAdultStats ? StatsWindow.nsfw : StatsWindow.sfw;
+            var draw = ImGui.GetWindowDrawList();
+            var labelWidth = 0f;
+            var numberWidth = 0f;
+            for(var i=0; i<rows.Length; i++) {
+                var row = rows[i];
+                labelWidth = MathF.Max(labelWidth,ImGui.CalcTextSize(row.What).X + 2.6f*Em);
+                Measure(StatNumber(2*i,row.Given(c)),row.GivenLabel);
+                var taken = row.Taken(c);
+                if(taken >= 0) Measure(StatNumber(2*i+1,taken),row.TakenLabel);
+            }
+            void Measure(string value, string caption) {
+                numberWidth = MathF.Max(numberWidth,MathF.Max(ImGui.CalcTextSize(value).X,ImGui.CalcTextSize(caption).X)+Em);
+            }
+            var stacked = width < labelWidth + 2*numberWidth;
+            var size = new Vector2(width,(stacked ? 4.3f : 3.0f)*Em);
+            for(var i=0; i<rows.Length; i++) {
+                var row = rows[i];
+                var top = ImGui.GetCursorScreenPos();
+                ImGui.Dummy(size);
+                if(!ImGui.IsItemVisible()) continue;
+                draw.AddRectFilled(top,top+size,ImGui.GetColorU32(Theme(ImGuiCol.FrameBg) with { W = 0.32f }),0.35f*Em);
+                var y = stacked ? 0.9f*Em : size.Y/2;
+                SettingsWindow.IconText(draw,top+new Vector2(Em,y),row.Icon,row.Colour,1f);
+                draw.AddText(top+new Vector2(2*Em,y-Em/2),ImGui.GetColorU32(TextColour),row.What);
+                var start = stacked ? 0 : labelWidth;
+                var cell = (width-start)/2;
+                var taken = row.Taken(c) >= 0;
+                Number(start + cell*(taken ? 0.5f : 1),statNumbers[2*i].Text!,row.GivenLabel);
+                if(taken) Number(start + cell*1.5f,statNumbers[2*i+1].Text!,row.TakenLabel);
+
+                void Number(float x,string text,string label) {
+                    var baseline = size.Y-2.4f*Em;
+                    draw.AddText(top+new Vector2(x-ImGui.CalcTextSize(text).X/2,baseline),ImGui.GetColorU32(TextColour),text);
+                    draw.AddText(top+new Vector2(x-ImGui.CalcTextSize(label).X/2,baseline+1.12f*Em),ImGui.GetColorU32(Secondary),label);
+                }
+            }
+
             ImGui.Spacing();
             ImGui.Separator();
-            ImGui.Spacing();
-            switch(statsResetStep) {
-                case 0:
-                    if(ImGui.Button("重置统计##statsreset")) statsResetStep = 1;
-                    break;
-                case 1:
-                    ImGui.TextColored(new Vector4(1f, 0.75f, 0.3f, 1f), "要将所有统计数据清零吗？");
-                    if(ImGui.Button("是，重置##statsreset1")) statsResetStep = 2;
-                    ImGui.SameLine();
-                    if(ImGui.Button("取消##statscancel1")) statsResetStep = 0;
-                    break;
-                default:
-                    ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), "确定要清零吗？此操作无法撤销。");
-                    if(ImGui.Button("全部清零##statsreset2")) { plugin.ResetStats(); statsResetStep = 0; Say("[Slappy & Grabby] 统计数据已清零。"); }
-                    ImGui.SameLine();
-                    if(ImGui.Button("取消##statscancel2")) statsResetStep = 0;
-                    break;
+            if(statsResetStep == 0) {
+                if(ToolButton("重置统计",FontAwesomeIcon.Redo,width,SettingsWindow.Coral)) statsResetStep = 1;
+            } else {
+                ImGui.TextWrapped(statsResetStep == 1 ? "要将 SFW 和 NSFW 的所有统计数据清零吗？" : "此操作会永久清空全部统计计数，确定继续吗？");
+                if(ConfirmReset(statsResetStep == 1 ? "是，重置" : "全部清零",out var cancel)) {
+                    if(statsResetStep == 1) statsResetStep = 2;
+                    else { plugin.ResetStats(); statsResetStep = 0; Say("[Slappy & Grabby] 统计数据已清零。"); }
+                }
+                if(cancel) statsResetStep = 0;
             }
-            return changed;
         }
 
         // ---------------------------------------------------------------- consent
 
         private static readonly string[] ConsentModes = { "Dalamud 弹出提示", "居中窗口" };
-
-        internal static bool Consent(Settings config) {
-            var mode = (int)config.ConsentNotifications;
-            ImGui.TextUnformatted("授权请求方式");
-            ImGui.SetNextItemWidth(18 * ImGui.GetFontSize());
-            var changed = ImGui.Combo("##permissionRequests", ref mode, ConsentModes, ConsentModes.Length);
-            if(changed) config.ConsentNotifications = (Settings.ConsentDisplay)mode;
-            if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast)
-                ImGui.TextDisabled("关闭弹出提示即视为拒绝。");
-            ImGui.Separator();
-            ImGui.TextUnformatted("无需询问直接允许");
-            ImGui.TextDisabled("未单独设置权限的配对将使用以下默认值。");
-            var denyX = ImGui.GetCursorPosX() + 2 * ImGui.GetFrameHeight() +
-                ImGui.CalcTextSize("牵引绳").X + 4 * ImGui.GetStyle().ItemInnerSpacing.X;
-            changed |= DefaultPermission("Hands", ref config.DefHandsOk, ref config.AutoDenyHands, denyX);
-            changed |= DefaultPermission("Leash", ref config.DefLeashOk, ref config.AutoDenyLeash, denyX);
-            changed |= DefaultPermission("Carry", ref config.DefCarryOk, ref config.AutoDenyCarry, denyX);
-            changed |= DefaultPermission("Kiss", ref config.DefKissOk, ref config.AutoDenyKiss, denyX);
-            changed |= DefaultPermission("Undress", ref config.DefUndressOk, ref config.AutoDenyUndress, denyX);
-            changed |= DefaultPermission("DPS", ref config.DefDpsOk, ref config.AutoDenyDps, denyX);
-            changed |= PermissionCheck("触碰##defconsent", PermissionIcon("Touch"), ref config.DefTouchOk);
-            ConsentTip("Touch");
-            return changed;
-        }
-
-        private static bool DefaultPermission(string name, ref bool allowed, ref bool deny, float denyX) {
-            var changed = PermissionCheck(PermissionLabel(name) + "##defconsent", PermissionIcon(name), ref allowed);
-            ConsentTip(name);
-            if(allowed) return changed;
-            ImGui.SameLine(denyX);
-            changed |= ImGui.Checkbox("自动拒绝##autodeny" + name, ref deny);
-            if(ImGui.IsItemHovered()) PluginTip.Text("不显示提示，自动拒绝请求。");
-            return changed;
-        }
-
-        // ---------------------------------------------------------------- grabbing
-
-        private static bool Grab(Settings config) {
-            var changed = ImGui.Checkbox("弯腰跪下以便够到##grabcrouch", ref config.GrabCrouchOn);
-            ImGui.SameLine();
-            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "（实验性）");
-            ImGui.TextDisabled("抓取位置太低或太远、手臂够不到时：身体会向前迈步、弯腰\n或跪下来够到那里。");
-            changed |= ImGui.Checkbox("弯腰跪下亲吻##kisscrouch", ref config.KissCrouch);
-            changed |= ImGui.Checkbox("走过去抓够不到的人##grabapproach", ref config.GrabApproach);
-            changed |= ImGui.Checkbox("转向正在抓取的对象##grabtwist", ref config.GrabTwist);
-            changed |= ImGui.Checkbox("忽略我的头发##hairoff", ref config.HairOff);
-            ImGui.TextDisabled("没有人能抓或拉你的头发——手会落到头发下面的头上。");
-            return changed;
-        }
+        private static readonly string[] ConsentSounds = { "无", "音效 1", "音效 2", "音效 3", "音效 4", "音效 5", "音效 6", "音效 7", "音效 8",
+                                                           "音效 9", "音效 10", "音效 11", "音效 12", "音效 13", "音效 14", "音效 15", "音效 16" };
 
         // ---------------------------------------------------------------- DPS (the dynamic penetration system)
 
         // (the order they're listed in)
         private static readonly int[] DpsOrder = { 0, 2, 1 };
         private static readonly int[] DpsGoOrder = { 0, 2, 1, DpsTits, DpsLeftHand, DpsRightHand };
+        private static readonly string[] SpotNames = { "阴部", "后庭", "口部", "左手", "右手", "胸部" };
 
         internal bool Dps(Settings config) {
             var changed = false;
@@ -324,46 +245,44 @@ public sealed partial class Plugin {
                 ImGui.TextDisabled("拉拉肥无法使用动态插入系统。");
                 return false;
             }
-            // (top left: lining up on Give / Receive; top right: the configurations - your spots, the test prop)
-            changed |= ImGui.Checkbox("自动对齐", ref config.AutoAlign);
-            ImGui.SameLine();
-            const string configLabel = "DPS 配置";
-            var configWidth = ImGui.CalcTextSize(configLabel).X + ImGui.GetStyle().FramePadding.X * 2;
-            ImGui.SetCursorPosX(MathF.Max(ImGui.GetCursorPosX(), ImGui.GetWindowContentRegionMax().X - configWidth));
-            if(ImGui.Button(configLabel + "##dpsconfig")) plugin.dpsConfigWindow.Toggle();
-            // with your target: yours into theirs (top), theirs into yours (bottom) - the same as the commands (not in GPose)
+            var available = ImGui.GetContentRegionAvail().X;
+            var gap = ImGui.GetStyle().ItemSpacing.X;
             if(!Client.IsGPosing) {
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "与你的目标");
-                ImGui.Separator();
+                GroupHeading("与你的目标", Page.DPS);
+                var lead = 3.2f * Em;
+                var columns = available - lead >= 6 * (4.8f * Em + gap) ? 6 : 3;
+                var cell = (available - lead - (columns - 1) * gap) / columns;
+                var row = ImGui.GetFrameHeight();
+                var left = ImGui.GetCursorPosX();
                 for(var role = 0; role < 2; role++) {
+                    ImGui.PushID(role);
                     ImGui.AlignTextToFramePadding();
-                    ImGui.TextUnformatted(role == 0 ? "攻" : "受");
+                    ImGui.TextColored(PageColour(Page.DPS),role == 0 ? "攻" : "受");
                     if(ImGui.IsItemHovered()) PluginTip.Text(role == 0 ? "你的插入目标的——/slappy top <部位>" : "目标的插入你的——/slappy bot <部位>");
-                    foreach(var i in DpsGoOrder) {
-                        ImGui.SameLine(i == DpsGoOrder[0] ? 50 * Scale : 0);
-                        var goLabel = char.ToUpperInvariant(DpsNames[i][0]) + DpsNames[i][1..];
-                        if(ImGui.Button($"{goLabel}##dpsgo{role}{i}", new Vector2(ImGui.CalcTextSize(goLabel).X + 16 * Scale, 0))) plugin.DpsCommand(i, role == 1);
+                    for(var n = 0; n < DpsGoOrder.Length; n++) {
+                        if(n == 0 || n % columns != 0) ImGui.SameLine();
+                        ImGui.SetCursorPosX(left + lead + (n % columns) * (cell + gap));
+                        var i = DpsGoOrder[n];
+                        if(ImGui.Button(SpotNames[i],new Vector2(cell,row))) plugin.DpsCommand(i,role == 1);
                     }
+                    ImGui.PopID();
                 }
-                if(ImGui.Button("停止##dpsstop", new Vector2(70 * Scale, 0))) plugin.DpsStopAll();
-                if(ImGui.IsItemHovered()) PluginTip.Text("结束当前动作——你的，以及和你进行中的人。也可用 /slappy stop，或走开 5 米。");
+                ImGui.TextWrapped("先选中一个配对玩家。会先征求对方同意——除非对方已为你允许 DPS。");
+                var stopWidth = 6 * Em;
+                var groupWidth = available - gap - stopWidth;
+                if(ToolButton("停止",FontAwesomeIcon.Stop,stopWidth,SettingsWindow.Coral)) plugin.DpsStopAll();
+                if(ImGui.IsItemHovered()) PluginTip.Text("结束当前所有 DPS 互动。也可使用 /slappy stop。");
                 ImGui.SameLine();
-                ImGui.TextDisabled("先选中一个配对玩家。会先征求对方同意——除非对方已为你勾选 DPS。");
-                // (together without a DPS: just to come on each other)
-                if(ImGui.Button("切换目标分组##cumgroup")) plugin.CumGroupToggle();
+                if(ToolButton("切换目标分组",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) plugin.CumGroupToggle();
                 if(ImGui.IsItemHovered()) PluginTip.Text("将目标加入或移出射精分组。组内无需开始 DPS 即可互相射精（/slappy group）。");
                 if(plugin.cumGroup.Count > 0) {
-                    ImGui.SameLine();
-                    if(ImGui.Button("清空分组##cumgroup")) plugin.CumGroupClear();
+                    if(ToolButton("清空分组",FontAwesomeIcon.Times,12*Em,Secondary)) plugin.CumGroupClear();
                     ImGui.SameLine();
                     ImGui.TextDisabled($"已添加 {plugin.cumGroup.Count} 人");
                 }
             }
-
-            ImGui.Spacing();
-            // (presets: all of it saved by name - loaded, deleted)
-            changed |= plugin.DpsPresetsBar(Scale);
-            changed |= DpsSections(config);
+            GroupHeading("预设", Page.DPS);
+            changed |= plugin.DpsPresetsBar(Scale,(available - gap - PresetSaveWidth) / Scale);
             DpsPose();
             return changed;
         }
@@ -409,7 +328,7 @@ public sealed partial class Plugin {
                 }
                 changed |= plugin.ResetIcon("JigglePartStyle[0]", "JigglePartStyle[1]", "JigglePartStyle[2]");
                 for(var j = 0; j < 3; j++) {
-                    changed |= ImGui.Checkbox($"{JiggleNames[j]}##jiggle{j}", ref config.JiggleOn![j]);
+                    changed |= UiToggle($"{JiggleNames[j]}##jiggle{j}", ref config.JiggleOn![j]);
                     ImGui.SameLine(110 * Scale);
                     ImGui.SetNextItemWidth(160 * Scale);
                     var percent = config.JiggleStrength![j] * 100f;
@@ -421,7 +340,7 @@ public sealed partial class Plugin {
                     if(ImGui.Combo($"##jigglestyle{j}", ref style, JiggleStyleNames, JiggleStyleNames.Length)) { styles[j] = style; changed = true; }
                     changed |= plugin.ResetIcon($"JiggleOn[{j}]", $"JiggleStrength[{j}]", $"JigglePartStyle[{j}]");
                 }
-                changed |= ImGui.Checkbox("身体反应##react", ref config.ReactOn);
+                changed |= UiToggle("身体反应##react", ref config.ReactOn);
                 ImGui.SameLine(110 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
                 var reactPercent = config.ReactStrength * 100f;
@@ -432,7 +351,7 @@ public sealed partial class Plugin {
             if(DpsSection(4, "隆起###dpsbulge", takingLow)) {
                 ImGui.Indent();
                 const int belly = 3;
-                changed |= ImGui.Checkbox($"{JiggleNames[belly]}##jiggle{belly}", ref config.JiggleOn![belly]);
+                changed |= UiToggle($"{JiggleNames[belly]}##jiggle{belly}", ref config.JiggleOn![belly]);
                 ImGui.SameLine(110 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
                 var bellyPercent = config.JiggleStrength![belly] * 100f;
@@ -455,7 +374,7 @@ public sealed partial class Plugin {
             if(DpsSection(5, "口交###dpsblowjob", mouthBusy)) {
                 ImGui.Indent();
                 // (the head bobbing on it by itself: how fast, from how far in to how far)
-                changed |= ImGui.Checkbox("头部起伏##oralbob", ref config.OralBob);
+                changed |= UiToggle("头部起伏##oralbob", ref config.OralBob);
                 if(ImGui.IsItemHovered()) PluginTip.Text("头部会自己在柱体上前后起伏。你这里设置的速度与深度，配对玩家会照此看到你的头部起伏。");
                 if(!config.OralBob) ImGui.BeginDisabled();
                 ImGui.SameLine(130 * Scale);
@@ -474,14 +393,14 @@ public sealed partial class Plugin {
                 changed |= plugin.ResetIcon("OralBobFrom", "OralBobTo");
                 if(!config.OralBob) ImGui.EndDisabled();
                 // (the mouth: the face goes with it)
-                changed |= ImGui.Checkbox("张开嘴##mouthopens", ref config.MouthOpens);
+                changed |= UiToggle("张开嘴##mouthopens", ref config.MouthOpens);
                 ImGui.SameLine(130 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
                 // (how wide: 100% as the shape was made - kept as the jaw's degrees, 18 to the 100%)
                 var openPercent = Math.Clamp(config.MouthJaw / 18f, 0.25f, 2f) * 100f;
                 if(ImGui.SliderFloat("##mouthjaw", ref openPercent, 25f, 200f, "%.0f%%")) { config.MouthJaw = Math.Clamp(openPercent / 100f, 0.25f, 2f) * 18f; changed = true; }
                 changed |= plugin.ResetIcon("MouthOpens", "MouthJaw");
-                changed |= ImGui.Checkbox("喉部隆起##throaton", ref config.ThroatOn);
+                changed |= UiToggle("喉部隆起##throaton", ref config.ThroatOn);
                 ImGui.SameLine(130 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
                 var throatPercent = config.ThroatStrength * 100f;
@@ -509,10 +428,10 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsMove = 0.5f; changed = true; }
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, "调整胸部上下移动的幅度", ("恢复为 50%", "右键"));
                 changed |= plugin.ResetIcon("TitsMove");
-                changed |= ImGui.Checkbox("左右交替##titsmirror", ref config.TitsMirror);
+                changed |= UiToggle("左右交替##titsmirror", ref config.TitsMirror);
                 if(ImGui.IsItemHovered()) PluginTip.Text("一侧上升时，另一侧下降。");
                 changed |= plugin.ResetIcon("TitsMirror");
-                changed |= ImGui.Checkbox("下蹲贴近柱体##titscrouch", ref config.TitsCrouch);
+                changed |= UiToggle("下蹲贴近柱体##titscrouch", ref config.TitsCrouch);
                 if(ImGui.IsItemHovered()) PluginTip.Text("开始时自动下蹲，让胸部贴近柱体。\n按住俯身下蹲键并滚动滚轮可继续调整。");
                 changed |= plugin.ResetIcon("TitsCrouch");
                 ImGui.SetNextItemWidth(160 * Scale);
@@ -531,7 +450,7 @@ public sealed partial class Plugin {
             }
             if(DpsSection(15, "舔穴（阴部 / 后庭）###dpslicking", plugin.LickingNow(), isNew: true)) {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("舔舐##orallick", ref config.OralLick);
+                changed |= UiToggle("舔舐##orallick", ref config.OralLick);
                 if(ImGui.IsItemHovered()) PluginTip.Text("头部会自己在阴部上上下舔舐（未显示柱体时）。");
                 if(!config.OralLick) ImGui.BeginDisabled();
                 ImGui.SameLine(130 * Scale);
@@ -546,7 +465,7 @@ public sealed partial class Plugin {
                 if(ImGui.SliderFloat("长度##orallicklength", ref lickLength, 1f, 10f, "%.0f 厘米")) { config.OralLickLength = Math.Clamp(lickLength / 100f, 0.01f, 0.1f); changed = true; }
                 if(ImGui.IsItemHovered()) PluginTip.Text("每次舔舐的长度。头部点动、身体轻微摇晃，嘴唇在阴蒂上下的移动距离约为该值的四分之一。");
                 changed |= plugin.ResetIcon("OralLickLength");
-                changed |= ImGui.Checkbox("伸出舌头##oraltongue", ref config.OralTongue);
+                changed |= UiToggle("伸出舌头##oraltongue", ref config.OralTongue);
                 ImGui.SameLine(130 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
                 var lickPercent = Math.Clamp(config.OralLickVolume, 0f, 2f) * 100f;
@@ -586,11 +505,11 @@ public sealed partial class Plugin {
             }
             if(DpsSection(14, "高潮###dpsclimax", plugin.ClimaxOn, isNew: true)) {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("启用高潮悬浮按钮##climaxui", ref config.ClimaxUi);
+                changed |= UiToggle("启用高潮悬浮按钮##climaxui", ref config.ClimaxUi);
                 if(ImGui.IsItemHovered()) PluginTip.Show("心形按钮", "高潮、设置、清理与排出。", ("调节 DPS 速度", "滚轮"));
                 changed |= plugin.ResetIcon("ClimaxUi");
                 ImGui.SameLine();
-                changed |= ImGui.Checkbox("随游戏界面隐藏##heartuihide", ref plugin.mainConfig.HeartHideWithUi);
+                changed |= UiToggle("随游戏界面隐藏##heartuihide", ref plugin.mainConfig.HeartHideWithUi);
                 if(ImGui.IsItemHovered()) PluginTip.Text("随游戏界面一起隐藏。关闭后，即使隐藏游戏 UI 也会继续显示。");
                 changed |= plugin.ResetIconMine("HeartHideWithUi");
                 if(!config.ClimaxUi) ImGui.BeginDisabled();
@@ -615,13 +534,13 @@ public sealed partial class Plugin {
                 var milkThick = Math.Clamp(config.MilkThickness, 0.3f, 6f) * 100f;
                 if(ImGui.SliderFloat("乳汁粗细##milkthick", ref milkThick, 30f, 600f, "%.0f%%")) { config.MilkThickness = Math.Clamp(milkThick / 100f, 0.3f, 6f); changed = true; }
                 changed |= plugin.ResetIcon("MilkThickness");
-                changed |= ImGui.Checkbox("乳交时滴奶##milkdrips", ref config.MilkDrips);
+                changed |= UiToggle("乳交时滴奶##milkdrips", ref config.MilkDrips);
                 if(ImGui.IsItemHovered()) PluginTip.Text("胸部夹住柱体期间，乳头会滴出乳汁。");
                 changed |= plugin.ResetIcon("MilkDrips");
-                changed |= ImGui.Checkbox("插入时滴奶##milkdripsdps", ref config.MilkDripsDps);
+                changed |= UiToggle("插入时滴奶##milkdripsdps", ref config.MilkDripsDps);
                 if(ImGui.IsItemHovered()) PluginTip.Text("任何使用你的口部、后庭、阴部或柱体的 DPS 持续半分钟后，乳头开始滴奶——直到结束。");
                 changed |= plugin.ResetIcon("MilkDripsDps");
-                changed |= ImGui.Checkbox("高潮时喷奶##lactateclimax", ref config.LactateOnClimax);
+                changed |= UiToggle("高潮时喷奶##lactateclimax", ref config.LactateOnClimax);
                 if(ImGui.IsItemHovered()) PluginTip.Text("高潮时胸部会喷出乳汁——心形旁也会出现「喷奶」按钮（与「高潮 / 喷液」并列；单独触发高潮或喷液不会带出乳汁）。");
                 changed |= plugin.ResetIcon("LactateOnClimax");
                 // (where squirting and the drips come out - clicked on your pussy)
@@ -632,10 +551,10 @@ public sealed partial class Plugin {
                 var pussyThick = Math.Clamp(config.SquirtThickness, 0.3f, 6f) * 100f;
                 if(ImGui.SliderFloat("阴部液体粗细##squirtthick", ref pussyThick, 30f, 600f, "%.0f%%")) { config.SquirtThickness = Math.Clamp(pussyThick / 100f, 0.3f, 6f); changed = true; }
                 changed |= plugin.ResetIcon("SquirtThickness");
-                changed |= ImGui.Checkbox("阴部滴液##pussydrips", ref config.PussyDrips);
+                changed |= UiToggle("阴部滴液##pussydrips", ref config.PussyDrips);
                 if(ImGui.IsItemHovered()) PluginTip.Text("被手指抚弄半分钟后，阴部开始滴液——直到手指离开。");
                 changed |= plugin.ResetIcon("PussyDrips");
-                changed |= ImGui.Checkbox("高潮时喷液##squirtclimax", ref config.SquirtOnClimax);
+                changed |= UiToggle("高潮时喷液##squirtclimax", ref config.SquirtOnClimax);
                 if(ImGui.IsItemHovered()) PluginTip.Text("拥有阴部时：高潮会让你喷液——呈水柱状，或在插入物周围喷溅。");
                 changed |= plugin.ResetIcon("SquirtOnClimax");
                 ImGui.TextDisabled(plugin.EditingAnActor ? "该演员的设置——仅在你屏幕上显示。" : "8 米内的配对玩家可以看到。");
@@ -654,7 +573,7 @@ public sealed partial class Plugin {
             }
             if(DpsSection(11, "布娃娃###dpsdangle", false)) {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("保持布娃娃##dpspermadangle", ref config.PermaDangle);
+                changed |= UiToggle("保持布娃娃##dpspermadangle", ref config.PermaDangle);
                 if(ImGui.IsItemHovered()) PluginTip.Text("使用「全部停止」或 /slappy stop 时，保留当前的布娃娃效果。");
                 changed |= plugin.ResetIcon("PermaDangle");
                 changed |= plugin.DrawDangleParts(110f);
@@ -685,6 +604,10 @@ public sealed partial class Plugin {
         internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null, bool isNew = false) {
             if(index is >= 0 and < 20) dpsSectionLit[index] = lit;
             if(dpsDetail >= 0) return index == dpsDetail;
+            if(filterDps) {
+                if((dpsResults & (1 << index)) == 0) return false;
+                if(refreshDps) ImGui.SetNextItemOpen(expandDps, ImGuiCond.Always);
+            }
             var colour = litColour ?? new Vector4(0.75f, 0.25f, 0.55f, 0.85f);
             if(lit) {
                 ImGui.PushStyleColor(ImGuiCol.Header, colour);
@@ -732,7 +655,7 @@ public sealed partial class Plugin {
         /// <summary>The Cum dropdown: its colour, glow, how solid, how thick - and the test, dripping out of a spot.</summary>
         private bool CumSettings(Settings config) {
             var changed = false;
-            changed |= ImGui.Checkbox("显示精液##cumon", ref plugin.mainConfig.CumOn);
+            changed |= UiToggle("显示精液##cumon", ref plugin.mainConfig.CumOn);
             if(ImGui.IsItemHovered()) PluginTip.Text("关闭后隐藏自己和其他人的所有精液效果，仅影响你的画面。");
             changed |= plugin.ResetIconMine("CumOn");
             ImGui.BeginDisabled(!plugin.mainConfig.CumOn);
@@ -795,7 +718,7 @@ public sealed partial class Plugin {
             if(ImGui.SliderInt("散布##cum", ref spreadPercent, 0, 100, "%d%%")) { config.CumSpread = Math.Clamp(spreadPercent / 100f, 0f, 1f); changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("射束的分散程度——每道朝向略有不同，轨迹更曲折。");
             changed |= plugin.ResetIcon("CumSpread");
-            if(ImGui.Checkbox("入眼时闭眼反应##cum", ref config.CumEyeClose)) changed = true;
+            if(UiToggle("入眼时闭眼反应##cum", ref config.CumEyeClose)) changed = true;
             if(ImGui.IsItemHovered()) PluginTip.Text("落在眼睛上或眼周时会自动闭上那只眼。");
             changed |= plugin.ResetIcon("CumEyeClose");
             ImGui.SameLine();
@@ -817,7 +740,7 @@ public sealed partial class Plugin {
             if(!plugin.EditingAnActor && ImGui.TreeNode("贞操锁设置##cagesetup")) {
                 if(SelfActor() is { } me && plugin.CageOf(me.Address) is { } cage)
                     ImGui.TextDisabled($"已穿戴贞操锁：{(cage.Item != 0 && plugin.wearableNames != null && plugin.wearableNames.TryGetValue(cage.Item, out var n) ? n : "已配置")}——射精与滴落从锁孔流出。");
-                changed |= ImGui.Checkbox("锁内喷液##cagesquirt", ref config.CageSquirt);
+                changed |= UiToggle("锁内喷液##cagesquirt", ref config.CageSquirt);
                 if(ImGui.IsItemHovered()) PluginTip.Text("穿戴贞操锁高潮时：从锁孔喷出透明液体而非精液。");
                 changed |= plugin.ResetIcon("CageSquirt");
                 if(config.CageSquirt) {
@@ -837,21 +760,21 @@ public sealed partial class Plugin {
             var changed = false;
             // (the four toggles: two a row)
             var column = 190 * Scale;
-            if(ImGui.Checkbox(plugin.EditingAnActor ? "该演员有柱体##ihavepenis" : "我有柱体##ihavepenis", ref config.IHavePenis)) {
+            if(UiToggle(plugin.EditingAnActor ? "该演员有柱体##ihavepenis" : "我有柱体##ihavepenis", ref config.IHavePenis)) {
                 if(config.IHavePenis) config.IHavePussy = false;   // (the two: one or the other)
                 changed = true;
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("即使身上未检测到，也始终视为拥有柱体。\n关闭：照常从角色模型检测。");
             changed |= plugin.ResetIcon("IHavePenis");
             ImGui.SameLine(column);
-            changed |= ImGui.Checkbox("动态软硬##penisrests", ref config.PenisRests);
+            changed |= UiToggle("动态软硬##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) PluginTip.Text("无人触碰时逐渐变软，被触碰时重新变硬。");
             changed |= plugin.ResetIcon("PenisRests");
-            changed |= ImGui.Checkbox("始终保持柔软##penispermasoft", ref config.PenisPermaSoft);
+            changed |= UiToggle("始终保持柔软##penispermasoft", ref config.PenisPermaSoft);
             if(ImGui.IsItemHovered()) PluginTip.Text("你的柱体始终保持柔软，即使被触碰或使用也不会变硬。");
             changed |= plugin.ResetIcon("PenisPermaSoft");
             ImGui.SameLine(column);
-            changed |= ImGui.Checkbox("柱体物理##penisphysicson", ref config.PenisPhysicsOn);
+            changed |= UiToggle("柱体物理##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) PluginTip.Text("移动时随身体晃动弹跳——硬时幅度小，软时幅度大。");
             changed |= plugin.ResetIcon("PenisPhysicsOn");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
@@ -865,7 +788,7 @@ public sealed partial class Plugin {
                 : mode switch { PenisErect => "当前佩戴的是硬态柱体模型。", PenisFlaccid => "当前佩戴的是软态柱体模型。", _ => "未检测到柱体——承受时不会触发射精。" });
             if(mode == PenisNone) return changed;   // (the ticks above still saved - "I have a penis" matters most just now)
             if(mode == PenisErect) {
-                changed |= ImGui.Checkbox("高潮后变软，次数：##penissoftens", ref config.PenisSoftens);
+                changed |= UiToggle("高潮后变软，次数：##penissoftens", ref config.PenisSoftens);
                 if(ImGui.IsItemHovered()) PluginTip.Text("如果仍在撸动，只会半软——10–20 秒后再次变硬。也可用 /slappy soft | hard | penis 0-100 手动设置。");
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(90 * Scale);
@@ -900,7 +823,7 @@ public sealed partial class Plugin {
                 }
             }
             if(ImGui.TreeNode("睾丸##ballsset")) {
-            changed |= ImGui.Checkbox("睾丸物理##ballphysics", ref config.BallPhysics);
+            changed |= UiToggle("睾丸物理##ballphysics", ref config.BallPhysics);
             if(ImGui.IsItemHovered()) PluginTip.Text("移动时随身体晃动，躺下或弯腰时随重力下垂。");
             changed |= plugin.ResetIcon("BallPhysics");
             if(config.BallPhysics) {
@@ -913,7 +836,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("软态时更低##balllower", ref config.BallLower, 0f, 3f, "%.1f 厘米");
                 changed |= plugin.ResetIcon("BallLower");
             }
-            changed |= ImGui.Checkbox("高潮后收紧##ballsshrink", ref config.BallsShrink);
+            changed |= UiToggle("高潮后收紧##ballsshrink", ref config.BallsShrink);
             if(ImGui.IsItemHovered()) PluginTip.Text("3 分钟后恢复正常。");
             changed |= plugin.ResetIcon("BallsShrink");
             ImGui.TreePop();
@@ -941,7 +864,7 @@ public sealed partial class Plugin {
             if(ImGui.Button("重置##driptip")) { config.DripTipAlong = 1.5f; config.DripTipUp = -0.8f; config.DripTipSide = -0.2f; changed = true; }
             ImGui.Separator();
             ImGui.TextDisabled("射精起点位置（粉点）：");
-            changed |= ImGui.Checkbox("显示标记##cumtip", ref config.CumShowTip);
+            changed |= UiToggle("显示标记##cumtip", ref config.CumShowTip);
             if(ImGui.IsItemHovered()) PluginTip.Text("在射精起点显示粉色圆点及方向线。仅在展开此项时显示。");
             changed |= plugin.ResetIcon("CumShowTip");
             if(mode == PenisFlaccid) {
@@ -991,27 +914,27 @@ public sealed partial class Plugin {
             ImGui.Indent();
             // (the pussy's: counted as having one whatever's found on the body - and so no penis: "I have a penis" off)
             if(pussyOf != null) {
-                if(ImGui.Checkbox(plugin.EditingAnActor ? "该演员有阴部##ihavepussy" : "我有阴部##ihavepussy", ref pussyOf.IHavePussy)) {
+                if(UiToggle(plugin.EditingAnActor ? "该演员有阴部##ihavepussy" : "我有阴部##ihavepussy", ref pussyOf.IHavePussy)) {
                     if(pussyOf.IHavePussy) pussyOf.IHavePenis = false;
                     changed = true;
                 }
                 if(ImGui.IsItemHovered()) PluginTip.Text("即使身上未检测到，也始终视为拥有阴部（且无柱体）。\n关闭：照常从角色模型检测。");
                 changed |= plugin.ResetIcon("IHavePussy");
             }
-            changed |= ImGui.Checkbox($"张开##holeopens{which}", ref opens);
+            changed |= UiToggle($"张开##holeopens{which}", ref opens);
             ImGui.SameLine(130 * Scale);
             ImGui.SetNextItemWidth(160 * Scale);
             var percent = Math.Clamp(strength, 0f, 2f) * 100f;
             if(ImGui.SliderFloat($"##holestrength{which}", ref percent, 0f, 200f, "%.0f%%")) { strength = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
             changed |= plugin.ResetIcon(which == 1 ? new[] { "ButtholeOpens", "ButtholeStrength" } : new[] { "PussyOpens", "PussyStrength" });
-            changed |= ImGui.Checkbox($"自动适配粗细##holesfit{which}", ref plugin.mainConfig.HolesFit);
+            changed |= UiToggle($"自动适配粗细##holesfit{which}", ref plugin.mainConfig.HolesFit);
             if(ImGui.IsItemHovered()) PluginTip.Text("根据插入物的实际粗细调整张开程度。");
             changed |= plugin.ResetIconMine("HolesFit");
-            changed |= ImGui.Checkbox($"之后保持张开##holegapes{which}", ref gapes);
+            changed |= UiToggle($"之后保持张开##holegapes{which}", ref gapes);
             if(ImGui.IsItemHovered()) PluginTip.Text("内射高潮后，或持续使用 2 分钟以上生效。");
             changed |= plugin.ResetIcon(which == 1 ? "ButtholeGapes" : "PussyGapes");
             if(belly != null) {
-                changed |= ImGui.Checkbox("腹部鼓起##bellyfills", ref belly.BellyFills);
+                changed |= UiToggle("腹部鼓起##bellyfills", ref belly.BellyFills);
                 if(ImGui.IsItemHovered()) PluginTip.Text("每次内射高潮后腹部隆起。点击“排出”可清空。");
                 changed |= plugin.ResetIcon("BellyFills");
             }
@@ -1258,22 +1181,6 @@ public sealed partial class Plugin {
         // ---------------------------------------------------------------- Sound
 
         // ---- walking: how you follow a pair
-        private static bool Walking(Settings config) {
-            var changed = ImGui.Checkbox("延迟随机跟随", ref config.DelayedFollowing);
-            var hovered = ImGui.IsItemHovered();
-            ImGui.SameLine();
-            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "（实验性）");
-            hovered |= ImGui.IsItemHovered();
-            if(hovered) PluginTip.Text("牵着配对玩家走时，你会比对方慢半拍起步、转向和停下\n（延迟量见下方设置，每次略有不同）——走同样的路线，站在同样的位置。\n只影响你自己角色的跟随方式，对方不必开启。");
-            ImGui.BeginDisabled(!config.DelayedFollowing);
-            ImGui.SetNextItemWidth(220 * Scale);
-            var late = Math.Clamp(config.DelayedFollowSeconds, 0.05f, 1f);
-            if(ImGui.SliderFloat("延迟量##walk", ref late, 0.05f, 1f, "%.2f 秒")) { config.DelayedFollowSeconds = Math.Clamp(late, 0.05f, 1f); changed = true; }
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Show(null, "大致落后对方多少——实际会在此基础上随机浮动一点。", ("输入数值", "Ctrl + 左键"));
-            ImGui.EndDisabled();
-            ImGui.TextDisabled("试用范围：仅牵手，不含牵引绳。");
-            return changed;
-        }
 
         /// <summary>The DPS's sounds - each on or off, loud, heard how far; impacts, moans, mouth sounds as dropdowns; room
         /// echo. (The DPS settings' Sounds, and the Sound tab's DPS part.)</summary>
@@ -1291,7 +1198,7 @@ public sealed partial class Plugin {
             // (the impacts, moans and mouth sounds: each its own dropdown in here)
             if(LitTreeNode("撞击音效##sndimpacts", takingLow || givingLow)) {
             const string offReceiver = "撞击声来自被插入的一方——用对方设定的音量。\n口部没有声音。";
-            changed |= ImGui.Checkbox("##plapon", ref config.PlapOn);
+            changed |= UiToggle("##plapon", ref config.PlapOn);
             if(ImGui.IsItemHovered()) PluginTip.Text(offReceiver);
             ImGui.SameLine();
             if(!config.PlapOn) ImGui.BeginDisabled();
@@ -1318,7 +1225,7 @@ public sealed partial class Plugin {
             }
             if(LitTreeNode("口交吮吸与干呕##sndmouth", mouthNow)) {
             // (its sounds: sucking, and gagging past where the throat starts - each on or off, which, how loud)
-            changed |= ImGui.Checkbox("吮吸声##bjsucks", ref config.BjSucks);
+            changed |= UiToggle("吮吸声##bjsucks", ref config.BjSucks);
             ImGui.SameLine(130 * Scale);
             ImGui.SetNextItemWidth(160 * Scale);
             var suckPick = Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1);
@@ -1330,7 +1237,7 @@ public sealed partial class Plugin {
             if(ImGui.SliderFloat("##bjvolume", ref suckPercent, 0f, 200f, "%.0f%%")) { config.BjVolume = Math.Clamp(suckPercent / 100f, 0f, 2f); changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("音量大小：数值越高越响，越低越轻。");
             changed |= plugin.ResetIcon("BjVolume");
-            changed |= ImGui.Checkbox("干呕声##bjgags", ref config.BjGags);
+            changed |= UiToggle("干呕声##bjgags", ref config.BjGags);
             ImGui.SameLine(130 * Scale);
             ImGui.SetNextItemWidth(160 * Scale);
             var gagPick = Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1);
@@ -1345,7 +1252,7 @@ public sealed partial class Plugin {
                 changed |= plugin.SoundFarSlider("可听距离（含舔穴）##mouthfar", ref plugin.mainConfig.MouthFar, 10f, Scale, reset: "MouthFar");
                 ImGui.TreePop();
             }
-            changed |= ImGui.Checkbox("房间混响##roomecho", ref config.RoomEcho);
+            changed |= UiToggle("房间混响##roomecho", ref config.RoomEcho);
             if(ImGui.IsItemHovered()) PluginTip.Text("你（作为被插入方）的撞击声会带上空间感——轻微回声，距离越远越闷。\n其他人听到的也是这样。");
             changed |= plugin.ResetIcon("RoomEcho");
             return changed;
@@ -1354,14 +1261,24 @@ public sealed partial class Plugin {
         internal static bool Sound(Settings config) {
             var changed = false;
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("牵引绳 / 链子音效##snd", ref config.SoundLeash);
-            changed |= ImGui.Checkbox("拍打音效##snd", ref config.SoundSlaps);
-            changed |= ImGui.Checkbox("亲吻音效##snd", ref config.SoundKiss);
-            changed |= ImGui.Checkbox("DPS（18+）音效##snd", ref config.SoundDps);
+            changed |= UiToggle("牵引绳 / 链子音效##snd", ref config.SoundLeash);
+            ImGui.Indent();
+            ImGui.BeginDisabled(!config.SoundLeash);
+            changed |= UiToggle("移动时的链条碰撞声##snd", ref config.SoundChainMoving);
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("走路、跳舞时链条牵引绳摆动发出的轻脆碰撞声。\n关闭：仅保留扣上、弹出、晃动和猛拉时的声音。");
+            ImGui.SetNextItemWidth(220 * Scale);
+            var leashPercent = (int)MathF.Round(config.SoundLeashVolume * 100);
+            if(ImGui.SliderInt("牵引绳音量##snd", ref leashPercent, 0, 200, "%d%%")) { config.SoundLeashVolume = leashPercent / 100f; changed = true; }
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("牵引绳相关音效的音量——在下方总音量基础上叠加。");
+            ImGui.EndDisabled();
+            ImGui.Unindent();
+            changed |= UiToggle("拍打音效##snd", ref config.SoundSlaps);
+            changed |= UiToggle("亲吻音效##snd", ref config.SoundKiss);
+            changed |= UiToggle("DPS（18+）音效##snd", ref config.SoundDps);
             if(ImGui.IsItemHovered()) PluginTip.Text("叫声、撞击、吮吸与干呕。");
             ImGui.Indent();
             ImGui.BeginDisabled(!config.SoundDps);
-            changed |= ImGui.Checkbox("其他人的 DPS 音效##snd", ref config.SoundDpsOthers);
+            changed |= UiToggle("其他人的 DPS 音效##snd", ref config.SoundDpsOthers);
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("附近其他与你无关的配对玩家之间的 DPS 音效。\n关闭：只听见你所在场景的声音——你自己、与你正在 DPS 的人，以及和他们正在 DPS 的人。");
             ImGui.EndDisabled();
             ImGui.Unindent();
@@ -1386,9 +1303,6 @@ public sealed partial class Plugin {
             var changed = false;
             plugin.LoadWearables();
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("允许局部脱衣", ref config.PartialUndress);
-            if(ImGui.IsItemHovered()) PluginTip.Text("当你的 Mod 提供了对应部件选项时，只脱下手所在位置的局部衣物。");
-            ImGui.Spacing();
             // the two layers: a button each (top left) - the one shown, highlighted
             foreach(var (label, underwear) in new[] { ("裸体层", false), ("内衣层", true) }) {
                 if(underwear) ImGui.SameLine();
@@ -1405,7 +1319,7 @@ public sealed partial class Plugin {
             var wearAs = underwearShown ? config.UnderwearAs : config.UndressAs;
             var wearWith = underwearShown ? config.UnderwearWith : config.UndressWith;
             if(underwearShown) {
-                changed |= ImGui.Checkbox("启用内衣层", ref config.UnderwearOn);
+                changed |= UiToggle("启用内衣层", ref config.UnderwearOn);
                 ImGui.TextDisabled("开启：衣服会先脱成这一层——再脱一次，才到裸体层。");
                 ImGui.Spacing();
                 if(!config.UnderwearOn) ImGui.BeginDisabled();

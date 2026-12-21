@@ -145,7 +145,7 @@ public sealed partial class Plugin {
                 var nth = 0;
                 for(var j = 0; j < cages.Count; j++) if(names[j] == name) { same++; if(j <= i) nth++; }
                 if(same > 1) name += $" ({nth})";
-                if(ImGui.Checkbox($"##cageon{i}", ref cage.On)) changed = true;
+                if(UiToggle($"##cageon{i}", ref cage.On)) changed = true;
                 if(ImGui.IsItemHovered()) PluginTip.Text(cage.On ? "开启：穿戴时视为贞操锁。" : "关闭：保留配置，但穿戴时不视为贞操锁。");
                 ImGui.SameLine();
                 if(!cage.On) ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));

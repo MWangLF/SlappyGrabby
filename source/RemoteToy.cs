@@ -648,7 +648,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(160 * scale);
             var speed = remoteSpeed * 100f;
             if(ImGui.SliderFloat("速度##remotespeed", ref speed, 25f, 300f, "%.0f%%")) remoteSpeed = Math.Clamp(speed / 100f, 0.25f, 3f);
-            ImGui.Checkbox("所有玩具同步控制##remotelinked", ref remoteLinked);
+            UiToggle("所有玩具同步控制##remotelinked", ref remoteLinked);
             if(remoteLinked) {
                 ImGui.SetNextItemWidth(-1);
                 var all = remoteMaster * 100f;
@@ -675,7 +675,7 @@ public sealed partial class Plugin {
         }
         ImGui.Spacing();
         ImGui.Separator();
-        changed |= ImGui.Checkbox("遥控时手里拿出手机##remotephone", ref config.RemoteToyPhone);
+        changed |= UiToggle("遥控时手里拿出手机##remotephone", ref config.RemoteToyPhone);
         if(ImGui.IsItemHovered()) PluginTip.Text("遥控开启时拿出手机显示遥控界面（配对玩家也能看到），结束后收起。");
         return changed;
     }
@@ -692,7 +692,7 @@ public sealed partial class Plugin {
         var gear = MyRemoteGear();
         for(var i = 0; i < RemoteToyCount; i++) {
             var g = gear[i];
-            changed |= ImGui.Checkbox($"{RemoteToyNames[i]}##remoteon{i}", ref g.On);
+            changed |= UiToggle($"{RemoteToyNames[i]}##remoteon{i}", ref g.On);
             if(!g.On) continue;
             ImGui.Indent();
             var own = g.Own ? 1 : 0;
@@ -731,13 +731,13 @@ public sealed partial class Plugin {
             changed = true;
         }
         ImGui.Spacing();
-        ImGui.Checkbox("在我身上预览##remotepreview", ref remoteToyPreview);
+        UiToggle("在我身上预览##remotepreview", ref remoteToyPreview);
         if(ImGui.IsItemHovered()) PluginTip.Text("预览配对玩家看到的玩具外观（不会震动，仅在你的屏幕上显示）。");
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.TextDisabled("震动时的反应");
-        changed |= ImGui.Checkbox("强度高时伸手捂住##remotehands", ref config.RemoteToyHands);
-        changed |= ImGui.Checkbox("身体颤抖##remoteshake", ref config.RemoteToyShake);
+        changed |= UiToggle("强度高时伸手捂住##remotehands", ref config.RemoteToyHands);
+        changed |= UiToggle("身体颤抖##remoteshake", ref config.RemoteToyShake);
         if(config.RemoteToyShake) {
             ImGui.SameLine();
             ImGui.SetNextItemWidth(120 * scale);

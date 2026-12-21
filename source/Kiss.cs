@@ -42,7 +42,7 @@ public sealed partial class Plugin {
             ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
             try {
                 KissSoundChoice("w");
-                if(ImGui.Checkbox("弯腰跪下##kisscrouch", ref config.KissCrouch)) Save();
+                if(UiToggle("弯腰跪下##kisscrouch", ref config.KissCrouch)) Save();
                 KissLipsButtons("w");
                 ImGui.Separator();
                 ImGui.Button("亲吻对方的嘴唇（按住）##kisslips");

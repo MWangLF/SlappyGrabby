@@ -85,7 +85,7 @@ public sealed partial class Plugin {
         if(ImGui.IsItemHovered()) PluginTip.Action("打开默认权限与授权请求设置");
         if(PluginTip.BeginPopup("##syncPermissions")) {
             ImGui.BeginDisabled(!config.Enabled);
-            changed |= OptionsWindow.Consent(config);
+            changed |= optionsWindow.Consent(config);
             ImGui.EndDisabled();
             PluginTip.EndPopup();
         }
