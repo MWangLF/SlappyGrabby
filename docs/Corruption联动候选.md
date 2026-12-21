@@ -18,6 +18,7 @@
 | C-04 | **抓胸高潮（对方按心形触发你高潮）** | `0.1.1514` (`UI-0.1.1515`) | `GrabTits.cs` (`GrabTitsClimax` → `SoloSeqStart`) | 对方按心形通过 `"gt"` 计数在己方触发 `SoloSeqStart()`，走自慰积蓄路径，未上报 Corr | 后续若纳入「同步本人高潮」，需严格区分合法配对来源与 GPose / 测试克隆体，并防重放 |
 | C-05 | **玩具遥控（Remote Toy，`/slappy remote`）** | `0.1.1606` (`UI-0.1.1607`) | `RemoteToy.cs`、`RemoteToyProps.cs` (`rt` / `RemoteToyState`) | 配对玩家通过手机界面遥控你穿戴的震动棒 / 肛塞 / 锁精环 / 乳夹（6 种模式与强度）并驱动身体抖动与真实玩具，当前未接入兴奋度 | 可评估在「本人穿戴遥控玩具 + 合法已授权配对遥控」时纳入既有 5 秒节流窗口按强度累计兴奋度；需严格区分本地自测与远端已授权遥控 |
 | C-06 | **软态柱体拍弄（Penis Pat）** | `0.1.1606` (`UI-0.1.1607`) | `PenisPat.cs`、`HandDps.cs` (`pk` / `pt`) | 在手部 DPS 菜单对软态柱体进行拍弄，当前仅视觉摆动与同步，未接入兴奋度 | 可评估作为轻度持续触碰纳入既有 5 秒节流兴奋度窗口，不触发精液或受孕 |
+| C-07 | **挑逗手势与联动表情（Suggestive Signs，`/slappy signs`）** | `0.1.1660` (`UI-0.1.1661`) | `CharacterSigns.cs`、`SignFaces.cs`、`SignEdit.cs` (`hsg` / `hsga`) | 4 种挑逗手势（手指进出 / 嘴边撸动 / 轻触下唇 / 框住嘴唇）与可选联动表情/吐舌，当前纯视觉与同步，未接入兴奋度 | 低优先级候选；若未来评估接入轻度兴奋度，须使用独立开关且仅作为自发表现，不触发高潮、精液或受孕 |
 
 ---
 
@@ -31,6 +32,7 @@
 | F-04 | **`/sweep` 地面打扫** | `0.1.1464` (`UI-0.1.1465`) | `SweepCum.cs` (`SweepFloor`) | 明确跳过角色身上的痕迹（`group.Owner != 0`），仅清理地面精液/拉丝/水坑，不触发 `clean` | 符合「仅本人身上清理上报 `clean`」的既有契约；若未来 Corr 扩展环境/地面卫生状态可作候选（注意远端扫地仅凭表情判定，无互动授权） |
 | F-05 | **贞操锁高潮与锁内喷液（Chastity Cage & Cage Squirt）** | `0.1.1606` (`UI-0.1.1607`) | `Cages.cs`、`Climax.cs` (`CageSquirt` / `CageSquirtMode` / `cg`)、`FluidTest.cs` | 穿戴配置为贞操锁的装备时从锁孔射精/滴落；开启「锁内喷液」后 `EmitPulse` 跳过精液发射改喷透明液体，不产生精液 `layer`/`creampie`；普通锁孔射精仍走既有真实皮肤命中 | 既有 Exposure v1 边界天然保持一致；若未来 Corruption 扩展贞操锁约束状态或非精液液体 kind，可按新 kind + 独立开关评估，绝不复用精液 `layer`/`creampie` |
 | F-06 | **反应表情、吐舌与口水丝（Faces / Tongue / Drool）** | `0.1.1606` (`UI-0.1.1607`) | `Faces.cs`、`FaceDynamics.cs`、`TongueRig.cs`、`Drool.cs` (`fm`) | 8 种攻受表情风格、吐舌与嘴唇/舌尖口水丝，当前纯视觉与同步，不产生 Exposure 事件 | 若未来 Corruption 新增唾液/口水类痕迹或表情驱动状态，可作为独立新 kind 评估，不复用精液 `layer` |
+| F-07 | **待机表情、吐舌与口水（Idle Face，`/slappy face`）** | `0.1.1660` (`UI-0.1.1661`) | `IdleFace.cs`、`IdleExpressions.cs`、`IdleFacePoses.cs`、`Faces.cs` (`idf` / `fmtl`) | 非 DPS 状态下可长期保持的日常/更多表情、强度 5%–500%、吐舌/上下倾角与口水丝（附近配对可见），纯视觉与同步，不产生 Exposure 事件 | 与 F-06 合并评估；若未来 Corruption 新增非精液口水或持续表情状态，须使用新 kind 与独立开关，绝不复用精液 `layer` |
 
 ---
 
@@ -68,6 +70,12 @@
   - **直连配对加载前状态暂存与重放**（`Sync.cs` `DirectHold` / `RetryDirectHeld` / `directReplaying`）：仅恢复延迟加载时的视觉/外观基线，UI 版已将 `directReplaying` 纳入 `Climax.cs` 与 `CorruptionLink.cs` 的防重放守卫（与 `autoReplaying` 同级），防止延迟重放包触发 Corruption 联动；不涉及新联动候选。
   - **关闭 DPS 时仍同步晃动/反应/射精外观**（`CumStyle.cs`、`Jiggle.cs`、`React.cs`）：纯视觉配置同步；`CorruptionLink.CaptureDps` 仍保持 `mainConfig.DpsOn` 门槛不变。
   - **液体/替身全局临时 Mod 限时自动过期重试**（`LeashActor.cs`）与 **双手抓取自身另一只手臂位置/皮肤修复**（`Hands.cs`、`Interaction.cs`、`SkinPoints.cs`）：纯本地渲染与输入修复，不涉及联动。
+- `0.1.1660`（`UI-0.1.1661`）：
+  - **身上保留精液跨端同步**（`CumKeepSync.cs`、`CumKeep.cs`、`RemoteHands.cs`：`kcp` / `kcv` / `kcr`）：将角色身上已保留的精液点、拉丝与糊眼状态分页同步给配对玩家（含后进场玩家）；源码审计确认 `CumKeepSync.cs` 仅读写视觉层 `keptGroups` / `eyeCovers`，不调用 `NoteSkinContact` 或 `ObserveExposureState`，不会触发或伪造 `layer`/`creampie`/`clean`，天然维持 Exposure v1 真实命中与唯一授权隔离。
+  - **常规/双手手势与 3D 拖动手柄编辑**（`CharacterSigns.cs`、`SignEdit.cs`、`HandDpsEdit.cs`、`HandSigns.cs`）：纯手部与手肘姿态编排与本地 3D 手柄微调。
+  - **69 双向口交共存**（`Dps.cs`）：解除对同一目标互相口交时的互斥限制，既有 DPS 授权、高潮与受孕边界保持不变。
+  - **授权请求提示音、牵引绳链条音效细化与同步列表「可见配对」**（`ConsentPrompt.cs`、`Sounds.cs`、`AutoPair.cs`、`Sync.cs`）：纯聊天提示音、链条环境音效与配对列表分组/整组静音优化。
+  - **晃动防抖记录、眼睛自然注视目标与开发者工具**（`Jiggle.cs`、`Faces.cs` `EyesOnTarget`、`FaceCapture.cs`、`HandDemo.cs`）：纯骨骼防抖、视线表现与开发者诊断采集工具，不涉及联动。
 
 ---
 

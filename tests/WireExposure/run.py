@@ -184,8 +184,15 @@ def run(work):
         for label, before, after in zip(labels, baseline, surface, strict=True):
             if name == 'NewUI':
                 # Upstream 0.1.1385 adds fa/RateState; 0.1.1606 adds td+g/pk/pt and RemoteToyState/CageState;
-                # 0.1.1610 renames GrabTwist field gt -> gtw to avoid colliding with GrabTits' gt.
-                if label == 'HandsState fields':
+                # 0.1.1610 renames GrabTwist field gt -> gtw to avoid colliding with GrabTits' gt;
+                # 0.1.1660 adds IdleFaceState/KeptSyncSaysState and appends kept-cum page inside SendHands().
+                if label == 'sync sends':
+                    paged = 'sync.Send("{\\"t\\":\\"state\\",\\"d\\":" + (page.Length > 0 ? state[..^1] + page + "}" : state) + "}");'
+                    plain = 'sync.Send("{\\"t\\":\\"state\\",\\"d\\":" + state + "}");'
+                    if paged not in after:
+                        raise ValueError('NewUI missing 0.1.1660 paged SendHands call')
+                    after = sorted(plain if c == paged else c for c in after)
+                elif label == 'HandsState fields':
                     # Remove exact upstream insertions: (td, g) after chain g, fa after fg, (pk, pt) after gh.
                     trimmed = list(after)
                     for seq in (['td', 'g'], ['fa'], ['pk', 'pt']):
@@ -198,7 +205,7 @@ def run(work):
                     trimmed[trimmed.index('gtw')] = 'gt'
                     after = trimmed
                 elif label == 'state builders':
-                    expected_builders = ('RateState', 'RemoteToyState', 'CageState')
+                    expected_builders = ('RateState', 'RemoteToyState', 'CageState', 'IdleFaceState', 'KeptSyncSaysState')
                     for builder in expected_builders:
                         if builder not in after:
                             raise ValueError(f'NewUI missing {builder} builder')

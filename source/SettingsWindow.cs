@@ -88,6 +88,13 @@ public sealed partial class Plugin {
                 ("balloon", UiTheme.BalloonIcon, "气球", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "用绳子把你的目标挂在你手上方，像气球一样飘着——可以是 NPC 或配对玩家。\n没有选中目标时：打开气球窗口。（/slappy balloon）"),
             };
             DrawActions(width, "娱乐", fun, false);
+
+            // ---- Character actions (idle face & hand signs)
+            var character = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+                ("face", FontAwesomeIcon.Smile, "待机表情", plugin.mainConfig.IdleFace != 0, () => plugin.idleFaceWindow.TogglePanel(UiPanelState.ButtonCenter), "选择平时保持的待机表情（非 DPS 状态下生效，附近配对玩家可见）。（/slappy face）"),
+                ("signs", FontAwesomeIcon.HandPaper, "手势", plugin.characterSign.Kind != Gesture.None, () => plugin.signsWindow.TogglePanel(UiPanelState.ButtonCenter), "抬起单手或双手做手势（仅空闲的手生效，支持挑逗手势与 3D 拖动编辑）。（/slappy signs）"),
+            };
+            DrawActions(width, "角色", character, false);
         }
 
         private bool DrawDpsTab(float width) {
@@ -172,7 +179,8 @@ public sealed partial class Plugin {
         private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
-            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", _ => string.Empty,
+            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon",
+            "face" => "/slappy face", "signs" => "/slappy signs", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsTits => "tits", DpsLeftHand => "lhand", DpsRightHand => "rhand", _ => throw new ArgumentOutOfRangeException(nameof(which)) })}";

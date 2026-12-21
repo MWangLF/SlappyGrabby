@@ -162,6 +162,7 @@ sealed class Fixture : IWire {
     private uint climaxAimSentOn = 4294967295;
 #endif
 #if WIRE1464
+    private const string page = "";
     private readonly System.Diagnostics.Stopwatch clock = new();
     private string GrabTitsState() => string.Empty;
     private string MilkKeyState() => string.Empty;

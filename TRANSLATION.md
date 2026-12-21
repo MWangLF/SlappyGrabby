@@ -30,7 +30,8 @@
 | 2026-12-19 | 0.1.1515 | 0.1.1514 | [c26d414](https://github.com/MWangLF/SlappyGrabby/commit/c26d414) | [d262900](https://github.com/MWangLF/SlappyGrabby/commit/d262900) | [同步主线 0.1.1514（抓胸/挤奶/POV+ 等）、修复镜头外抓胸、DPS 二级菜单与全页面垂直对齐](docs/UI-0.1.1515.md) |
 | 2026-12-19 | 0.1.1520 | 0.1.1519 | [1d02879](https://github.com/MWangLF/SlappyGrabby/commit/1d02879) | [921a80f](https://github.com/MWangLF/SlappyGrabby/commit/921a80f) | [同步主线 0.1.1519（换装保留精液/我有柱体与阴部开关/完整 DPS 预设/胸骨泌乳方向与登出防崩）](docs/UI-0.1.1520.md) |
 | 2026-12-20 | 0.1.1607 | 0.1.1606 | [25f3a75](https://github.com/MWangLF/SlappyGrabby/commit/25f3a75) | [97f9981](https://github.com/MWangLF/SlappyGrabby/commit/97f9981) | [同步主线 0.1.1606（玩具遥控与路由/贞操锁与锁内喷液/反应表情吐舌口水丝/牵尾拖动/软态拍弄/3 种新抱姿/单配对静音与右键菜单）](docs/UI-0.1.1607.md) |
-| 2026-12-21 | 0.1.1611 | 0.1.1610 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1610（修复 5 组同步键名冲突/直连暂存重放与防重放加固/关闭 DPS 同步外观/液体回退恢复/双手抓取自身手臂）](docs/UI-0.1.1611.md) |
+| 2026-12-21 | 0.1.1611 | 0.1.1610 | [c18f0af](https://github.com/MWangLF/SlappyGrabby/commit/c18f0af) | [97debbd](https://github.com/MWangLF/SlappyGrabby/commit/97debbd) | [同步主线 0.1.1610（修复 5 组同步键名冲突/直连暂存重放与防重放加固/关闭 DPS 同步外观/液体回退恢复/双手抓取自身手臂）](docs/UI-0.1.1611.md) |
+| 2026-12-21 | 0.1.1661 | 0.1.1660 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1660（身上保留精液跨端同步/待机表情与舌头上下倾角/手势面板与 3D 拖动编辑/可见配对与整组静音/69 双向口交/授权提示音与牵引绳链声细化）](docs/UI-0.1.1661.md) |
 
 下文的主线同步、版本和推送步骤仅适用于普通中文版。
 

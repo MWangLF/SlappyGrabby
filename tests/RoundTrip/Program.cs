@@ -36,6 +36,20 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     private static readonly string[] Added1606 = [.. Added1606Bool, .. Added1606Int,
         nameof(Settings.StatusNoteWays), nameof(Settings.Cages), nameof(Settings.PairAudio),
         nameof(Settings.ToysRoutes), nameof(Settings.RemoteToys)];
+    private static readonly string[] Added1660Bool = [
+        nameof(Settings.IdleFaceTongue), nameof(Settings.IdleFaceDrool), nameof(Settings.HideSettingsOverview),
+        nameof(Settings.CharacterCollapsed), nameof(Settings.SoundChainMoving)
+    ];
+    private static readonly string[] Added1660Int = [
+        nameof(Settings.ConsentSound), nameof(Settings.IdleFace)
+    ];
+    private static readonly string[] Added1660Float = [
+        nameof(Settings.IdleFaceStrength), nameof(Settings.IdleFaceTongueLift), nameof(Settings.FaceTongueLift),
+        nameof(Settings.PairListRows), nameof(Settings.SoundLeashVolume)
+    ];
+    private static readonly string[] Added1660 = [.. Added1660Bool, .. Added1660Int, .. Added1660Float,
+        nameof(Settings.SignEdits), nameof(Settings.SectionOrder), nameof(Settings.SettingsPage),
+        nameof(Settings.ClosedSettingsChapters), nameof(Settings.FavoriteSettings)];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -73,6 +87,16 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             Cages = [new() { Id = "cage0001", On = true, Name = "样本锁", Slot = 7, Item = 1234, Model = 56, Variant = 2, Pitch = 35f, Yaw = -5f }],
             PairAudio = { [Owner] = new() { AllMuted = false, DirectMuted = true, AutoMuted = false, Overrides = { ["keep"] = false } } },
             ToysRoutes = { ["SampleToy"] = new() { Slaps = false, Strokes = false } },
+            ConsentSound = 9,
+            SignEdits = { ["1:0"] = [0.1f, -0.2f, 0.3f, 0f, 0f, 0f, 1f, 0.25f, 0f, -0.25f] },
+            IdleFace = 101, IdleFaceStrength = 1.4f, IdleFaceTongue = true, IdleFaceDrool = true,
+            IdleFaceTongueLift = 12.5f, FaceTongueLift = -8.5f,
+            SectionOrder = [N.MainSection.Toolbar, N.MainSection.Sync, N.MainSection.Dps, N.MainSection.Together, N.MainSection.Fun, N.MainSection.RightNow],
+            SettingsPage = "DPS", HideSettingsOverview = false,
+            ClosedSettingsChapters = ["dps"], FavoriteSettings = ["SoundLeashVolume"],
+            CharacterCollapsed = true, PairListRows = 7.5f,
+            SoundChainMoving = false, SoundLeashVolume = 1.35f,
+            HandStrokes = [new() { ElbowStroke = 15f, ElbowFinger = -20f, ElbowPat = 30f }, new()],
             TitsMove = 1.25f, TitsBob = 2.5f, TitsDepth = -.025f, TitsMirror = true, DpsSpeed = 3f,
             UndressAs = { [3] = new() { Item = 42, Dye1 = 5 } },
             CharacterSyncs = { [Other] = new() {
@@ -131,13 +155,15 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
+        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
                                                                nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)]))
             Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
-        foreach(var name in Added1606Bool)
+        foreach(var name in Added1606Bool.Concat(Added1660Bool))
             Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == (bool)typeof(Settings).GetField(name)!.GetValue(ui)!);
-        foreach(var name in Added1606Int)
+        foreach(var name in Added1606Int.Concat(Added1660Int))
             Check(main[name]?.Type == JTokenType.Integer && (int)main[name]! == (int)typeof(Settings).GetField(name)!.GetValue(ui)!);
+        foreach(var name in Added1660Float)
+            Check(main[name]?.Type == JTokenType.Float && (float)main[name]! == (float)typeof(Settings).GetField(name)!.GetValue(ui)!);
         foreach(var name in Added1356.Concat(Added1519).Concat([nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)])) {
             var expectedValue = typeof(Settings).GetField(name)!.GetValue(ui);
             Check(expectedValue is bool b ? main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == b
@@ -174,6 +200,9 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
                             FaceStyle: 0, FaceTongue: false, FaceGiverStyle: 0, FaceGiverTongue: false, FaceDrool: false,
                             StatusNoteWays: N.Settings.NoteWays.OnScreen, NotesLocked: false, TailDragKey: 0,
                             ToysRemoteTaken: true, RemoteToyPhone: true, RemoteToyHands: true, RemoteToyShake: true,
+                            ConsentSound: 5, IdleFace: 0, IdleFaceStrength: 0.8f, IdleFaceTongue: false, IdleFaceDrool: false,
+                            IdleFaceTongueLift: 0f, FaceTongueLift: 0f, SettingsPage: "General", HideSettingsOverview: true,
+                            CharacterCollapsed: false, PairListRows: 0f, SoundChainMoving: true, SoundLeashVolume: 1f,
                             TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f, TitsMirror: false, DpsSpeed: 1f });
         Same(defaults, new Settings());
         var store = new SharedConfigStore(root);

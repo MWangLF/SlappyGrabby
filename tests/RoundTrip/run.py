@@ -47,7 +47,9 @@ namespace GrabbySlappy;
 // Only the SDK's configuration contract and virtual-key constants are needed.
 public interface IPluginConfiguration {{ int Version {{ get; set; }} }}
 internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 }}''',
-                    one(r'^public enum ZoneKind \{[^\n]+\}', 'Physics.cs')]
+                    one(r'^public enum ZoneKind \{[^\n]+\}', 'Physics.cs'),
+                    one(r'^public enum MainSection \{[^\n]+\}', 'MainLayout.cs'),
+                    one(r'^internal static class MainLayout \{.*?^\}', 'MainLayout.cs')]
     settings = model('Plugin', 'Settings')
     if simulate_normal:
         # Compile a separate ordinary Settings type with no UI-only members.

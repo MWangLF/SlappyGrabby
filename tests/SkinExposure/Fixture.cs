@@ -150,7 +150,7 @@ public sealed partial class Plugin {
         internal bool[]? GenitalBone;
         internal int[] FrameStamp = [];
     }
-    private readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen);
+    private readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen, bool Sent = false);
     private static IEnumerable<int> RestNear(SkinCloud cloud, Vector3 rest) => System.Linq.Enumerable.Range(0, cloud.Vertices.Count);
     private KeptAnchor SkinAnchorOf(nint actor, int read, int vertex) => default;
     private bool SkinPointStill(nint actor, ref int read, ref int vertex, ref int[] around, KeptAnchor anchor) => true;

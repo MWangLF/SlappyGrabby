@@ -346,6 +346,8 @@ public sealed partial class Plugin {
         }
 
         private static readonly string[] ConsentModes = { "Dalamud 弹出提示", "居中窗口" };
+        private static readonly string[] ConsentSounds = { "无", "音效 1", "音效 2", "音效 3", "音效 4", "音效 5", "音效 6", "音效 7", "音效 8",
+                                                           "音效 9", "音效 10", "音效 11", "音效 12", "音效 13", "音效 14", "音效 15", "音效 16" };
 
         internal static bool Consent(Settings config) {
             Title("授权提示方式");
@@ -363,6 +365,17 @@ public sealed partial class Plugin {
                 Tip("Dalamud 弹出提示：在屏幕角落弹出提示，关闭即视为拒绝。\n居中窗口：在屏幕中央显示授权请求。");
                 if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast)
                     ImGui.TextColored(UiTheme.TextMuted, "关闭弹出提示即视为拒绝。");
+                Rule();
+                var sound = Math.Clamp(config.ConsentSound, 0, ConsentSounds.Length - 1);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("授权提示音");
+                ImGui.SameLine(start + labelWidth);
+                if(UiTheme.Combo("##consentsound", ref sound, ConsentSounds, MathF.Max(90f * s, UiTheme.InnerAvailWidth - labelWidth))) {
+                    config.ConsentSound = sound;
+                    PlayConsentSound(sound);
+                    changed = true;
+                }
+                Tip("收到新的授权请求时播放的游戏聊天提示音（<se.1>–<se.16>），选择「无」则静音。");
             }
             ImGui.Spacing();
             Title("默认授权", "仅用于没有单独设置授权的配对");
@@ -506,6 +519,16 @@ public sealed partial class Plugin {
             Title("音效来源", "切出窗口时跟随游戏的静音设置");
             using(UiTheme.Card("opt_sound", config.PurpleTheme, 12f)) {
                 changed |= UiTheme.SwitchRow("牵引绳与链子", ref config.SoundLeash);
+                Rule();
+                ImGui.BeginDisabled(!config.SoundLeash);
+                ImGui.Indent(18f * Scale);
+                changed |= UiTheme.SwitchRow("移动时的链条碰撞声", ref config.SoundChainMoving);
+                Tip("走路、跳舞时链条牵引绳摆动发出的轻脆碰撞声。\n关闭：仅保留扣上、弹出、晃动和猛拉时的声音。");
+                var leashPercent = MathF.Round(Math.Clamp(config.SoundLeashVolume, 0f, 2f) * 100f);
+                if(Slider("牵引绳音量", ref leashPercent, 0f, 200f, "%")) { config.SoundLeashVolume = leashPercent / 100f; changed = true; }
+                Tip("牵引绳相关音效的音量——在上方总音量基础上叠加。");
+                ImGui.Unindent(18f * Scale);
+                ImGui.EndDisabled();
                 Rule();
                 changed |= UiTheme.SwitchRow("拍打", ref config.SoundSlaps);
                 Rule();

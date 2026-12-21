@@ -26,6 +26,7 @@ public sealed partial class Plugin {
     private sealed class KeptBlob {
         public nint Shooter;                     // (whose it is)
         public double ExpireAt = double.MaxValue;   // (someone's not in your DPS group: gone then - 5 minutes)
+        public double SyncLocalAt = -1;          // (when it landed here - for a pair who sends what's on them: CumKeepSync.cs)
         public Vector3 Where;                    // (where it was kept - walk away from it: gone)
         public string? Look;                     // (whose look - their colour; none: yours)
         public bool OnSkin;
@@ -55,6 +56,7 @@ public sealed partial class Plugin {
     private sealed class KeptStrand {
         public nint Shooter;
         public double ExpireAt = double.MaxValue;
+        public double SyncLocalAt = -1;          // (when it landed here - for a pair who sends what's on them: CumKeepSync.cs)
         public Vector3 Where;
         public string? Look;                     // (whose look - their colour; none: yours)
         public int Count, Points;
@@ -71,6 +73,7 @@ public sealed partial class Plugin {
         public readonly List<KeptBlob> Blobs = new();
         public readonly List<KeptStrand> Strands = new();
         public double Born;
+        public int SentVersion;                  // (what's on a pair as they sent it: which of theirs - CumKeepSync.cs)
     }
 
     private readonly Dictionary<string, KeptGroup> keptGroups = new();
@@ -209,6 +212,7 @@ public sealed partial class Plugin {
         var key = $"b{owner}";
         KeptGroupFor(key, owner, p.At).Blobs.Add(b);
         KeptAdded(key, b);
+        KeptSyncLocal(owner, b);   // (on a pair who sends what's on them: theirs to say - CumKeepSync.cs)
         return true;
     }
 
@@ -253,6 +257,7 @@ public sealed partial class Plugin {
         var key = owner != 0 ? $"b{owner}" : FloorKey(s.P[0].At);
         KeptGroupFor(key, owner, s.P[0].At).Strands.Add(k);
         KeptAdded(key, k);
+        KeptSyncLocal(owner, k);   // (on a pair who sends what's on them - CumKeepSync.cs)
     }
 
     // ---- a body read again (a new outfit, even one piece of it): the points kept cum's on are numbers in the reading
@@ -267,8 +272,10 @@ public sealed partial class Plugin {
 
     /// <summary>Where a kept point sat on the body at rest - its spot, its facing, whether that was the skin itself or
     /// something worn, which piece it was in, and (skin) the worn pieces already right in front of it then. Not Known:
-    /// no such point.</summary>
-    private readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen);
+    /// no such point. Sent: a pair's, as they sent it - any worn piece of theirs (the pieces' numbers are each screen's own),
+    /// and what was worn in front of it known only as nothing (WornThen empty) or as something (null: shown as they show it) -
+    /// CumKeepSync.cs.</summary>
+    private readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen, bool Sent = false);
 
     private const float KeptOnSkinMost = 0.02f;    // (m at rest: the skin's read a point every centimetre or so)
     private const float KeptOnWornMost = 0.015f;   // (m at rest: the same piece - the thinning may keep a point of it a little off)
@@ -305,12 +312,13 @@ public sealed partial class Plugin {
         var found = -1;
         foreach(var i in RestNear(cloud, anchor.Rest)) {
             var v = cloud.Vertices[i];
-            if(v.OwnSkin != anchor.OwnSkin || (!anchor.OwnSkin && v.Model != anchor.Model) || !CumSticksTo(cloud, v)) continue;
+            if(v.OwnSkin != anchor.OwnSkin || (!anchor.OwnSkin && !anchor.Sent && v.Model != anchor.Model) || !CumSticksTo(cloud, v)) continue;
             if(anchor.Normal != Vector3.Zero && Vector3.Dot(SafeNormal(v.RestNormal, anchor.Normal), anchor.Normal) < 0.3f) continue;
             var d = Vector3.DistanceSquared(v.Rest, anchor.Rest);
             if(d < best) { best = d; found = i; }
         }
-        if(found >= 0 && anchor.OwnSkin && KeptWornOver(cloud, anchor)) { wornOver = true; return -1; }
+        // (sent by the one it's on, with something worn right there on their screen too: shown as they show it)
+        if(found >= 0 && anchor.OwnSkin && !(anchor.Sent && anchor.WornThen == null) && KeptWornOver(cloud, anchor)) { wornOver = true; return -1; }
         return found;
     }
 
@@ -437,6 +445,7 @@ public sealed partial class Plugin {
         KeptRemapFrame();
         var territory = Client.TerritoryType;
         if(CumJustHidden() || keptClearAsked || territory != keptTerritory || !config.Enabled) {
+            KeptSyncCleared();   // (yours going out done with; a pair's sent set put on again after - not after a Clean up: CumKeepSync.cs)
             keptClearAsked = false;
             ClearCumEyes();
             ClearHoleUse();
@@ -472,6 +481,7 @@ public sealed partial class Plugin {
         keptOnMe = keptGroups.ContainsKey($"b{KeptOwnerOf(self.Address)}");
         // (wiped clean: everything on your own body - kept, and still settling - gone)
         if(keptCleanSelfAsked) {
+            KeptSyncWiped();   // (what of yours was going out to your pairs: done with - CumKeepSync.cs)
             keptCleanSelfAsked = false;
             var mine = $"b{KeptOwnerOf(self.Address)}";
             ClearCumEyes(self.Address);
@@ -490,6 +500,8 @@ public sealed partial class Plugin {
                 foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == whom)) s.On = false;
             }
         }
+        // (what's on a pair as they sent it put on them - after any cleans this frame; yours written out to send: CumKeepSync.cs)
+        KeptSyncFrame(now);
         if(keptGroups.Count == 0) {
             if(keptOwnersWanted.Length > 0) keptOwnersWanted = Array.Empty<uint>();
             keptMade = 0;

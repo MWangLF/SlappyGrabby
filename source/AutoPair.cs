@@ -35,7 +35,8 @@ public sealed partial class Plugin {
     // whenever it applies them again (new clothes, mods, undressing), kept as an auto pair through that)
     private readonly Dictionary<nint, (string Ident, DateTime At)> autoSeen = new();
     private const double AutoKeepSeconds = 30;
-    private volatile List<string> autoFoundNow = new();
+    private sealed record AutoReport(List<string> Responded, List<string> Active, DateTime At);
+    private volatile AutoReport autoReport = new(new(), new(), default);
     private DateTime autoQueriedAt;
 
     /// <summary>The game's update (its main loop): the sync plugins asked who they sync around you - they only answer
@@ -67,17 +68,20 @@ public sealed partial class Plugin {
             autoQueriedAt = DateTime.UtcNow;
             var found = new HashSet<nint>();
             var names = new List<string>();
+            var active = new List<string>();
             if(!Client.IsGPosing)
                 foreach(var (name, gate) in SyncPlugins) {
                     try {
                         var addresses = Interface.GetIpcSubscriber<List<nint>>(gate).InvokeFunc();
                         if(addresses == null) continue;
                         if(!names.Contains(name)) names.Add(name);
-                        foreach(var a in addresses) if(a != 0) found.Add(a);
+                        var any = false;
+                        foreach(var a in addresses) if(a != 0) { found.Add(a); any = true; }
+                        if(any && !active.Contains(name)) active.Add(name);
                     } catch(Exception) { }   // (not installed / not ready / an older version without it)
                 }
             autoHandledFound = found;
-            autoFoundNow = names;
+            autoReport = new(names, active, Client.IsGPosing ? default : DateTime.UtcNow);
         } catch(Exception ex) {
             autoHandledFound = new();
             Log.Warning($"[auto] asking the sync plugins failed ({ex.Message})");
@@ -93,7 +97,7 @@ public sealed partial class Plugin {
         var fresh = new HashSet<nint>();
         if(config.AutoPair) {
             foreach(var a in autoHandledFound) fresh.Add(a);
-            autoFound.AddRange(autoFoundNow);
+            autoFound.AddRange(autoReport.Responded);
         } else autoSeen.Clear();
         // their hashes (players only - the same as pairs find each other by)
         var idents = new SortedSet<string>(StringComparer.Ordinal);
@@ -196,6 +200,7 @@ public sealed partial class Plugin {
         autoSeen.Clear();
         autoHandledFound = new();
         autoQueriedAt = default;
+        autoReport = new(new(), new(), default);
         autoSent = string.Empty;
         autoAskedAt = default;
     }
@@ -255,6 +260,87 @@ public sealed partial class Plugin {
     private bool AutoPrefSet(AutoPairPref p) =>
         p.HandsOk != config.DefHandsOk || p.LeashOk != config.DefLeashOk || p.CarryOk != config.DefCarryOk || p.KissOk != config.DefKissOk ||
         p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk;
+
+    private enum PairState { Online, Offline, Paused }
+    private readonly record struct PairRow(string Ident, string Name, nint Address, PairState Status, SyncPair? Direct = null, bool CustomPermissions = false) {
+        internal string AudioKey => Direct?.Uid ?? Ident;
+    }
+    private readonly List<PairRow> visiblePairs = new(), configuredPairs = new();
+    private readonly List<SyncPair> directRows = new();
+    private readonly HashSet<string> listedIdents = new();
+    private readonly HashSet<string> directUids = new();
+
+    // Code pins and saved preferences identify a character, but only live Slappy presence
+    // qualifies a nearby actor for Visible and its bulk audio controls.
+    private void CollectPairRows(string find) {
+        visiblePairs.Clear();
+        configuredPairs.Clear();
+        listedIdents.Clear();
+        directUids.Clear();
+        var now = DateTime.UtcNow;
+        foreach(var pair in config.SyncPairs) {
+            directUids.Add(pair.Uid);
+            if(!syncPeers.TryGetValue(pair.Uid, out var peer) || !peer.Online || peer.Ident.Length == 0 ||
+               !byIdent.TryGetValue(peer.Ident, out var address) || address == 0 || !listedIdents.Add(peer.Ident)) continue;
+            var name = NearbyName(peer.Ident, address, pair.Note);
+            if(find.Length == 0 || DirectMatch(pair, find, name))
+                visiblePairs.Add(new(peer.Ident, name, address, pair.Paused ? PairState.Paused : PairState.Online, pair));
+        }
+
+        var audio = AudioPrefs;
+        foreach(var uid in autoPairUids) {
+            if(!AutoOnly(uid) || !syncPeers.TryGetValue(uid, out var peer) || !peer.Online || peer.Ident.Length == 0) continue;
+            AddAuto(peer.Ident, AutoPrefFor(peer.Ident), true);
+        }
+        foreach(var pref in config.AutoPairPrefs) AddAuto(pref.Ident, pref, false);
+        foreach(var ident in audio.AutoNames.Keys) AddAuto(ident, null, false);
+
+        void AddAuto(string ident, AutoPairPref? pref, bool online) {
+            if(!listedIdents.Add(ident)) return;
+            if(config.CodePins.TryGetValue(ident, out var pin) && directUids.Contains(pin.Uid) &&
+                (now - pin.Seen).TotalDays < PinDays) return;
+            var paused = pref?.Paused == true;
+            var custom = pref != null && AutoPrefSet(pref);
+            var configured = paused || custom || audio.Overrides.ContainsKey(ident);
+            if(!online && !configured) return;
+            byIdent.TryGetValue(ident, out var address);
+            var fallback = pref?.Name is { Length: > 0 } saved ? saved : audio.AutoNames.GetValueOrDefault(ident, "附近的某人");
+            var name = NearbyName(ident, address, fallback);
+            if(find.Length != 0 && !name.Contains(find, StringComparison.OrdinalIgnoreCase)) return;
+            var row = new PairRow(ident, name, address, paused ? PairState.Paused : online ? PairState.Online : PairState.Offline, CustomPermissions: custom);
+            if(online && address != 0) visiblePairs.Add(row);
+            if(configured) configuredPairs.Add(row);
+        }
+        static int Compare(PairRow a, PairRow b) => a.Status != b.Status ? (int)a.Status - (int)b.Status :
+            string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+        visiblePairs.Sort(Compare);
+        configuredPairs.Sort(Compare);
+    }
+
+    private string NearbyName(string ident, nint address, string fallback) =>
+        address != 0 && identCache.TryGetValue(address, out var known) && known.Ident == ident ? known.Name :
+        autoNearby.TryGetValue(ident, out var near) ? near.Name : fallback;
+
+    private static bool DirectMatch(SyncPair pair, string find, string name) =>
+        name.Contains(find, StringComparison.OrdinalIgnoreCase) || pair.Note.Contains(find, StringComparison.OrdinalIgnoreCase) ||
+        pair.Uid.Contains(find, StringComparison.OrdinalIgnoreCase) || FormatUid(pair.Uid).Contains(find, StringComparison.OrdinalIgnoreCase);
+
+    private bool VisibleMuted(PairAudioSettings prefs) {
+        foreach(var row in visiblePairs)
+            if(!prefs.Muted(row.AudioKey, row.Direct != null, row.CustomPermissions)) return false;
+        return visiblePairs.Count > 0;
+    }
+
+    // Apply to the displayed snapshot only. Do not change inheritance for absent or future pairs.
+    private void SetVisibleMuted(PairAudioSettings prefs, bool muted) {
+        foreach(var row in visiblePairs) {
+            var direct = row.Direct != null;
+            if(prefs.Muted(row.AudioKey, direct, row.CustomPermissions) == muted) continue;
+            bool? value = prefs.Inherited(direct, row.CustomPermissions) == muted ? null : muted;
+            prefs.Set(row.AudioKey, value, direct ? null : row.Name);
+            if(muted) StopPairAudio(row.AudioKey);
+        }
+    }
 
     /// <summary>The auto pairs' rows: who (click: target them), online / paused / offline, and whether you've set anything for them.</summary>
     private List<(string Ident, string Name, nint Address, int Status, bool Set)> AutoRows() {
