@@ -13,6 +13,7 @@ public sealed partial class Plugin {
         "Kiss" => "亲吻",
         "Undress" => "脱衣",
         "DPS" => "DPS",
+        "Pair Emotes" or "PairEmotes" => "双人动作",
         "Touch" => "触碰",
         _ => name,
     };
@@ -24,9 +25,23 @@ public sealed partial class Plugin {
         "Kiss" => FontAwesomeIcon.Kiss,
         "Undress" => FontAwesomeIcon.Tshirt,
         "DPS" => FontAwesomeIcon.Fire,
+        "Pair Emotes" or "PairEmotes" => FontAwesomeIcon.UserFriends,
         "Touch" => FontAwesomeIcon.HandPointer,
         _ => FontAwesomeIcon.UserShield,
     };
+
+    private bool PairEmoteOverride(ref Settings.EmotePolicy? policy, float width) {
+        ImGui.TextDisabled(policy.HasValue ? "双人动作" : "双人动作（默认）");
+        var value = policy ?? config.PairEmotes;
+        var changed = optionsWindow.EmoteSwitch(ref value, width, true);
+        if(changed) policy = value;
+        var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        if(ImGui.IsItemHovered()) PluginTip.Show("双人动作", "仅对来自此玩家的邀请生效。",
+            ("设置权限", "左键"), ("使用默认", "右键"));
+        if(!reset || !policy.HasValue) return changed;
+        policy = null;
+        return true;
+    }
 
     private bool PairSettingsMenu(string key, SyncPair? direct, out bool remove, string autoName = "", bool configured = false) {
         remove = false;
@@ -58,6 +73,8 @@ public sealed partial class Plugin {
         changed |= Toggle("DPS", ref choices.Dps);
         ImGui.Separator();
         changed |= Toggle("Touch", ref choices.Touch);
+        ImGui.Separator();
+        changed |= PairEmoteOverride(ref choices.PairEmotes, width);
         ImGui.Separator();
         var reset = Row("reset", FontAwesomeIcon.Undo, resetLabel);
         if(ImGui.IsItemHovered()) PluginTip.Action("恢复默认权限与音效");

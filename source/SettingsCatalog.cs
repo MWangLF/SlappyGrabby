@@ -103,6 +103,11 @@ public sealed partial class Plugin {
             return true;
         }
 
+        private static readonly Option EmoteOption = new(Page.Consent, "默认权限", "PairEmotes", "双人动作",
+            "响应收到的双人动作邀请。", "pair emotes signs gestures auto join invite allow ask deny block 双人动作 邀请 手势 自动 加入 允许 询问 拒绝",
+            c => (int)c.PairEmotes, (c,v) => c.PairEmotes = (Settings.EmotePolicy)(int)v, Control.Permission,
+            Tip: "允许：双手空闲时自动加入。询问：弹出请求提示。拒绝：静默拒绝。单人权限设置优先级更高。");
+
         private static readonly Option[] Catalog = {
             Toggle(Page.General, "插件", "Enabled", "启用插件", "关闭会结束当前互动并断开同步。", "enable plugin on off pause 开启 关闭 暂停", c => ref c.Enabled,
                 "战斗中与 PvP 中互动始终禁用。"),
@@ -172,6 +177,7 @@ public sealed partial class Plugin {
             Permission("Kiss","亲吻","接受他人的亲吻。",c=>ref c.DefKissOk,c=>ref c.AutoDenyKiss),
             Permission("Undress","脱衣","允许通过 Glamourer 脱去衣物。",c=>ref c.DefUndressOk,c=>ref c.AutoDenyUndress),
             Permission("DPS","DPS","开始 DPS 互动。",c=>ref c.DefDpsOk,c=>ref c.AutoDenyDps),
+            EmoteOption,
             Permission("Touch","触碰","无需询问即可接受抓取与拍打。",c=>ref c.DefTouchOk),
             Toggle(Page.Undress,"衣物","PartialUndress","局部脱衣","只隐藏手所在位置的局部衣物。", "partial undressing glamourer mod",c=>ref c.PartialUndress,
                 warning:"需要你的服装 Mod 提供对应的局部部件选项。"),
