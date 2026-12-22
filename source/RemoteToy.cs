@@ -180,7 +180,7 @@ public sealed partial class Plugin {
         if(to.Length == 0) Say($"[Slappy & Grabby] 已连接{(who == self.Address ? "你自己的玩具" : "测试角色的玩具")}的遥控。输入 /slappy remote stop 结束。");
         else Say($"[Slappy & Grabby] 正在向 {NameOf(who)} 请求玩具遥控权限…");
         // (the phone in your hand while it's on - a remote's screen on it)
-        if(config.RemoteToyPhone && !phoneUp && !leashCarry) { phoneUp = true; phoneCam = 2; remotePhoneOut = true; }
+        if(config.RemoteToyPhone && !phoneUp && !leashCarry) { phoneUp = true; phoneCam = 2; remotePhoneOut = true; KeepFaceForPhone(); }
     }
 
     internal void RemoteStop(string? why) {

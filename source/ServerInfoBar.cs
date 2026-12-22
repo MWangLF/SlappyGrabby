@@ -23,6 +23,7 @@ public sealed partial class Plugin {
 
     private Vector2 dtrClickPosition;
     private volatile bool dtrClicked;
+    private volatile bool dtrOptionsRequested;
 
     private void UpdateServerInfoBar() {
         if(dtrClicked) {
@@ -30,12 +31,22 @@ public sealed partial class Plugin {
             var at = dtrClickPosition;
             settingsWindow.ToggleMain(at == Vector2.Zero ? null : ImGui.GetMainViewport().Pos + at);
         }
+        if(dtrOptionsRequested) {
+            dtrOptionsRequested = false;
+            var at = dtrClickPosition;
+            optionsWindow.ShowPanel(at == Vector2.Zero ? null : ImGui.GetMainViewport().Pos + at);
+        }
         if(!config.ServerInfoBar) { RemoveServerInfoBar(); return; }
         if((DateTime.UtcNow - dtrAt).TotalSeconds < 0.5 && dtrEntry != null) return;
         dtrAt = DateTime.UtcNow;
         if(dtrEntry == null) {
             dtrEntry = DtrBar.Get("Slappy & Grabby");
-            dtrEntry.OnClick = e => { dtrClickPosition = e.Position; dtrClicked = true; };   // (opened on the UI thread, next frame - as /slappy does)
+            dtrEntry.OnClick = e => {
+                dtrClickPosition = e.Position;
+                if(e.ClickType == MouseClickType.Left && (e.ModifierKeys & ClickModifierKeys.Shift) != 0)
+                    dtrOptionsRequested = true;
+                else dtrClicked = true;
+            };
             dtrShown = string.Empty;
         }
         string text, tip;

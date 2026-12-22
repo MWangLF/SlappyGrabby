@@ -177,6 +177,8 @@ public sealed partial class Plugin {
             modeTransition.Start(WindowModeTransition.Target.Main, miniRect, targetMain);
         }
 
+        internal void UpdateKeyCapture(Settings _) => TickKeyCapture();
+
         private void TickKeyCapture() {
             var frame = ImGui.GetFrameCount();
             if(keysDrawnFrame == frame) return;
@@ -440,14 +442,22 @@ public sealed partial class Plugin {
                 activities.Add(new("phone", "手机", "拿在手里", "收起", plugin.PutPhoneAway));
             if((plugin.config.DangleParts & LooseAll) != 0)
                 activities.Add(new("dangle", "布娃娃", "肢体松垂中", "结束", () => { plugin.config.DangleParts = 0; plugin.Save(); }));
+            if(plugin.duoState is { Stage: not DuoStage.Declined } duo)
+                activities.Add(new("duo", "双人动作", (duo.Preview != null ? "预览 · " : duo.Stage == DuoStage.Invite ? "等待中 · " : "") + DuoNames[(int)duo.Kind], "停止", () => plugin.duoState = null));
             if(plugin.characterSign.Kind != Gesture.None)
-                activities.Add(new("signs", "手势", GestureNames[(int)plugin.characterSign.Kind], "放下", () => {
-                    plugin.characterSign = PairedSign(plugin.characterSign.Kind) || SuggestiveSign(plugin.characterSign.Kind)
-                        ? plugin.characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 }
-                        : plugin.characterSign with { Kind = Gesture.None };
+                activities.Add(new("signs", "手势", GestureNames[(int)plugin.characterSign.Kind], "放下", plugin.LowerSign));
+            var eyesLook = IdleLookFor(plugin.mainConfig.IdleFace);
+            var mouthLook = plugin.mainConfig.IdleFaceCombine ? IdleLookFor(plugin.mainConfig.IdleFaceMouth) : null;
+            if(eyesLook != null || mouthLook != null) {
+                var faceName = eyesLook != null && mouthLook != null && eyesLook != mouthLook
+                    ? $"{eyesLook.Style.Name} + {mouthLook.Style.Name}"
+                    : (eyesLook ?? mouthLook)!.Style.Name;
+                activities.Add(new("face", "待机表情", faceName, "清除", () => {
+                    plugin.WearIdleFace(0);
+                    plugin.mainConfig.IdleFaceMouth = 0;
+                    plugin.Save();
                 }));
-            if(IdleLookFor(plugin.mainConfig.IdleFace) is { } idleLook)
-                activities.Add(new("face", "待机表情", idleLook.Style.Name, "清除", () => { plugin.mainConfig.IdleFace = 0; plugin.Save(); }));
+            }
         }
 
         private void DrawActivity(float width) {

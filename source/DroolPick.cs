@@ -69,6 +69,7 @@ public sealed partial class Plugin {
     private sealed class DroolPick {
         public required nint Actor;
         public required bool Tongue;
+        public bool Idle;   // (the idle face's drool - the Face window: a Lalafell's too)
         public volatile DroolFrame? Frame;
         public volatile DroolHover? Hover;
         public Vector3[] Screen = Array.Empty<Vector3>();
@@ -84,7 +85,7 @@ public sealed partial class Plugin {
     private unsafe DroolPick? BeginDroolPickFrame() {
         var pick = droolPick;
         if(pick != null && (!mainConfig.Enabled || renderFrame - droolPickShown > 4 ||
-           !ObjectAlive(pick.Actor) || LalaGuard(pick.Actor))) pick = null;
+           !ObjectAlive(pick.Actor) || (!pick.Idle && LalaGuard(pick.Actor)))) pick = null;
         if(posedDroolPick is { } old && old != pick && faceWrites.TryGetValue(old.Actor, out var w)) {
             var pose = ObjectAlive(old.Actor) ? FacePose(old.Actor, alternateJaw: true) : null;
             if(pose != null && faceShapes.TryGetValue(old.Actor, out var shape) && shape.Skeleton == (nint)pose->Skeleton &&
@@ -105,10 +106,12 @@ public sealed partial class Plugin {
         var label = tongue ? "选择舌尖位置" : "选择嘴唇位置";
         ImGui.PushID(label);
         ImGui.BeginDisabled(who == 0 || !config.Enabled || LalaGuard(who));
-        if(ImGui.Button(active ? "取消" : label)) {
+        if(UiTheme.SoftButton(tongue ? "drool_tongue" : "drool_lip", active ? "取消" : label,
+            active ? Dalamud.Interface.FontAwesomeIcon.Times : Dalamud.Interface.FontAwesomeIcon.Crosshairs,
+            width: MathF.Round(ImGui.GetFontSize() * 8.5f), primary: active)) {
             droolPick = active ? null : new DroolPick { Actor = who, Tongue = tongue };
         }
-        if(ImGui.IsItemHovered()) PluginTip.Text("在当前姿势的脸部表面点击一个点，口水丝会随皮肤移动。");
+        if(ImGui.IsItemHovered()) PluginTip.Show(label, "标记点会随皮肤一起移动。", (active ? "取消选取" : "选取位置", "左键"));
         var reset = ResetIcon(tongue ? "FaceTongueRest" : "FaceLipRest");
         if(reset) droolPick = null;
         ImGui.EndDisabled();
@@ -162,9 +165,9 @@ public sealed partial class Plugin {
 
     private bool UpdateDroolPick() {
         if(droolPick is not { } pick) return false;
-        if(!mainConfig.Enabled || !EditingSettings.FacesOn || !EditingSettings.FaceDrool ||
+        if(!mainConfig.Enabled || (pick.Idle ? !mainConfig.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool) ||
            renderFrame - droolPickShown > 4 || FluidPickWho() != pick.Actor || !ObjectAlive(pick.Actor) ||
-           LalaGuard(pick.Actor) || KeyDown(VirtualKey.ESCAPE)) {
+           (!pick.Idle && LalaGuard(pick.Actor)) || KeyDown(VirtualKey.ESCAPE)) {
             droolPick = null;
             return true;
         }

@@ -64,6 +64,7 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
         'OptionsWindow': ['HandStroke', 'UndressPiece'], 'PhonePose': ['PhonePose'],
         'Dps': ['DpsHole'], 'DpsPresets': ['DpsPreset', 'DpsPresetPair'],
         'HolePresets': ['HolePreset'], 'HandSigns': ['SignPlace'],
+        'IdleFace': ['IdleFacePreset'],
         'Cages': ['CageSetup'], 'PairAudio': ['PairAudioSettings'],
         'ToyLink': ['ToyRoute'], 'RemoteToy': ['RemoteToyGear'],
     }.items():

@@ -13,6 +13,7 @@ internal static class Program {
         public int StatCame = 0;
         public string SyncServer = "";
         public bool DefHandsOk = false, AutoDenyHands = false;
+        public int PairEmotes = 1;
         public ulong SyncOwner = 0;
         public string SyncKey = "";
         public List<Pair> SyncPairs = new();
@@ -28,10 +29,12 @@ internal static class Program {
     private sealed class Pair {
         public string Uid = "";
         public bool HandsOk = false;
+        public int? PairEmotes;
     }
     private sealed class Preference {
         public string Ident = "";
         public bool Paused = false;
+        public int? PairEmotes;
     }
     private sealed class Look { public int Level = 0; }
 
@@ -436,12 +439,38 @@ internal static class Program {
         Assert((string?)Read(Common)["SyncKey"] == (string?)own["Key"]);
     }
 
+    private static void PairEmotesAccess(bool fromUi) {
+        var first = MainData(82, Data());
+        var second = MainData(83, Data());
+        first["StatCame"] = 6;
+        second["StatCame"] = 60;
+        second["PairEmotes"] = 0; // Allow vs default Ask (1)
+        Write(Common, first);
+        Write(Legacy, second);
+        var store = new SharedConfigStore(root);
+        var conflict = Throws<SharedConfigConflictException>(() => store.Load<Model>());
+        Assert(conflict.GlobalConflict && !conflict.ServerConflict && conflict.CharacterCount == 0);
+        var model = store.Load<Model>(fromUi ? SharedConfigChoice.LegacyUI : SharedConfigChoice.Original);
+        Assert(model.StatCame == 6 && model.PairEmotes == (fromUi ? 0 : 1));
+        Assert(model.CharacterSyncs.ContainsKey("83"));
+        model.PairEmotes = 2;
+        model.SyncPairs[0].PairEmotes = 0;
+        model.AutoPairPrefs.Add(new Preference { Ident = "p1", PairEmotes = 2 });
+        store.Save(model);
+        var reopened = new SharedConfigStore(root).Load<Model>();
+        Assert(reopened.PairEmotes == 2 && reopened.SyncPairs[0].PairEmotes == 0 && reopened.AutoPairPrefs[0].PairEmotes == 2);
+    }
+
     private static int Main() {
         var tests = new (string Name, Action Run)[] {
             ("fresh", Fresh), ("round trip", RoundTrip), ("switch", Switch), ("old only", OldOnly),
             ("server original", () => EntireSource(false, false)), ("server legacy", () => EntireSource(false, true)),
             ("unbound original", () => EntireSource(true, false)), ("unbound legacy", () => EntireSource(true, true)),
             ("defaults", () => Defaults("DefHandsOk", true)), ("deny", () => Defaults("AutoDenyHands", false)),
+            ("pair emotes original", () => PairEmotesAccess(false)), ("pair emotes legacy", () => PairEmotesAccess(true)),
+            ("invalid pair emotes type", () => Corrupt(Common, "{\"Version\":44,\"PairEmotes\":\"Allow\"}")),
+            ("invalid pair emotes range", () => Corrupt(Common, "{\"Version\":44,\"PairEmotes\":9}")),
+            ("invalid per-pair emotes", () => Corrupt(Side(4, true), "{\"Key\":\"x\",\"Pairs\":[{\"Uid\":\"a\",\"PairEmotes\":3}]}")),
             ("types", TypesAndFlags), ("guard", WriteGuard), ("revoke", RevokeMidBatch),
             ("previous UI settings", PreviousUiSettings),
             ("non-boolean exposure", () => Corrupt(Extra, "{\"CorruptionExposure\":\"true\"}")),

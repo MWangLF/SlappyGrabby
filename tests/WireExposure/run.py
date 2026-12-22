@@ -185,12 +185,13 @@ def run(work):
             if name == 'NewUI':
                 # Upstream 0.1.1385 adds fa/RateState; 0.1.1606 adds td+g/pk/pt and RemoteToyState/CageState;
                 # 0.1.1610 renames GrabTwist field gt -> gtw to avoid colliding with GrabTits' gt;
-                # 0.1.1660 adds IdleFaceState/KeptSyncSaysState and appends kept-cum page inside SendHands().
+                # 0.1.1660 adds IdleFaceState/KeptSyncSaysState and appends kept-cum page inside SendHands();
+                # 0.1.1716 also appends duoSent stamp inside SendHands().
                 if label == 'sync sends':
-                    paged = 'sync.Send("{\\"t\\":\\"state\\",\\"d\\":" + (page.Length > 0 ? state[..^1] + page + "}" : state) + "}");'
+                    paged = 'sync.Send("{\\"t\\":\\"state\\",\\"d\\":" + (page.Length + stamp.Length > 0 ? state[..^1] + stamp + page + "}" : state) + "}");'
                     plain = 'sync.Send("{\\"t\\":\\"state\\",\\"d\\":" + state + "}");'
                     if paged not in after:
-                        raise ValueError('NewUI missing 0.1.1660 paged SendHands call')
+                        raise ValueError('NewUI missing 0.1.1716 paged/stamped SendHands call')
                     after = sorted(plain if c == paged else c for c in after)
                 elif label == 'HandsState fields':
                     # Remove exact upstream insertions: (td, g) after chain g, fa after fg, (pk, pt) after gh.

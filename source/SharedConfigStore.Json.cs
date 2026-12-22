@@ -105,9 +105,13 @@ internal sealed partial class SharedConfigStore {
         foreach(var item in pairs) {
             if(item is not JObject pair || pair[identifier]?.Type != JTokenType.String ||
                string.IsNullOrWhiteSpace((string?)pair[identifier]) || !seen.Add((string)pair[identifier]!)) throw Invalid();
-            foreach(var p in pair.Properties())
+            foreach(var p in pair.Properties()) {
                 if((p.Name.EndsWith("Ok", StringComparison.Ordinal) || p.Name == "Paused") && p.Value.Type != JTokenType.Boolean)
                     throw Invalid();
+                if(p.Name == "PairEmotes" && p.Value.Type != JTokenType.Null &&
+                   (p.Value.Type != JTokenType.Integer || (long)p.Value is < 0 or > 2))
+                    throw Invalid();
+            }
         }
     }
 
@@ -171,7 +175,11 @@ internal sealed partial class SharedConfigStore {
             throw Invalid();
         if(main["SyncServer"] is { } server && server.Type != JTokenType.String) throw Invalid();
         foreach(var p in main.Properties())
-            if(IsAccess(p.Name) && p.Name is not ("AutoPairPrefs" or "CodePins") && p.Value.Type != JTokenType.Boolean) throw Invalid();
+            if(IsAccess(p.Name) && p.Name is not ("AutoPairPrefs" or "CodePins")) {
+                if(p.Name == "PairEmotes") {
+                    if(p.Value.Type != JTokenType.Integer || (long)p.Value is < 0 or > 2) throw Invalid();
+                } else if(p.Value.Type != JTokenType.Boolean) throw Invalid();
+            }
         if(main["AutoPairPrefs"] != null) ValidatePairs(main["AutoPairPrefs"], "Ident");
         if(main["CodePins"] is { } pins) {
             if(pins is not JObject map) throw Invalid();

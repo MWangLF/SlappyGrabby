@@ -18,6 +18,7 @@ namespace GrabbySlappy;
 [Serializable]
 /// <summary>Your choices for one auto pair (by their character - kept for next time you meet).</summary>
 public sealed class AutoPairPref {
+    public Settings.EmotePolicy? PairEmotes;
     public string Ident = string.Empty;  // their character's hash
     public string Name = string.Empty;   // (as last seen - for the list)
     public bool Paused;                  // not auto-paired with them
@@ -45,6 +46,7 @@ public sealed class CodePin {
 }
 
 public sealed class SyncPair {
+    public Settings.EmotePolicy? PairEmotes;
     public string Uid = string.Empty;
     public string Note = string.Empty;
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)
@@ -724,7 +726,7 @@ public sealed partial class Plugin {
         UiTheme.Collapsible(idPrefix + "pair_perm_" + pair.Uid, expandedPair == pair.Uid, () => {
             var held = pair.HandsOk;
             changed |= DrawPairPermissions(name, ref pair.HandsOk, ref pair.CarryOk, ref pair.KissOk, ref pair.LeashOk,
-                ref pair.TouchOk, ref pair.UndressOk, ref pair.DpsOk);
+                ref pair.TouchOk, ref pair.UndressOk, ref pair.DpsOk, ref pair.PairEmotes, idPrefix + "dir_em_" + pair.Uid);
             if(held && !pair.HandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow;
         });
         return changed;
@@ -770,11 +772,12 @@ public sealed partial class Plugin {
             var touch = pref?.TouchOk ?? config.DefTouchOk;
             var undress = pref?.UndressOk ?? config.DefUndressOk;
             var dps = pref?.DpsOk ?? config.DefDpsOk;
-            if(!DrawPairPermissions(row.Name, ref hands, ref carry, ref kiss, ref leash, ref touch, ref undress, ref dps)
+            var emotes = pref?.PairEmotes;
+            if(!DrawPairPermissions(row.Name, ref hands, ref carry, ref kiss, ref leash, ref touch, ref undress, ref dps, ref emotes, idPrefix + "auto_em_" + row.Ident)
                || expandedPair != row.Ident) return;
             pref = AutoPrefMake(row.Ident, row.Name);
             pref.HandsOk = hands; pref.CarryOk = carry; pref.KissOk = kiss; pref.LeashOk = leash;
-            pref.TouchOk = touch; pref.UndressOk = undress; pref.DpsOk = dps;
+            pref.TouchOk = touch; pref.UndressOk = undress; pref.DpsOk = dps; pref.PairEmotes = emotes;
             changed = true;
         });
         return changed;
@@ -965,7 +968,7 @@ public sealed partial class Plugin {
     }
 
     private bool DrawPairPermissions(string name, ref bool hands, ref bool carry, ref bool kiss, ref bool leash,
-        ref bool touch, ref bool undress, ref bool dps) {
+        ref bool touch, ref bool undress, ref bool dps, ref Settings.EmotePolicy? pairEmotes, string emoteId) {
         var s = UiScale;
         var width = UiTheme.InnerAvailWidth;
         var left = ImGui.GetCursorPosX();
@@ -986,10 +989,10 @@ public sealed partial class Plugin {
             ImGui.SetCursorPosX(left + MathF.Max(0, width - resetWidth));
         }
         if(UiTheme.SoftButton("defaults", "恢复默认", width: resetWidth, height: resetHeight)) UiTheme.OpenPopup("resetPermissions");
-        var changed = ConfirmPairAction("resetPermissions", name, "将此人的七项授权恢复为你的默认设置？", "恢复");
+        var changed = ConfirmPairAction("resetPermissions", name, "将此人的全部授权恢复为你的默认设置？", "恢复");
         if(changed) {
             hands = config.DefHandsOk; carry = config.DefCarryOk; kiss = config.DefKissOk; leash = config.DefLeashOk;
-            touch = config.DefTouchOk; undress = config.DefUndressOk; dps = config.DefDpsOk;
+            touch = config.DefTouchOk; undress = config.DefUndressOk; dps = config.DefDpsOk; pairEmotes = null;
         }
         var cellWidth = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("牵引绳").X + 10 * s;
         var columns = Math.Clamp((int)(width / cellWidth), 1, 4);
@@ -1010,6 +1013,8 @@ public sealed partial class Plugin {
         Permission("触碰", "Touch", ref touch);
         Permission("脱衣", "Undress", ref undress);
         Permission("DPS", "DPS", ref dps);
+        ImGui.Spacing();
+        changed |= PairEmoteOverride(ref pairEmotes, width, emoteId);
         return changed;
     }
 

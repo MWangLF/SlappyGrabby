@@ -90,9 +90,11 @@ public sealed partial class Plugin {
             DrawActions(width, "娱乐", fun, false);
 
             // ---- Character actions (idle face & hand signs)
+            var faceLit = plugin.mainConfig.IdleFace != 0 || (plugin.mainConfig.IdleFaceCombine && plugin.mainConfig.IdleFaceMouth != 0);
+            var signsLit = plugin.characterSign.Kind != Gesture.None || plugin.duoState != null;
             var character = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("face", FontAwesomeIcon.Smile, "待机表情", plugin.mainConfig.IdleFace != 0, () => plugin.idleFaceWindow.TogglePanel(UiPanelState.ButtonCenter), "选择平时保持的待机表情（非 DPS 状态下生效，附近配对玩家可见）。（/slappy face）"),
-                ("signs", FontAwesomeIcon.HandPaper, "手势", plugin.characterSign.Kind != Gesture.None, () => plugin.signsWindow.TogglePanel(UiPanelState.ButtonCenter), "抬起单手或双手做手势（仅空闲的手生效，支持挑逗手势与 3D 拖动编辑）。（/slappy signs）"),
+                ("face", FontAwesomeIcon.Smile, "待机表情", faceLit, () => plugin.idleFaceWindow.TogglePanel(UiPanelState.ButtonCenter), "选择平时保持的待机表情（非 DPS 状态下生效，附近配对玩家可见）。（/slappy faces 或 /slappy face <名称>）"),
+                ("signs", FontAwesomeIcon.HandPaper, "手势", signsLit, () => plugin.signsWindow.TogglePanel(UiPanelState.ButtonCenter), "抬起单手或双手做手势与双人动作（支持挑逗手势与 3D 拖动编辑）。（/slappy signs 或 /slappy sign <名称>）"),
             };
             DrawActions(width, "角色", character, false);
         }
@@ -169,6 +171,13 @@ public sealed partial class Plugin {
             plugin.LetGoOfEverything("settings button");
             if(plugin.hugOn != 0) plugin.HugRelease();
             if(plugin.phoneUp) plugin.PutPhoneAway();
+            // (your sign and your face too - unless they're set to be kept)
+            if(!plugin.mainConfig.PreserveSign) plugin.LowerSign();
+            if(!plugin.mainConfig.PreserveEmotion && (plugin.mainConfig.IdleFace != 0 || plugin.mainConfig.IdleFaceMouth != 0)) {
+                plugin.WearIdleFace(0);
+                plugin.mainConfig.IdleFaceMouth = 0;
+                plugin.Save();
+            }
             plugin.StopDangleUnlessKept();
             if(plugin.fightOn) plugin.FightCommand("leave");
             Say("[Slappy & Grabby] 已全部停止。");
@@ -180,7 +189,7 @@ public sealed partial class Plugin {
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
             "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon",
-            "face" => "/slappy face", "signs" => "/slappy signs", _ => string.Empty,
+            "face" => "/slappy faces", "signs" => "/slappy signs", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsTits => "tits", DpsLeftHand => "lhand", DpsRightHand => "rhand", _ => throw new ArgumentOutOfRangeException(nameof(which)) })}";

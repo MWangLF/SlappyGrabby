@@ -31,8 +31,8 @@
 | F-03 | **挤奶按键（手挤单/双侧泌乳）** | `0.1.1514` (`UI-0.1.1515`) | `MilkKey.cs` (`mk`、`lq` 第 21 位 `MilkByHand`) | 仅按侧触发视觉泌乳并同步配对，不上报 Corr | 与 F-02 合并评估；需区分自己手挤与已授权配对手挤，且受对方液体开关约束 |
 | F-04 | **`/sweep` 地面打扫** | `0.1.1464` (`UI-0.1.1465`) | `SweepCum.cs` (`SweepFloor`) | 明确跳过角色身上的痕迹（`group.Owner != 0`），仅清理地面精液/拉丝/水坑，不触发 `clean` | 符合「仅本人身上清理上报 `clean`」的既有契约；若未来 Corr 扩展环境/地面卫生状态可作候选（注意远端扫地仅凭表情判定，无互动授权） |
 | F-05 | **贞操锁高潮与锁内喷液（Chastity Cage & Cage Squirt）** | `0.1.1606` (`UI-0.1.1607`) | `Cages.cs`、`Climax.cs` (`CageSquirt` / `CageSquirtMode` / `cg`)、`FluidTest.cs` | 穿戴配置为贞操锁的装备时从锁孔射精/滴落；开启「锁内喷液」后 `EmitPulse` 跳过精液发射改喷透明液体，不产生精液 `layer`/`creampie`；普通锁孔射精仍走既有真实皮肤命中 | 既有 Exposure v1 边界天然保持一致；若未来 Corruption 扩展贞操锁约束状态或非精液液体 kind，可按新 kind + 独立开关评估，绝不复用精液 `layer`/`creampie` |
-| F-06 | **反应表情、吐舌与口水丝（Faces / Tongue / Drool）** | `0.1.1606` (`UI-0.1.1607`) | `Faces.cs`、`FaceDynamics.cs`、`TongueRig.cs`、`Drool.cs` (`fm`) | 8 种攻受表情风格、吐舌与嘴唇/舌尖口水丝，当前纯视觉与同步，不产生 Exposure 事件 | 若未来 Corruption 新增唾液/口水类痕迹或表情驱动状态，可作为独立新 kind 评估，不复用精液 `layer` |
-| F-07 | **待机表情、吐舌与口水（Idle Face，`/slappy face`）** | `0.1.1660` (`UI-0.1.1661`) | `IdleFace.cs`、`IdleExpressions.cs`、`IdleFacePoses.cs`、`Faces.cs` (`idf` / `fmtl`) | 非 DPS 状态下可长期保持的日常/更多表情、强度 5%–500%、吐舌/上下倾角与口水丝（附近配对可见），纯视觉与同步，不产生 Exposure 事件 | 与 F-06 合并评估；若未来 Corruption 新增非精液口水或持续表情状态，须使用新 kind 与独立开关，绝不复用精液 `layer` |
+| F-06 | **反应表情、吐舌与口水丝（Faces / Tongue / Drool）** | `0.1.1606` (`UI-0.1.1607`)；`0.1.1716` 补充 `fmts` 舌头左右摆动 | `Faces.cs`、`FaceDynamics.cs`、`TongueRig.cs`、`Drool.cs` (`fm` / `fmtl` / `fmts`) | 8 种攻受表情风格、吐舌（含上下/左右摆动）与嘴唇/舌尖口水丝，当前纯视觉与同步，不产生 Exposure 事件 | 若未来 Corruption 新增唾液/口水类痕迹或表情驱动状态，可作为独立新 kind 评估，不复用精液 `layer` |
+| F-07 | **待机表情、吐舌与口水（Idle Face，`/slappy face`）** | `0.1.1660` (`UI-0.1.1661`)；`0.1.1716` 补充眼/嘴组合、收藏、分部位强度、情感动作中保持与舌头左右摆动 | `IdleFace.cs`、`IdleExpressions.cs`、`IdleFacePoses.cs`、`Faces.cs` (`idf` / `idfe` / `idts` / `fmtl`) | 非 DPS 状态下可长期保持的 26+ 新表情与眼/嘴组合、强度 5%–500%、吐舌/上下与左右倾角及口水丝（附近配对可见），纯视觉与同步，不产生 Exposure 事件 | 与 F-06 合并评估；若未来 Corruption 新增非精液口水或持续表情状态，须使用新 kind 与独立开关，绝不复用精液 `layer` |
 
 ---
 
@@ -76,6 +76,11 @@
   - **69 双向口交共存**（`Dps.cs`）：解除对同一目标互相口交时的互斥限制，既有 DPS 授权、高潮与受孕边界保持不变。
   - **授权请求提示音、牵引绳链条音效细化与同步列表「可见配对」**（`ConsentPrompt.cs`、`Sounds.cs`、`AutoPair.cs`、`Sync.cs`）：纯聊天提示音、链条环境音效与配对列表分组/整组静音优化。
   - **晃动防抖记录、眼睛自然注视目标与开发者工具**（`Jiggle.cs`、`Faces.cs` `EyesOnTarget`、`FaceCapture.cs`、`HandDemo.cs`）：纯骨骼防抖、视线表现与开发者诊断采集工具，不涉及联动。
+- `0.1.1716`（`UI-0.1.1717`）：
+  - **手机自拍杆、新版构图/变焦/横竖屏与瞄准摇杆**（`SelfieStick.cs`、`StickArm.cs`、`PhoneToolbar.cs`、`PhoneFraming.cs`、`PhoneStick.cs`、`PhonePoses.cs`、`PhoneArmSolver.cs`、`PhoneGrip.cs`、`PhoneHeadSolver.cs`、`PhoneTurn.cs`、`PhoneGlide.cs`、`Phone.cs`）：纯手机拍摄、手臂/头部求解与构图辅助；举手机时改用空闲手抓取也不改变既有授权与 Exposure 边界。
+  - **25 种常规/社交单人手势与双人动作（Pair Emotes）**（`CharacterSigns.cs`、`SocialSigns.cs`、`PairEmotes.cs`、`PairEmoteMotion.cs`、`SignEditDefaults.cs`、`duo` / `duoSent`）：新增双人动作均为 SFW 社交互动（击掌 / 握手 / 碰拳 / 石头剪刀布 / 掰拇指 / 拉钩 / 半边比心 / 镜像模仿等），不涉及高潮、精液或受孕；其默认与单配对权限 `PairEmotes`（`Allow / Ask / Deny`）已纳入 `SharedConfigStore` 权限冲突与类型校验，不影响 Corruption 授权边界。
+  - **待机表情进阶（眼/嘴组合、收藏、分部位强度、情感动作保持、保持表情/手势与按名切换）**（`IdleFace.cs`、`IdleExpressions.cs`、`PhonePoses.cs`、`Faces.cs`：`idfe` / `idts` / `fmts` / `PreserveEmotion` / `PreserveSign`）：舌头左右摆动与待机表情扩展已并入上方 F-06 / F-07 备注；收藏、分部位强度、情感动作让位与按名切换均属纯视觉表现与快捷配置。
+  - **歪头垂发物理、Customize+ 渲染顺序前置、GPose/Brio 替身兼容与稳定性修复**（`HairFall.cs`、`RenderOrder.cs`、`GPose.cs`、`Actors.cs`、`LeashActor.cs` `StandInKindsBack()`、`DpsSpeed.cs`、`LineUp.cs`、`TimelineRec.cs`、`TimelineSequence.cs`、`PairCopies.cs`、`ServerInfoBar.cs`、`ConsentPrompt.cs`）：纯物理骨骼、渲染管线顺序、动画速度防叠加与界面快捷入口，经静态扫描确认零调用 `ObserveExposure*`、`NoteSkinContact` 或 Corruption 接口。
 
 ---
 

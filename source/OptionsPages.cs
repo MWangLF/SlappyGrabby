@@ -391,6 +391,23 @@ public sealed partial class Plugin {
                 changed |= ConsentRow("脱衣", FontAwesomeIcon.Tshirt, ref config.DefUndressOk, ref config.AutoDenyUndress);
                 Rule();
                 changed |= ConsentRow("DPS", FontAwesomeIcon.Fire, ref config.DefDpsOk, ref config.AutoDenyDps);
+                Rule();
+                {
+                    var s = Scale;
+                    var width = MathF.Floor(UiTheme.InnerAvailWidth);
+                    var controls = MathF.Floor(MathF.Min(width - 96f * s, MathF.Max(280f * s, width * 0.62f)));
+                    var pos = UiTheme.Snap(ImGui.GetCursorScreenPos());
+                    var rowH = MathF.Round(MathF.Max(26f * s, ImGui.GetTextLineHeight() + 9f * s));
+                    UiTheme.DrawIcon(ImGui.GetWindowDrawList(), FontAwesomeIcon.UserFriends, new Vector2(pos.X + MathF.Round(9f * s), pos.Y + rowH * 0.5f), UiTheme.Highlight);
+                    UiTheme.CenteredTextAt(new Vector2(pos.X + MathF.Round(24f * s), pos.Y), rowH, "双人动作");
+                    ImGui.SetCursorScreenPos(new Vector2(pos.X + width - controls, pos.Y));
+                    var emoteState = (int)config.PairEmotes;
+                    if(UiTheme.Segments("双人动作", ConsentLabels, ref emoteState, controls, consent: true)) {
+                        config.PairEmotes = (Settings.EmotePolicy)emoteState;
+                        changed = true;
+                    }
+                    Tip("允许：双手空闲时自动加入。询问：弹出请求提示。拒绝：静默拒绝。单人权限设置优先级更高。");
+                }
             }
             ImGui.Spacing();
             using(UiTheme.Card("opt_touch", config.PurpleTheme, 12f))

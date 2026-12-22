@@ -96,67 +96,50 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>The torch: a round button left of the faces' bar - click: the phone's light on / off; right click: how
-    /// bright, how far it reaches, where, its colour.</summary>
-    private void DrawTorchButton(Vector2 rowAt, float rowWidth, float facesWidth) {
+    private void DrawTorchButton(Vector2 button) {
         var scale = UiScale;
-        var size = 30 * scale;
-        // (just left of the faces' bar - it's centred over the row; the same height)
-        var at = new Vector2(rowAt.X + (rowWidth - facesWidth) / 2 - size - 6 * scale, rowAt.Y - size - 6 * scale);
-        UiTheme.PinToMainViewport();
-        ImGui.SetNextWindowPos(at, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(size, size), ImGuiCond.Always);
-        ImGui.SetNextWindowBgAlpha(0.35f);
-        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
-        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, size / 2);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(3 * scale, 3 * scale));
-        if(ImGui.Begin("##slappytorch", flags)) {
-            var button = ImGui.GetContentRegionAvail();
-            var corner = ImGui.GetCursorScreenPos();
-            var on = config.PhoneLight && !phoneLightFailed;
-            if(ImGui.InvisibleButton("##torch", button)) { config.PhoneLight = !config.PhoneLight; Save(); }
-            var hovered = ImGui.IsItemHovered();
-            var held = ImGui.IsItemActive();
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) UiTheme.OpenPopup("##phonelightset");
-            var draw = ImGui.GetWindowDrawList();
-            var centre = corner + button / 2;
-            var r = MathF.Min(button.X, button.Y) / 2;
-            var case4 = new Vector4(config.PhoneCaseColor ?? new Vector3(1f, 0.74545455f, 0.9884299f), 1);
-            var fill = on ? new Vector4(case4.X * 0.8f, case4.Y * 0.8f, case4.Z * 0.8f, 1)
-                          : ImGui.GetStyle().Colors[(int)(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button)];
-            draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 32);
-            DrawTorchIcon(draw, centre, r * 0.78f, on);
-            if(hovered) UiTheme.Hint(phoneLightFailed
-                ? "当前游戏版本无法生成手电筒——已关闭。"
-                : $"手电筒{(on ? "已开" : "已关")}——自拍 / 后置时手机上的光，照亮你的脸（只有你能看到）。\n右键：亮度、照射距离、颜色。");
-            if(UiTheme.BeginPopup("##phonelightset", 260f * scale)) {
-                var changed = false;
-                ImGui.SetNextItemWidth(160 * scale);
-                changed |= ImGui.SliderFloat("亮度##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
-                ImGui.SetNextItemWidth(160 * scale);
-                changed |= ImGui.SliderFloat("照亮距离##plr", ref config.PhoneLightRange, 0.3f, 5f, "%.2f 米");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("光线能照多远（以你角色体型为倍数）。");
-                ImGui.SetNextItemWidth(160 * scale);
-                changed |= ImGui.SliderFloat("距镜头##plo", ref config.PhoneLightOut, 0f, 0.5f, "%.2f 米");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("从摄像机朝你的脸方向移动（后置模式：朝视线方向）——数值越大，握持它的那只手上光照越少。");
-                var colour = config.PhoneLightColour;
-                if(ImGui.ColorEdit3("颜色##plc", ref colour, ImGuiColorEditFlags.NoInputs)) { config.PhoneLightColour = colour; changed = true; }
-                if(ImGui.Button("重置##plreset")) {
-                    var d = new Settings();
-                    config.PhoneLightBrightness = d.PhoneLightBrightness;
-                    config.PhoneLightRange = d.PhoneLightRange;
-                    config.PhoneLightOut = d.PhoneLightOut;
-                    config.PhoneLightColour = d.PhoneLightColour;
-                    changed = true;
-                }
-                if(changed) Save();
-                UiTheme.EndPopup();
-            }
+        var corner = ImGui.GetCursorScreenPos();
+        var on = config.PhoneLight && !phoneLightFailed;
+        if(ImGui.InvisibleButton("##torch", button)) { config.PhoneLight = !config.PhoneLight; Save(); }
+        var hovered = ImGui.IsItemHovered();
+        var held = ImGui.IsItemActive();
+        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) UiTheme.OpenPopup("##phonelightset");
+        var draw = ImGui.GetWindowDrawList();
+        var centre = corner + button / 2;
+        var r = MathF.Min(button.X, button.Y) / 2;
+        var case4 = new Vector4(config.PhoneCaseColor ?? new Vector3(1f, 0.74545455f, 0.9884299f), 1);
+        var fill = on ? new Vector4(case4.X * 0.8f, case4.Y * 0.8f, case4.Z * 0.8f, 1)
+                      : ImGui.GetStyle().Colors[(int)(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button)];
+        draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 32);
+        DrawTorchIcon(draw, centre, r * 0.78f, on);
+        if(hovered) {
+            if(phoneLightFailed) PluginTip.Text("当前游戏版本无法使用手电筒。");
+            else PluginTip.Show("手电筒", "仅在自拍与后置模式下于你自己的屏幕上可见。",
+                (on ? "关闭" : "开启", "左键"), ("亮度、距离与颜色", "右键"));
         }
-        ImGui.End();
-        ImGui.PopStyleVar(2);
+        if(UiTheme.BeginPopup("##phonelightset", 260f * scale)) {
+            var changed = false;
+            ImGui.SetNextItemWidth(160 * scale);
+            changed |= ImGui.SliderFloat("亮度##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
+            ImGui.SetNextItemWidth(160 * scale);
+            changed |= ImGui.SliderFloat("照亮距离##plr", ref config.PhoneLightRange, 0.3f, 5f, "%.2f 米");
+            if(ImGui.IsItemHovered()) PluginTip.Text("光线能照多远（以你角色体型为倍数）。");
+            ImGui.SetNextItemWidth(160 * scale);
+            changed |= ImGui.SliderFloat("距镜头##plo", ref config.PhoneLightOut, 0f, 0.5f, "%.2f 米");
+            if(ImGui.IsItemHovered()) PluginTip.Text("从摄像机朝你的脸方向移动（后置模式：朝视线方向）——数值越大，握持它的那只手上光照越少。");
+            var colour = config.PhoneLightColour;
+            if(ImGui.ColorEdit3("颜色##plc", ref colour, ImGuiColorEditFlags.NoInputs)) { config.PhoneLightColour = colour; changed = true; }
+            if(ImGui.Button("重置##plreset")) {
+                var d = new Settings();
+                config.PhoneLightBrightness = d.PhoneLightBrightness;
+                config.PhoneLightRange = d.PhoneLightRange;
+                config.PhoneLightOut = d.PhoneLightOut;
+                config.PhoneLightColour = d.PhoneLightColour;
+                changed = true;
+            }
+            if(changed) Save();
+            UiTheme.EndPopup();
+        }
     }
 
     /// <summary>A torch drawn tipped over to the upper right: its handle, the wider head, and (on) its beam.</summary>

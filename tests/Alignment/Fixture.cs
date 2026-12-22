@@ -158,7 +158,7 @@ partial class Fixture {
         HoleSeeThroughApply(); previewActors.Clear(); HoleSeeThroughOff();
         Check(b.Alpha == .15f && holeSeeThroughOn == 0, "touched stale actor");
     }
-    List<nint> AnimationControls(nint actor) => controls[actor];
+    List<nint> AnimationControls(nint actor, bool includeEasedOut = false) => controls[actor];
     static object TimelineBase(nint actor, out int index, out float duration) { index = 0; duration = 3; return new(); }
     static bool SequenceOn => false;
     static nint SequenceLead() => 0;
@@ -221,11 +221,11 @@ partial class Fixture {
             Check(control.PlaybackSpeed == 0 && dpsSpeedOwn[pointer] == .75f, "pause lost base");
             config.DpsSpeed = 2;
             UpdateDpsSpeed();
-            Check(control.PlaybackSpeed == 1.5f && dpsSpeedWhose[pointer] == 2, "speed acquisition");
+            Check(control.PlaybackSpeed == 1.5f && dpsSpeedWhose[pointer].Actor == 2, "speed acquisition");
             if(mode == "recycled live control") {
                 controls[2].Clear(); controls[1].Add(pointer); control.PlaybackSpeed = .6f;
                 UpdateDpsSpeed();
-                Check(control.PlaybackSpeed == 1.2f && dpsSpeedWhose[pointer] == 1, "new owner inherited old base");
+                Check(control.PlaybackSpeed == 1.2f && dpsSpeedWhose[pointer].Actor == 1, "new owner inherited old base");
             }
             if(mode == "disabled") StopDpsSpeed();
             dpsNow.Clear();
