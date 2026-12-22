@@ -69,6 +69,15 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     ];
     private static readonly string[] Added1716 = [.. Added1716Bool, .. Added1716Int, .. Added1716Float,
         nameof(Settings.PairEmotes), nameof(Settings.IdleFaceFavorites)];
+    private static readonly string[] Added1746Bool = [
+        nameof(Settings.PhoneSquare), nameof(Settings.PhoneCrowd),
+        nameof(Settings.ToysDepthMouth), nameof(Settings.ToysDepthTits), nameof(Settings.ToysDepthHands)
+    ];
+    private static readonly string[] Added1746Float = [
+        nameof(Settings.PhoneShake), nameof(Settings.PhoneTextAt),
+        nameof(Settings.PhoneTextTall), nameof(Settings.PhoneCrowdWithin)
+    ];
+    private static readonly string[] Added1746 = [.. Added1746Bool, .. Added1746Float, nameof(Settings.PhoneShape)];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -116,10 +125,13 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             IdleFaceFavorites = [new() { Name = "样本收藏", Face = 201, Mouth = 104, Combine = true, Linked = false,
                 Strength = 1.2f, MouthStrength = 0.9f, CheekStrength = 0.6f, Tongue = true, TongueLift = 10f, TongueSide = -15f, Drool = true }],
             FaceTongueSide = 11.5f,
-            PhoneStick = true, PhoneStickLength = 0.85f, PhoneCamHeight = -0.15f, PhoneSitDown = 0.12f,
-            PhonePortrait = true, PhoneFovStart = 0.88f, PhoneFovMost = 1.25f,
-            PhoneCamUp = 0.2f, PhoneCamSide = -0.1f, PhoneSelfieLeft = 140f, PhoneSelfieRight = 95f,
+            PhoneStick = true, PhoneStickLength = 0.85f, PhoneCamHeight = -0.15f, PhoneSitDown = 0.12f, PhoneShake = 0.35f,
+            PhonePortrait = true, PhoneSquare = true, PhoneShape = "3:4", PhoneTextAt = 0.28f, PhoneTextTall = 1.6f,
+            PhoneCrowd = true, PhoneCrowdWithin = 14f,
+            PhoneFovStart = 0.88f, PhoneFovMost = 1.25f,
+            PhoneCamUp = 0.2f, PhoneCamSide = -0.1f, PhoneSelfieLeft = 180f, PhoneSelfieRight = 160f,
             PhoneSelfieUp = 80f, PhoneSelfieDown = 70f,
+            ToysDepthMouth = false, ToysDepthTits = false, ToysDepthHands = false,
             SectionOrder = [N.MainSection.Toolbar, N.MainSection.Sync, N.MainSection.Dps, N.MainSection.Together, N.MainSection.Fun, N.MainSection.RightNow],
             SettingsPage = "DPS", HideSettingsOverview = false,
             ClosedSettingsChapters = ["dps"], FavoriteSettings = ["SoundLeashVolume"],
@@ -184,15 +196,16 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat(Added1716).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
+        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat(Added1716).Concat(Added1746).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
                                                                nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)]))
             Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
-        foreach(var name in Added1606Bool.Concat(Added1660Bool).Concat(Added1716Bool))
+        foreach(var name in Added1606Bool.Concat(Added1660Bool).Concat(Added1716Bool).Concat(Added1746Bool))
             Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == (bool)typeof(Settings).GetField(name)!.GetValue(ui)!);
         foreach(var name in Added1606Int.Concat(Added1660Int).Concat(Added1716Int))
             Check(main[name]?.Type == JTokenType.Integer && (int)main[name]! == (int)typeof(Settings).GetField(name)!.GetValue(ui)!);
-        foreach(var name in Added1660Float.Concat(Added1716Float))
+        foreach(var name in Added1660Float.Concat(Added1716Float).Concat(Added1746Float))
             Check(main[name]?.Type == JTokenType.Float && (float)main[name]! == (float)typeof(Settings).GetField(name)!.GetValue(ui)!);
+        Check(main[nameof(Settings.PhoneShape)]?.Type == JTokenType.String && (string?)main[nameof(Settings.PhoneShape)] == ui.PhoneShape);
         Check(main[nameof(Settings.PairEmotes)]?.Type == JTokenType.Integer && (int)main[nameof(Settings.PairEmotes)]! == (int)ui.PairEmotes);
         foreach(var name in Added1356.Concat(Added1519).Concat([nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)])) {
             var expectedValue = typeof(Settings).GetField(name)!.GetValue(ui);
@@ -233,13 +246,16 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
                             ConsentSound: 5, IdleFace: 0, IdleFaceStrength: 0.8f, IdleFaceTongue: false, IdleFaceDrool: false,
                             IdleFaceTongueLift: 0f, FaceTongueLift: 0f, SettingsPage: "General", HideSettingsOverview: true,
                             CharacterCollapsed: false, PairListRows: 0f, SoundChainMoving: true, SoundLeashVolume: 1f,
-                            Version: 44, PairEmotes: N.Settings.EmotePolicy.Ask, PreserveEmotion: false, PreserveSign: false,
+                            Version: 48, PairEmotes: N.Settings.EmotePolicy.Ask, PreserveEmotion: false, PreserveSign: false,
                             IdleFaceLinked: false, IdleMouthStrength: 0.8f, IdleFaceTongueSide: 0f, IdleCheekStrength: 0.8f,
                             IdleFaceInEmotes: false, IdleFaceCombine: false, IdleFaceMouth: 0, FaceTongueSide: 0f,
-                            PhoneStick: false, PhoneStickLength: 0.55f, PhoneCamHeight: 0f, PhoneSitDown: 0f,
-                            PhonePortrait: false, PhoneFovStart: 0.92f, PhoneFovMost: 1.35f,
-                            PhoneCamUp: 0f, PhoneCamSide: 0f, PhoneSelfieLeft: 150f, PhoneSelfieRight: 110f,
+                            PhoneStick: false, PhoneStickLength: 0.55f, PhoneCamHeight: 0f, PhoneSitDown: 0f, PhoneShake: 1f,
+                            PhonePortrait: false, PhoneSquare: false, PhoneShape: "16:9", PhoneTextAt: 0.62f, PhoneTextTall: 1f,
+                            PhoneCrowd: false, PhoneCrowdWithin: 8f,
+                            PhoneFovStart: 0.92f, PhoneFovMost: 1.35f,
+                            PhoneCamUp: 0f, PhoneCamSide: 0f, PhoneSelfieLeft: 190f, PhoneSelfieRight: 170f,
                             PhoneSelfieUp: 84f, PhoneSelfieDown: 82f,
+                            ToysDepthMouth: true, ToysDepthTits: true, ToysDepthHands: true,
                             TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f, TitsMirror: false, DpsSpeed: 1f });
         Same(defaults, new Settings());
         var store = new SharedConfigStore(root);
@@ -651,7 +667,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             p => p.MissingSettings(false, true, missing: Added1356, version: 1297), TypeNameAssemblyFormatHandling.Full);
         Run("1298 legacy UI missing 1356 fields", TypeNameHandling.Auto,
             p => p.MissingSettings(false, true, legacy: true, missing: Added1356));
-        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Append(nameof(Settings.CumAmount)))
+        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Append(nameof(Settings.CumAmount)))
             Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing: [field]));
         foreach(var (revision, amount, expected) in new[] { (7, 1f, 2f), (7, .75f, .75f), (8, 1.0005f, 2f),
                                                            (8, 1.002f, 1.002f), (9, 1f, 1f), (10, 1f, 1f) })

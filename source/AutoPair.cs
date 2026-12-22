@@ -62,6 +62,7 @@ public sealed partial class Plugin {
         try { UpdateCorruption(); } catch(Exception) { CorruptionUnavailable(); }
         EnsurePhoneMouse();   // (the selfie's right mouse button kept from the game: put on from the window's own thread)
         FightKeysTick();      // (a fight's keys: read, and kept from the game, before it reads them)
+        PhotoKeyTick();       // (the phone out: Space held - PhoneSnap.cs)
         ComboKeysTick();      // (a key combo held: its key kept from the game - KeyCombos.cs)
         CheckBoneUpdatesPerFrame();
         try {

@@ -28,6 +28,9 @@ public sealed partial class Plugin {
     private float toyDepthTakenNow, toyDepthGivenNow;
     private volatile float toyDepthTaken, toyDepthGiven;
     private long toyDepthTicks;
+    // (each act's stroke, how far in, m - whoever's: from the bone update, hands from the UI side - and the UI side's own of each)
+    private readonly ConcurrentDictionary<(nint From, nint On, int Which), (float In, long Ticks)> toyStrokesNoted = new();
+    private readonly System.Collections.Generic.Dictionary<(nint From, nint On, int Which), ToyStroke> toyStrokes = new();
     private bool toyStopWas;
     private string toyUrlEdit = string.Empty;
     private bool toyUrlEditing;
@@ -58,12 +61,51 @@ public sealed partial class Plugin {
         Volatile.Write(ref toyDepthTicks, clock.ElapsedTicks);
     }
 
+    /// <summary>(Anywhere) how far in an act's stroke is now (m) - sorted out on the UI side.</summary>
+    private void ToyStrokeNote(nint from, nint on, int which, float metres) {
+        if(config.ToysOn) toyStrokesNoted[(from, on, which)] = (metres, clock.ElapsedTicks);
+    }
+
+    /// <summary>What's being done with you now, as strokes (0 out to 1 deep): the one a stroker goes with - in a hole, then a
+    /// mouth, breasts, a hand; the first to start of two alike - and the strongest that isn't in a hole (that one's level is
+    /// how deep it is).</summary>
+    private (float Stroke, float Level) ToyStrokesNow(nint me) {
+        var now = clock.Elapsed.TotalSeconds;
+        var ticks = clock.ElapsedTicks;
+        float stroke = 0f, level = 0f;
+        var best = (Rank: int.MaxValue, Started: double.MaxValue);
+        foreach(var (key, note) in toyStrokesNoted) {
+            if((ticks - note.Ticks) / (double)Stopwatch.Frequency >= ToyDepthFresh) {
+                toyStrokesNoted.TryRemove(key, out _);
+                toyStrokes.Remove(key);
+                continue;
+            }
+            var (from, on, which) = key;
+            var hand = DpsHand(which);
+            if(which == 2 ? !config.ToysDepthMouth : which == DpsTits ? !config.ToysDepthTits : hand && !config.ToysDepthHands) continue;
+            // (a hand: only the one it's on feels it - done to them, with their shaft: either tick)
+            var mine = hand ? from == me && (config.ToysDepthTaken || config.ToysDepthGiven) : on == me && config.ToysDepthTaken || from == me && config.ToysDepthGiven;
+            if(!mine) continue;
+            if(!toyStrokes.TryGetValue(key, out var run)) toyStrokes[key] = run = new ToyStroke(now);
+            var at = run.Follow(note.In, now);
+            if(!run.In) continue;   // (near, never in: not going)
+            var rank = hand ? 3 : which == DpsTits ? 2 : which == 2 ? 1 : 0;
+            if(rank > 0) level = MathF.Max(level, at);
+            if(rank > best.Rank || rank == best.Rank && run.StartedAt >= best.Started) continue;
+            best = (rank, run.StartedAt);
+            stroke = at;
+        }
+        return (stroke, level);
+    }
+
     /// <summary>Every frame (UI, the plugin on or off): connected while toys are on, the level handed to the link.</summary>
     private void UpdateToys() {
         toyLinksClosing.RemoveAll(old => old.Closed);
         if(!config.Enabled || !config.ToysOn) {
             CloseToyLink();
             toyHits.Clear();
+            toyStrokesNoted.Clear();
+            toyStrokes.Clear();
             toyStopWas = true;   // (the stop key held as toys come on: not a press)
             return;
         }
@@ -93,14 +135,15 @@ public sealed partial class Plugin {
                 if(strength > 0f) toyLink.Pulse(ToyChannel.Slaps, strength * Math.Clamp(0.7f * hit.Size, 0.2f, 1f), ToySlapSeconds);
             }
         }
-        // (how deep: as it is for a stroker, of the Depth row's strength for the level)
+        // (how deep, and the strokes of a mouth, breasts, a hand: of the Depth row's strength for the level - a stroker: the stroke)
         var depth = 0f;
         if((clock.ElapsedTicks - Volatile.Read(ref toyDepthTicks)) / (double)Stopwatch.Frequency < ToyDepthFresh) {
             if(config.ToysDepthTaken) depth = toyDepthTaken;
             if(config.ToysDepthGiven) depth = MathF.Max(depth, toyDepthGiven);
         }
         toyLink.SetRemote(config.ToysRemoteTaken ? remoteToyFelt * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f);   // (a pair's toy remote on yours - RemoteToy.cs)
-        toyLink.SetSteady(depth * config.ToysDepthStrength, depth);
+        var (stroke, level) = me != 0 ? ToyStrokesNow(me) : default;
+        toyLink.SetSteady(MathF.Max(depth, level) * config.ToysDepthStrength, stroke);
     }
 
     /// <summary>The stop key: a panic key - whatever job, HUD layout or weapon the other keys are kept to.</summary>
@@ -270,7 +313,7 @@ public sealed partial class Plugin {
                     ImGui.BeginDisabled(!on);
                     if(device.Strokes && device.LevelMotors) {
                         routeChanged |= ImGui.Checkbox($"伸缩跟随深度##toystrokes{device.Name}", ref route.Strokes);
-                        UiTheme.Hint("伸缩器随插入深度移动：完全插入时到底，抽出时回顶。\n由下方「深度」行的承受 / 施加决定对象——不受该行强度或最大强度缩放。\n方向反了？请在 Intiface Central 中为该设备开启 Reverse。\n关闭：改为按强度等级驱动，与普通震动玩具相同。");
+                        UiTheme.Hint("伸缩器随每次抽插移动：完全插入时到底，抽出时回顶。\n不论动画幅度大小，都会走完整个行程，需要几秒时间自适应。\n由下方「深度」行的承受 / 施加决定对象——不受该行强度或最大强度缩放。\n方向反了？请在 Intiface Central 中为该设备开启 Reverse。\n关闭：改为按强度等级驱动，与普通震动玩具相同。");
                     }
                     ImGui.BeginDisabled(device.Strokes && (route.Strokes || !device.LevelMotors) && !device.OtherMotors);
                     routeChanged |= ImGui.Checkbox($"撞击##toyroutep{device.Name}", ref route.Impacts);
@@ -354,7 +397,19 @@ public sealed partial class Plugin {
                 return rowChanged;
             }
             changed |= Row("撞击", "plaps", ref config.ToysPlapsTaken, ref config.ToysPlapsGiven, ref config.ToysPlapsStrength, "DPS 每次撞击震动一下——越用力越强。");
-            changed |= Row("深度", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "DPS 插入越深、持续震动越强。\n不含口部。");
+            changed |= Row("深度", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "DPS 插入越深、持续震动越强。伸缩器随抽插移动。");
+            // (what else counts as depth, besides the holes)
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(UiTheme.TextMuted, "同时包含");
+            ImGui.SameLine(left + takenX - ImGui.GetFrameHeight() / 2);
+            changed |= ImGui.Checkbox("口部##toysdepthmouth", ref config.ToysDepthMouth);
+            UiTheme.Hint("深度也随口交的动作触发。\n承受：在你的口中。施加：你的在对方口中。");
+            ImGui.SameLine(0, 14 * s);
+            changed |= ImGui.Checkbox("胸部##toysdepthtits", ref config.ToysDepthTits);
+            UiTheme.Hint("深度也随乳交的动作触发。\n承受：在你的胸间。施加：你的在对方胸间。");
+            ImGui.SameLine(0, 14 * s);
+            changed |= ImGui.Checkbox("手部##toysdepthhands", ref config.ToysDepthHands);
+            UiTheme.Hint("深度也随手部撸动或指交触发——他人的或你自己的。\n开启「承受」或「施加」任意一项即可生效。");
             changed |= Row("拍打", "slaps", ref config.ToysSlapsTaken, ref config.ToysSlapsGiven, ref config.ToysSlapsStrength, "每次拍打震动一下。");
             // (a pair's toy remote on your toys: only ever taken)
             ImGui.AlignTextToFramePadding();

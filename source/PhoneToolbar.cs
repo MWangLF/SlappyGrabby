@@ -81,7 +81,7 @@ public sealed partial class Plugin {
             }
             Mode("自拍", 0, "拖动可环绕旋转，滚轮可拉近或推远——伸出自拍杆时滚轮调整杆长。" + (config.PhoneAimKey == 0 ? "" :
                 $" 按住 {ComboLabel(config.PhoneAimKey)} 调整镜头朝向，轻按恢复居中。"));
-            Mode("后置", 1, "通过后置镜头观看。");
+            Mode("后置", 1, "通过后置镜头观看。滚轮可缩放变焦。");
             Mode("自己", 2, "看自己拿着手机的样子。");
             ImGui.SameLine();
             var canSwap = PhoneHandCanSwap;
@@ -100,11 +100,7 @@ public sealed partial class Plugin {
             if(PhoneButton("构图", tab)) ImGui.OpenPopup("##phoneFrame");
             DrawPhoneFraming();
             ImGui.SameLine();
-            if(PhoneButton(config.PhonePortrait ? "9:16" : "16:9", tab, config.PhonePortrait)) {
-                config.PhonePortrait = !config.PhonePortrait;
-                Save();
-            }
-            if(ImGui.IsItemHovered()) PluginTip.Text(config.PhonePortrait ? "切换为横屏" : "切换为竖屏");
+            PhoneShapeButton(tab);
             ImGui.SameLine();
             if(PhoneButton("网格", tab, config.PhoneGrid)) { config.PhoneGrid = !config.PhoneGrid; Save(); }
             ImGui.EndDisabled();
@@ -117,6 +113,11 @@ public sealed partial class Plugin {
             DrawTorchButton(new Vector2(height));
             ImGui.SameLine();
             PhoneCaseButton(height);
+            ImGui.SameLine();
+            PhoneTextButton(height);
+            ImGui.SameLine();
+            if(PhoneIcon(FontAwesomeIcon.Users, "crowd", height, config.PhoneCrowd)) { config.PhoneCrowd = !config.PhoneCrowd; Save(); }
+            if(ImGui.IsItemHovered()) PluginTip.Text("让周围所有人都看向镜头，仅对你自己可见。");
             ImGui.SameLine();
             DrawPhonePoses(height, unit);
             ImGui.EndDisabled();
@@ -132,6 +133,8 @@ public sealed partial class Plugin {
         ImGui.End();
         DrawPhoneStick(bar, size, viewport);
         var top = phoneCam != 2 ? DrawPhoneZoom(bar, size, viewport, pad, height, at) : bar.Y;
+        DrawPhotoButton(bar, size, top, viewport, pad, height, phoneCam != 2 && top >= bar.Y);
+        top = DrawCrowdRange(bar, size, top, viewport, pad, height, at, phoneCam != 2 && top >= bar.Y);
         ImGui.PopStyleVar(5);
         if(phoneCam == 0) DrawAimNote(new Vector2(bar.X + size.X / 2, top));
     }
@@ -141,6 +144,8 @@ public sealed partial class Plugin {
     private const float PhoneZoomLeast = .5f, PhoneZoomMost = 10f;
     private static readonly float[] PhoneZoomMarks = { .5f, 1, 2, 3, 5, 10 };
 
+    private static float PhoneZoomTall(float pad, float height) => MathF.Ceiling(height * .62f) + MathF.Ceiling(ImGui.GetFontSize() * .82f) + pad * 1.2f + 3 * UiScale;
+
     /// <summary>The zoom: a strip above the bar (no room there: under it), 0.5x to 10x - 1x the view it comes out with.
     /// Its top's handed back: the aim key's note goes above it.</summary>
     private float DrawPhoneZoom(Vector2 bar, Vector2 barSize, ImGuiViewportPtr viewport, float pad, float height, Vector2 barAt) {
@@ -148,7 +153,7 @@ public sealed partial class Plugin {
         var gap = 5 * scale;
         var marks = MathF.Ceiling(ImGui.GetFontSize() * .82f);
         var slider = MathF.Ceiling(height * .62f);
-        var size = new Vector2(barSize.X, slider + marks + pad * 1.2f + 3 * scale);
+        var size = new Vector2(barSize.X, PhoneZoomTall(pad, height));
         var at = new Vector2(bar.X, bar.Y - size.Y - gap);
         var above = at.Y >= viewport.Pos.Y;
         if(!above) at.Y = bar.Y + barSize.Y + gap;

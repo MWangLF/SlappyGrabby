@@ -64,6 +64,7 @@ public sealed partial class Plugin {
         // (by the two of them, whichever spot)
         var now = new HashSet<(nint, nint)>();
         var fresh = new List<nint>();
+        var alignOpen = false;
         var at = clock.Elapsed.TotalSeconds;
         foreach(var (from, on, which, _) in dpsNow) {
             if(!now.Add((from, on))) continue;
@@ -71,6 +72,8 @@ public sealed partial class Plugin {
             dpsWereOn[(from, on)] = at;
             if(seen) continue;
             fresh.Add(from);
+            // (one with you begun - whoever started it: the align nudge out. Not for a hand: the arm reaches)
+            alignOpen |= from != on && (from == me || on == me) && !DpsHand(which);
             // (theirs into your mouth, just started: your target dropped - your head stays as the animation has it)
             if(which == 2 && on == me && Objects.LocalPlayer?.Address == me) Targets.Target = null;
         }
@@ -99,6 +102,7 @@ public sealed partial class Plugin {
             if(ObjectAlive(actor)) fresh.Add(actor);
         }
         foreach(var gone in dpsDraws.Where(e => at - e.Value.Seen >= 2).Select(e => e.Key).ToList()) dpsDraws.Remove(gone);
+        if(alignOpen && config.AutoAlign && lineUp == null) alignNudgeOpen = true;
         if(fresh.Count == 0 || lineUp != null || !config.AutoAlign) return;
         // (a chain the climax sequence is playing: left to it)
         var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
@@ -196,15 +200,17 @@ public sealed partial class Plugin {
         var busy = lineUp != null;
         lineUp = null;
         ResetLineUpOffset(force: busy);
+        alignDpsSeenAt = double.MinValue;
         alignInDpsWas = false;
         alignNudgeOpen = false;
         if(busy && say) Say("[Slappy & Grabby] 已停止对齐。");
     }
 
     private bool ResetLineUpOffset(bool force = false) {
-        var reset = force || linedUpFor != null || alignNudgeOwn;
+        var reset = force || linedUpFor != null || alignNudgeOwn || alignLeft != null;
         linedUpFor = null;
         alignBase = null;
+        alignLeft = null;
         alignNudgeOwn = false;
         alignNudge = Vector3.Zero;
         alignNudgeTurn = 0f;
@@ -212,32 +218,45 @@ public sealed partial class Plugin {
     }
 
     private (Vector3 Auto, float Rotation)? alignBase;
+    private (Vector3 Auto, float Rotation)? alignLeft;   // (chained onto another DPS after the first ended: nudged on from here, still reset on full exit)
     internal Vector3 alignNudge;   // centimetres, in SimpleHeels' left/up/forward axes
     internal float alignNudgeTurn; // degrees
     internal bool alignNudgeOpen;
     private bool alignNudgeOwn;   // a temporary offset applied without an automatic line-up
     private bool alignInDpsWas;
-    internal bool AlignNudgeReady => config.Enabled && config.DpsOn && !Client.IsGPosing && lineUp == null && myDps.Count > 0;
+    private double alignDpsSeenAt = double.MinValue;   // (a DPS with you last seen - yours, or one someone else started)
+    private bool AlignInDps => myDps.Count > 0 || clock.Elapsed.TotalSeconds - alignDpsSeenAt < 2;   // (gone a moment isn't over)
+    internal bool AlignNudgeReady => config.Enabled && config.DpsOn && !Client.IsGPosing && lineUp == null && (linedUpFor != null || AlignInDps);
 
     internal void AlignNudgeApply() {
         if(!AlignNudgeReady) return;
         alignInDpsWas = true; // The first edit can precede the next UpdateLineUp.
-        if(alignBase == null && alignNudge == Vector3.Zero && MathF.Abs(alignNudgeTurn) <= 0.001f) {
+        var carried = alignBase ?? alignLeft;
+        if(carried == null && alignNudge == Vector3.Zero && MathF.Abs(alignNudgeTurn) <= 0.001f) {
             if(alignNudgeOwn) ResetLineUpOffset();
             return;
         }
-        var (offset, rotation) = alignBase ?? (Vector3.Zero, 0f);
+        var (offset, rotation) = carried ?? (Vector3.Zero, 0f);
         if(Heels(HeelsSet(offset + alignNudge / 100f, WrapDegrees(rotation + alignNudgeTurn))))
-            alignNudgeOwn = alignBase == null;
+            alignNudgeOwn = carried == null;
     }
 
     private void WatchAlignNudge() {
-        var inDps = myDps.Count > 0 || lineUp != null;
-        if(!inDps && (alignInDpsWas || alignNudgeOwn || linedUpFor != null)) {
+        if(Client.IsGPosing) return;   // (left as it is, for after)
+        var me = SelfActor()?.Address ?? 0;
+        if(me != 0) foreach(var (from, on, _, _) in dpsNow) if(from == me || on == me) { alignDpsSeenAt = clock.Elapsed.TotalSeconds; break; }
+        var inDps = AlignInDps || lineUp != null;
+        if(!inDps && (alignInDpsWas || alignNudgeOwn || linedUpFor != null || alignLeft != null)) {
             ResetLineUpOffset();
             alignNudgeOpen = false;
         } else if(linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom)) {
-            ResetLineUpOffset();
+            // (another DPS with you is still going: keep the offset to nudge on from, still reset when all DPS end)
+            alignLeft = alignBase is { } b ? (b.Auto + alignNudge / 100f, WrapDegrees(b.Rotation + alignNudgeTurn)) : null;
+            linedUpFor = null;
+            alignBase = null;
+            alignNudgeOwn = false;
+            alignNudge = Vector3.Zero;
+            alignNudgeTurn = 0f;
         }
         alignInDpsWas = inDps;
     }
@@ -343,7 +362,7 @@ public sealed partial class Plugin {
     /// <summary>(Every frame) the line-up, a step on: turned to face as they do, then moved till the bones meet.</summary>
     private void UpdateLineUp() {
         // (the DPS it was for: over - the offset goes)
-        if(!config.DpsOn && (lineUp != null || linedUpFor != null || alignNudgeOwn)) CancelLineUp(false);
+        if(!config.DpsOn && (lineUp != null || linedUpFor != null || alignNudgeOwn || alignLeft != null)) CancelLineUp(false);
         WatchAlignNudge();
         WatchDpsStarts();
         if(lineUp is not { } job) return;
@@ -420,6 +439,7 @@ public sealed partial class Plugin {
         }
         void Finish(LineUpJob j) {
             lineUp = null;
+            alignLeft = null;
             Heels(HeelsSet(j.Auto, j.AutoRotation));
             linedUpFor = (j.Partner, j.Which, j.Bottom);
             alignBase = (j.Auto, j.AutoRotation);

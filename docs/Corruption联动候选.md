@@ -81,6 +81,11 @@
   - **25 种常规/社交单人手势与双人动作（Pair Emotes）**（`CharacterSigns.cs`、`SocialSigns.cs`、`PairEmotes.cs`、`PairEmoteMotion.cs`、`SignEditDefaults.cs`、`duo` / `duoSent`）：新增双人动作均为 SFW 社交互动（击掌 / 握手 / 碰拳 / 石头剪刀布 / 掰拇指 / 拉钩 / 半边比心 / 镜像模仿等），不涉及高潮、精液或受孕；其默认与单配对权限 `PairEmotes`（`Allow / Ask / Deny`）已纳入 `SharedConfigStore` 权限冲突与类型校验，不影响 Corruption 授权边界。
   - **待机表情进阶（眼/嘴组合、收藏、分部位强度、情感动作保持、保持表情/手势与按名切换）**（`IdleFace.cs`、`IdleExpressions.cs`、`PhonePoses.cs`、`Faces.cs`：`idfe` / `idts` / `fmts` / `PreserveEmotion` / `PreserveSign`）：舌头左右摆动与待机表情扩展已并入上方 F-06 / F-07 备注；收藏、分部位强度、情感动作让位与按名切换均属纯视觉表现与快捷配置。
   - **歪头垂发物理、Customize+ 渲染顺序前置、GPose/Brio 替身兼容与稳定性修复**（`HairFall.cs`、`RenderOrder.cs`、`GPose.cs`、`Actors.cs`、`LeashActor.cs` `StandInKindsBack()`、`DpsSpeed.cs`、`LineUp.cs`、`TimelineRec.cs`、`TimelineSequence.cs`、`PairCopies.cs`、`ServerInfoBar.cs`、`ConsentPrompt.cs`）：纯物理骨骼、渲染管线顺序、动画速度防叠加与界面快捷入口，经静态扫描确认零调用 `ObserveExposure*`、`NoteSkinContact` 或 Corruption 接口。
+- `0.1.1746`（`UI-0.1.1747`）：
+  - **手机拍照快门、10 种画面比例、可拖动画面文字条与后置拍摄/蹲姿/防穿墙/手部牵引绳协同**（`PhoneSnap.cs`、`PhoneCaption.cs`、`PhoneBack.cs`、`PhoneCarry.cs`、`PhoneCollision.cs`、`PhoneCrouch.cs`、`PhoneHands.cs`、`PhoneToolbar.cs`、`PhoneFraming.cs`、`Phone.cs`、`Sounds/shutter.wav`）：纯客户端截图保存、构图排版、本地相机碰撞与手部骨骼协同，不涉及网络同步或 Corruption 联动。
+  - **周围角色看向镜头（`PhoneCrowd.cs`）**：仅在本地屏幕让 1–25 米内最多 24 名非忙碌角色（含 NPC 与路人）转头并转动眼球看向手机镜头，不发送网络包、不包含真实玩家的互动或围观授权；不纳入当前联动候选（若未来 Corruption 考虑“公开围观”类状态，必须明确区分纯客户端视觉特效与真实玩家互动，不得借此冒充真实玩家注视或触发授权）。
+  - **玩具深度扩展（口部/胸部/手部）与伸缩器全行程自适应**（`Toys.cs`、`ToyMixer.cs`、`HandDps.cs`、`Jiggle.cs`、`Tits.cs`：`ToysDepthMouth`/`ToysDepthTits`/`ToysDepthHands`）：纯本机 Buttplug.io 硬件驱动计算，无网络输出，不涉及 Corruption。
+  - **身上保留精液多色替身公平分配与本地清理过滤、他人发起 DPS 对齐微调、手机模式下强制保持待机表情**（`CumKeep.cs`、`CumKeepSync.cs`、`LineUp.cs`、`IdleFace.cs`）：经源码审计，`CumKeepSync.cs` 新增的 `Wiped` 指纹过滤仅防止远端重发旧分页/糊眼状态时在本地复现已清理痕迹，既不调用 `NoteSkinContact` 也不误触发 `ObserveExposureState(LinkKind.Clean)`；`CumKeep.cs` 内的 `CleanUpCum`/`CleanSelfCum` 继续保持原有 `ObserveExposureState(LinkKind.Clean)` 边界，未触碰 Exposure v1 冻结契约。
 
 ---
 

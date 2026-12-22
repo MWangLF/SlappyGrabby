@@ -120,6 +120,41 @@ partial class Fixture {
         UpdateLineUp();
         Expect("/heels temp reset");
         Check(!AlignNudgeReady && !alignNudgeOpen, "DPS disabled");
+
+        // Another player starts a DPS on us (myDps empty, dpsNow contains us): nudge still works and resets on exit.
+        myDps.Clear();
+        config.DpsOn = true;
+        dpsNow.Add((2, 1, 0, 0));
+        UpdateLineUp();
+        Check(AlignNudgeReady, "partner-initiated DPS should allow nudge");
+        alignNudge = new(4, -2, 3);
+        alignNudgeTurn = 10;
+        AlignNudgeApply();
+        Expect("/heels temp set height -0.02 forward 0.03 left 0.04 rotate 10 silent");
+        dpsNow.Clear();
+        alignDpsSeenAt = double.MinValue;
+        UpdateLineUp();
+        Expect("/heels temp reset");
+        Check(!AlignNudgeReady && !alignNudgeOpen && !alignNudgeOwn && alignLeft == null, "partner-initiated DPS exit reset");
+
+        // Chained DPS: first aligned DPS ends while another with us stays active -> carries offset, resets once all end.
+        lineUp = new() { Partner = 2, Which = 0, Bottom = false, Started = 0, Zeroed = true,
+                         Auto = new(.1f, .2f, -.3f), AutoRotation = 20, LastDelta = Vector3.Zero, LastRotationError = 0 };
+        lineUpSeen = (1, true, default, default, 0, 0, 0);
+        UpdateLineUp();
+        Expect("/heels temp set height 0.2 forward -0.3 left 0.1 rotate 20 silent");
+        dpsNow.Add((3, 1, 1, 0));
+        myDps.Clear();
+        UpdateLineUp();
+        Check(commands.Count == 0 && alignLeft != null && AlignNudgeReady, "chained DPS should carry offset");
+        alignNudge = new(5, 0, 0);
+        AlignNudgeApply();
+        Expect("/heels temp set height 0.2 forward -0.3 left 0.15 rotate 20 silent");
+        dpsNow.Clear();
+        alignDpsSeenAt = double.MinValue;
+        UpdateLineUp();
+        Expect("/heels temp reset");
+        Check(!AlignNudgeReady && !alignNudgeOpen && alignLeft == null, "chained DPS full exit reset");
     }
 
     // Only the fields followed by UpdateDpsSpeed. All pointers stay on the test stack.
