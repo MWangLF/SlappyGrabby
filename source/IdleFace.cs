@@ -83,7 +83,7 @@ public sealed partial class Plugin {
         if(combined >= 0) mouth += FormattableString.Invariant($",{combined}");
         var state = FormattableString.Invariant($",\"idf\":[{eyes},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)},{Math.Clamp(s.IdleFaceTongueLift, -TongueLiftMost, TongueLiftMost):0.#}{mouth}]");
         // (gives way to an animation's own expression: its own key - not said, older ones': worn over it, as ever)
-        if(!s.IdleFaceInEmotes) state += ",\"idfe\":0";
+        if(!s.IdleFaceInEmotes && !phoneUp) state += ",\"idfe\":0";
         // (the tongue swung left / right: its own key - older ones leave it)
         if(MathF.Abs(s.IdleFaceTongueSide) >= 0.5f) state += FormattableString.Invariant($",\"idts\":{Math.Clamp(s.IdleFaceTongueSide, -TongueLiftMost, TongueLiftMost):0.#}");
         // (the drool's spots: the same ones the DPS face uses - sent here only when that doesn't send them already)
@@ -238,12 +238,16 @@ public sealed partial class Plugin {
             }
 
             // (over an animation's own expression too - or giving way to it while it plays)
-            if(PanelChoice("在情感动作中保持", width, config.IdleFaceInEmotes, FontAwesomeIcon.Running)) {
+            // (the phone out: always over it)
+            var inEmotes = config.IdleFaceInEmotes || plugin.phoneUp;
+            ImGui.BeginDisabled(plugin.phoneUp);
+            if(PanelChoice("在情感动作中保持", width, inEmotes, FontAwesomeIcon.Running)) {
                 config.IdleFaceInEmotes = !config.IdleFaceInEmotes;
                 changed = true;
             }
-            PanelOutline(config.IdleFaceInEmotes);
-            if(ImGui.IsItemHovered()) PluginTip.Text("开启：播放情感动作与动画时保持此表情。\n关闭：当动画自带表情时优先显示动画表情，结束后自动恢复。");
+            PanelOutline(inEmotes);
+            ImGui.EndDisabled();
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(plugin.phoneUp ? "拿出手机时会始终保持。" : "开启：播放情感动作与动画时保持此表情。\n关闭：当动画自带表情时优先显示动画表情，结束后自动恢复。");
             var sign = plugin.characterSign;
             if(plugin.duoState is { Stage: DuoStage.Joined or DuoStage.Playing } duo)
                 ExpressionNotice(width, "双人动作：" + DuoNames[(int)duo.Kind], duo.Face
