@@ -52,6 +52,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) how deep a shaft is in (0 to 1), noted if it's yours or in you.</summary>
     private void ToyDepthNote(nint from, nint on, float depth) {
         if(!config.ToysOn || ToySelf() is not { } me) return;
+        if(toyPropHolders.TryGetValue(from, out var holder)) from = holder;   // (a toy from the Toys window: its holder's)
         if(toyDepthFrame != renderFrame) { toyDepthFrame = renderFrame; toyDepthTakenNow = toyDepthGivenNow = 0f; }
         if(on == me.Address) toyDepthTakenNow = MathF.Max(toyDepthTakenNow, depth);
         if(from == me.Address) toyDepthGivenNow = MathF.Max(toyDepthGivenNow, depth);
@@ -62,7 +63,9 @@ public sealed partial class Plugin {
 
     /// <summary>(Anywhere) how far in an act's stroke is now (m) - sorted out on the UI side.</summary>
     private void ToyStrokeNote(nint from, nint on, int which, float metres) {
-        if(config.ToysOn) toyStrokesNoted[(from, on, which)] = (metres, clock.ElapsedTicks);
+        if(!config.ToysOn) return;
+        if(toyPropHolders.TryGetValue(from, out var holder)) from = holder;   // (a toy from the Toys window: its holder's)
+        toyStrokesNoted[(from, on, which)] = (metres, clock.ElapsedTicks);
     }
 
     /// <summary>What's being done with you now, as strokes (0 out to 1 deep): the one a stroker goes with - in a hole, then a
@@ -140,17 +143,23 @@ public sealed partial class Plugin {
             if(config.ToysDepthTaken) depth = toyDepthTaken;
             if(config.ToysDepthGiven) depth = MathF.Max(depth, toyDepthGiven);
         }
-        toyLink.SetRemote(config.ToysRemoteTaken ? remoteToyFelt * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f);   // (a pair's toy remote on yours - RemoteToy.cs)
+        // (a pair's toy remote on yours - RemoteToy.cs - and the wand: on you, yours on someone - ToyBox.cs)
+        var remote = config.ToysRemoteTaken ? remoteToyFelt * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f;
+        if((clock.ElapsedTicks - Volatile.Read(ref wandToyTicks)) / (double)Stopwatch.Frequency < ToyDepthFresh)
+            remote = MathF.Max(remote, MathF.Max(config.ToysWandTaken ? wandToyTaken : 0f, config.ToysWandGiven ? wandToyGiven : 0f) * Math.Clamp(config.ToysWandStrength, 0f, 1f));
+        toyLink.SetRemote(remote);
         var (stroke, level) = me != 0 ? ToyStrokesNow(me) : default;
         toyLink.SetSteady(MathF.Max(depth, level) * config.ToysDepthStrength, stroke);
     }
 
-    /// <summary>The stop key: a panic key - whatever job, HUD layout or weapon the other keys are kept to.</summary>
+    /// <summary>The stop key: a panic key - whatever job, HUD layout or weapon the other keys are kept to, and with the
+    /// phone's aim key on the same modifier.</summary>
     private bool ToyStopKeyDown() {
-        var was = keysOff;
+        var (was, aim) = (keysOff, phoneAimClaim);
         keysOff = false;
+        phoneAimClaim = 0;
         try { return ComboDown(config.ToysStopKey); }
-        finally { keysOff = was; }
+        finally { keysOff = was; phoneAimClaim = aim; }
     }
 
     /// <summary>Every toy stopped now (toys stay on: they go again with what happens next).</summary>
@@ -280,7 +289,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("该玩具随拍打震动（对应下方「拍打」行）。");
                 ImGui.SameLine();
                 routeChanged |= UiToggle($"遥控##toyrouter{device.Name}", ref route.Remote);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("该玩具响应配对玩家的玩具遥控（对应下方「遥控」行）。");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("该玩具响应配对玩家的玩具遥控与按摩棒（对应下方「遥控」与「按摩棒」行）。");
                 ImGui.EndDisabled();
                 ImGui.EndDisabled();
                 ImGui.Unindent();
@@ -316,7 +325,7 @@ public sealed partial class Plugin {
             return rowChanged;
         }
         changed |= Row("撞击", "plaps", ref config.ToysPlapsTaken, ref config.ToysPlapsGiven, ref config.ToysPlapsStrength, "DPS 每次撞击震动一下——越用力越强。");
-        changed |= Row("深度", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "DPS 插入越深、持续震动越强。伸缩器随抽插移动。");
+        changed |= Row("深度", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "DPS 或玩具箱里的玩具：插入越深、持续震动越强。伸缩器随抽插移动。");
         // (what else counts as depth, besides the holes)
         ImGui.AlignTextToFramePadding();
         ImGui.TextDisabled("同时包含");
@@ -330,6 +339,7 @@ public sealed partial class Plugin {
         changed |= UiToggle("手部##toysdepthhands", ref config.ToysDepthHands);
         if(ImGui.IsItemHovered()) PluginTip.Text("深度也随手部撸动或指交触发——他人的或你自己的。\n开启「承受」或「施加」任意一项即可生效。");
         changed |= Row("拍打", "slaps", ref config.ToysSlapsTaken, ref config.ToysSlapsGiven, ref config.ToysSlapsStrength, "每次拍打震动一下。");
+        changed |= Row("按摩棒", "wand", ref config.ToysWandTaken, ref config.ToysWandGiven, ref config.ToysWandStrength, "按摩棒（玩具窗口）：贴在你身上或你对别人使用时持续震动。");
         // (a pair's toy remote on your toys: only ever taken)
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("遥控");

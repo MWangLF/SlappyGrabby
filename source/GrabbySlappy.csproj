@@ -11,10 +11,10 @@
 		<IconUrl>https://raw.githubusercontent.com/CandyAppleUwU/SlappyGrabby/main/images/icon.png</IconUrl>
 		<Description>仅限 18+。抓取、拍打、牵手、抱起、牵引绳、手机，以及晃动、撞击声、叫声、布娃娃与卡点位置（插入时先卡在入口、再挤入）——与配对玩家同步。设置：/slappy</Description>
 		<Punchline>用你自己的手抓、拍打、牵手和拴牵引绳——与配对玩家同步（18+）</Punchline>
-				<AssemblyVersion>0.1.1746</AssemblyVersion>
+				<AssemblyVersion>0.1.1824</AssemblyVersion>
 				<Author>CandyApple（中文翻译：MWangLF）</Author>
 				<Name>Slappy &amp; Grabby（中文版）</Name>
-				<Version>0.1.1746</Version>
+				<Version>0.1.1824</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -37,6 +37,11 @@
 		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
 	</PropertyGroup>
 
+	<!-- the drawing into the game's picture: a submodule beside this folder (clone with its submodules) -->
+	<ItemGroup>
+		<ProjectReference Include="..\Aftertouch\src\Aftertouch\Aftertouch.csproj"/>
+		<ProjectReference Include="..\Aftertouch\src\Aftertouch.Render\Aftertouch.Render.csproj"/>
+	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="DalamudPackager" Version="15.0.0"/>
 		<PackageReference Include="NAudio.Core" Version="2.2.1"/>
@@ -44,6 +49,10 @@
 		<PackageReference Include="NAudio.Wasapi" Version="2.2.1"/>
 		<PackageReference Include="NVorbis" Version="0.10.5"/>
 		<PackageReference Include="Buttplug" Version="5.0.1"/>
+		<Reference Include="TerraFX.Interop.Windows">
+			<HintPath>$(DalamudLibPath)TerraFX.Interop.Windows.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
 		<Reference Include="Dalamud">
 			<HintPath>$(DalamudLibPath)Dalamud.dll</HintPath>
 			<Private>false</Private>
@@ -74,6 +83,7 @@
 		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="Sounds\dps_*.txt" LogicalName="GrabbySlappy.Sounds.%(Filename).txt"/>
 		<EmbeddedResource Include="LeashFiles\*" LogicalName="GrabbySlappy.Leash.%(Filename)%(Extension)"/>
+		<EmbeddedResource Include="RpProps\*.zip" LogicalName="GrabbySlappy.RpProps.zip"/>
 		<EmbeddedResource Include="HeartUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>
 	</ItemGroup>
 </Project>

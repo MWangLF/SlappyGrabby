@@ -106,8 +106,6 @@ public sealed partial class Plugin {
             if(ImGui.Checkbox("看向镜头", ref pose.Look)) Save();
             ImGui.SameLine();
             if(ImGui.Checkbox("视线跟随", ref pose.Eyes)) Save();
-            ImGui.SliderFloat("颈部跟随", ref pose.NeckShare, 0, 1, "%.2f");
-            if(ImGui.IsItemDeactivatedAfterEdit()) Save();
         }
         if(!selfie) {
             ImGui.SliderFloat("行走抖动", ref config.PhoneShake, 0, 2, "%.1fx");

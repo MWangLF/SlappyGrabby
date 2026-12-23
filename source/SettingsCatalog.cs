@@ -47,16 +47,17 @@ public sealed partial class Plugin {
             _ => chapter
         };
 
-        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor }
+        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour }
         private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
             Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
             float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0) {
+            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null) {
             internal readonly string Index = $"{Page} {PageLabel(Page)} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
             internal readonly string Heading = $"{PageLabel(Page)}  /  {Group}";
         }
 
         private delegate ref bool Flag(Settings settings);
+        private delegate ref System.Numerics.Vector3 Tint(Settings settings);
         private delegate ref int Shortcut(Settings settings);
 
         private static Option Binding(int key, string group, string id, string label, string description, Shortcut field) =>
@@ -67,6 +68,10 @@ public sealed partial class Plugin {
             string tip = "", string warning = "", Func<Settings, string?>? requires = null) =>
             new(page, group, id, label, description, tags, c => field(c) ? 1 : 0, (c,v) => field(c) = v != 0,
                 Control.Toggle, Tip: tip, Warning: warning, Requires: requires);
+
+        private static Option PreviewColour(string id, string label, string description, Tint field) =>
+            new(Page.Grab, "预览", id, label, description, "hand preview ghost color hue red blue 手部 预览 颜色", Kind: Control.Colour,
+                Requires: c => c.ShowHandPreview || c.ShowPosePreview ? null : "请先启用任一手部预览。", Colour: field);
 
         private static Option Note(string id, string label, string description, Settings.NoteWays way) =>
             new(Page.Notifications, "按键状态提示", id, label, description, "mirror hands hand lock status notes 镜像 手部锁定 状态提示",
@@ -158,8 +163,15 @@ public sealed partial class Plugin {
             Binding(20,"DPS","CumKey","单独高潮","",c=>ref c.CumKey),
             Binding(21,"DPS","CumAimKey","定向射精","",c=>ref c.CumAimKey),
             Binding(22,"DPS","MilkKey","挤奶","需在「液体」设置中启用乳汁相关选项。",c=>ref c.MilkKey),
+            Binding(24,"DPS","ToyMotionKey","玩具动作","玩具箱：手中握持的玩具在最近部位自动进出。",c=>ref c.ToyMotionKey),
             Binding(18,"其他","PhoneAimKey","镜头瞄准（自拍）","按住瞄准，轻按恢复对准自己。",c=>ref c.PhoneAimKey),
             Binding(17,"其他","ToysStopKey","停止所有玩具","立即停止全部设备并关闭玩具功能。",c=>ref c.ToysStopKey),
+            Toggle(Page.Grab,"预览","ShowHandPreview","抓取手部预览","瞄准抓取或拍打时显示手部将会落下的位置。", "ghost hover slap gpu graphics card 预览 抓取 拍打",c=>ref c.ShowHandPreview,
+                warning:"会消耗更多性能，仍在开发中。",requires:c=>c.UseHands ? null : "请先启用「用手抓取」。"),
+            Toggle(Page.Grab,"预览","ShowPosePreview","姿势调整手部预览","悬停手势或玩具的手部时高亮显示，方便拖动；关闭则显示圆圈。", "ghost hover sign toy hand handle circle edit pose gpu 姿势 手势 玩具 预览",c=>ref c.ShowPosePreview,
+                warning:"仍在开发中。"),
+            PreviewColour("HandPreviewColor","预览颜色","",c=>ref c.HandPreviewColor),
+            PreviewColour("HandPreviewFarColor","超出范围颜色","超出距离时预览会以此颜色脉冲闪烁。",c=>ref c.HandPreviewFarColor),
             Toggle(Page.Grab,"动作","GrabCrouchOn","弯腰跪下以便够到","抓取位置够不到时自动弯腰或跪下。", "crouch kneel reach",c=>ref c.GrabCrouchOn,warning:"实验性功能。角色可能会向前迈步靠近。"),
             Toggle(Page.Grab,"动作","KissCrouch","弯腰跪下亲吻","调整高度以便亲吻目标。", "crouch kneel kiss",c=>ref c.KissCrouch),
             Toggle(Page.Grab,"动作","GrabApproach","走过去抓够不到的人","自动走近手臂够不到的目标。", "walk approach reach",c=>ref c.GrabApproach),
@@ -205,6 +217,7 @@ public sealed partial class Plugin {
             new(Page.Toys,"设备","Devices","玩具连接与路由","需要在本机运行 Intiface Central。", "device connection routing address server connect remote maximum intensity vibration strength depth slaps impact 遥控 伸缩器",Kind:Control.Editor),
             Toggle(Page.Sound,"音效开关","SoundLeash","牵引绳与链条","", "leash chain audio mute",c=>ref c.SoundLeash),
             Toggle(Page.Sound,"音效开关","SoundSlaps","拍打","", "slaps audio mute",c=>ref c.SoundSlaps),
+            Toggle(Page.Sound,"音效开关","RpSounds","RP 道具","打火机声、吐烟声。", "smoke lighter cigarette rp audio mute 抽烟 打火机 道具",c=>ref c.RpSounds),
             Toggle(Page.Sound,"音效开关","SoundKiss","亲吻","", "kisses audio mute",c=>ref c.SoundKiss),
             Toggle(Page.Sound,"音效开关","SoundDps","DPS 音效","播放 DPS 互动音效。", "dps sounds audio mute moan impacts",c=>ref c.SoundDps),
             Toggle(Page.Sound,"音效开关","SoundDpsOthers","其他配对的音效","听到附近与你无关的其他配对之间的 DPS 音效。", "other pairs audio mute",c=>ref c.SoundDpsOthers,requires:SoundRequired),
