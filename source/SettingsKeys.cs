@@ -120,7 +120,7 @@ public sealed partial class Plugin {
                     changed |= Row(10, "左手（抓取/拍打）", ref config.LeftHandKey, false, false, ref none, "按住抓取键时：用你的左手。");
                     changed |= Row(11, "右手（抓取/拍打）", ref config.RightHandKey, false, false, ref none, "按住抓取键时：用你的右手。");
                     changed |= Row(12, "滑动手掌（手 / 嘴）", ref config.SlideKey, false, false, ref none, "按住时：放在身体上的手——或你的嘴——会跟着鼠标在皮肤上滑动。");
-                    changed |= Row(1, "抓取 / 拍打", ref config.Key, false, false, ref none, "按住它并点击身体：轻点是拍打，按住是抓住并拉扯。\n按住时：中键移动手掌，滚轮转动你的手肘。");
+                    changed |= Row(1, "抓取 / 拍打", ref config.Key, false, false, ref none, "按住它并点击身体：轻点是拍打，按住是抓住并拉扯。\n按住时：中键移动手掌，按住另一只手的按键并拖动可移动手肘。\n已固定的手：按住此键拖动手肘。");
                     changed |= Row(2, "双手抓取", ref config.GroupKey, false, false, ref none, "用它代替抓取键：同时抓两侧（两瓣臀部、两胸）。");
                     changed |= Row(3, "手部锁定", ref config.HandLockKey, true, false, ref none, "按一下：松开鼠标后手仍然抓着。\n再按一下：抓取松开（牵手和牵引绳保留——“全部松开”会一并结束）。");
                     changed |= Row(4, "上下镜像", ref config.UpDownMirrorKey, true, false, ref none, "双手抓取时一侧向上、另一侧向下。");
@@ -150,6 +150,7 @@ public sealed partial class Plugin {
                     changed |= Row(20, "单独高潮", ref config.CumKey, true, false, ref none, "同心形按钮的「高潮」：仅自己高潮。（/slappy cum）");
                     changed |= Row(21, "定向射精", ref config.CumAimKey, true, false, ref none, "同心形按钮的「定向射精」：随后点击要射向的位置。（/slappy cum aim）");
                     changed |= Row(22, "挤奶", ref config.MilkKey, true, false, ref none, "手抓在胸部上时按住（自己或他人的均可）：挤压并挤出乳汁，松开停止。\n仅对被抓住的那一侧生效，且需对方在「液体」设置中开启乳汁。");
+                    changed |= Row(24, "玩具动作", ref config.ToyMotionKey, true, false, ref none, "玩具箱：手中握持的玩具在最近部位自动进出。");
                     break;
             }
             ImGui.PopStyleVar();
@@ -166,7 +167,7 @@ public sealed partial class Plugin {
             return pressed;
         }
 
-        private void DrawKeyCaps(int which, int key, float width) {
+        internal void DrawKeyCaps(int which, int key, float width) {
             var capturing = plugin.CapturingKey == which;
             var shown = capturing ? (capturingSoFar != 0 ? Plugin.ComboLabel(capturingSoFar) + " + ..." : "请按键...（Esc：取消）")
                 : key == 0 ? "未绑定" : Plugin.ComboLabel(key);

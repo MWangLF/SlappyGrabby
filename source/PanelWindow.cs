@@ -150,6 +150,9 @@ public sealed partial class Plugin {
                         DpsWindow => ("DPS", FontAwesomeIcon.Fire),
                         GposeWindow => ("集体动作", FontAwesomeIcon.Camera),
                         LeashPickWindow => ("选绳", FontAwesomeIcon.Link),
+                        RpPropsWindow => ("道具", FontAwesomeIcon.GlassMartiniAlt),
+                        ToyboxWindow => ("玩具", FontAwesomeIcon.BoxOpen),
+                        PerfWindowView => ("性能", FontAwesomeIcon.TachometerAlt),
                         _ when this == plugin.balloonWindow => ("气球", UiTheme.BalloonIcon),
                         _ => (title, icon ?? FontAwesomeIcon.Cog),
                     };

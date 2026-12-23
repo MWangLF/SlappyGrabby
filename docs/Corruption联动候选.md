@@ -19,6 +19,7 @@
 | C-05 | **玩具遥控（Remote Toy，`/slappy remote`）** | `0.1.1606` (`UI-0.1.1607`) | `RemoteToy.cs`、`RemoteToyProps.cs` (`rt` / `RemoteToyState`) | 配对玩家通过手机界面遥控你穿戴的震动棒 / 肛塞 / 锁精环 / 乳夹（6 种模式与强度）并驱动身体抖动与真实玩具，当前未接入兴奋度 | 可评估在「本人穿戴遥控玩具 + 合法已授权配对遥控」时纳入既有 5 秒节流窗口按强度累计兴奋度；需严格区分本地自测与远端已授权遥控 |
 | C-06 | **软态柱体拍弄（Penis Pat）** | `0.1.1606` (`UI-0.1.1607`) | `PenisPat.cs`、`HandDps.cs` (`pk` / `pt`) | 在手部 DPS 菜单对软态柱体进行拍弄，当前仅视觉摆动与同步，未接入兴奋度 | 可评估作为轻度持续触碰纳入既有 5 秒节流兴奋度窗口，不触发精液或受孕 |
 | C-07 | **挑逗手势与联动表情（Suggestive Signs，`/slappy signs`）** | `0.1.1660` (`UI-0.1.1661`) | `CharacterSigns.cs`、`SignFaces.cs`、`SignEdit.cs` (`hsg` / `hsga`) | 4 种挑逗手势（手指进出 / 嘴边撸动 / 轻触下唇 / 框住嘴唇）与可选联动表情/吐舌，当前纯视觉与同步，未接入兴奋度 | 低优先级候选；若未来评估接入轻度兴奋度，须使用独立开关且仅作为自发表现，不触发高潮、精液或受孕 |
+| C-08 | **DPS 手持玩具箱（ToyBox：假阳具 / 双头阳具 / 触手 / 兽形阳具 / 飞机杯 / 按摩棒）** | `0.1.1824` (`UI-0.1.1825`) | `ToyBox.cs`、`ToyWindow.cs`、`Toys.cs` (`tbx` / `ToyMotionOn` / `wandToyTaken` / `wandToyGiven`) | 手持 6 种互动玩具抽插（7 种节奏与深度范围）及贴身按摩棒震动（驱动身体颤抖与本机 Buttplug 实体玩具），当前纯视觉/硬件联动，不触发精液、受孕或 Corr 上报 | 可评估在「本人被已授权配对（或自身）持玩具抽插/贴按摩棒」时通过**独立默认关闭开关**纳入既有 5 秒节流兴奋度窗口；须严格区分本地手持自用与远端合法授权配对，绝不复用精液 `layer` / `creampie` 或 `Breed` |
 
 ---
 
@@ -86,6 +87,11 @@
   - **周围角色看向镜头（`PhoneCrowd.cs`）**：仅在本地屏幕让 1–25 米内最多 24 名非忙碌角色（含 NPC 与路人）转头并转动眼球看向手机镜头，不发送网络包、不包含真实玩家的互动或围观授权；不纳入当前联动候选（若未来 Corruption 考虑“公开围观”类状态，必须明确区分纯客户端视觉特效与真实玩家互动，不得借此冒充真实玩家注视或触发授权）。
   - **玩具深度扩展（口部/胸部/手部）与伸缩器全行程自适应**（`Toys.cs`、`ToyMixer.cs`、`HandDps.cs`、`Jiggle.cs`、`Tits.cs`：`ToysDepthMouth`/`ToysDepthTits`/`ToysDepthHands`）：纯本机 Buttplug.io 硬件驱动计算，无网络输出，不涉及 Corruption。
   - **身上保留精液多色替身公平分配与本地清理过滤、他人发起 DPS 对齐微调、手机模式下强制保持待机表情**（`CumKeep.cs`、`CumKeepSync.cs`、`LineUp.cs`、`IdleFace.cs`）：经源码审计，`CumKeepSync.cs` 新增的 `Wiped` 指纹过滤仅防止远端重发旧分页/糊眼状态时在本地复现已清理痕迹，既不调用 `NoteSkinContact` 也不误触发 `ObserveExposureState(LinkKind.Clean)`；`CumKeep.cs` 内的 `CleanUpCum`/`CleanSelfCum` 继续保持原有 `ObserveExposureState(LinkKind.Clean)` 边界，未触碰 Exposure v1 冻结契约。
+- `0.1.1824`（`UI-0.1.1825`）：
+  - **RP 道具系统（`/slappy props`：`Rp*.cs`、`RpWindow.cs`、`RpSmoke.cs`、`Aftertouch` 渲染子模块）**：饮品倒酒、香烟/手卷烟/电子烟/打火机及自动抽吸、多种持烟姿势、嘴唇位置调节、GPU 烟雾与音效开关 `RpSounds` 均为纯 SFW 角色扮演道具与本地/配对视觉音效表现，不涉及高潮、兴奋度、精液或受孕。
+  - **3D 实时手部/姿势预览与独立手肘拖动（`HandPreview*.cs`、`HandleGhost.cs`、`ElbowHandle.cs`、`HoldElbow.cs`、`Arm*.cs`、`HandPlace*.cs`、`SkinSurface.cs`）**：纯客户端视觉引导、皮肤贴合求解与手部/手肘姿态编辑，不涉及网络授权或 Exposure 事件。
+  - **手机群像面板与快捷手势/表情下拉框（`PhoneCrowd.cs`、`PhoneCrowdUi.cs`、`PhonePick.cs`、`PhoneToolbar.cs`、`PhonePoses.cs`）**：延续 `0.1.1746` 的纯本地客户端摆拍定位（不发送群像网络包、无真实玩家互动授权），不纳入联动候选。
+  - **待机表情导出 `.pose`、遥控玩具位置旋转微调、同步码变更显式确认与后台预编译/性能监控（`FacePose.cs`、`RemoteToy.cs`、`CodeTrust.cs`、`Warm.cs`、`Perf*.cs`）**：均属本地姿势导出、玩具位置微调、配对账号安全确认或性能诊断工具；经源码审计与 `WireExposure`/`SkinExposure`/`ExposureContract` 回归验证，本次全部同步未触碰 Exposure v1 冻结契约与 `cl`/`cx` 边界。
 
 ---
 

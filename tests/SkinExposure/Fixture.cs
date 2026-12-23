@@ -105,8 +105,10 @@ public sealed partial class Plugin {
     private void ThrobShaft(nint actor, double t) { }
     private void CumEyeHit(nint target, Vector3 at) { }
     private bool CumStays => false;
-    private sealed class KeptBlob { public Vector3 Centre, Stretch; public Quaternion Turn; }
-    private sealed class KeptGroup { public readonly List<KeptBlob> Blobs = new(); }
+    private sealed class KeptBlob { public Vector3 Centre, Stretch, Where; public Quaternion Turn; public string Look = string.Empty; public nint Shooter; }
+    private sealed class KeptGroup { public readonly List<KeptBlob> Blobs = new(); public void Add(KeptBlob b) => Blobs.Add(b); }
+    private static string CumLookOf(nint from) => string.Empty;
+    private static void TouchNewSkinVertexFlags(SkinVertex v) { v.TwoSided = false; v.Lined = false; v.ArmEnd = false; }
     private readonly Dictionary<string, KeptGroup> keptGroups = new() { ["floor"] = new() };
     private KeptGroup KeptGroupFor(string key, int owner, Vector3 at) => keptGroups[key];
     private static string FloorKey(Vector3 at) => "floor";

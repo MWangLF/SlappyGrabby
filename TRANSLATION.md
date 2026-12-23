@@ -34,6 +34,7 @@
 | 2026-12-21 | 0.1.1661 | 0.1.1660 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1660（身上保留精液跨端同步/待机表情与舌头上下倾角/手势面板与 3D 拖动编辑/可见配对与整组静音/69 双向口交/授权提示音与牵引绳链声细化）](docs/UI-0.1.1661.md) |
 | 2026-12-22 | 0.1.1717 | 0.1.1716 | [555dede](https://github.com/MWangLF/SlappyGrabby/commit/555dede) | [de3a9b6](https://github.com/MWangLF/SlappyGrabby/commit/de3a9b6) | [同步主线 0.1.1716（手机自拍杆与新版构图/变焦/横竖屏/摇杆瞄准、25 种新单人手势与双人动作、待机表情眼嘴组合/收藏/分部位强度/情感动作保持/舌头左右摆动、歪头垂发物理、Customize+ 渲染顺序与 GPose/Brio 兼容）](docs/UI-0.1.1717.md) |
 | 2026-12-23 | 0.1.1747 | 0.1.1746 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1746（手机拍照快门/10 种画面比例/画面文字条/周围角色看向镜头/后置变焦抖动蹲姿防穿墙、玩具口/胸/手深度与伸缩器全行程自适应、他人发起 DPS 对齐微调、留精多色公平分配与清理防复现）](docs/UI-0.1.1747.md) |
+| 2026-12-23 | 0.1.1825 | 0.1.1824 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1824（RP 道具与 Aftertouch 渲染、DPS 手持玩具箱与按摩棒通道、3D 实时手部预览与独立手肘拖动、手机群像面板与快捷下拉框、待机表情导出 .pose、遥控玩具微调、同步码变更确认与 SharedConfigStore AutoPairPref.Uid 兼容修复）](docs/UI-0.1.1825.md) |
 
 下文的主线同步、版本和推送步骤仅适用于普通中文版。
 

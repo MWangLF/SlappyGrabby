@@ -70,7 +70,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     private static readonly string[] Added1716 = [.. Added1716Bool, .. Added1716Int, .. Added1716Float,
         nameof(Settings.PairEmotes), nameof(Settings.IdleFaceFavorites)];
     private static readonly string[] Added1746Bool = [
-        nameof(Settings.PhoneSquare), nameof(Settings.PhoneCrowd),
+        nameof(Settings.PhoneSquare),
         nameof(Settings.ToysDepthMouth), nameof(Settings.ToysDepthTits), nameof(Settings.ToysDepthHands)
     ];
     private static readonly string[] Added1746Float = [
@@ -78,6 +78,25 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         nameof(Settings.PhoneTextTall), nameof(Settings.PhoneCrowdWithin)
     ];
     private static readonly string[] Added1746 = [.. Added1746Bool, .. Added1746Float, nameof(Settings.PhoneShape)];
+    private static readonly string[] Added1824Bool = [
+        nameof(Settings.ShowHandPreview), nameof(Settings.ShowPosePreview), nameof(Settings.RpSmoke),
+        nameof(Settings.RpSounds), nameof(Settings.ToyMotionToggle), nameof(Settings.PhoneCrowdNpc),
+        nameof(Settings.PhoneCrowdPc), nameof(Settings.AutoPrefsHaveCodes),
+        nameof(Settings.ToysWandTaken), nameof(Settings.ToysWandGiven)
+    ];
+    private static readonly string[] Added1824Int = [
+        nameof(Settings.RpHolds), nameof(Settings.ToyMotionKey), nameof(Settings.ToyPattern)
+    ];
+    private static readonly string[] Added1824Float = [
+        nameof(Settings.RpLipAt), nameof(Settings.RpLife), nameof(Settings.ToySpeed),
+        nameof(Settings.ToyDepth), nameof(Settings.ToyDepthMin), nameof(Settings.ToyVibe),
+        nameof(Settings.ToyFloppy), nameof(Settings.ToysWandStrength)
+    ];
+    private static readonly string[] Added1824 = [.. Added1824Bool, .. Added1824Int, .. Added1824Float,
+        nameof(Settings.HandPreviewColor), nameof(Settings.HandPreviewFarColor), nameof(Settings.FacePoseFolder),
+        nameof(Settings.RpEdits), nameof(Settings.RpPoses), nameof(Settings.ToyColors), nameof(Settings.ToyAccents),
+        nameof(Settings.ToySizes), nameof(Settings.ToyLengths), nameof(Settings.ToyWidths), nameof(Settings.ToyClears),
+        nameof(Settings.ToyEdits)];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -127,7 +146,18 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             FaceTongueSide = 11.5f,
             PhoneStick = true, PhoneStickLength = 0.85f, PhoneCamHeight = -0.15f, PhoneSitDown = 0.12f, PhoneShake = 0.35f,
             PhonePortrait = true, PhoneSquare = true, PhoneShape = "3:4", PhoneTextAt = 0.28f, PhoneTextTall = 1.6f,
-            PhoneCrowd = true, PhoneCrowdWithin = 14f,
+            PhoneCrowdWithin = 14f, PhoneCrowdNpc = false, PhoneCrowdPc = false,
+            ShowHandPreview = false, ShowPosePreview = false,
+            HandPreviewColor = new(0.15f, 0.45f, 0.75f), HandPreviewFarColor = new(0.85f, 0.35f, 0.15f),
+            RpEdits = new() { ["rp_cigarette:1"] = [0.05f, -0.02f, 0.01f, 0f, 0f, 0f, 1f, 0.1f, 0f, 0f] },
+            RpPoses = new() { ["rp_cigarette"] = 2 },
+            RpLipAt = 0.35f, RpSmoke = false, RpHolds = 2, RpLife = 1.4f, RpSounds = false,
+            FacePoseFolder = "synthetic-poses",
+            ToyMotionKey = 75, ToyMotionToggle = false, ToySpeed = 62f, ToyDepth = 0.85f, ToyDepthMin = 0.22f,
+            ToyColors = [new(0.8f, 0.3f, 0.5f)], ToyAccents = [new(0.2f, 0.4f, 0.9f)],
+            ToyVibe = 1.35f, ToyFloppy = 0.65f, ToySizes = [1.1f], ToyLengths = [1.25f], ToyWidths = [0.95f], ToyClears = [0.3f],
+            ToyPattern = 3, ToyEdits = new() { ["0:1"] = [0.02f, 0.03f, -0.01f, 0f, 0f, 0f, 1f, 0f, 0f, 0f] },
+            AutoPrefsHaveCodes = true, ToysWandTaken = false, ToysWandGiven = true, ToysWandStrength = 0.65f,
             PhoneFovStart = 0.88f, PhoneFovMost = 1.25f,
             PhoneCamUp = 0.2f, PhoneCamSide = -0.1f, PhoneSelfieLeft = 180f, PhoneSelfieRight = 160f,
             PhoneSelfieUp = 80f, PhoneSelfieDown = 70f,
@@ -147,7 +177,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         };
         foreach(var id in new[] { "remove-ui", "remove-normal", "keep" }) {
             s.SyncPairs.Add(new() { Uid = id, Note = "样本-" + id, HandsOk = true, TouchOk = true, KissOk = true, PairEmotes = id == "keep" ? N.Settings.EmotePolicy.Allow : null });
-            s.AutoPairPrefs.Add(new() { Ident = id, Name = id, HandsOk = true, TouchOk = true, CarryOk = true, PairEmotes = id == "keep" ? N.Settings.EmotePolicy.Deny : null });
+            s.AutoPairPrefs.Add(new() { Ident = id, Uid = id, Name = id, HandsOk = true, TouchOk = true, CarryOk = true, PairEmotes = id == "keep" ? N.Settings.EmotePolicy.Deny : null });
             s.CodePins.Add(id, new() { Uid = id, Seen = new DateTime(2025, 6, 2, 4, 5, 6, DateTimeKind.Utc) });
         }
         int count = 0;
@@ -196,14 +226,14 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat(Added1716).Concat(Added1746).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
+        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
                                                                nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)]))
             Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
-        foreach(var name in Added1606Bool.Concat(Added1660Bool).Concat(Added1716Bool).Concat(Added1746Bool))
+        foreach(var name in Added1606Bool.Concat(Added1660Bool).Concat(Added1716Bool).Concat(Added1746Bool).Concat(Added1824Bool))
             Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == (bool)typeof(Settings).GetField(name)!.GetValue(ui)!);
-        foreach(var name in Added1606Int.Concat(Added1660Int).Concat(Added1716Int))
+        foreach(var name in Added1606Int.Concat(Added1660Int).Concat(Added1716Int).Concat(Added1824Int))
             Check(main[name]?.Type == JTokenType.Integer && (int)main[name]! == (int)typeof(Settings).GetField(name)!.GetValue(ui)!);
-        foreach(var name in Added1660Float.Concat(Added1716Float).Concat(Added1746Float))
+        foreach(var name in Added1660Float.Concat(Added1716Float).Concat(Added1746Float).Concat(Added1824Float))
             Check(main[name]?.Type == JTokenType.Float && (float)main[name]! == (float)typeof(Settings).GetField(name)!.GetValue(ui)!);
         Check(main[nameof(Settings.PhoneShape)]?.Type == JTokenType.String && (string?)main[nameof(Settings.PhoneShape)] == ui.PhoneShape);
         Check(main[nameof(Settings.PairEmotes)]?.Type == JTokenType.Integer && (int)main[nameof(Settings.PairEmotes)]! == (int)ui.PairEmotes);
@@ -246,17 +276,24 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
                             ConsentSound: 5, IdleFace: 0, IdleFaceStrength: 0.8f, IdleFaceTongue: false, IdleFaceDrool: false,
                             IdleFaceTongueLift: 0f, FaceTongueLift: 0f, SettingsPage: "General", HideSettingsOverview: true,
                             CharacterCollapsed: false, PairListRows: 0f, SoundChainMoving: true, SoundLeashVolume: 1f,
-                            Version: 48, PairEmotes: N.Settings.EmotePolicy.Ask, PreserveEmotion: false, PreserveSign: false,
+                            Version: 49, PairEmotes: N.Settings.EmotePolicy.Ask, PreserveEmotion: false, PreserveSign: false,
                             IdleFaceLinked: false, IdleMouthStrength: 0.8f, IdleFaceTongueSide: 0f, IdleCheekStrength: 0.8f,
                             IdleFaceInEmotes: false, IdleFaceCombine: false, IdleFaceMouth: 0, FaceTongueSide: 0f,
                             PhoneStick: false, PhoneStickLength: 0.55f, PhoneCamHeight: 0f, PhoneSitDown: 0f, PhoneShake: 1f,
                             PhonePortrait: false, PhoneSquare: false, PhoneShape: "16:9", PhoneTextAt: 0.62f, PhoneTextTall: 1f,
-                            PhoneCrowd: false, PhoneCrowdWithin: 8f,
+                            PhoneCrowdWithin: 8f, PhoneCrowdNpc: true, PhoneCrowdPc: true,
+                            ShowHandPreview: true, ShowPosePreview: true,
+                            RpLipAt: 0f, RpSmoke: true, RpHolds: 0, RpLife: 1f, RpSounds: true,
+                            ToyMotionKey: 0, ToyMotionToggle: true, ToySpeed: 45f, ToyDepth: 0.75f, ToyDepthMin: 0.15f,
+                            ToyVibe: 1f, ToyFloppy: 1f, ToyPattern: 0,
+                            AutoPrefsHaveCodes: false, ToysWandTaken: true, ToysWandGiven: false, ToysWandStrength: 1f,
                             PhoneFovStart: 0.92f, PhoneFovMost: 1.35f,
                             PhoneCamUp: 0f, PhoneCamSide: 0f, PhoneSelfieLeft: 190f, PhoneSelfieRight: 170f,
                             PhoneSelfieUp: 84f, PhoneSelfieDown: 82f,
                             ToysDepthMouth: true, ToysDepthTits: true, ToysDepthHands: true,
                             TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f, TitsMirror: false, DpsSpeed: 1f });
+        Check(defaults.HandPreviewColor == new System.Numerics.Vector3(0.28f, 0.65f, 0.88f) &&
+              defaults.HandPreviewFarColor == new System.Numerics.Vector3(0.95f, 0.24f, 0.2f));
         Same(defaults, new Settings());
         var store = new SharedConfigStore(root);
         var ui = store.Load<Settings>();
@@ -667,7 +704,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             p => p.MissingSettings(false, true, missing: Added1356, version: 1297), TypeNameAssemblyFormatHandling.Full);
         Run("1298 legacy UI missing 1356 fields", TypeNameHandling.Auto,
             p => p.MissingSettings(false, true, legacy: true, missing: Added1356));
-        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Append(nameof(Settings.CumAmount)))
+        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Concat(Added1824).Append(nameof(Settings.CumAmount)))
             Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing: [field]));
         foreach(var (revision, amount, expected) in new[] { (7, 1f, 2f), (7, .75f, .75f), (8, 1.0005f, 2f),
                                                            (8, 1.002f, 1.002f), (9, 1f, 1f), (10, 1f, 1f) })

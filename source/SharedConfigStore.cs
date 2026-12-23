@@ -193,7 +193,7 @@ internal sealed partial class SharedConfigStore {
             // An endpoint change or a possible collision with an unbound account requires one whole source.
             var fromUi = choice == SharedConfigChoice.LegacyUI;
             var selected = fromUi ? legacy : original;
-            foreach(var field in fields.Concat(["SyncServer", "SyncOwner", "SyncKey", "SyncPairs", "CharacterSyncs", "SyncEnabled"])) {
+            foreach(var field in fields.Concat(["SyncServer", "SyncOwner", "SyncKey", "SyncPairs", "CharacterSyncs", "SyncEnabled", "AutoPrefsHaveCodes"])) {
                 raw.Remove(field);
                 if(selected?[field] is { } value) raw[field] = value.DeepClone();
             }
@@ -204,7 +204,7 @@ internal sealed partial class SharedConfigStore {
             }
             common.Clear();
         } else if(access && choice == SharedConfigChoice.LegacyUI) {
-            foreach(var field in fields) {
+            foreach(var field in fields.Append("AutoPrefsHaveCodes")) {
                 raw.Remove(field);
                 if(legacy![field] != null) raw[field] = legacy[field]!.DeepClone();
             }

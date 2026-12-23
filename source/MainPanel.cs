@@ -405,7 +405,7 @@ public sealed partial class Plugin {
 
         private void StopButton(float width, float height) {
             if(UiTheme.SoftButton("stopAll", "全部停止", FontAwesomeIcon.StopCircle, width, height, danger: true)) StopAll();
-            UiTheme.Hint("松开所有手、牵引绳和拥抱，收起手机并退出打斗。\n未开启「保持布娃娃」时也会解除布娃娃效果。");
+            UiTheme.Hint("松开所有手、牵引绳和拥抱，收起手机与道具并退出打斗。\n未开启「保持布娃娃」时也会解除布娃娃效果。");
         }
 
         private void CollectActivities() {
@@ -440,6 +440,10 @@ public sealed partial class Plugin {
                 activities.Add(new("fight", "打斗中", "正在进行", "退出", () => plugin.FightCommand("leave")));
             if(plugin.phoneUp)
                 activities.Add(new("phone", "手机", "拿在手里", "收起", plugin.PutPhoneAway));
+            if(plugin.RpMineNamed() is { Length: > 0 } props)
+                activities.Add(new("props", "道具", props, "收起", () => plugin.PutPropsAway(false)));
+            if(plugin.HoldingToys)
+                activities.Add(new("toys", "玩具", plugin.toyInHand[0] >= 0 && plugin.toyInHand[1] >= 0 ? "双手握持" : "握在手里", "收起", () => plugin.toyInHand[0] = plugin.toyInHand[1] = -1));
             if((plugin.config.DangleParts & LooseAll) != 0)
                 activities.Add(new("dangle", "布娃娃", "肢体松垂中", "结束", () => { plugin.config.DangleParts = 0; plugin.Save(); }));
             if(plugin.duoState is { Stage: not DuoStage.Declined } duo)

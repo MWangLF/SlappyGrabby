@@ -489,21 +489,41 @@ public sealed partial class Plugin {
         public SignChoice Choice = choice;
         public readonly SignPlace Place = new();
         public float Pitch, Weight, Time, Travel;
+        public readonly ArmRise Rise = new();              // (on its own: how it goes up and down - ArmLife.cs)
+        public readonly HandLife Life = new();
         public float FaceWeight, TongueWeight;
         public bool Posed;
         // (a pair's edit as it's drawn: eased toward what they last sent - SignEdit.cs)
         public SignEditData? EditShown;
+        public RpEditSeen? EditSeen;
+        // (a pair's sliders, and what they point at: said a few times a second too)
+        private readonly SeenPoint aim = new(), sliders = new(), tilts = new();
+        public Vector3 AimSeen(Vector3 at, float dt) => aim.Step(at, dt);
+        public SignChoice Smoothed(SignChoice said, float dt) {
+            var a = sliders.Step(new Vector3(said.Height, said.Width, said.Reach), dt);
+            var b = tilts.Step(new Vector3(said.Tilt, 0, 0), dt);
+            return a.X == said.Height && a.Y == said.Width && a.Z == said.Reach && b.X == said.Tilt ? said : said with { Height = a.X, Width = a.Y, Reach = a.Z, Tilt = b.X };
+        }
         public long EditFrame = -1;
         // (where the wrist was put last, in the model's space, with the body's way round and the arm's length - for the
         // edit handle: SignEdit.cs)
-        public Vector3 GizmoAt, GizmoElbow;
+        public Vector3 GizmoAt;
+        public ArmJoints Joints;   // (as posed: for the elbow's handle)
+        public PairHand Pair;   // (a two-handed sign's: before its edit - PairMove.cs)
+        public readonly PlacedHand Placed = new();   // (moved by its handle: the arm that goes with it - HandPlaceArm.cs)
         public Quaternion GizmoHeading = Quaternion.Identity;
         public float GizmoLength;
         public int GizmoFrame = -100;
 
-        public void Step(float dt, bool lowering) {
+        public void Step(float dt, bool lowering, bool other = false) {
             var first = Weight == 0;
-            Weight = Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1);
+            // (one with a pair: both of them by the same clock)
+            if(Choice.Duo != null) { Weight = Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1); Rise.At = Weight; }
+            else {
+                // (down for another sign: quicker)
+                Rise.Step(dt, !lowering, lowering ? other ? .30f : .50f : .54f);
+                Weight = Rise.At;
+            }
             Posed = false;
             var face = Choice.Face && !lowering;
             FaceWeight = Math.Min(Weight, Math.Clamp(FaceWeight + dt * (face ? 3f : -3.4f), 0, 1));
@@ -564,7 +584,7 @@ public sealed partial class Plugin {
         }
         BuildDuos(self, local, recorded, Busy);
         SignChoice? Request(nint who, RemotePlayer? other) {
-            var sign = who == self ? selected : other?.RaisedSign;
+            var sign = who == self ? selected : CrowdSign(who) ?? other?.RaisedSign;
             if(HoldingPhone(who, other))
                 return sign != null && PhoneGesture(sign.Kind) && sign.ActiveSides == (1 << SignSideOf(who)) ? sign : null;
             return duoSigns.TryGetValue(who, out var active) ? active : sign;
@@ -574,6 +594,7 @@ public sealed partial class Plugin {
             if(local?.Preview is { Actor: var actor } && duoSigns.TryGetValue(actor.Address, out var pose))
                 Want(actor.Address, pose, null, actor);
             foreach(var r in remotes.Values) Want(r.Owner, Request(r.Owner,r), r);
+            foreach(var one in crowdNow) if(one.Sign.Kind != Gesture.None) { var pair = RemoteFor(one.Who); Want(one.Who, Request(one.Who, pair), pair); }
         }
         if(signArms.Count == 0) return;
         signArmKeys.Clear();
@@ -591,13 +612,13 @@ public sealed partial class Plugin {
             if(Busy(who, side, remote) || !SignAllowed(who, arm.Choice.Kind)) { signArms.Remove(key); continue; }
             var lowering = !config.Enabled || request == null || request.Kind != arm.Choice.Kind || (request.ActiveSides & (1 << side)) == 0 ||
                 (PairedSign(arm.Choice.Kind) && (Busy(who, 1 - side, remote) || !signArms.ContainsKey((who, 1 - side))));
-            if(!lowering) arm.Choice = request!;
-            arm.Step(dt, lowering);
+            if(!lowering) arm.Choice = mine || request!.Duo != null ? request! : arm.Smoothed(request!, dt);
+            arm.Step(dt, lowering, request != null);
             var done = lowering && arm.Weight <= 0;
             // (a pair's, further than the hands are posed at all or off the screen: its arm not posed - it goes on rising /
             // lowering unseen, and is where it should be when they're back in sight. Never yours, nor anyone right by you)
             if(!mine && !done && FarFromCamera(who, HandsOffBeyond)) continue;
-            PoseSign(who, 0, arm.Place, arm.Shape, SmoothStep(arm.Weight), done, arm);
+            PoseSign(who, 0, arm.Place, arm.Shape, arm.Choice.Duo != null ? SmoothStep(arm.Weight) : arm.Rise.Share, done, arm);
             if(mine && !lowering && arm.Posed && arm.Choice.Duo != null && local is { Stage: DuoStage.Joined, Posed: false })
                 local.Posed = true;
             if(done) signArms.Remove(key);
@@ -726,8 +747,11 @@ public sealed partial class Plugin {
             else plugin.pickPoint = false;
             if(paired != PairedSign(kind) || SuggestiveSign(s.Kind) != SuggestiveSign(kind))
                 height = width = reach = tilt = 0;
-            DrawSubSectionHeading(plugin.signEditOn && kind != Gesture.None
-                ? (plugin.HasSignEdit(kind) ? "位置 · 已自定义" : "位置 · 默认") : "位置", FontAwesomeIcon.ArrowsAlt, wide);
+            DrawSubSectionHeading(kind == Gesture.None ? "位置" : plugin.HasSignEdit(kind) ? "位置 · 已自定义" : "位置 · 默认", FontAwesomeIcon.ArrowsAlt, wide);
+            ImGui.TextColored(UiTheme.TextMuted, kind == Gesture.None ? "选择手势即可调整姿势。" : "将鼠标移到抬起的手或手肘上即可拖动。");
+            if(kind != Gesture.None && ImGui.IsItemHovered())
+                PluginTip.Show("调整姿势", "按每个手势与左右手分别保存。", ("移动", "左键拖动"), ("旋转", "右键拖动"), ("翻滚", "Shift + 右键"), ("深度", "滚轮"),
+                    (PairedSign(kind) ? "双手联动" : "镜像另一只手", "Ctrl"), ("摆动手肘", "左键拖动手肘"));
             ImGui.BeginDisabled(kind == Gesture.None);
             if(UiTheme.SoftButton("sign_reset_pos", "重置位置", FontAwesomeIcon.Redo, half, btnH)) {
                 height = width = reach = tilt = 0;
@@ -743,14 +767,6 @@ public sealed partial class Plugin {
                 if(PairedSign(kind) || SuggestiveSign(kind)) height = width = reach = tilt = 0;
                 kind = Gesture.None;
             }
-            ImGui.EndDisabled();
-            ImGui.BeginDisabled(kind == Gesture.None);
-            if(ChoiceTile("signedit", FontAwesomeIcon.ArrowsAlt, "编辑姿势",
-                new Vector2(wide, btnH), plugin.signEditOn && kind != Gesture.None))
-                plugin.signEditOn = !plugin.signEditOn;
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                PluginTip.Show("编辑姿势", "按每个手势与左右手分别保存。", ("移动", "左键拖动"),
-                    ("旋转", "右键拖动"), ("翻滚", "Shift + 右键"), ("深度", "滚轮"));
             ImGui.EndDisabled();
             MeasureFooter(footerStart);
             if(kind != s.Kind || sides != s.Sides || animate != s.Animate || face != s.Face || tongue != s.Tongue ||

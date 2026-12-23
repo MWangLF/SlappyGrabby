@@ -55,7 +55,7 @@ def network_surface(rev, hands, modern):
                    and not line.lstrip().startswith(('Inbox.', '//')))
     if not any('sync.Send(' in call for call in calls) or not any('socket.SendAsync(' in call for call in calls):
         raise ValueError('Missing sync or WebSocket send sites')
-    state = one(hands, r'^    private string HandsState\(\) \{.*?^    \}')[0]
+    state = one(hands, r'^    private (?:string|StringBuilder) HandsState\(\) \{.*?^    \}')[0]
     one(state, r'\.Append\(ClimaxSyncState\(\)\)')
     receive = one(hands, r'^    private void ReceiveState\(.*?^    \}')[0]
     one(receive, r'ReceiveClimaxSync\(remote, d\);')
@@ -145,9 +145,12 @@ def extract(name, rev, work):
     if name == 'NewUI':
         fields.append('LickGap')
         fields.append('DpsSpeedChangedAt')
+        fields.append('PickTimes')
     if modern:
         fields.append('LipsOffset')
     declarations = [one(remote, rf'^        public [^;\n]+ {field}\b[^;\n]*;')[0] for field in fields]
+    if name == 'NewUI':
+        declarations.append(one(remote, r'^        public double PickedAt\(.*?^        \}')[0])
     send = one(hands, r'^    private void SendHands\(\) \{.*?^    \}')[0]
     envelope = one(send, r'sync\.Send\(([^;\n]+)\);')[1]
     template = (HERE / 'Fixture.cs').read_text('utf-8-sig')
@@ -206,7 +209,7 @@ def run(work):
                     trimmed[trimmed.index('gtw')] = 'gt'
                     after = trimmed
                 elif label == 'state builders':
-                    expected_builders = ('RateState', 'RemoteToyState', 'CageState', 'IdleFaceState', 'KeptSyncSaysState')
+                    expected_builders = ('RateState', 'RemoteToyState', 'CageState', 'IdleFaceState', 'KeptSyncSaysState', 'ToyboxState', 'RpState')
                     for builder in expected_builders:
                         if builder not in after:
                             raise ValueError(f'NewUI missing {builder} builder')

@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> UI 重做版 **0.1.1747** 基于上游 **0.1.1746**，使用雾紫与白桃粉双主题。
+> UI 重做版 **0.1.1825** 基于上游 **0.1.1824**，使用雾紫与白桃粉双主题。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -65,6 +65,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 乳交 / 后庭 /
 - **待机表情、手势面板、保留精液同步与可见配对**：主窗口「互动」新增「角色」区入口，打开待机表情（`/slappy face`，支持日常/更多表情、强度、吐舌、舌头上下倾角与口水）和手势面板（`/slappy signs`，支持单手/双手/挑逗手势及屏幕 3D 拖动手柄微调手部与手肘位置）；身上保留的精液支持跨端同步给配对与后进场玩家；同步页新增「可见配对」分组与整组静音（直连配对按未暂停优先排序）；支持同一目标 69 双向口交共存；新增授权请求提示音、牵引绳移动链声开关与牵引绳独立音量。
 - **手机自拍杆、手势与双人动作扩充、待机表情进阶与垂发物理**：手机新增自拍杆、新版悬浮工具条、构图弹窗、变焦条、横竖屏切换与摇杆瞄准，举手机时可用空闲手抓取；手势窗口扩充大量单人手势并新增双人动作（击掌 / 握手 / 石头剪刀布 / 碰拳 / 拉钩 / 半边比心等，支持演员本地预览、独立授权与保持手势）；待机表情新增 26 种新表情、眼/嘴组合、收藏、分部位混合强度、在情感动作中保持、保持表情、舌头左右摆动与按名切换；支持歪头垂发物理、Shift 点击服务器信息栏直达设置，以及 Customize+ 渲染顺序与 GPose / Brio 替身兼容改进。
 - **手机拍照、画面比例与文字、周围注视及玩具深度扩展**：手机新增拍照功能（点击「拍照」、按住空格键或输入 `/slappy photo`，自动隐藏游戏界面拍照并保存至“图片/SlappyGrabby”与剪贴板，带快门音效）、10 种画面比例（全屏 / 16:9 / 3:2 / 4:3 / 5:4 / 1:1 / 9:16 / 2:3 / 3:4 / 4:5）、可拖动高度与位置的画面文字条、让周围角色看向镜头（1–25 米范围，仅本地可见），以及后置滚轮变焦、行走抖动调节、蹲姿与防穿墙改进；玩具「深度」新增口部 / 胸部 / 手部选项，伸缩器支持全行程自适应追踪；他人发起的 DPS 同样支持对齐微调；身上保留精液多色分配更公平并过滤已清理痕迹防复现。
+- **RP 道具、手持玩具箱、3D 实时手部预览与群像选人**：主窗口「角色」区新增 RP 道具（`/slappy props`，含威士忌/红酒等饮品与倒酒、香烟/手卷烟/电子烟/打火机及自动抽吸、多种持烟姿势与嘴唇位置调节、烟雾与音效）；DPS 新增手持玩具箱（假阳具 / 双头阳具 / 触手 / 兽形阳具 / 飞机杯 / 按摩棒，支持双色自定义、长粗调节、7 种抽插节奏、深度范围、快捷键与实体按摩棒联动）；「设置 → 抓取」新增 3D 实时手部预览与姿势调整高亮预览（含颜色自定义）及独立手肘拖动；手机工具条升级为单钮镜头切换、带 NPC/玩家筛选与逐人手势/表情的「群像」面板，以及可搜索的手势/表情下拉框；待机表情支持导出 `.pose` 文件供 Brio / Anamnesis 载入；遥控玩具支持位置与旋转微调；配对同步码变更时改为显式弹窗确认。
 - **授权提示**：在「设置 → 授权」中可切换授权请求为 Dalamud 弹出提示或居中窗口，并选择提示音。
 - **统计**　在「设置 → 统计」中查看、暂停记录或清零。暂停保留已有数据，清零需两次确认，普通版和 UI 版都会受影响。统计窗口分 SFW / NSFW 两页，记录拍打、牵手、牵引绳、亲吻、拥抱、打斗、撞击、吮吸、撸动、脱衣、射精与高潮次数（仅本机统计）。
 - **其他**：支持在 PvP 大厅使用（对局中仍禁用）；整条 DPS 链的速度与高潮同步。
@@ -85,6 +86,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 乳交 / 后庭 /
 | `/slappy face <名称>` | 按名称切换待机表情（输入 `none` / `off` / `clear` / `无` 可清除） |
 | `/slappy signs`（或 `signs off`） | 打开手势与双人动作面板（单手 / 双手 / 挑逗手势与双人动作，支持 3D 拖动微调位置与角度）；`signs off` 放下手势 |
 | `/slappy sign <名称>`（或 `pose` / `emote`） | 按名称做出手势（输入 `none` / `off` / `clear` / `stop` / `无` 可放下） |
+| `/slappy props` | 打开 RP 道具窗口（饮品倒酒、香烟/手卷烟/电子烟/打火机、自动抽吸与手部拖动） |
 | `/slappy gpose` | 打开集体动作窗口：选角色（含各角色独立 DPS 设置）、松手、导出姿势 |
 | `/slappy cum` | 立即触发自己的高潮，效果与心形菜单「高潮」按钮相同 |
 | `/slappy cum aim`（或 `aim cum`） | 进入定向射精：随后点击要射向的位置 |
@@ -132,7 +134,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 乳交 / 后庭 /
 | `/slappy stop`（或 `letgo` / `let go` / `let go all` / `letgoall`） | 松开一切：手、牵引绳、与任何人的同行，并从别人的牵引绳上脱离 |
 | `/slappy debug` | 开关调试日志（反馈 bug 用） |
 
-开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`face capture`、`hand demo`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`、`cumactors`、`sticks`、`bend log [秒数]`。
+开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`perf`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`face capture`、`hand demo`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`、`cumactors`、`sticks`、`bend log [秒数]`。
 
 命令别名（完全等价）：`/grabby`、`/slappygrabby`、`/slappyandgrabby`、`/slappy&grabby`。
 
@@ -145,14 +147,14 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 舔穴 / 乳交 / 后庭 /
 
 ## 源码与构建
 
-源码在 [`source/`](source)，GPL-3.0。构建需要 .NET 10 SDK 与本机 Dalamud 开发库：
+源码在 [`source/`](source)，GPL-3.0。画面叠加与烟雾渲染使用 [Aftertouch](https://github.com/AdysonLN/Aftertouch) 子模块（克隆时请加 `--recurse-submodules`）。构建需要 .NET 10 SDK 与本机 Dalamud 开发库：
 
 ```
 set DALAMUD_HOME=%APPDATA%\XIVLauncherCN\addon\Hooks\dev
 dotnet build source\GrabbySlappy.csproj -c Release
 ```
 
-`source/Sounds/`、`source/LeashFiles/`、`source/HeartUi/` 是音效、模型与界面图标资源，构建时嵌入 DLL，仓库可独立构建。
+`source/Sounds/`、`source/LeashFiles/`、`source/RpProps/`、`source/HeartUi/` 是音效、模型、道具包与界面图标资源，构建时嵌入 DLL，仓库可独立构建。
 
 ## 致谢
 

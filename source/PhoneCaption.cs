@@ -42,7 +42,7 @@ public sealed partial class Plugin {
 
     /// <summary>The shapes to pick from: each drawn as it is, its name under it.</summary>
     private void PhoneShapeButton(Vector2 size) {
-        if(PhoneButton(PhoneShapeLabel(PhoneShapeName) + "###phoneShape", size, PhoneShapeNow != PhoneShapeUsual)) ImGui.OpenPopup("##phoneshapes");
+        if(PhoneLabelled("shape", PhoneShapeLabel(PhoneShapeName), size, PhoneShapeNow != PhoneShapeUsual, ShapePicture)) ImGui.OpenPopup("##phoneshapes");
         if(ImGui.IsItemHovered()) PluginTip.Text("画面比例");
         if(!PluginTip.BeginPopup("##phoneshapes")) return;
         var scale = UiScale;
@@ -85,8 +85,8 @@ public sealed partial class Plugin {
         return (min, min + shot);
     }
 
-    private void PhoneTextButton(float size) {
-        if(PhoneIcon(FontAwesomeIcon.Font, "text", size, phoneTextOn)) {
+    private void PhoneTextButton(Vector2 size) {
+        if(PhoneLabelled("text", "文字", size, phoneTextOn, PhonePicture(FontAwesomeIcon.Font))) {
             // (pressed while an empty one was being typed: that press ended it - it isn't started again)
             if(phoneTextOn) phoneTextOn = phoneTextTyping = false;
             else if((DateTime.UtcNow - phoneTextEndedAt).TotalSeconds > .4) { phoneTextOn = true; TypePhoneText(); }

@@ -59,6 +59,7 @@ def extract():
     method(c, 'internal void OtherClimaxStart')
     take(c, '    private bool climaxInside;')
     method(c, 'private void PoseClimaxShafts')
+    method(c, 'private void ForgetGoneFluid')
     take(c, '    private unsafe void ApplyClimax()', '        // onto the two stand-ins\' bones')
     chunks.append('    }')  # stop before rendering
     take(c, '    private void EmitPulse(', '    private unsafe void ThrobShaft(')
@@ -132,7 +133,7 @@ def run(work):
     (work / 'refs.rsp').write_text(''.join(f'/reference:"{p}"\n' for p in sorted(refs.glob('*.dll'))), encoding='utf-8')
     subprocess.run([dotnet, compiler, '/noconfig', '/nologo', '/nostdlib+', '/nullable:enable',
                     '/unsafe+', '/warnaserror+', '@refs.rsp', '/out:Skin.dll', 'Extracted.cs',
-                    HERE / 'Fixture.cs', HERE / 'Program.cs', SOURCE / 'ExposureSkin.cs',
+                    HERE / 'Fixture.cs', HERE / 'Program.cs', SOURCE / 'JsonNumbers.cs', SOURCE / 'ExposureSkin.cs',
                     SOURCE / 'Exposure.cs', SOURCE / 'CorruptionEvents.cs'], cwd=work, env=env, check=True)
     (work / 'Skin.runtimeconfig.json').write_text(
         '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}', encoding='utf-8')

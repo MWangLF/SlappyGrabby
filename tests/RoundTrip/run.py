@@ -136,7 +136,7 @@ def run(work, simulate_normal):
     for src, name in [(NORMAL, 'GrabbySlappy'), (UI, 'GrabbySlappyUI')]:
         text = models(UI, simulate_normal=True) if simulate_normal and src == NORMAL else models(src)
         (work / f'{name}.cs').write_text(text, encoding='utf-8')
-        args = ['/target:library'] if src == NORMAL else [
+        args = ['/target:library', '/reference:Newtonsoft.Json.dll'] if src == NORMAL else [
             '/target:exe', '/reference:normal=GrabbySlappy.dll', '/reference:Newtonsoft.Json.dll',
             HERE / 'Program.cs', *sorted(UI.glob('SharedConfigStore*.cs'))]
         subprocess.run([*compiler, f'/out:{name}.dll', f'{name}.cs', *args], cwd=work, env=env, check=True)

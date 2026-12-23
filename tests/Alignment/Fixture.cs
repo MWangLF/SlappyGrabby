@@ -17,7 +17,8 @@ partial class Fixture {
         Console.WriteLine("PASS: alignment commands, exit resets, playback speed ownership and preview opacity");
     }
 
-    readonly List<(nint Target, int Hole, bool Bottom)> myDps = new();
+    readonly List<(nint Target, int Hole, bool Bottom, double GoneSince, double LostSince)> myDps = new();
+    const double DpsGraceSeconds = 10;
     readonly Queue<string> commands = new();
     bool Heels(string command) { commands.Enqueue(command); return true; }
     void Expect(string command) {
@@ -28,13 +29,13 @@ partial class Fixture {
     Vector2? openedFrom;
     void DpsBegin(nint who, string id, int which, bool bottom, Vector2? button) {
         openedFrom = button;
-        myDps.Add((who, which, bottom));
+        myDps.Add((who, which, bottom, -1, -1));
     }
     void WatchDpsStarts() { }
     readonly System.Diagnostics.Stopwatch clock = new();
     const int renderFrame = 10;
     readonly Queue<nint> softSnapHard = new();
-    static void DpsStop((nint, int, bool) old, string reason) => throw new Exception("unexpected stop");
+    static void DpsStop((nint, int, bool, double, double) old, string reason) => throw new Exception("unexpected stop");
     static string NameOf(nint actor) => actor.ToString();
     int expectedMessages;
     void Say(string message) { if(expectedMessages-- <= 0) throw new Exception(message); }
@@ -54,7 +55,7 @@ partial class Fixture {
             Targets.Target = new(2);
             LineUpThenDps(2, "peer", which, bottom, origin);
             Check(lineUp == null && commands.Count == 0 && softSnapHard.Count == 0, $"unexpected alignment {which}");
-            Check(openedFrom == origin && myDps.Count == 1 && myDps[0] == (2, which, bottom), "immediate button");
+            Check(openedFrom == origin && myDps.Count == 1 && myDps[0] == (2, which, bottom, -1, -1), "immediate button");
             Check((Targets.Target == null) == (which == 2 && bottom), "target clearing");
             myDps.Clear();
         }
@@ -70,7 +71,7 @@ partial class Fixture {
         lineUpSeen.Frame++;
         UpdateLineUp();
         Expect("/heels temp reset");
-        Check(lineUp == null && openedFrom == click && myDps.Count == 1 && myDps[0] == (2, 1, true) && expectedMessages == 0,
+        Check(lineUp == null && openedFrom == click && myDps.Count == 1 && myDps[0] == (2, 1, true, -1, -1) && expectedMessages == 0,
               "delayed fallback lost its button position");
     }
 
@@ -99,7 +100,7 @@ partial class Fixture {
         Expect("/heels temp set height 0.15 forward -0.23 left 0.13 rotate -170 silent");
         Exit();
 
-        myDps.Add((2, 0, false));
+        myDps.Add((2, 0, false, -1, -1));
         UpdateLineUp();
         alignNudgeOpen = true;
         alignNudge = new(-2, 4, 6);
@@ -108,7 +109,7 @@ partial class Fixture {
         Expect("/heels temp set height 0.04 forward 0.06 left -0.02 rotate 170 silent");
         Exit();
 
-        myDps.Add((2, 0, false));
+        myDps.Add((2, 0, false, -1, -1));
         AlignNudgeApply();
         Check(commands.Count == 0, "reset without owned offset");
 
@@ -201,7 +202,8 @@ partial class Fixture {
     readonly Dictionary<nint, float> seqSpeeds = new();
     record Actor(nint Address);
     static Actor SelfActor() => new(1);
-    class RemotePlayer { public int DpsSpeedSeq = -1, DpsSpeedSeqSeen; public float DpsSpeed = 1; public long DpsSpeedChangedAt = 0; }
+    class RemoteDps { public readonly List<int> Said = new(); }
+    class RemotePlayer { public nint Owner = 2; public readonly RemoteDps Dps = new(); public int DpsSpeedSeq = -1, DpsSpeedSeqSeen; public float DpsSpeed = 1; public long DpsSpeedChangedAt = 0; }
     readonly Dictionary<nint, RemotePlayer> remotes = new();
     RemotePlayer? RemoteFor(nint actor) => remotes.GetValueOrDefault(actor);
     RemotePlayer? StyleFor(nint actor) => RemoteFor(actor);

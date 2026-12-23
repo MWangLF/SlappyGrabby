@@ -307,10 +307,38 @@ public sealed partial class Plugin {
         }
 
         private static bool Grab(Settings config) {
-            bool changed;
+            var changed = false;
+            Title("预览", "实时 3D 手部预览（开发中）");
+            using(UiTheme.Card("opt_grab_preview", config.PurpleTheme, 12f)) {
+                ImGui.BeginDisabled(!config.UseHands);
+                changed |= UiTheme.SwitchRow("抓取手部预览", ref config.ShowHandPreview, "瞄准抓取或拍打时显示手部将会落下的位置（会消耗更多性能）。");
+                ImGui.EndDisabled();
+                if(!config.UseHands) Tip("请先启用「用手抓取」。");
+                Rule();
+                changed |= UiTheme.SwitchRow("姿势调整手部预览", ref config.ShowPosePreview, "悬停手势或玩具的手部时高亮显示，方便拖动；关闭则显示圆圈。");
+                Rule();
+                ImGui.BeginDisabled(!config.ShowHandPreview && !config.ShowPosePreview);
+                var previewColor = config.HandPreviewColor;
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("预览颜色");
+                ImGui.SameLine(MathF.Max(ImGui.CalcTextSize("超出范围颜色").X + 16f * Scale, UiTheme.InnerAvailWidth * 0.42f));
+                ImGui.SetNextItemWidth(MathF.Min(180f * Scale, ImGui.GetContentRegionAvail().X));
+                if(ImGui.ColorEdit3("##handpreviewcolor", ref previewColor, ImGuiColorEditFlags.NoInputs)) { config.HandPreviewColor = previewColor; changed = true; }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.HandPreviewColor = SettingsDefaults.HandPreviewColor; changed = true; }
+                Tip("左键选色，右键恢复默认。");
+                ImGui.SameLine(0, 20f * Scale);
+                var farColor = config.HandPreviewFarColor;
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("超出范围颜色");
+                ImGui.SameLine();
+                if(ImGui.ColorEdit3("##handpreviewfarcolor", ref farColor, ImGuiColorEditFlags.NoInputs)) { config.HandPreviewFarColor = farColor; changed = true; }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.HandPreviewFarColor = SettingsDefaults.HandPreviewFarColor; changed = true; }
+                Tip("超出距离时预览会以此颜色脉冲闪烁。左键选色，右键恢复默认。");
+                ImGui.EndDisabled();
+            }
             Title("姿势与移动");
             using(UiTheme.Card("opt_grab", config.PurpleTheme, 12f)) {
-                changed = UiTheme.SwitchRow("弯腰或跪下抓取（实验性）", ref config.GrabCrouchOn, "抓取点太低或太远时，自动调整姿势。");
+                changed |= UiTheme.SwitchRow("弯腰或跪下抓取（实验性）", ref config.GrabCrouchOn, "抓取点太低或太远时，自动调整姿势。");
                 Rule();
                 changed |= UiTheme.SwitchRow("弯腰或跪下亲吻", ref config.KissCrouch, "亲吻时根据对方的高度调整姿势。");
                 Rule();
@@ -548,6 +576,8 @@ public sealed partial class Plugin {
                 ImGui.EndDisabled();
                 Rule();
                 changed |= UiTheme.SwitchRow("拍打", ref config.SoundSlaps);
+                Rule();
+                changed |= UiTheme.SwitchRow("RP 道具", ref config.RpSounds, "打火机声、吐烟声。");
                 Rule();
                 changed |= UiTheme.SwitchRow("亲吻", ref config.SoundKiss);
                 Rule();

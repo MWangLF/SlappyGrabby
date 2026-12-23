@@ -89,12 +89,13 @@ public sealed partial class Plugin {
             };
             DrawActions(width, "娱乐", fun, false);
 
-            // ---- Character actions (idle face & hand signs)
+            // ---- Character actions (idle face, hand signs & RP props)
             var faceLit = plugin.mainConfig.IdleFace != 0 || (plugin.mainConfig.IdleFaceCombine && plugin.mainConfig.IdleFaceMouth != 0);
             var signsLit = plugin.characterSign.Kind != Gesture.None || plugin.duoState != null;
             var character = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
                 ("face", FontAwesomeIcon.Smile, "待机表情", faceLit, () => plugin.idleFaceWindow.TogglePanel(UiPanelState.ButtonCenter), "选择平时保持的待机表情（非 DPS 状态下生效，附近配对玩家可见）。（/slappy faces 或 /slappy face <名称>）"),
                 ("signs", FontAwesomeIcon.HandPaper, "手势", signsLit, () => plugin.signsWindow.TogglePanel(UiPanelState.ButtonCenter), "抬起单手或双手做手势与双人动作（支持挑逗手势与 3D 拖动编辑）。（/slappy signs 或 /slappy sign <名称>）"),
+                ("props", FontAwesomeIcon.GlassMartiniAlt, "RP 道具", plugin.RpAnyMine, () => plugin.rpWindow.TogglePanel(UiPanelState.ButtonCenter), "饮品、香烟/电子烟、鲜花、麦克风、相机等：拿在手里并使用它们。（/slappy props）"),
             };
             DrawActions(width, "角色", character, false);
         }
@@ -110,9 +111,11 @@ public sealed partial class Plugin {
                 var rowTop = UiTheme.Snap(ImGui.GetCursorScreenPos());
 
                 var btnH = MathF.Round(26f * s);
+                var toyBoxLit = plugin.toyboxWindow?.IsOpen == true || plugin.HoldingToys;
+                var toyBtnW = MathF.Round(ImGui.CalcTextSize("玩具").X + 20f * s);
                 var openBtnW = MathF.Round(ImGui.CalcTextSize("完整 DPS").X + 22f * s);
                 var syncBtnW = MathF.Round(ImGui.CalcTextSize("同步动画").X + 18f * s);
-                var switchW = MathF.Floor(inner - openBtnW - syncBtnW - gap * 2f);
+                var switchW = MathF.Floor(inner - toyBtnW - openBtnW - syncBtnW - gap * 3f);
                 var wrap = switchW < 2f * ImGui.CalcTextSize("给予").X + 24f * s;
                 if(wrap) switchW = inner;
                 ImGui.BeginDisabled(Client.IsGPosing);
@@ -122,6 +125,9 @@ public sealed partial class Plugin {
                 var afterSwitch = ImGui.GetCursorScreenPos();
                 if(wrap) rowTop.Y = afterSwitch.Y;
 
+                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - toyBtnW - openBtnW - syncBtnW - gap * 2f, rowTop.Y));
+                if(UiTheme.SoftButton("tab_dps_toybox", "玩具", width: toyBtnW, height: btnH, primary: toyBoxLit)) plugin.toyboxWindow?.TogglePanel(UiPanelState.ButtonCenter);
+                Tip("可拿在左手或右手的互动玩具。");
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - syncBtnW - gap, rowTop.Y));
                 if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.TogglePanel(UiPanelState.ButtonCenter);
                 Tip("打开完整 DPS 窗口，展开「设置」可找到「部位设置」。");
@@ -171,6 +177,7 @@ public sealed partial class Plugin {
             plugin.LetGoOfEverything("settings button");
             if(plugin.hugOn != 0) plugin.HugRelease();
             if(plugin.phoneUp) plugin.PutPhoneAway();
+            plugin.PutPropsAway();
             // (your sign and your face too - unless they're set to be kept)
             if(!plugin.mainConfig.PreserveSign) plugin.LowerSign();
             if(!plugin.mainConfig.PreserveEmotion && (plugin.mainConfig.IdleFace != 0 || plugin.mainConfig.IdleFaceMouth != 0)) {
@@ -189,7 +196,7 @@ public sealed partial class Plugin {
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
             "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon",
-            "face" => "/slappy faces", "signs" => "/slappy signs", _ => string.Empty,
+            "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsTits => "tits", DpsLeftHand => "lhand", DpsRightHand => "rhand", _ => throw new ArgumentOutOfRangeException(nameof(which)) })}";
@@ -304,10 +311,15 @@ public sealed partial class Plugin {
         internal void HeartBindPopup(string popup, int which) {
             var (name, command) = which switch { 20 => ("单独高潮", "/slappy cum"), 21 => ("定向射精", "/slappy cum aim"), _ => ("DPS 高潮", "/slappy dps climax") };
             if(!UiTheme.BeginPopup(popup, ImGui.CalcTextSize("命令：" + command + "复制").X + 60 * Scale)) return;
+            plugin.heartBindDrawnFrame = ImGui.GetFrameCount();
             var config = plugin.config;
             ImGui.TextColored(Soft, name);
             ImGui.Separator();
-            if(plugin.CapturingKey != 0 && keysDrawnFrame != ImGui.GetFrameCount()) { plugin.CaptureGuardTick(); CaptureKey(config); keysDrawnFrame = ImGui.GetFrameCount(); }
+            if((plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) && keysDrawnFrame != ImGui.GetFrameCount()) {
+                plugin.CaptureGuardTick();
+                if(plugin.CapturingKey != 0) CaptureKey(config);
+                keysDrawnFrame = ImGui.GetFrameCount();
+            }
             if(ImGui.BeginTable("##heartbindtable", 4, ImGuiTableFlags.SizingFixedFit)) {
                 ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
                 ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
@@ -639,6 +651,7 @@ public sealed partial class Plugin {
             else if(which == 21) config.CumAimKey = combo;
             else if(which == 22) config.MilkKey = combo;
             else if(which == 23) config.TailDragKey = combo;
+            else if(which == 24) { config.ToyMotionKey = combo; plugin.NoteCombos(); }
             else config.Key = combo;
             plugin.Save();
         }
@@ -1138,17 +1151,24 @@ public sealed partial class Plugin {
             if(!Client.IsGPosing) {
                 var segAt = ImGui.GetCursorScreenPos();
                 var stopSize = new Vector2(ImGui.CalcTextSize("全部停止").X + 20 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
+                var toysSize = new Vector2(ImGui.CalcTextSize("玩具").X + 24 * Scale, ImGui.GetFrameHeight());
                 var alignWidth = ImGui.CalcTextSize("自动对齐").X + 44 * Scale;
-                var roleRoom = width - alignWidth - 8 * Scale - (rows.Count > 0 ? stopSize.X + 14 * Scale : 0f);
+                var roleRoom = width - alignWidth - toysSize.X - 16 * Scale - (rows.Count > 0 ? stopSize.X + 14 * Scale : 0f);
                 var wrap = roleRoom < 2f * ImGui.CalcTextSize(ShortRoles[0]).X + 24f * Scale;
-                changed |= DpsRoleSwitch(wrap ? width : MathF.Min(196f * Scale, roleRoom));
+                var switchW = wrap ? width : MathF.Min(196f * Scale, roleRoom);
+                changed |= DpsRoleSwitch(switchW);
                 var bottom = config.CompactBottom;
                 var rowY = wrap ? ImGui.GetCursorScreenPos().Y : segAt.Y;
-                var rowH = MathF.Max(ImGui.GetItemRectSize().Y, stopSize.Y);
+                var rowH = MathF.Max(MathF.Max(ImGui.GetItemRectSize().Y, stopSize.Y), toysSize.Y);
+                var toysAt = new Vector2(wrap ? left : segAt.X + switchW + 8 * Scale, rowY + (rowH - toysSize.Y) / 2);
+                ImGui.SetCursorScreenPos(toysAt);
+                var toysLit = plugin.toyboxWindow?.IsOpen == true || plugin.HoldingToys;
+                if(DpsPill("dpstoybox", "玩具", toysSize, DpsPinkLit, !toysLit)) plugin.toyboxWindow?.TogglePanel(UiPanelState.ButtonCenter);
+                Tip("可拿在左手或右手的互动玩具");
                 changed |= DpsSwitch("dpsautoalign", "自动对齐", ref config.AutoAlign, new Vector2(left + width, rowY + (rowH - 18 * Scale) / 2));
                 Tip("开始前先与对方对齐——SimpleHeels 会移动你，动画也会与对方同步。");
                 if(rows.Count > 0) {
-                    var stopX = left + width - alignWidth - 14 * Scale - stopSize.X;
+                    var stopX = MathF.Max(toysAt.X + toysSize.X + 6 * Scale, left + width - alignWidth - 14 * Scale - stopSize.X);
                     ImGui.SetCursorScreenPos(new Vector2(stopX, rowY + (rowH - stopSize.Y) / 2));
                     if(DpsPill("dpsstopall", "全部停止", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
                     Tip("结束所有与你有关的进行中项目——你的，以及别人在你身上的。");

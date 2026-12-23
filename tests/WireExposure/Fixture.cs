@@ -164,6 +164,7 @@ sealed class Fixture : IWire {
 #if WIRE1464
     private const string page = "";
     private const string stamp = "";
+    private readonly HashSet<string> handsUntickTaken = new();
     private readonly System.Diagnostics.Stopwatch clock = new();
     private string GrabTitsState() => string.Empty;
     private string MilkKeyState() => string.Empty;

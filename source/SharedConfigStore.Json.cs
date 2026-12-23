@@ -89,7 +89,7 @@ internal sealed partial class SharedConfigStore {
             var result = new JArray();
             for(var i = 0; i < items.Count; i++) {
                 var item = items[i];
-                var key = item is JObject o ? o["Uid"] != null ? "Uid" : o["Ident"] != null ? "Ident" : null : null;
+                var key = item is JObject o ? o["Ident"] != null ? "Ident" : o["Uid"] != null ? "Uid" : null : null;
                 JToken? Find(JArray? values) => key == null ? values?.ElementAtOrDefault(i)
                     : values?.OfType<JObject>().FirstOrDefault(v => JToken.DeepEquals(v[key], item[key]));
                 result.Add(Preserve(Find(old), Find(prior as JArray), item));
@@ -107,6 +107,8 @@ internal sealed partial class SharedConfigStore {
                string.IsNullOrWhiteSpace((string?)pair[identifier]) || !seen.Add((string)pair[identifier]!)) throw Invalid();
             foreach(var p in pair.Properties()) {
                 if((p.Name.EndsWith("Ok", StringComparison.Ordinal) || p.Name == "Paused") && p.Value.Type != JTokenType.Boolean)
+                    throw Invalid();
+                if(p.Name == "Uid" && p.Value.Type != JTokenType.String)
                     throw Invalid();
                 if(p.Name == "PairEmotes" && p.Value.Type != JTokenType.Null &&
                    (p.Value.Type != JTokenType.Integer || (long)p.Value is < 0 or > 2))

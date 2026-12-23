@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
     internal Settings ShallowCopy() => (Settings)MemberwiseClone();
-    public int Version { get; set; } = 48;
+    public int Version { get; set; } = 49;
     public bool Enabled = true;
     // Persisted only in GrabbySlappyUI/ui-settings.json by SharedConfigStore.
     public bool PurpleTheme = true;
@@ -60,6 +60,16 @@ public sealed class Settings : IPluginConfiguration {
     public bool RueBelly;                      // belly: the iv_fukubu_phys soft bones instead of j_sebo_a
     public bool ThighJiggleBones;              // thighs: the iv_daitai_phys soft bones instead of j_asi_a
     public bool ShowCircles;
+    public bool ShowHandPreview = true;         // (a ghost of your hand where a grab or slap would land)
+    public Dictionary<string, float[]>? RpEdits;   // (RP props: how you've moved the hand that holds each - by prop and hand)
+    public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
+    public float RpLipAt;                         // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right)
+    public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: RpSmoke.cs)
+    public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
+    public float RpLife = 1;                    // (RP props: how much a hand that only holds one moves by itself, 0 to 2)
+    public bool ShowPosePreview = true;         // (a sign's or a toy's hand lit itself, to move it by - HandleGhost.cs; off: a circle)
+    public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
+    public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
@@ -268,6 +278,7 @@ public sealed class Settings : IPluginConfiguration {
     public int IdleFaceMouth;                // (combined: the mouth's expression - 0: none, the mouth left as it is)
     public List<IdleFacePreset>? IdleFaceFavorites = new();   // (saved idle faces, by name - IdleFace.cs)
     public bool IdleFaceTongue, IdleFaceDrool;  // ...the tongue out; drool off the lips (or the tongue)
+    public string? FacePoseFolder;             // (where Export Pose saved last)
     public float IdleFaceTongueLift;            // ...the tongue tipped up (+) or down (-), degrees
     public float FaceTongueLift;                // the DPS faces' tongue tipped up (+) or down (-), degrees
     public float FaceTongueSide;                // ...and swung left (-) or right (+), degrees
@@ -419,6 +430,19 @@ public sealed class Settings : IPluginConfiguration {
     public bool DpsDefaults4;                   // (the spots and the test prop's places as they now come: put in once)
     public float[]? DpsPropOffsets;
     public float DpsToySpeed = 80f, DpsToySize = 1f;   // the test toy: strokes a minute, its size
+    public int ToyMotionKey;                   // the Toybox's Motion key (ToyBox.cs)...
+    public bool ToyMotionToggle = true;         // ...pressed once on, once off (false: on while held)
+    public float ToySpeed = 45f, ToyDepth = 0.75f, ToyDepthMin = 0.15f;   // ...strokes a minute, how deep and how shallow (of what the toy can)
+    public System.Numerics.Vector3[]? ToyColors;    // each toy's colour (null: as they come)...
+    public System.Numerics.Vector3[]? ToyAccents;   // ...and its second colour (the base, the head...)
+    public float ToyVibe = 1f;                  // the wand's buzz (0: off)
+    public float ToyFloppy = 1f;                // how much the toys sag and wobble (0: stiff)
+    public float[]? ToySizes;                   // (before: one size for both - read for the two below till they're set)
+    public float[]? ToyLengths;                 // ...and length
+    public float[]? ToyWidths;                  // ...and thickness
+    public float[]? ToyClears;                  // ...and how see-through (0: solid)
+    public int ToyPattern;                      // the strokes' pattern (ToyBox.cs ToyPatternNames)
+    public Dictionary<string, float[]>? ToyEdits;   // the hand holding a toy moved: "toy:side" - as SignEdits
     public int DpsToyHole = -1;                 // ...the spot it goes into (-1: each in turn)              // the DPS test prop: each spot's own offset - pussy, butthole, mouth x (right, up, forward m; tilt, turn, roll deg)
     public float[] JiggleStrength = { 1f, 1f, 1f, 3f };      // ...and how strong (1: as it comes)
     public bool DpsShowSpots = true;            // your spots shown on you - while their settings are open in the DPS tab
@@ -444,8 +468,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool PhoneGrid = true, PhonePortrait, PhoneSquare;   // (the last two: from before there were more shapes - read once, into the one below)
     public string PhoneShape = "16:9";          // (the shot's shape - PhoneCaption.cs)
     public float PhoneTextAt = .62f, PhoneTextTall = 1f;   // (the text on the shot: how far down it, how tall its bar - times the text's own)
-    public bool PhoneCrowd;                    // (everyone around looks at the camera - on your screen only)
-    public float PhoneCrowdWithin = 8f;        // (...everyone this near you, metres)
+    public float PhoneCrowdWithin = 8f;        // (the people around, listed on the phone: this near you, metres)
+    public bool PhoneCrowdNpc = true, PhoneCrowdPc = true;   // (...NPCs, players)
     public bool PhoneRightHand;                 // the phone in the right hand: every mode's setup mirrored
     public int PhoneAimKey = (int)VirtualKey.SHIFT;   // held in Selfie: the phone stays where it's held, the camera turns its view (down over your body); a tap: back on your face. 0 = not set
     // the phone camera's field of view - radians, as the game (and Cammy) have it: the game's own is 0.78, zooming in to
@@ -482,6 +506,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool PovHead;                        // POV (General tab): your head shrunk and moved down in first person - only on your screen
     public float PovHeadSink = 15f;             // ...moved down this far (cm)
     public float PovHeadSize = 1f;              // ...shrunk to this (% of its size)
+    public bool RpSounds = true;                // props: a lighter, smoke breathed out
     public bool SoundLeash = true, SoundSlaps = true, SoundKiss = true, SoundDps = true;   // leash / chain, slaps, kisses, DPS (moans, impacts, sucks, gags)
     public bool SoundChainMoving = true;        // the leash's chain clinking while it swings (walking, dancing) - off: only its clicks, pops, rattles and yanks
     public float SoundLeashVolume = 1f;         // the leash's sounds this loud (on top of the volume; 1: as they come)
@@ -497,6 +522,7 @@ public sealed class Settings : IPluginConfiguration {
     public string SyncServer = string.Empty;    // empty: the default server
     public string DevKey = string.Empty;
     public bool AutoPair = true;
+    public bool AutoPrefsHaveCodes;            // (each auto pair's choices kept with their sync code - CodeTrust.cs)
     public System.Collections.Generic.List<AutoPairPref> AutoPairPrefs = new();   // (per auto pair: paused, no hand holding / leash requests)                       // auto-pair with people another sync plugin syncs you with (AutoPair.cs)        // (the dev's tools: unlocked by the dev key - /slappy devkey)
     // the sync code is per character: these two are the character logged in now's (SyncOwner's) - the others' are kept
     // in CharacterSyncs, and swapped in when you log in with them (Sync.cs)
@@ -523,6 +549,8 @@ public sealed class Settings : IPluginConfiguration {
     public int ToysStopKey;                     // press: every toy stops, toys turned off. 0 = not set
     public bool ToysRemoteTaken = true;         // a pair's toy remote on your toys (RemoteToy.cs): your real toys buzz with it...
     public float ToysRemoteStrength = 1f;       // ...this strong (of the max)
+    public bool ToysWandTaken = true, ToysWandGiven;   // the wand (the Toys window): your real toys buzz with it - on you / yours on someone...
+    public float ToysWandStrength = 1f;         // ...this strong (of the max)
     // the toy remote (RemoteToy.cs): your toys a pair's remote buzzes - one per kind (vibrator, plug, penis ring, nipple clamps)
     public RemoteToyGear[] RemoteToys = Plugin.RemoteToyDefaults();
     public bool RemoteToyPhone = true;          // your remote: the phone in your hand while it's on
@@ -594,6 +622,19 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void InitializeRuntime() {
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
+        // (a cigarette held reversed: up by the shoulder now by itself - what it was moved by before, dropped once)
+        if(config.RpHolds < 1) {
+            if(config.RpEdits != null) foreach(var key in new List<string>(config.RpEdits.Keys)) if(key.Contains(".4:")) config.RpEdits.Remove(key);
+            config.RpHolds = 1;
+        }
+        // (no switches for these any more: a hand's own little motion, smoke and all - always, as they come)
+        (config.RpLife, config.RpSmoke) = (1, true);
+        // (once: a cigarette, a joint start out held Reversed - what was picked before that's let go of)
+        if(config.RpHolds < 2) {
+            config.RpPoses = null;
+            config.RpLipAt = 0;
+            config.RpHolds = 2;
+        }
         // (the leash skins: no glow - any tuned with some had it put to 0, once)
         if(!config.LeashGlowCleared) {
             if(config.LeashSkinLooks != null) foreach(var look in config.LeashSkinLooks.Values) if(look != null) look.Glow = 0;
@@ -1017,6 +1058,13 @@ public sealed partial class Plugin : IDalamudPlugin {
             config.Version = 48;
             Save();
         }
+        if(config.Version < 49) {
+            // (the hand previews, two of them now: both on for everyone to begin with)
+            config.ShowHandPreview = config.ShowPosePreview = true;
+            config.Version = 49;
+            Save();
+        }
+        GiveAutoPrefsCodes();
         if(migrationDirty) store.Save(PersistentSettings());
         RequireExclusive();
         runtimeStarted = true;
@@ -1051,7 +1099,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsDevWindow = new DpsDevWindow(this);
         windows.AddWindow(dpsDevWindow);
         dpsConfigWindow = new DpsConfigWindow(this);
+        toyboxWindow = new ToyboxWindow(this);
+        windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
+        perfWindow = new PerfWindowView(this);
+        devWindows.AddWindow(perfWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
         cageWindow = new CageWindow(this);
@@ -1062,6 +1114,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(idleFaceWindow);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
+        windows.AddWindow(rpWindow = new RpPropsWindow(this));
         faceCaptureWindow = new FaceCaptureWindow(this);
         windows.AddWindow(faceCaptureWindow);
         handDemoWindow = new HandDemoWindow(this);
@@ -1077,7 +1130,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.Draw += OnDraw;
         Client.TerritoryChanged += TerritoryChanged;
+        WarmUp();   // (all our code compiled ahead - Warm.cs)
         ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
+        PenumbraStartListen();
         Client.Logout += OnLogout;
         ContextMenu.OnMenuOpened += OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
@@ -1092,6 +1147,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
                 else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
                 else if(arg.Equals("sticks", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) { collideShown = !collideShown; Chat.Print($"[Slappy & Grabby] the bodies' sticks {(collideShown ? "shown" : "hidden")}"); } }
+                else if(arg.Equals("perf", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("perf ", StringComparison.OrdinalIgnoreCase)) PerfCommand(arg[4..].Trim());
                 else if(arg.Equals("debug", StringComparison.OrdinalIgnoreCase)) {
                     // (anyone: logging on / off - for a bug we can't see ourselves)
                     config.DebugLog = !config.DebugLog;
@@ -1189,12 +1245,14 @@ public sealed partial class Plugin : IDalamudPlugin {
                         arg.Equals("let go all", StringComparison.OrdinalIgnoreCase) || arg.Equals("letgoall", StringComparison.OrdinalIgnoreCase)) {
                     LetGoOfEverything("/slappy " + arg.ToLowerInvariant());
                     StopDangleUnlessKept();
+                    PutPropsAway();
                     Say("[Slappy & Grabby] 已松开一切——手、牵引绳、与任何人的同行。");
                 }
                 else if(arg.Equals("move", StringComparison.OrdinalIgnoreCase)) notesMoving = !notesMoving;
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.TogglePanel();
                 else if(arg.Equals("faces", StringComparison.OrdinalIgnoreCase) || arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.TogglePanel();
                 else if(arg.Equals("signs", StringComparison.OrdinalIgnoreCase)) signsWindow.TogglePanel();
+                else if(arg.Equals("props", StringComparison.OrdinalIgnoreCase)) rpWindow.TogglePanel();
                 else if(arg.Equals("photo", StringComparison.OrdinalIgnoreCase)) { if(phoneUp) TakePhonePhoto(); else Say("[Slappy & Grabby] 请先拿出手机：/slappy phone。"); }
                 else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) LowerSign();
                 else if(arg.StartsWith("face ", StringComparison.OrdinalIgnoreCase) && !arg.Equals("face record", StringComparison.OrdinalIgnoreCase) &&
@@ -1272,6 +1330,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private void StopRuntime() {
         if(!runtimeStarted) return;
         runtimeStarted = false;
+        warmStop = true;
+        perfOn = false;
+        try { (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); } catch(Exception ex) { Log.Error(ex, "Saving pending settings failed."); }
         ResetShotSession();
         ResetCorruption();
         corruption?.Dispose();
@@ -1288,6 +1349,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(UnhookRender);
+        Step(() => nativeGhostWork?.Wait(TimeSpan.FromSeconds(5)));   // (none of ours left running in code that's gone)
+        Step(() => nativeGhostHost?.Dispose());
+        Step(RpDispose);
+        Step(PovHeadBack);   // (your head, shrunk in first person: as it was)
         Step(() => ResetCharacterEffects(true));
         Step(RestoreDpsSpeed);
         Step(() => CloseConsentToasts(true));
@@ -1295,6 +1360,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(RemoveNoteBars);
         Step(StopIpc);
         Step(ActorAnimsUnlisten);   // (Penumbra's file loads: not into code that's gone)
+        Step(PenumbraStartUnlisten);
         Step(() => { if(statsUnsaved) Save(); });
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
         Step(StopWalkHook);
@@ -1313,6 +1379,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(RemoveServerInfoBar);
         Step(() => LockCameraZoom(false));   // (the camera's zoom as it was)
         Step(PutPhoneAway);
+        Step(ReleaseFaces);
         Step(RemovePhoneLight);
         Step(RemoveOwnedCommands);
         Step(() => Interface.UiBuilder.OpenMainUi -= OpenSettings);
@@ -1328,7 +1395,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => HideTargetArrow(false));
         Step(StopSync);
         Step(ShutdownToys);
+        Step(() => ShowLeader(0, null, default));   // (the one leading you: drawn where they are again)
         Step(StopLead);
+        Step(BringBackFloatedOff);
         Step(StopSounds);
         Step(ActorsRemoveAll);   // (actors: their collections, Customize+ profiles and Glamourer state with them)
         Step(RemoveAllLeashActors);
@@ -1349,10 +1418,12 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal void Save() {
         if(blocked != null || pendingConflict != null) return;
         if(initializing) { migrationDirty = true; return; }
+        var from = System.Diagnostics.Stopwatch.GetTimestamp();
         try {
             if(!mainConfig.Enabled || LinkOptions != lastOptions) ResetCorruption();
             store.Save(PersistentSettings());
         } catch(Exception) { BlockStorage(); }
+        finally { savedMs += System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds; }
     }
 
     // (each of the frame's steps on its own: one that fails doesn't stop the ones after it - said once every few
@@ -1373,16 +1444,29 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>Debug logging on: a part of the frame that held the game up (a hitch) named in the log.</summary>
     private void SlowStep(string name, long start) {
-        if(!LoggingOn) return;
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        if(ms >= SlowStepMs) Log.Warning($"[hitch] '{name}' took {ms:0} ms");
+        if(ms > slowest.Ms) slowest = (name, ms);
+        if(LoggingOn && ms >= SlowStepMs) Log.Warning($"[hitch] '{name}' took {ms:0} ms");
     }
     private const double SlowStepMs = 40;
+
+    // (a freeze, with the logging on: how long, and what of it was code compiled, memory cleaned, settings written)
+    private const double FreezeMs = 100;   // (as Dalamud counts one)
+    private (string Name, double Ms) slowest;
+    private double savedMs;   // (writing the settings, this frame)
+    private static (long At, TimeSpan Jit, TimeSpan Pause) FreezeWatch() =>
+        (System.Diagnostics.Stopwatch.GetTimestamp(), System.Runtime.JitInfo.GetCompilationTime(currentThread: true), GC.GetTotalPauseDuration());
+
+    private void SayFreeze(string what, (long At, TimeSpan Jit, TimeSpan Pause) from) {
+        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(from.At).TotalMilliseconds;
+        if(!LoggingOn || ms < FreezeMs) return;
+        var now = FreezeWatch();
+        Log.Warning(FormattableString.Invariant($"[freeze] {what} took {ms:0} ms: compiling {(now.Jit - from.Jit).TotalMilliseconds:0}, garbage {(now.Pause - from.Pause).TotalMilliseconds:0}, saving settings {savedMs:0}{(slowest.Name != null ? $"; most of it '{slowest.Name}' {slowest.Ms:0}" : "")} (code ready: {warmNote})"));
+    }
 
     private DateTime offAt;   // (when the plugin was turned off - default while it's on)
 
     private void LowerSign() {
-        signEditOn = false;
         duoState = null;
         characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
     }
@@ -1395,8 +1479,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private void ClearCharacterSelections(bool sessionEnding) {
-        signEditOn = signGizmoBusy = false;
-        signGizmoDrag = (-1, false);
+        signGizmoBusy = false;
+        signGizmoDrag = -1;
         droolPick = null;
         if(sessionEnding || !mainConfig.PreserveSign) LowerSign();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
@@ -1408,11 +1492,39 @@ public sealed partial class Plugin : IDalamudPlugin {
         LetGoOfEverything("plugin turned off");
         Step("restore DPS speed", StopDpsSpeed);
         try { StopToys(); } catch(Exception) { }
+        try { PutToysAway(); } catch(Exception) { }
+        try { RpClear(); } catch(Exception) { }
         try { HugRelease(); } catch(Exception) { }
         try { RemoteStop(null); } catch(Exception) { }
-        if(phoneUp) PutPhoneAway();
-        if(fightOn) FightCommand("leave");
+        void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[off] {ex.Message}"); } }
+        Try(PutPhoneAway);
+        Try(ReleaseFaces);
+        Try(() => { fightMe.Down = false; FightEnd(string.Empty); });   // (knocked out too: nothing gets you up while it's off)
         partialSelf = null; partialLookups.Clear();   // (partial undressing: nothing looked up comes off later)
+        // (what's otherwise given back bit by bit, every frame - with the plugin off none of those steps run: all of it now)
+        Try(LetGoAllHeld);   // (first: while someone's held, where they're put isn't taken)
+        Try(EndLed);
+        Try(BringBackFloatedOff);
+        Try(() => ShowLeader(0, null, default));
+        Try(EndLeaderCopy);
+        carriedByOwner = 0;
+        carriedLocked = leashedByPair = onPairLeash = false;
+        walkTarget = null;
+        walkFacing = float.NaN;
+        followingPair = softJump = false;
+        followedOwner = 0;
+        gameFollowStopFrames = 0;
+        Try(RestoreWalkToggle);
+        Try(RestoreLegacyMovement);
+        Try(() => LockCameraZoom(false));
+        Try(() => { if(targetCircleWas == true) GameConfig.UiControl.Set("TargetCircleType", 1u); targetCircleWas = null; });
+        Try(() => HideTargetArrow(false));
+        crouchWheelWanted = false;
+        carryNow = Array.Empty<CarryPair>(); carryEase.Clear();
+        Try(HideCarriedWeapons);   // (nobody carried now: their weapons shown again)
+        Try(SequenceStop);
+        Try(ClearDpsWatch);
+        Try(RemoveAllLeashActors);
         Say("[Slappy & Grabby] 已关闭——一切已停止，同步已断开。");
     }
 
@@ -1427,9 +1539,12 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HashSet<nint> deltaAlive = new();
 
     private void OnDraw() {
-        if(blocked != null || !runtimeStarted) return;
+        if(blocked != null || !runtimeStarted || !CodeReady) return;   // (loading: still being compiled - Warm.cs)
+        slowest = default;
+        savedMs = 0;
+        var watch = FreezeWatch();
         UiTheme.BeginThemeFrame(config.PurpleTheme);
-        DrawFrame();
+        try { DrawFrame(); } finally { SayFreeze("our drawing", watch); }
         Step("theme reveal", UiTheme.EndThemeFrame);
     }
 
@@ -1443,7 +1558,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             NoteCombos();
             KeepDevWindowsClosed();
             // (the settings window closed while it waited for a key: not waiting any more - or no key of ours works)
-            if(CapturingKey != 0 && !settingsWindow.CaptureVisible) CancelCapture();
+            // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
+            var setElsewhere = CapturingKey == 18 ? phoneUp && !GameGui.GameUiHidden
+                : CapturingKey is >= 19 and <= 21 && Dalamud.Bindings.ImGui.ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
+            if(CapturingKey != 0 && !setElsewhere && !settingsWindow.CaptureVisible) CancelCapture();
             MoreArmExamples = config.MoreArmExamples;
         });
         Step("server info bar", UpdateServerInfoBar);
@@ -1466,6 +1584,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("floor probe", UpdateFloorProbe);
         if(cumGroupTerritory != (ushort)Client.TerritoryType) ResetShotSession();
         Step("sync", UpdateSync, ResetCorruption);
+        Step("code trust", UpdateTrust);
         Step("hand consent", UpdateHandConsent);
         Step("pair emotes", UpdateDuo);
         Step("leash consent", UpdateLeashConsent);
@@ -1538,7 +1657,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("leash actors", UpdateLeashActors);
         Step("render order", KeepRenderOrder);
         Step("phone", UpdatePhone);
-        Step("sign handles", () => { DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); });
+        Step("toybox", UpdateToybox);
+        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); }, RpClear);
+        Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); LightHoldElbow(); EndHandles(); });
+        Step("face pose export", UpdateFacePoseExport);
         Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
@@ -1554,6 +1676,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         if(dpsConfigWindow.IsOpen || holeSeeThroughOn != 0) Step("spot preview", HoleSeeThroughApply, HoleSeeThroughOff);
         devWindows.Draw();
+        if(perfTestAt >= 0) DrawPerfTest();
         SlowStep("windows", windowsStart);
         Step("consent notifications", () => CloseConsentToasts());
         Step("side tabs", DrawSideTabs);
@@ -1605,9 +1728,13 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private nint OnRender(nint a1, nint a2, nint a3, int a4) {
+        if(!CodeReady) return renderHook!.Original(a1, a2, a3, a4);
         inBoneUpdate = true;
+        slowest = default;
+        savedMs = 0;
+        var watch = FreezeWatch();
         LookAtRenderOrder();
-        try { return OnRenderBones(a1, a2, a3, a4); } finally { inBoneUpdate = false; }
+        try { return OnRenderBones(a1, a2, a3, a4); } finally { inBoneUpdate = false; SayFreeze("the bone update (the game's own in it)", watch); }
     }
 
     private nint OnRenderBones(nint a1, nint a2, nint a3, int a4) {
@@ -1636,7 +1763,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("soft")) { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
-            using(Time("hands")) { DropGoneHolds(); ApplyHands(); }
+            using(Time("hands")) { DropGoneHolds(); DrawHandPreviewRender(); ApplyHands(); }
             LegTrace("hands");
             HeadTrace("hands");
             using(Time("leash")) ApplyLeashes();
@@ -1654,7 +1781,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
             HeadTrace("dangle+limits");
-            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); }
+            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); ApplyToybox(); ApplyRpProps(); }
             HeadTrace("dps");
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); ApplyRemoteClamps(); ApplyPatKicks(); }
             HeadTrace("jiggle");
@@ -1699,6 +1826,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         var result = renderHook!.Original(a1, a2, a3, a4);
         // (the faces and mouths as drawn - Customize+ and all - before anything's taken away below)
         try { RecordFacesDrawn(); } catch(Exception ex) { Log.Warning($"[faces] recording them as drawn failed ({ex.Message})"); }
+        try { RecordRpHeads(); RecordRpHands(); } catch(Exception ex) { Log.Warning($"[props] measuring the hands as drawn failed ({ex.Message})"); }
+        try { RecordHandleGhost(); } catch(Exception ex) { DropHandleGhost(); Log.Warning($"[hands] the hand's own handle failed ({ex.Message})"); }
+        try { RecordShaftsDrawn(); } catch(Exception ex) { softDrawnNow.Clear(); Log.Warning($"[soft] measuring them as drawn failed ({ex.Message})"); }
         // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.
         // Taken away from the UI before, Customize+ still had them in its list for this frame and read the gone one's
         // skeleton: the game crashed)

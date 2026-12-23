@@ -20,6 +20,7 @@ namespace GrabbySlappy;
 public sealed class AutoPairPref {
     public Settings.EmotePolicy? PairEmotes;
     public string Ident = string.Empty;  // their character's hash
+    public string Uid = string.Empty;    // the sync code these were given to (another code on that character: asked again - CodeTrust.cs)
     public string Name = string.Empty;   // (as last seen - for the list)
     public bool Paused;                  // not auto-paired with them
     public bool HandsOk;                 // whitelisted for walking hand in hand (no asking) - like a pair's
@@ -119,7 +120,7 @@ public sealed partial class Plugin {
             identsAt = DateTime.UtcNow;
             RefreshIdents();
         }
-        while(pending-- > 0 && sync.Inbox.TryDequeue(out var message)) HandleSync(message);
+        while(pending-- > 0 && sync.Inbox.TryDequeue(out var message)) TakeSync(message);
         UpdateAutoPairs();
         RetryAutoHeld();
         RetryDirectHeld();
@@ -172,8 +173,8 @@ public sealed partial class Plugin {
 
     private static readonly JsonSerializerOptions PairJson = new() { IncludeFields = true };
 
-    /// <summary>A pair says they're this character: taken if it's the code first seen on them (or one you added after
-    /// removing that one) - else not (someone else claiming to be them), said once.</summary>
+    /// <summary>A pair says they're this character: taken if it's the code first seen on them, or one you said is theirs
+    /// now - else not (someone else claiming to be them), said once.</summary>
     private string PinnedIdent(string uid, string ident) {
         if(ident.Length == 0 || uid.Length == 0) return ident;
         // (nobody else is your own character: a pair saying so isn't taken - their hands would be drawn as yours)
@@ -183,34 +184,45 @@ public sealed partial class Plugin {
         }
         var now = DateTime.UtcNow;
         if(config.CodePins.TryGetValue(ident, out var pin) && pin.Uid != uid && (now - pin.Seen).TotalDays < PinDays) {
-            // (a friend's new code: you added the new one and the old one isn't in your list any more)
-            var added = config.SyncPairs.Any(p => p.Uid == uid) && !config.SyncPairs.Any(p => p.Uid == pin.Uid);
-            // (the old code gone quiet on them - reset the plugin, reinstalled, another PC: the new one's theirs now. Only
-            // two codes on the one character at once - one of them pretending - is turned away)
-            var oldStill = pinActive.TryGetValue(ident, out var active) && active.Uid == pin.Uid && (now - active.At).TotalSeconds < PinQuietSeconds;
-            if(!added && !oldStill) {
-                Log.Warning($"[sync] {uid} takes over a character first seen with another code ({pin.Uid}), quiet for a while - taken");
-                added = true;
+            // (never by itself - one of your own pairs could show up as someone else you'd met: two codes on the one
+            // character at once, one of them's pretending; the known one quiet - reinstalled, another PC - you're asked:
+            // CodeTrust.cs)
+            if(!KnownCodeActive(ident, pin.Uid)) AskTrust(uid, ident, pin.Uid);
+            else if(pinSaid.Add(uid + ident)) {
+                Log.Warning($"[sync] {uid} says they're a character first seen with another code ({pin.Uid}) - not taken");
+                Say("[Slappy & Grabby] 有人声称是某个角色但同步码不符——已忽略。");
             }
-            if(!added) {
-                if(pinSaid.Add(uid + ident)) {
-                    Log.Warning($"[sync] {uid} says they're a character first seen with another code ({pin.Uid}) - not taken");
-                    Say("[Slappy & Grabby] 有人声称是某个角色但同步码不符——已忽略。");
-                }
-                return string.Empty;
-            }
+            return string.Empty;
         }
-        if(pinActive.Count > 3000) pinActive.Clear();
-        pinActive[ident] = (uid, now);
-        if(pin == null || pin.Uid != uid || (now - pin.Seen).TotalDays > 1) {
-            config.CodePins[ident] = new CodePin { Uid = uid, Seen = now };
-            if(config.CodePins.Count > 3000)
-                foreach(var old in config.CodePins.OrderBy(p => p.Value.Seen).Take(500).Select(p => p.Key).ToList()) config.CodePins.Remove(old);
-            Save();
+        // (only one around you, or known as theirs: made-up ones don't fill this)
+        if(byIdent.ContainsKey(ident) || pin?.Uid == uid) {
+            if(pinActive.Count > 3000) pinActive.Clear();
+            pinActive[ident] = (uid, now);
         }
+        PinHere(uid, ident);
         return ident;
     }
 
+    /// <summary>A character written down as this code's: only one really around you - a made-up one never is - and only so
+    /// many new ones a code (else one pair could fill the list, and push the real ones out).</summary>
+    private void PinHere(string uid, string ident) {
+        if(ident.Length == 0 || !byIdent.ContainsKey(ident)) return;
+        var now = DateTime.UtcNow;
+        var known = config.CodePins.TryGetValue(ident, out var pin) && pin.Uid == uid;
+        if(known && (now - pin!.Seen).TotalDays <= 1) return;
+        if(!known) {
+            var made = pinsMade.GetValueOrDefault(uid);
+            if(made >= PinsMost) return;
+            pinsMade[uid] = made + 1;
+        }
+        config.CodePins[ident] = new CodePin { Uid = uid, Seen = now };
+        if(config.CodePins.Count > 3000)
+            foreach(var old in config.CodePins.OrderBy(p => p.Value.Seen).Take(500).Select(p => p.Key).ToList()) config.CodePins.Remove(old);
+        statsDirty = true;   // (saved with the counts: within a minute, and on unloading)
+    }
+
+    private const int PinsMost = 20;   // (new characters one code can be written down for, till the plugin's loaded again)
+    private readonly Dictionary<string, int> pinsMade = new();
     private const double PinDays = 90;   // (a character not seen this long: their code may be claimed afresh)
     private readonly HashSet<string> pinSaid = new();
     private const double PinQuietSeconds = 120;   // (the code a character's pinned to, last heard this long ago: another may take it over)
@@ -292,7 +304,15 @@ public sealed partial class Plugin {
             if(!TryGetAuthorizedOwner(uid, out _)) continue;
             directWaiting.Remove(uid);
             directReplaying = true;
-            try { HandleSync(held.State); } finally { directReplaying = false; }
+            try { TakeSync(held.State); } finally { directReplaying = false; }
+        }
+    }
+
+    /// <summary>A message taken - one that can't be read: only that one left out, not the rest of what sync does.</summary>
+    private void TakeSync(string text) {
+        try { HandleSync(text); }
+        catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
+            if(badStateSaid.Add(string.Empty)) Log.Warning($"[sync] a message couldn't be read - skipped ({ex.Message})");
         }
     }
 
@@ -339,6 +359,7 @@ public sealed partial class Plugin {
                        (access == PairAccess.Auto && (!byIdent.TryGetValue(ident, out var actor) || !IsLocalAutoPair(ident, actor))) ||
                        PinnedIdent(uid, ident).Length == 0) {
                         ForgetPeer(uid);
+                        TrustHeard(uid, ident, text);
                         if(ident.Length == 24 && ident.All(char.IsAsciiHexDigitUpper)) AutoHold(uid, text, false);
                         break;
                     }
@@ -370,6 +391,11 @@ public sealed partial class Plugin {
                     var uid = Str(root, "from");
                     if(!TryGetAuthorizedOwner(uid, out var owner)) { DropRemote(uid); AutoHold(uid, text, true); DirectHold(uid, text); break; }
                     directWaiting.Remove(uid);   // (this one's newer than any held)
+                    // (they told you who they are before you saw them: gone by only now that you do - written down as theirs,
+                    // or turned away if it's someone else's. Asked again now and then, not with every one of theirs)
+                    if(syncPeers.TryGetValue(uid, out var from) &&
+                       !(pinActive.TryGetValue(from.Ident, out var spoke) && spoke.Uid == uid && (DateTime.UtcNow - spoke.At).TotalSeconds < 30) &&
+                       PinnedIdent(uid, from.Ident).Length == 0) { ForgetPeer(uid); break; }
                     try { ReceiveState(uid, owner, root); }
                     catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
                         if(badStateSaid.Add(uid)) Log.Warning($"[sync] pair {uid} sent something unreadable - skipped ({ex.Message})");
@@ -764,7 +790,7 @@ public sealed partial class Plugin {
         }
         UiTheme.Collapsible(idPrefix + "auto_perm_" + row.Ident, expandedPair == row.Ident, () => {
             // Drawing (including the closing animation) must not pin a copy of the defaults.
-            var pref = AutoPrefFor(row.Ident);
+            var pref = AutoPrefShown(row.Ident);
             var hands = pref?.HandsOk ?? config.DefHandsOk;
             var carry = pref?.CarryOk ?? config.DefCarryOk;
             var kiss = pref?.KissOk ?? config.DefKissOk;

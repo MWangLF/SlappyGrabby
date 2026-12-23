@@ -25,6 +25,51 @@ public sealed partial class Plugin {
         return pressed;
     }
 
+    /// <summary>A button with a small picture left of its name: drawn round a point, this big.</summary>
+    private static bool PhoneLabelled(string id, string label, Vector2 size, bool selected, Action<ImDrawListPtr, Vector2, float> picture) {
+        var pressed = PhoneButton("##phone" + id, size, selected);
+        var at = ImGui.GetItemRectMin();
+        var em = ImGui.GetFontSize();
+        var gap = .35f * em;
+        var text = ImGui.CalcTextSize(label);
+        var x = at.X + (size.X - em - gap - text.X) / 2;
+        var middle = at.Y + size.Y / 2;
+        var draw = ImGui.GetWindowDrawList();
+        if(selected) ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.OnAccent);
+        picture(draw, new Vector2(x + em / 2, middle), em);
+        draw.AddText(new Vector2(MathF.Round(x + em + gap), MathF.Round(middle - text.Y / 2)), ImGui.GetColorU32(ImGuiCol.Text), label);
+        if(selected) ImGui.PopStyleColor();
+        return pressed;
+    }
+
+    private static Action<ImDrawListPtr, Vector2, float> PhonePicture(FontAwesomeIcon icon) => (draw, centre, em) => {
+        SharpFonts.PushIcon();
+        var glyph = icon.ToIconString();
+        draw.AddText(centre - ImGui.CalcTextSize(glyph) / 2, ImGui.GetColorU32(ImGuiCol.Text), glyph);
+        ImGui.PopFont();
+    };
+
+    /// <summary>The shot's shape, as wide and tall as it is.</summary>
+    private void ShapePicture(ImDrawListPtr draw, Vector2 centre, float em) {
+        var aspect = PhoneShapes[PhoneShapeNow].Aspect;
+        if(aspect == 0) aspect = Math.Clamp(phoneAspect, .3f, 4);
+        var half = (aspect >= 1 ? new Vector2(em, em / aspect) : new Vector2(em * aspect, em)) / 2;
+        draw.AddRect(centre - half, centre + half, ImGui.GetColorU32(ImGuiCol.Text), 1.5f * UiScale, ImDrawFlags.None, 1.4f * UiScale);
+    }
+
+    /// <summary>Noughts and crosses' lines.</summary>
+    private static void GridPicture(ImDrawListPtr draw, Vector2 centre, float em) {
+        var colour = ImGui.GetColorU32(ImGuiCol.Text);
+        var half = .46f * em;
+        var third = half / 3;
+        for(var side = -1; side <= 1; side += 2) {
+            draw.AddLine(centre + new Vector2(side * third, -half), centre + new Vector2(side * third, half), colour, 1.4f * UiScale);
+            draw.AddLine(centre + new Vector2(-half, side * third), centre + new Vector2(half, side * third), colour, 1.4f * UiScale);
+        }
+    }
+
+    private float crowdButtonAt;   // (the Group button's middle: its list drops from there)
+
     private void DrawPhoneToolbar() {
         settingsWindow.UpdateKeyCapture(config);   // (the aim key can be set from the bar: taken here too with the settings shut)
         var viewport = ImGui.GetMainViewport();
@@ -32,7 +77,7 @@ public sealed partial class Plugin {
         var pad = 10 * scale;
         var gap = 5 * scale;
         var height = MathF.Ceiling(MathF.Max(31 * scale, ImGui.GetFontSize() + 10 * scale));
-        var unit = MathF.Max(65 * scale, ImGui.CalcTextSize("自拍").X + 18 * scale);
+        var unit = MathF.Max(76 * scale, ImGui.CalcTextSize("设置").X + 1.35f * ImGui.GetFontSize() + 13 * scale);
         unit = MathF.Min(unit, (viewport.Size.X - 2 * pad - 8 * gap - 2 * height) / 7);
         var size = new Vector2(7 * unit + 2 * height + 8 * gap + 2 * pad, 2 * (height + pad) + gap * 3);
         var home = viewport.Pos + new Vector2((viewport.Size.X - size.X) / 2, viewport.Size.Y - size.Y - 26 * scale);
@@ -74,35 +119,44 @@ public sealed partial class Plugin {
             ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 1f);
             ImGui.BeginDisabled(phoneBarMoving);
             var tab = new Vector2(unit, height);
-            void Mode(string label, int mode, string hint) {
-                if(mode != 0) ImGui.SameLine();
-                if(PhoneButton(label, tab, phoneCam == mode)) phoneCam = mode;
-                if(ImGui.IsItemHovered()) PluginTip.Text(hint);
-            }
-            Mode("自拍", 0, "拖动可环绕旋转，滚轮可拉近或推远——伸出自拍杆时滚轮调整杆长。" + (config.PhoneAimKey == 0 ? "" :
-                $" 按住 {ComboLabel(config.PhoneAimKey)} 调整镜头朝向，轻按恢复居中。"));
-            Mode("后置", 1, "通过后置镜头观看。滚轮可缩放变焦。");
-            Mode("自己", 2, "看自己拿着手机的样子。");
-            ImGui.SameLine();
             var canSwap = PhoneHandCanSwap;
             ImGui.BeginDisabled(!canSwap);
-            if(PhoneButton(config.PhoneRightHand ? "右" : "左", new Vector2(height))) {
-                config.PhoneRightHand = !config.PhoneRightHand;
-                Save();
-            }
+            if(PhoneButton(config.PhoneRightHand ? "右" : "左", new Vector2(height))) SwapPhoneHand();
             ImGui.EndDisabled();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(canSwap ? "切换握持手机的手。" : "另一只手正抓着某人，请先松手再换手。");
             ImGui.SameLine();
+            // (one button for the three: the next one with each click)
+            if(PhoneLabelled("mode", phoneCam switch { 0 => "自拍", 1 => "后置", _ => "自己" }, tab, true, PhonePicture(FontAwesomeIcon.Camera))) phoneCam = (phoneCam + 1) % 3;
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) phoneCam = (phoneCam + 2) % 3;
+            if(ImGui.IsItemHovered()) PluginTip.Show(phoneCam switch { 0 => "自拍", 1 => "后置", _ => "自己" }, phoneCam switch {
+                0 => "拖动可环绕旋转，滚轮可拉近或推远——伸出自拍杆时滚轮调整杆长。" + (config.PhoneAimKey == 0 ? "" :
+                    $"\n按住 {ComboLabel(config.PhoneAimKey)} 调整镜头朝向，轻按恢复居中。"),
+                1 => "通过后置镜头观看。滚轮可缩放变焦。",
+                _ => "看自己拿着手机的样子。"
+            }, ("切换下一镜头", "左键"), ("切换上一镜头", "右键"));
+            ImGui.SameLine();
+            if(PhoneLabelled("crowd", "群像", tab, crowdOpen || crowdNow.Length > 0, PhonePicture(FontAwesomeIcon.Users))) { crowdOpen = !crowdOpen; crowdLookedFor = default; }
+            crowdButtonAt = (ImGui.GetItemRectMin().X + ImGui.GetItemRectMax().X) / 2;
+            if(ImGui.IsItemHovered()) PluginTip.Text("让周围的角色看向镜头，仅对你自己可见。");
+            ImGui.SameLine();
+            PhoneTextButton(tab);
+            ImGui.SameLine();
+            // (in the bar's middle)
+            ImGui.PushStyleColor(ImGuiCol.Button, UiTheme.Danger);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiTheme.DangerHover);
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiTheme.DangerActive);
+            ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.OnAccent);
             if(PhoneButton("重置", tab)) ResetPhoneFraming();
+            ImGui.PopStyleColor(4);
             if(ImGui.IsItemHovered()) PluginTip.Text("重置镜头角度、距离、变焦与构图。");
             ImGui.SameLine();
             ImGui.BeginDisabled(phoneCam == 2);
-            if(PhoneButton("构图", tab)) ImGui.OpenPopup("##phoneFrame");
-            DrawPhoneFraming();
-            ImGui.SameLine();
             PhoneShapeButton(tab);
             ImGui.SameLine();
-            if(PhoneButton("网格", tab, config.PhoneGrid)) { config.PhoneGrid = !config.PhoneGrid; Save(); }
+            if(PhoneLabelled("grid", "网格", tab, config.PhoneGrid, GridPicture)) { config.PhoneGrid = !config.PhoneGrid; Save(); }
+            ImGui.SameLine();
+            if(PhoneLabelled("settings", "设置", tab, false, PhonePicture(FontAwesomeIcon.Cog))) ImGui.OpenPopup("##phoneFrame");
+            DrawPhoneFraming();
             ImGui.EndDisabled();
             ImGui.SameLine();
             var close = PhoneIcon(FontAwesomeIcon.Times, "close", height);
@@ -113,11 +167,6 @@ public sealed partial class Plugin {
             DrawTorchButton(new Vector2(height));
             ImGui.SameLine();
             PhoneCaseButton(height);
-            ImGui.SameLine();
-            PhoneTextButton(height);
-            ImGui.SameLine();
-            if(PhoneIcon(FontAwesomeIcon.Users, "crowd", height, config.PhoneCrowd)) { config.PhoneCrowd = !config.PhoneCrowd; Save(); }
-            if(ImGui.IsItemHovered()) PluginTip.Text("让周围所有人都看向镜头，仅对你自己可见。");
             ImGui.SameLine();
             DrawPhonePoses(height, unit);
             ImGui.EndDisabled();
@@ -133,10 +182,11 @@ public sealed partial class Plugin {
         ImGui.End();
         DrawPhoneStick(bar, size, viewport);
         var top = phoneCam != 2 ? DrawPhoneZoom(bar, size, viewport, pad, height, at) : bar.Y;
-        DrawPhotoButton(bar, size, top, viewport, pad, height, phoneCam != 2 && top >= bar.Y);
-        top = DrawCrowdRange(bar, size, top, viewport, pad, height, at, phoneCam != 2 && top >= bar.Y);
+        var zoomUnder = phoneCam != 2 && top >= bar.Y;
+        var photo = DrawPhotoButton(bar, size, top, viewport, pad, height, zoomUnder);
+        DrawCrowdList(bar, size, top, viewport, pad, height, photo, zoomUnder);
         ImGui.PopStyleVar(5);
-        if(phoneCam == 0) DrawAimNote(new Vector2(bar.X + size.X / 2, top));
+        if(phoneCam == 0) DrawAimNote(new Vector2(bar.X + pad, top));
     }
 
     private float PhoneZoomFov(float zoom) =>

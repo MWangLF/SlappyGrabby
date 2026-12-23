@@ -437,6 +437,10 @@ public sealed partial class Plugin {
                 changed |= ImGui.Checkbox("...too far: walk over to them first", ref config.GrabApproach);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Grabbing someone out of your arm's reach (button held): you walk over to them and your hand takes hold.\nAny movement key of yours stops it.");
                 changed |= ImGui.Checkbox("Slap with hands", ref config.HandSlaps);
+                changed |= ImGui.Checkbox("Hand preview for grabs", ref config.ShowHandPreview);
+                changed |= ImGui.Checkbox("Hand preview for pose adjust", ref config.ShowPosePreview);
+                changed |= ImGui.ColorEdit3("Preview colour", ref config.HandPreviewColor, ImGuiColorEditFlags.NoInputs);
+                changed |= ImGui.ColorEdit3("Out of reach colour", ref config.HandPreviewFarColor, ImGuiColorEditFlags.NoInputs);
             }
             ImGui.Spacing();
             ImGui.TextDisabled("Who");

@@ -13,6 +13,7 @@ internal static class Program {
         public int StatCame = 0;
         public string SyncServer = "";
         public bool DefHandsOk = false, AutoDenyHands = false;
+        public bool AutoPrefsHaveCodes = false;
         public int PairEmotes = 1;
         public ulong SyncOwner = 0;
         public string SyncKey = "";
@@ -33,6 +34,7 @@ internal static class Program {
     }
     private sealed class Preference {
         public string Ident = "";
+        public string Uid = "";
         public bool Paused = false;
         public int? PairEmotes;
     }
@@ -461,6 +463,43 @@ internal static class Program {
         Assert(reopened.PairEmotes == 2 && reopened.SyncPairs[0].PairEmotes == 0 && reopened.AutoPairPrefs[0].PairEmotes == 2);
     }
 
+    private static void AutoPairPrefUidPreservation() {
+        var main = MainData(84, Data());
+        main["AutoPrefsHaveCodes"] = false;
+        main["AutoPairPrefs"] = new JArray(
+            new JObject { ["Ident"] = "id-a", ["Uid"] = "", ["Paused"] = false, ["Future"] = 101 },
+            new JObject { ["Ident"] = "id-b", ["Uid"] = "", ["Paused"] = true, ["Future"] = 202 }
+        );
+        Write(Common, main);
+        var store = new SharedConfigStore(root);
+        var model = store.Load<Model>();
+        model.AutoPairPrefs[0].Uid = "uid-a";
+        model.AutoPairPrefs[1].Paused = false;
+        model.AutoPrefsHaveCodes = true;
+        store.Save(model);
+        var saved = Read(Common);
+        var prefs = (JArray)saved["AutoPairPrefs"]!;
+        Assert((string?)prefs[0]!["Ident"] == "id-a" && (string?)prefs[0]!["Uid"] == "uid-a" && (int?)prefs[0]!["Future"] == 101);
+        Assert((string?)prefs[1]!["Ident"] == "id-b" && (string?)prefs[1]!["Uid"] == "" && (int?)prefs[1]!["Future"] == 202);
+        Assert((bool?)saved["AutoPrefsHaveCodes"] == true);
+    }
+
+    private static void AutoPrefsHaveCodesMigration(bool fromUi) {
+        var first = MainData(85, Data());
+        var second = MainData(86, Data());
+        first["AutoPrefsHaveCodes"] = true;
+        first["AutoPairPrefs"] = new JArray(new JObject { ["Ident"] = "id-1", ["Uid"] = "uid-1", ["Paused"] = false });
+        second["AutoPairPrefs"] = new JArray(new JObject { ["Ident"] = "id-2", ["Paused"] = true });
+        Write(Common, first);
+        Write(Legacy, second);
+        var store = new SharedConfigStore(root);
+        var conflict = Throws<SharedConfigConflictException>(() => store.Load<Model>());
+        Assert(conflict.GlobalConflict && !conflict.ServerConflict && conflict.CharacterCount == 0);
+        var model = store.Load<Model>(fromUi ? SharedConfigChoice.LegacyUI : SharedConfigChoice.Original);
+        Assert(model.AutoPrefsHaveCodes == !fromUi);
+        Assert(model.AutoPairPrefs.Single().Ident == (fromUi ? "id-2" : "id-1"));
+    }
+
     private static int Main() {
         var tests = new (string Name, Action Run)[] {
             ("fresh", Fresh), ("round trip", RoundTrip), ("switch", Switch), ("old only", OldOnly),
@@ -468,6 +507,10 @@ internal static class Program {
             ("unbound original", () => EntireSource(true, false)), ("unbound legacy", () => EntireSource(true, true)),
             ("defaults", () => Defaults("DefHandsOk", true)), ("deny", () => Defaults("AutoDenyHands", false)),
             ("pair emotes original", () => PairEmotesAccess(false)), ("pair emotes legacy", () => PairEmotesAccess(true)),
+            ("auto pair pref uid preservation", AutoPairPrefUidPreservation),
+            ("auto prefs codes original", () => AutoPrefsHaveCodesMigration(false)),
+            ("auto prefs codes legacy", () => AutoPrefsHaveCodesMigration(true)),
+            ("invalid auto pair pref uid", () => Corrupt(Common, "{\"Version\":49,\"AutoPairPrefs\":[{\"Ident\":\"a\",\"Uid\":123}]}")),
             ("invalid pair emotes type", () => Corrupt(Common, "{\"Version\":44,\"PairEmotes\":\"Allow\"}")),
             ("invalid pair emotes range", () => Corrupt(Common, "{\"Version\":44,\"PairEmotes\":9}")),
             ("invalid per-pair emotes", () => Corrupt(Side(4, true), "{\"Key\":\"x\",\"Pairs\":[{\"Uid\":\"a\",\"PairEmotes\":3}]}")),
