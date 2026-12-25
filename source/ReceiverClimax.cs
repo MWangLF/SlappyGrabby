@@ -54,7 +54,7 @@ public sealed partial class Plugin {
         if(SelfLalafell || SelfActor() is null) return false;
         pendingReceiverObservation = observation;
         receiverClimaxAsked = true;
-        receiverStartCount++;
+        if(!Client.IsGPosing) receiverStartCount++;
         FluidsOnClimax(ReceiverBuild);   // (at its peak: squirting, milk - FluidTest.cs)
         return true;
     }

@@ -645,6 +645,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private string hookProblem = string.Empty;
 
     private void InitializeRuntime() {
+        if(store.MigratedLegacyAccess || (!mainConfig.AutoPrefsHaveCodes && mainConfig.CodePins.Count > 0)) GiveAutoPrefsCodes();
         LoadKnownCodes();
         LoadCounts();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
@@ -1425,7 +1426,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(RemoveOwnedCommands);
         Step(() => Interface.UiBuilder.OpenMainUi -= OpenSettings);
         Step(() => Interface.UiBuilder.OpenConfigUi -= OpenConfigSettings);
-        Step(() => SaveStats(true));
+        Step(() => SaveStats(true, unloading: true));
         Step(RestoreLegacyMovement);
         Step(RestoreWalkToggle);   // (your walk / run as it was)
         Step(DisposeFreezeTest);
@@ -1730,7 +1731,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("actor drawer", DrawQueuedActorDrawer);
         try { DrawPhoneScreen(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone screen failed."); PutPhoneAway(); }
         // The phone colour and torch menus also submit hints and popups.
-        if(!GameGui.GameUiHidden) UiTheme.EndFrameOverlays(settingsWindow.DrawBindContextMenu, menuAlreadyStepped: settingsWindow.IsOpen && UiTheme.IsContextMenuOpen);
+        if(!GameGui.GameUiHidden) UiTheme.EndFrameOverlays(settingsWindow.DrawBindContextMenu, menuAlreadyStepped: settingsWindow.PanelActive && UiTheme.IsContextMenuOpen);
     }
 
     /// <summary>Characters can be posed this frame: logged in, not logging out, not between areas - while the game's

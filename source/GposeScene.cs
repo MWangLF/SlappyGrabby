@@ -92,6 +92,7 @@ public sealed partial class Plugin {
         gposeSceneIn = Array.Empty<(nint, nint, int)>();
         var real = Objects.LocalPlayer?.Address ?? 0;
         var back = new List<(nint, nint, int)>();
+        var backKinds = new Dictionary<(nint, nint, int), int>();
         foreach(var (giver, receiver, hole) in gposeSceneLast) {
             var from = giver == gposeSelfLast ? real : giver;
             var on = receiver == gposeSelfLast ? real : receiver;
@@ -99,10 +100,13 @@ public sealed partial class Plugin {
             if(from == 0 || on == 0 || !(from == real || IsActor(from)) || !(on == real || IsActor(on)) || !ObjectAlive(from) || !ObjectAlive(on)) continue;
             if(MyDpsOf(from, on, hole) != null || back.Contains((from, on, hole))) continue;
             back.Add((from, on, hole));
+            if(dpsPoseKinds.TryGetValue((giver, receiver, hole), out var kind)) backKinds[(from, on, hole)] = kind;
         }
         gposeSceneLast.Clear();
         gposeSelfLast = 0;
         dpsPose.Clear();
         dpsPose.AddRange(back);
+        dpsPoseKinds.Clear();
+        foreach(var (key, kind) in backKinds) dpsPoseKinds[key] = kind;
     }
 }

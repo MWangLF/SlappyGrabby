@@ -450,6 +450,12 @@ public sealed partial class Plugin {
     }
     private static readonly string[] StateBefore = { ",", "[", ":" }, StateNone = { "NaN", "-Infinity", "Infinity" };
 
+    private static int Utf8Bytes(StringBuilder sb) {
+        var total = 0;
+        foreach(var chunk in sb.GetChunks()) total += Encoding.UTF8.GetByteCount(chunk.Span);
+        return total;
+    }
+
     private void SendHands() {
         if(sync == null || syncUid.Length == 0) return;
         // at most ~10 a second (the last one always goes: it's built and sent once the wait is over)
@@ -461,11 +467,13 @@ public sealed partial class Plugin {
         (stateHolding, stateLookedAt) = (holding, Environment.TickCount64);
         var built = HandsState();
         StateNumbers(built);
+        var builtBytes = Utf8Bytes(built);
         // (more than there's room for: your props left out of it - said, so they stay as they were there - before nothing goes at all)
-        if(built.Length > MaxStateLength - 60) {
+        if(builtBytes > MaxStateLength - 60) {
             rpLeftOut = true;
             try { built = HandsState(); } finally { rpLeftOut = false; }
             StateNumbers(built);
+            builtBytes = Utf8Bytes(built);
             if(!rpLeftOutSaid) { rpLeftOutSaid = true; Log.Warning("[sync] too much at once: your props aren't sent for now, the rest is"); }
         } else rpLeftOutSaid = false;
         // (a page of the cum on you, if one's due and there's room for it beside the rest: it goes even with nothing else
@@ -474,14 +482,16 @@ public sealed partial class Plugin {
         var stamp = duoState is { Preview: null } && config.Enabled
             ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty;
         stamp += AnimStamp();
-        var room = MaxStateLength - built.Length - stamp.Length;
+        var stampBytes = Encoding.UTF8.GetByteCount(stamp);
+        var room = MaxStateLength - builtBytes - stampBytes;
         var page = room >= 0 ? KeptSyncState(room) : string.Empty;
+        var pageBytes = Encoding.UTF8.GetByteCount(page);
         // (what you've put down, a few at a time, in what's left of it: RpTold.cs)
-        if(room > page.Length) page += RpTellSome(room - page.Length);
+        if(room > pageBytes) page += RpTellSome(room - pageBytes);
         // (the same as last sent - as good as every frame: told by looking, not made a string first)
         if(page.Length == 0 && built.Equals(lastSentState.AsSpan())) return;
         if(room < 0) {
-            if(!stateTooBigSaid) { stateTooBigSaid = true; Log.Warning($"[sync] what you hold is too much to send ({built.Length + stamp.Length} characters) - not sent"); }
+            if(!stateTooBigSaid) { stateTooBigSaid = true; Log.Warning($"[sync] what you hold is too much to send ({builtBytes + stampBytes} bytes) - not sent"); }
             return;
         }
         stateTooBigSaid = false;

@@ -789,7 +789,7 @@ public sealed partial class Plugin {
             text.Append("],\"").Append(sending.Pages[page]).Append('"');
         }
         var part = text.Append(']').ToString();
-        if(part.Length > room) { keptSyncHoldUntil = now.AddSeconds(0.3); return string.Empty; }   // (too much with what you hold now)
+        if(Encoding.UTF8.GetByteCount(part) > room) { keptSyncHoldUntil = now.AddSeconds(0.3); return string.Empty; }   // (too much with what you hold now)
         keptSyncIncluded = keptSyncTurn;
         keptSyncNoRoomSaid = false;
         return part;

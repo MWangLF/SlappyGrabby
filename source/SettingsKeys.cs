@@ -84,7 +84,11 @@ public sealed partial class Plugin {
                 var showAction = key != reset && (clearable || reset != 0);
                 if(compact && showAction) {
                     if(width >= ImGui.CalcTextSize(label).X + actionW + gap) At(width - actionW);
-                    if(KeyAction(which, clearable, actionW)) { key = reset; edited = true; }
+                    if(KeyAction(which, clearable, actionW)) {
+                        if(plugin.CapturingKey == which) { plugin.CancelCapture(); capturingSoFar = 0; }
+                        key = reset;
+                        edited = true;
+                    }
                 }
 
                 var hasOption = hasMode || which is 3 or 4;
@@ -109,7 +113,11 @@ public sealed partial class Plugin {
                 }
                 if(!compact && showAction) {
                     At(width - actionW);
-                    if(KeyAction(which, clearable, actionW)) { key = reset; edited = true; }
+                    if(KeyAction(which, clearable, actionW)) {
+                        if(plugin.CapturingKey == which) { plugin.CancelCapture(); capturingSoFar = 0; }
+                        key = reset;
+                        edited = true;
+                    }
                 }
                 return edited;
             }
@@ -202,8 +210,11 @@ public sealed partial class Plugin {
             var btnPos = UiTheme.Snap(ImGui.GetCursorScreenPos());
             var btnH = MathF.Round(ImGui.GetFrameHeight());
             var btnSize = new Vector2(MathF.Round(keyW), btnH);
-            if(ImGui.InvisibleButton($"###Key{which}", btnSize) && plugin.CaptureMouseGuard <= 0)
-                plugin.CapturingKey = capturing ? 0 : which;
+            if(ImGui.InvisibleButton($"###Key{which}", btnSize) && plugin.CaptureMouseGuard <= 0) {
+                plugin.CancelCapture();
+                capturingSoFar = 0;
+                if(!capturing) plugin.CapturingKey = which;
+            }
             var hovered = ImGui.IsItemHovered();
             var down = ImGui.IsItemActive();
             var draw = ImGui.GetWindowDrawList();
@@ -253,8 +264,11 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 keyWidth = -1;
             }
-            if(ImGui.Button(shown + $"###Key{which}", new Vector2(keyWidth, 0)) && plugin.CaptureMouseGuard <= 0)
-                plugin.CapturingKey = capturing ? 0 : which;
+            if(ImGui.Button(shown + $"###Key{which}", new Vector2(keyWidth, 0)) && plugin.CaptureMouseGuard <= 0) {
+                plugin.CancelCapture();
+                capturingSoFar = 0;
+                if(!capturing) plugin.CapturingKey = which;
+            }
             if(withWheel) {
                 ImGui.SameLine();
                 ImGui.AlignTextToFramePadding();

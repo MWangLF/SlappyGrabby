@@ -997,8 +997,8 @@ public sealed partial class Plugin {
         return true;
     }
     /// <summary>Every frame: the counts saved now and then (not on every slap).</summary>
-    private void SaveStats(bool now = false) {
-        if(blocked != null || !runtimeStarted) return;
+    private void SaveStats(bool now = false, bool unloading = false) {
+        if(blocked != null || (!runtimeStarted && !unloading)) return;
         SaveKnownCodes(now, now);
         if(now ? statsDirty || statsUnsaved || !countsWriting.IsCompleted : statsDirty && (DateTime.UtcNow - statsSavedAt).TotalSeconds >= 60) WriteCounts(now);
         // (unloading: in the settings as well - an older version run next knows only those)

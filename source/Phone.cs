@@ -125,7 +125,7 @@ public sealed partial class Plugin {
         phoneStickHeld = phoneBarMoving = false;
         phoneStick = default;
         phoneBarPress = phoneBarDrag = null;
-        if(CapturingKey == 18 && !settingsWindow.IsOpen) CancelCapture();   // (the aim key being set from the bar)
+        if(CapturingKey == 18 && !settingsWindow.CaptureVisible) CancelCapture();   // (the aim key being set from the bar)
         myArmKnown = myBodyYawKnown = myPhoneKnown = phoneSettled = false;
         phoneCamWas = -1;
         phoneFramePan = default;

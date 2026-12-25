@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private enum ZoneKind { Skin, Butt, Breasts, Belly }
     private enum TouchArea { None, Back }
-    private sealed record Vertex(ZoneKind Kind, TouchArea Area = TouchArea.None, int MainBone = -1, string PartBone = "") {
+    private sealed record Vertex(ZoneKind Kind, TouchArea Area = TouchArea.None, int MainBone = -1, string PartBone = "", int[]? Bones = null, float[]? Weights = null) {
         internal Vector3 RestNormal => Vector3.UnitZ;
     }
     private sealed record Patch(int Bone);

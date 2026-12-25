@@ -80,11 +80,15 @@ public sealed partial class Plugin {
         due.Sort((a, b) => rests || a.ToldTimes == b.ToldTimes ? a.ToldLast.CompareTo(b.ToldLast) : a.ToldTimes.CompareTo(b.ToldTimes));
         var text = new StringBuilder(",\"rpd\":[");
         room = Math.Min(room, RpTellMost) - 1;
+        var usedBytes = Encoding.UTF8.GetByteCount(",\"rpd\":[");
         var any = false;
         foreach(var item in due) {
-            if(text.Length + item.Told.Length + 1 > room) continue;
+            var itemBytes = Encoding.UTF8.GetByteCount(item.Told);
+            var addBytes = itemBytes + (any ? 1 : 0);
+            if(usedBytes + addBytes > room) continue;
             if(any) text.Append(',');
             text.Append(item.Told);
+            usedBytes += addBytes;
             any = true;
             item.ToldTimes = Math.Min(item.ToldTimes + 1, 3);
             item.ToldLast = now;

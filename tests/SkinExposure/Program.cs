@@ -368,6 +368,29 @@ public sealed partial class Plugin {
             p.FillDripStart(Me,0,new LinkEvent(p.LinkEpoch,p.clock.TickCount64,LinkKind.Remote,Sender,Me));
             p.linkEvents.Reset(); p.OpenSession(); p.FillDripStop(Me,0); p.Drain(0);
         });
+        Run("APE patchless body hit keeps part", p => {
+            var v = p.Vertex(new(0, 1, 0.45f), Me, "j_sebo_a");
+            v.Kind = ZoneKind.Body;
+            v.PartBone = string.Empty;
+            v.MainBone = -1;
+            v.RestNormal = Vector3.UnitZ;
+            p.skins[Me].Patches = null;
+            var batch = new ExposureBurst(p.Start());
+            p.NoteSkinContact(batch, Sender, Me, v.Index, Vector3.UnitZ);
+            p.Drain(1, "st");
+        });
+        Run("APE cloth flipped normal uses hit normal", p => {
+            var v = p.Vertex(new(0, 1.2f, 0.45f), Me, "j_sebo_c");
+            v.Kind = ZoneKind.Body;
+            v.PartBone = string.Empty;
+            v.MainBone = -1;
+            v.RestNormal = -Vector3.UnitZ;
+            v.Area = TouchArea.Back;
+            p.skins[Me].Patches = null;
+            var batch = new ExposureBurst(p.Start());
+            p.NoteSkinContact(batch, Sender, Me, v.Index, Vector3.UnitZ);
+            p.Drain(1, "ch");
+        });
         Console.WriteLine($"PASS {checks} synthetic skin, pool and cleanup scenarios");
     }
 }

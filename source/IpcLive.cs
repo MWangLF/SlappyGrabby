@@ -69,7 +69,7 @@ public sealed partial class Plugin {
         var answer = DpsAccepted(uid) ? ConsentChoice.Once : ConsentPrompt(id, remote, name, $"——该动画会让{(receive ? "对方的" : "你的")}进入{where}。");
         if(answer == ConsentChoice.Pending) return;
         dpsLiveAsks.RemoveAt(0);
-        if(answer == ConsentChoice.Deny) return;
+        if(answer == ConsentChoice.Deny) { dpsDenied[uid] = DateTime.UtcNow.AddSeconds(20); return; }
         if(answer == ConsentChoice.Always) DpsAlways(uid, name);
         if(DpsLiveBegin(RealActor(remote.Owner), spot, receive) is { Length: > 0 } why) Say($"[Slappy & Grabby] {why}");
     }

@@ -235,8 +235,7 @@ public sealed partial class Plugin {
     private void RpShowWindow(int hand) {
         if(rpWindow is not RpPropsWindow window) return;
         window.Show(hand);
-        window.OpenIfClosed();
-        window.BringToFront();
+        window.ShowPanel();
     }
 
     private sealed class RpPropsWindow : CharacterListWindow {
@@ -724,7 +723,7 @@ public sealed partial class Plugin {
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { rpDrag = -1; RpPlaceClick(placer.Address); return; }
         if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanLooks > 200) DropSurface();
-        if(rpWindow is not { IsOpen: true } || GameGui.GameUiHidden || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { rpDrag = -1; rpPlacing = 0; if(rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost(); return; }
+        if(rpWindow is not { PanelActive: true } || GameGui.GameUiHidden || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { rpDrag = -1; rpPlacing = 0; if(rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost(); return; }
         if(rpGhostFrame != null && rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost();
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {

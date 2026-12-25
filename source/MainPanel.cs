@@ -185,6 +185,7 @@ public sealed partial class Plugin {
             keysDrawnFrame = frame;
             plugin.CaptureGuardTick();
             if(plugin.CapturingKey != 0) CaptureKey(plugin.config);
+            else capturingSoFar = 0;
         }
 
         public override void PreDraw() {
@@ -204,7 +205,8 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawPanel() {
-            TickKeyCapture();
+            if(UiTheme.IsContextMenuOpen) TickKeyCapture();
+            else if(plugin.CaptureMouseGuard > 0) plugin.CaptureGuardTick();
             var winPos = ImGui.GetWindowPos();
             var winSize = ImGui.GetWindowSize();
             lastMainRect = new RectF(winPos, winPos + winSize);
@@ -315,11 +317,11 @@ public sealed partial class Plugin {
                 plugin.QuickBarToggle();
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.quickBarWindow.OpenFor(-1);
             ImGui.SameLine(0, btnGap);
-            if(UiTheme.ToolButton("stats", FontAwesomeIcon.ChartBar, "你的统计", btnSide, plugin.statsWindow.IsOpen)) plugin.statsWindow.TogglePanel(UiPanelState.ButtonCenter);
+            if(UiTheme.ToolButton("stats", FontAwesomeIcon.ChartBar, "你的统计", btnSide, plugin.statsWindow.PanelActive)) plugin.statsWindow.TogglePanel(UiPanelState.ButtonCenter);
             ImGui.SameLine(0, btnGap);
             if(UiTheme.ToolButton("keys", FontAwesomeIcon.Keyboard, "按键设置", btnSide)) plugin.optionsWindow.ShowKeys(UiPanelState.ButtonCenter);
             ImGui.SameLine(0, btnGap);
-            if(UiTheme.ToolButton("settings", FontAwesomeIcon.Cog, "详细设置与使用引导", btnSide, plugin.optionsWindow.IsOpen)) plugin.optionsWindow.TogglePanel(UiPanelState.ButtonCenter);
+            if(UiTheme.ToolButton("settings", FontAwesomeIcon.Cog, "详细设置与使用引导", btnSide, plugin.optionsWindow.PanelActive)) plugin.optionsWindow.TogglePanel(UiPanelState.ButtonCenter);
 
             ImGui.SetCursorScreenPos(at);
             ImGui.Dummy(new Vector2(width, tabH + MathF.Round(4f * s)));
@@ -607,7 +609,7 @@ public sealed partial class Plugin {
                 CloseBindMenu();
                 return;
             }
-            if(activeBindMenu is { } previous && CapturingBinding(previous)) plugin.CapturingKey = 0;
+            if(activeBindMenu is { } previous && CapturingBinding(previous)) { plugin.CancelCapture(); capturingSoFar = 0; }
             activeBindMenu = new BindMenuTarget(id, label, keyId, command);
             bindMenuJustOpened = true;
             bindMenuHoveredRow = -1;
@@ -618,7 +620,7 @@ public sealed partial class Plugin {
         }
 
         private void CloseBindMenu() {
-            if(activeBindMenu is { } m && CapturingBinding(m)) plugin.CapturingKey = 0;
+            if(activeBindMenu is { } m && CapturingBinding(m)) { plugin.CancelCapture(); capturingSoFar = 0; }
             UiTheme.OverlayAnim.CloseContextMenu();
         }
 
@@ -694,7 +696,12 @@ public sealed partial class Plugin {
         private void ActivateBindRow(BindMenuTarget m, BindRow row) {
             switch(row.Action) {
                 case BindAction.Bind:
-                    if(plugin.CaptureMouseGuard <= 0) plugin.CapturingKey = plugin.CapturingKey == row.Value ? 0 : row.Value;
+                    if(plugin.CaptureMouseGuard <= 0) {
+                        var same = plugin.CapturingKey == row.Value;
+                        plugin.CancelCapture();
+                        capturingSoFar = 0;
+                        if(!same) plugin.CapturingKey = row.Value;
+                    }
                     return;
                 case BindAction.Clear: SetKeyBinding(row.Value, 0); break;
                 case BindAction.Mode:
@@ -726,11 +733,33 @@ public sealed partial class Plugin {
                 var mouse = ImGui.GetMousePos();
                 var inside = mouse.X >= frame.Rect.Min.X && mouse.X <= frame.Rect.Max.X &&
                              mouse.Y >= frame.Rect.Min.Y && mouse.Y <= frame.Rect.Max.Y;
-                if(ImGui.IsKeyPressed(ImGuiKey.Escape, false) ||
+                var escClose = ImGui.IsKeyPressed(ImGuiKey.Escape, false) && captureCancelledFrame != ImGui.GetFrameCount();
+                if(escClose ||
                    ((ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) && !inside)) {
                     CloseBindMenu();
                     return;
                 }
+            }
+
+            // Transparent fullscreen click-catcher behind the open context menu so outside clicks only dismiss it.
+            if(vp.Size.X > 0f && vp.Size.Y > 0f) {
+                var backdropFlags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground |
+                                    ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
+                                    ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse |
+                                    ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoNav;
+                if(bindMenuJustOpened) ImGui.SetNextWindowFocus();
+                else backdropFlags |= ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus;
+                UiTheme.PinToMainViewport();
+                ImGui.SetNextWindowPos(vp.Min, ImGuiCond.Always);
+                ImGui.SetNextWindowSize(vp.Size, ImGuiCond.Always);
+                ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+                ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+                ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
+                ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
+                ImGui.Begin("##slappy_bind_menu_backdrop", backdropFlags);
+                ImGui.End();
+                ImGui.PopStyleColor(2);
+                ImGui.PopStyleVar(2);
             }
 
             var s = Scale;
@@ -977,14 +1006,17 @@ public sealed partial class Plugin {
                 var bannerMidY = MathF.Floor(bannerTop + bannerH * 0.5f);
                 var x = contentL + MathF.Round(14f * s);
                 var labelEnd = contentR - MathF.Round(168f * s);
-                var endW = MathF.Round(MathF.Max(62f * s, ImGui.CalcTextSize(item.End).X + 24f * s));
-                var endH = MathF.Round(28f * s);
-                var btnX = MathF.Floor(MathF.Min(x + MathF.Max(104f * s, ImGui.CalcTextSize(item.Detail).X + 18f * s), labelEnd - endW - MathF.Round(6f * s)));
-                endBtn = new RectF(new Vector2(btnX, MathF.Floor(bannerMidY - endH * 0.5f)),
-                    new Vector2(btnX + endW, MathF.Floor(bannerMidY - endH * 0.5f) + endH));
+                if(item is { End: { } endText, Release: not null }) {
+                    var endW = MathF.Round(MathF.Max(62f * s, ImGui.CalcTextSize(endText).X + 24f * s));
+                    var endH = MathF.Round(28f * s);
+                    var btnX = MathF.Floor(MathF.Min(x + MathF.Max(104f * s, ImGui.CalcTextSize(item.Detail).X + 18f * s), labelEnd - endW - MathF.Round(6f * s)));
+                    endBtn = new RectF(new Vector2(btnX, MathF.Floor(bannerMidY - endH * 0.5f)),
+                        new Vector2(btnX + endW, MathF.Floor(bannerMidY - endH * 0.5f) + endH));
+                    labelEnd = btnX - MathF.Round(8f * s);
+                }
                 var line = ImGui.GetTextLineHeight();
                 titlePos = new Vector2(x, MathF.Floor(bannerMidY - line * 0.58f));
-                titleW = MathF.Max(20f, btnX - MathF.Round(8f * s) - x);
+                titleW = MathF.Max(20f, labelEnd - x);
             }
 
             return new SharedTransitionLayout(
@@ -1055,6 +1087,7 @@ public sealed partial class Plugin {
             var config = plugin.config;
             var active = config.Enabled && activities.Count > 0;
             Activity? first = active ? activities[0] : null;
+            var canEnd = active && first is { End: not null, Release: not null };
             var miniTitle = active ? activities[0].Title : config.Enabled ? "空闲" : "已暂停";
             if(!active && config.Enabled && DpsActive()) miniTitle = "DPS 中";
             var mainStatus = !config.Enabled ? "已暂停" : !config.SyncEnabled ? "同步已关闭" : plugin.SyncStatus;
@@ -1064,7 +1097,7 @@ public sealed partial class Plugin {
             var miniDotCol = active ? UiTheme.Accent : config.Enabled ? UiTheme.Success : UiTheme.TextMuted;
 
             var mainLayout = ComputeMainSharedLayout(modeTransition.MainRect, active, first);
-            var miniLayout = ComputeMiniSharedLayout(modeTransition.MiniRect, active);
+            var miniLayout = ComputeMiniSharedLayout(modeTransition.MiniRect, canEnd);
 
             // Main-only chrome fades smoothly without snapping out
             var bodyAlpha = modeTransition.ContentAlpha;
@@ -1168,7 +1201,7 @@ public sealed partial class Plugin {
                 }
 
                 // 4. Shared active-action release button (when active) gliding directly from banner to mini bar
-                if(active && first is { } act && miniLayout.EndBtn is { } miniEnd) {
+                if(canEnd && first is { End: { } actEnd, Release: not null } && miniLayout.EndBtn is { } miniEnd) {
                     var fromEnd = mainLayout.EndBtn ?? miniEnd;
                     var endAlpha = mainLayout.EndBtn.HasValue ? 1f : MotionCurve.EaseOut(Math.Clamp((k - 0.45f) / 0.55f, 0f, 1f));
                     if(endAlpha > 0.01f) {
@@ -1178,8 +1211,8 @@ public sealed partial class Plugin {
                         var endBorder = UiTheme.WithAlpha(UiTheme.BorderSubtle, UiTheme.BorderSubtle.W * k * endAlpha);
                         UiTheme.DrawBevelBox(chrome, endRect.Min, endRect.Max, UiTheme.WithAlpha(endBg, endBg.W * endAlpha), endBorder,
                             UiTheme.ControlRounding, shadow: endAlpha > 0.5f);
-                        var endTextSz = ImGui.CalcTextSize(act.End);
-                        chrome.AddText(UiTheme.Snap(endRect.Center - endTextSz * 0.5f), ImGui.GetColorU32(UiTheme.WithAlpha(endInk, endAlpha)), act.End);
+                        var endTextSz = ImGui.CalcTextSize(actEnd);
+                        chrome.AddText(UiTheme.Snap(endRect.Center - endTextSz * 0.5f), ImGui.GetColorU32(UiTheme.WithAlpha(endInk, endAlpha)), actEnd);
                     }
                 }
 

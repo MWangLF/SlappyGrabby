@@ -1141,7 +1141,7 @@ public sealed partial class Plugin {
                 foreach(var (_, _, h) in plugin.GposeHandHolds()) h.Releasing = true;
                 foreach(var (holder, line) in plugin.poseLeashes.ToArray()) plugin.GposeLeashRemove(holder, line.Actor);
             }
-            UiTheme.SwitchRow("自动对齐##dpsposeautoalign", ref plugin.mainConfig.AutoAlign);
+            if(UiTheme.SwitchRow("自动对齐##dpsposeautoalign", ref plugin.mainConfig.AutoAlign)) plugin.Save();
             Tip("添加阴部或后庭动作时：攻方会被移动并转向对准该部位。\n对齐微调可在集体动作中从该位置继续微调。");
             plugin.settingsWindow.DpsSpeedSlider(width, "这里所有 DPS 的动作速度（右键恢复 100%）");
             var remove = -1;

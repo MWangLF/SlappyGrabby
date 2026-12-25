@@ -65,6 +65,7 @@ public sealed partial class Plugin {
         private ImGuiWindowFlags originalFlags;
         private bool flagsOverridden, hostWasFocused;
         protected virtual bool ManageFrontOrder => false;
+        internal bool PanelActive => IsOpen && !Panel.Docked;
         internal bool PanelVisible => IsOpen && !Panel.Docked && !Panel.Animating;
 
         protected PanelWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, flags | ImGuiWindowFlags.NoDocking) {

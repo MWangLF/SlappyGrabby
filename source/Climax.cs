@@ -520,8 +520,10 @@ public sealed partial class Plugin {
         Count(ref config.StatCame);
         cumSource = 0;
         climaxInside = inside;
-        climaxStartCount++;
-        climaxStartInside = inside;
+        if(!Client.IsGPosing) {
+            climaxStartCount++;
+            climaxStartInside = inside;
+        }
         if(SelfActor() is { } aimer) CumAimStarted(aimer.Address, inside ? null : aim);
         if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { holeCameIn.Enqueue(self.Address); MarkGposeFilled(self.Address); } }
         if(!inside && !caged) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
@@ -755,7 +757,7 @@ public sealed partial class Plugin {
                     var justOut = Array.IndexOf(shotTargets, shooter) >= 0 && ShooterTip(shooter, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < (CageOf(shooter) != null ? 0.1f : 0.035f);   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
                     if(ShotHit(shotTargets, shooter, justOut ? shooter : 0, was, p.At, 0.012f + 0.004f * p.Size, out var hit)) {
                         p.Stage = 4;
-                        NoteSkinContact(p.Exposure, p.From, hit.Actor, hit.Vertex);
+                        NoteSkinContact(p.Exposure, p.From, hit.Actor, hit.Vertex, hit.Own?.RestNormal);
                         p.Since = now;
                         p.OnActor = hit.Actor;
                         CumEyeHit(hit.Actor, hit.At, hit.Own != null);

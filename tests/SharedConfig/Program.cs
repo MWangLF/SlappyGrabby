@@ -525,6 +525,49 @@ internal static class Program {
         Assert(model.AutoPairPrefs.Single().Ident == (fromUi ? "id-2" : "id-1"));
     }
 
+    private static void KnownCodesMigration(bool fromUi) {
+        var first = MainData(93, Data());
+        var second = MainData(94, Data());
+        second["CodePins"] = new JObject {
+            ["ident-1"] = new JObject { ["Uid"] = "uid-old", ["Seen"] = "2026-01-01T00:00:00Z" }
+        };
+        Write(Common, first);
+        var knownPath = Path.Combine(root, "GrabbySlappy", "sync", "known_codes.json");
+        Write(knownPath, new JObject {
+            ["ident-1"] = new JObject { ["Uid"] = "uid-orig", ["Seen"] = "2026-01-02T00:00:00Z" }
+        });
+        Write(Legacy, second);
+        var store = new SharedConfigStore(root);
+        var conflict = Throws<SharedConfigConflictException>(() => store.Load<Model>());
+        Assert(conflict.GlobalConflict && !conflict.ServerConflict && conflict.CharacterCount == 0);
+        var model = store.Load<Model>(fromUi ? SharedConfigChoice.LegacyUI : SharedConfigChoice.Original);
+        Assert(store.MigratedLegacyAccess == fromUi);
+        Assert(File.Exists(knownPath) == !fromUi);
+        if(fromUi) {
+            Assert(Directory.GetFiles(Path.GetDirectoryName(knownPath)!, "known_codes.json.pre-migration-*.bak").Length == 1);
+            // Writing a fresh known_codes.json afterward must not trip SharedConfigStore concurrency checks.
+            Write(knownPath, new JObject { ["ident-1"] = new JObject { ["Uid"] = "uid-old", ["Seen"] = "2026-01-01T00:00:00Z" } });
+            model.StatCame++;
+            store.Save(model);
+        }
+    }
+
+    private static void OrphanLegacySidecar(bool fromUi) {
+        var a = Data();
+        var b = Data();
+        var original = MainData(95, a);
+        Write(Common, original);
+        Write(Side(95), a);
+        Write(Side(96, true), b);
+        var store = new SharedConfigStore(root);
+        var conflict = Throws<SharedConfigConflictException>(() => store.Load<Model>());
+        Assert(conflict.GlobalConflict && conflict.ServerConflict && conflict.CharacterCount == 0);
+        var model = store.Load<Model>(fromUi ? SharedConfigChoice.LegacyUI : SharedConfigChoice.Original);
+        Assert(File.Exists(Side(95)) == !fromUi && File.Exists(Side(96)) == fromUi);
+        if(!fromUi) Assert(model.SyncKey == (string?)a["Key"]);
+        else Assert(model.CharacterSyncs.ContainsKey("96") && model.CharacterSyncs["96"].Key == (string?)b["Key"]);
+    }
+
     private static int Main() {
         var tests = new (string Name, Action Run)[] {
             ("fresh", Fresh), ("round trip", RoundTrip), ("switch", Switch), ("old only", OldOnly),
@@ -536,6 +579,10 @@ internal static class Program {
             ("auto pair pref uid preservation", AutoPairPrefUidPreservation),
             ("auto prefs codes original", () => AutoPrefsHaveCodesMigration(false)),
             ("auto prefs codes legacy", () => AutoPrefsHaveCodesMigration(true)),
+            ("known codes migration original", () => KnownCodesMigration(false)),
+            ("known codes migration legacy", () => KnownCodesMigration(true)),
+            ("orphan legacy sidecar original", () => OrphanLegacySidecar(false)),
+            ("orphan legacy sidecar legacy", () => OrphanLegacySidecar(true)),
             ("invalid auto pair pref uid", () => Corrupt(Common, "{\"Version\":49,\"AutoPairPrefs\":[{\"Ident\":\"a\",\"Uid\":123}]}")),
             ("invalid pair emotes type", () => Corrupt(Common, "{\"Version\":44,\"PairEmotes\":\"Allow\"}")),
             ("invalid pair emotes range", () => Corrupt(Common, "{\"Version\":44,\"PairEmotes\":9}")),

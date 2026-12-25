@@ -294,7 +294,7 @@ public sealed partial class Plugin {
             if(onWhom != (PairOfCopy(remote.Owner) is var realOwner and not 0 ? realOwner : remote.Owner) && !(IdentOf(remote.Owner) is { Length: > 0 } fromIdent && theirSide.Accepts.Contains(fromIdent))) continue;
             RunOn(onWhom, theirSide.Gear).From.Add(side.Source);
         }
-        if(remoteToyPreview && remoteToyWindow.IsOpen) RunOn(me, MyRemoteGear());
+        if(remoteToyPreview && remoteToyWindow.PanelActive) RunOn(me, MyRemoteGear());
         else remoteToyPreview = false;
         var t = now;
         foreach(var run in runs.Values) {

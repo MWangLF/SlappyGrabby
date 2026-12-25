@@ -29,7 +29,7 @@ public sealed partial class Plugin {
         /// change by dragging, not here.</summary>
         internal QuickBarSettings? Draft {
             get {
-                if(!IsOpen || draft == null) return null;
+                if(!PanelActive || draft == null) return null;
                 var kept = plugin.mainConfig.QuickBar;
                 (draft.X, draft.Y, draft.Slots) = (kept.X, kept.Y, kept.Slots);
                 return draft;
@@ -44,8 +44,7 @@ public sealed partial class Plugin {
             slot = selected < QuickBarSettings.SlotCount ? selected : -1;
             slotName = $"槽位 {slot + 1}";
             confirmUntil = 0;
-            OpenIfClosed();
-            BringToFront();
+            ShowPanel();
         }
 
         public override void OnClose() => draft = null;
@@ -226,7 +225,7 @@ public sealed partial class Plugin {
         private string search = string.Empty;
         private string? category;            // (a source's name; null: all of them)
         private bool stale, focus, toTop, headings, chipNames;
-        private float fitted;                // (the font size the labels were cut for)
+        private float fitted, fittedWidth;   // (the font size and width the labels were cut for)
         private int slot, hintSlot = -1, hintTotal;
         private string hint = string.Empty;
 
@@ -242,8 +241,7 @@ public sealed partial class Plugin {
             }
             stale = true;
             plugin.QuickSlotPicking = slot;
-            OpenIfClosed();
-            BringToFront();
+            ShowPanel();
         }
 
         public override void OnClose() => plugin.QuickSlotPicking = -1;
@@ -265,6 +263,7 @@ public sealed partial class Plugin {
             var em = ImGui.GetFontSize();
             stale = false;
             fitted = em;
+            fittedWidth = width;
             sources = plugin.QuickSources;
             if(category != null && !Array.Exists(sources, s => s.Name == category)) category = null;
             var chip = ChipWidth(sources.Length, width);
@@ -290,7 +289,7 @@ public sealed partial class Plugin {
             var gap = ImGui.GetStyle().ItemSpacing.X;
             var width = ContentWidth();
             var approxCol = MathF.Max(80f * UiScale, MathF.Floor((width - gap - 12f * UiScale) / 2f));
-            if(stale || fitted != em) Refresh(approxCol, width);
+            if(stale || fitted != em || MathF.Abs(fittedWidth - width) > 1f) Refresh(approxCol, width);
 
             if(focus) {
                 ImGui.SetKeyboardFocusHere();

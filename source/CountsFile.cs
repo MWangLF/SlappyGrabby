@@ -33,12 +33,18 @@ internal static class CountsFile {
     /// <summary>(Whole on the disk before it takes the last one's place, which is kept beside it: KnownCodes.cs.)</summary>
     internal static void Write(string path, Kept kept) {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".tmp";
-        using(var file = new FileStream(temp, FileMode.Create, FileAccess.Write)) {
-            JsonSerializer.Serialize(file, kept);
-            file.Flush(true);
+        var existing = One(path);
+        if(existing != null) kept = Together(kept, existing);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            using(var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                JsonSerializer.Serialize(file, kept);
+                file.Flush(true);
+            }
+            if(existing != null) File.Replace(temp, path, path + ".bak", true);
+            else File.Move(temp, path, true);   // (none yet - or a damaged one, which mustn't take the good one's place beside it)
+        } finally {
+            try { if(File.Exists(temp)) File.Delete(temp); } catch(Exception) { }
         }
-        if(One(path) != null) File.Replace(temp, path, path + ".bak", true);
-        else File.Move(temp, path, true);   // (none yet - or a damaged one, which mustn't take the good one's place beside it)
     }
 }

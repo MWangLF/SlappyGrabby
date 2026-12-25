@@ -114,16 +114,18 @@ public sealed partial class Plugin {
 
     /// <summary>(ClimaxStart) you come, aimed: which climax of yours the aim's for - sent with it.</summary>
     private void CumAimStarted(nint me, CumAimed? aim) {
-        climaxAimCount = -1;
+        if(!Client.IsGPosing) climaxAimCount = -1;
         cumAims.TryRemove(me, out _);
         if(aim == null || (aim.Actor != 0 && (!ObjectAlive(aim.Actor) || DrawnLalafell(aim.Actor) || !Array.Exists(ShotTargets(), a => a == aim.Actor)))) return;
         if(cumAims.Count > 32) cumAims.Clear();
         aim.Until = clock.Elapsed.TotalSeconds + ClimaxLength + 1.2;
         cumAims[me] = aim;
-        climaxAimSentAt = aim.At;
-        climaxAimSentLocal = aim.Local;
-        climaxAimSentOn = aim.Actor != 0 ? KeptOwnerOf(aim.Actor) : 0;
-        climaxAimCount = climaxStartCount;
+        if(!Client.IsGPosing) {
+            climaxAimSentAt = aim.At;
+            climaxAimSentLocal = aim.Local;
+            climaxAimSentOn = aim.Actor != 0 ? KeptOwnerOf(aim.Actor) : 0;
+            climaxAimCount = climaxStartCount;
+        }
     }
 
     private string CumAimState() => climaxAimCount != climaxStartCount || climaxStartCount == 0 ? string.Empty : FormattableString.Invariant(

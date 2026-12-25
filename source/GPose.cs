@@ -31,7 +31,6 @@ public sealed partial class Plugin {
             wasGposing = gposing;
             // (going in: the window, and the hand lock on - grabs stay where they're put)
             if(gposing) {
-                gposeOpenedDps = !dpsWindow.IsOpen;
                 gposeHeartWas = heartForced;
                 if(config.GposeAutoOpen) gposeWindow.OpenIfClosed();
                 gposeDrawerOpen = true;
@@ -40,8 +39,6 @@ public sealed partial class Plugin {
                 TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
                 handLock = true; GposeSaveHands(); GposeSceneEnter();
             } else {
-                if(gposeOpenedDps) dpsWindow.IsOpen = false;
-                gposeOpenedDps = false;
                 heartForced = gposeHeartWas;
                 sceneCarries.Clear();
                 sceneHoldPicks.Clear();
@@ -186,7 +183,7 @@ public sealed partial class Plugin {
         return !missing;
     }
 
-    private bool gposeDrawerOpen, gposeOpenedDps, gposeHeartWas, gposeLockWas;
+    private bool gposeDrawerOpen, gposeHeartWas, gposeLockWas;
     private float gposeDrawerShown;
 
     /// <summary>(The DPS window, GPose) a third tab at its side - a cogwheel, under the actors': GPose's own settings (the

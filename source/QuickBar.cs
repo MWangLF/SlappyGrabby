@@ -78,8 +78,9 @@ public sealed partial class Plugin {
         var at = Vector2.Clamp(new Vector2(kept.X, kept.Y) * view.Size - size / 2, Vector2.Zero, most) + view.Pos;
         at = new Vector2(MathF.Round(at.X), MathF.Round(at.Y));
 
+        var picking = quickPickWindow.PanelActive && QuickSlotPicking >= 0;
         var over = ImGui.IsMouseHoveringRect(at, at + size, false);
-        var awake = over || quickDrag != null || quickMoving || QuickSlotPicking >= 0;
+        var awake = over || quickDrag != null || quickMoving || picking;
         var target = awake ? 1f : bar.Fade;
         quickAlpha += (target - quickAlpha) * (1 - MathF.Exp(-14 * ImGui.GetIO().DeltaTime));
         if(MathF.Abs(target - quickAlpha) < 0.01f) quickAlpha = target;
@@ -173,7 +174,7 @@ public sealed partial class Plugin {
             }
             if(ImGui.IsItemHovered()) hovered = i;
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) rightClicked = i;
-            if(QuickSlotPicking == i) draw.AddRect(corner, corner + area, ImGui.GetColorU32(UiTheme.Highlight), 5 * s, ImDrawFlags.None, 1.5f * s);
+            if(picking && QuickSlotPicking == i) draw.AddRect(corner, corner + area, ImGui.GetColorU32(UiTheme.Highlight), 5 * s, ImDrawFlags.None, 1.5f * s);
             // (picked up off the bar: onto another slot - or off it)
             if(id != null && quickDrag == null && !bar.Locked && ImGui.IsItemActive() && !ImGui.IsItemHovered() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 8 * s)) { quickDrag = id; quickDragSlot = i; }
             if(quickDrag != null && ImGui.IsMouseHoveringRect(corner - new Vector2(gap / 2), corner + area + new Vector2(gap / 2), false)) {

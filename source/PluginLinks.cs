@@ -90,7 +90,7 @@ public sealed partial class Plugin {
                     draw.AddText(ImGui.GetFont(), em, textAt + new Vector2(0f, line), ImGui.GetColorU32(UiTheme.TextMuted), what, textWidth);
 
                     if(version.Length > 0 && ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(textAt, textAt + new Vector2(textWidth, line)))
-                        UiTheme.Hint("版本 " + version);
+                        UiTheme.CursorHint("版本 " + version);
 
                     ImGui.SetCursorScreenPos(new Vector2(top.X + width - btnW, MathF.Floor(top.Y + (rowH - btnH) * 0.5f)));
                     var compact = width < 26f * em;

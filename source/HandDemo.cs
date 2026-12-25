@@ -60,7 +60,7 @@ public sealed partial class Plugin {
 
     /// <summary>The wall drawn on your own character (the demo window open, a wall in use).</summary>
     private void DrawHandDemoWall() {
-        if(handDemoPick < 2 || handDemoWindow == null || !handDemoWindow.IsOpen || SelfActor() is not { } me) return;
+        if(handDemoPick < 2 || handDemoWindow == null || !handDemoWindow.PanelActive || SelfActor() is not { } me) return;
         if(!CameraPosition(out var camera) || !Root(me.Address, out var at, out var turn, out var scale)) return;
         if(!HandDemoWall(me.Address, at, turn, scale, camera, out var middle, out _, out var along, out var across)) return;
         var size = MathF.Max(scale.Y, 0.3f);

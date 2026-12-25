@@ -1649,7 +1649,7 @@ public sealed partial class Plugin {
     private bool toyGizmoTurning;
 
     private void DrawToyGizmos() {
-        if(toyboxWindow == null || !toyboxWindow.IsOpen || GameGui.GameUiHidden || SelfActor() is not { } me ||
+        if(toyboxWindow == null || !toyboxWindow.PanelActive || GameGui.GameUiHidden || SelfActor() is not { } me ||
            !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
             toyGizmoDrag = -1;
             return;

@@ -104,7 +104,7 @@ public sealed partial class Plugin {
     private unsafe void ApplyFaces() {
         var wanted = new Dictionary<nint, (ushort Id, int Plays)>();
         // (the phone up - or the face capture window open, FaceCapture.cs)
-        if(SelfActor() is { } self && (phoneUp || faceCaptureWindow.IsOpen) && myFace != 0) wanted[self.Address] = (myFace, myFacePlays);
+        if(SelfActor() is { } self && (phoneUp || faceCaptureWindow.PanelActive) && myFace != 0) wanted[self.Address] = (myFace, myFacePlays);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && remote.PhoneUp && remote.Face != 0 && ObjectAlive(remote.Owner)) wanted[remote.Owner] = (remote.Face, remote.FacePlays);
         // (kissing: puckered up - unless a face of their own is held)

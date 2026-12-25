@@ -213,7 +213,7 @@ public sealed partial class Plugin {
                 var shooter = s.From != 0 ? s.From : me;
                 if(ShotHit(targets, shooter, tipKnown && Vector3.Distance(p.At, tip) < 0.035f ? shooter : 0, before[i], p.At, StrandModelRadius * p.Width + 0.006f, out var hit)) {
                     p.State = 2;
-                    if(!p.TouchedFloor) NoteSkinContact(s.Exposure, s.From, hit.Actor, hit.Vertex);
+                    if(!p.TouchedFloor) NoteSkinContact(s.Exposure, s.From, hit.Actor, hit.Vertex, hit.Own?.RestNormal);
                     p.Actor = hit.Actor;
                     CumEyeHit(hit.Actor, hit.At, hit.Own != null);
                     p.Vertex = hit.Vertex;

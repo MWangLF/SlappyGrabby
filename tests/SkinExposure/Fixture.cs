@@ -108,7 +108,7 @@ public sealed partial class Plugin {
     private sealed class KeptBlob { public Vector3 Centre, Stretch, Where; public Quaternion Turn; public string Look = string.Empty; public nint Shooter; }
     private sealed class KeptGroup { public readonly List<KeptBlob> Blobs = new(); public void Add(KeptBlob b) => Blobs.Add(b); }
     private readonly record struct ShotLanding(nint Actor, int Vertex, int Read, Vector3 At, Vector3 Normal, OwnPoint? Own);
-    private sealed class OwnPoint { public int Read => 0; }
+    private sealed class OwnPoint { public int Read => 0; public Vector3 RestNormal { get; set; } }
     private unsafe bool OwnPointNow(int body, FakePose* pose, SkinCloud cloud, OwnPoint own, out Vector3 at, out Vector3 normal) { at = default; normal = Vector3.UnitY; return false; }
     private void DropLeftOut() { }
     private void ShotsAt(nint[] targets) { }

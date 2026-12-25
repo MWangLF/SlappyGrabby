@@ -122,6 +122,7 @@ public sealed partial class Plugin {
         };
 
         private int keysDrawnFrame = -1;
+        private int captureCancelledFrame = -1;
         internal bool CaptureVisible => keysDrawnFrame >= ImGui.GetFrameCount() - 1;
 
         public override void OnOpen() {
@@ -147,7 +148,7 @@ public sealed partial class Plugin {
 
                 var btnH = MathF.Round(26f * s);
                 var hasPlappy = plugin.PluginHere(Plappy).Opens;
-                var toyBoxLit = plugin.toyboxWindow?.IsOpen == true || plugin.HoldingToys;
+                var toyBoxLit = plugin.toyboxWindow?.PanelActive == true || plugin.HoldingToys;
                 var plappyLit = plugin.AnimOn || plugin.AnimAsks().Count > 0;
                 var toyBtnW = MathF.Round(ImGui.CalcTextSize("玩具").X + 20f * s);
                 var openBtnW = MathF.Round(ImGui.CalcTextSize("完整 DPS").X + 22f * s);
@@ -447,7 +448,8 @@ public sealed partial class Plugin {
             IconText(draw, at + new Vector2(8 * Scale, line / 2), icon, Coral, 0.9f);
             ImGui.SetCursorScreenPos(at + new Vector2(24 * Scale, 0));
             ImGui.TextColored(Muted, what);
-            ImGui.SameLine(CardInsetLeft + 110 * Scale);
+            var col = MathF.Max(110f * Scale, 24f * Scale + ImGui.CalcTextSize(what).X + 10f * Scale);
+            ImGui.SameLine(CardInsetLeft + col);
             // (wrapped short of STOP ALL - and of the x, if there is one)
             ImGui.PushTextWrapPos(nowRight - (endId != null ? 24 * Scale : 0f));
             ImGui.PushStyleColor(ImGuiCol.Text, Soft);
@@ -477,7 +479,7 @@ public sealed partial class Plugin {
             if(deep is { } inside) {
                 // (how deep: a bar under it, and the centimetres)
                 var windowX = ImGui.GetWindowPos().X;
-                var barLeft = windowX + CardInsetLeft + 110 * Scale;
+                var barLeft = windowX + CardInsetLeft + col;
                 var barY = ImGui.GetCursorScreenPos().Y + 2 * Scale;
                 var barWidth = MathF.Max(40 * Scale, windowX + nowRight - barLeft - 80 * Scale);
                 var share = Math.Clamp(inside / 0.25f, 0f, 1f);
@@ -595,9 +597,24 @@ public sealed partial class Plugin {
         internal static void BigText(ImDrawListPtr draw, Vector2 at, string text, Vector4 colour, float scale) =>
             draw.AddText(UiTheme.Snap(at), ImGui.GetColorU32(colour), text);
 
-        /// <summary>A crisp native FontAwesome vector icon drawn centred on a point.</summary>
-        internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) =>
-            UiTheme.DrawIcon(draw, icon, centre, colour);
+        /// <summary>A crisp SharpFonts FontAwesome icon drawn centred on a point at the requested scale.</summary>
+        internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
+            if(icon == UiTheme.BalloonIcon) { UiTheme.DrawIcon(draw, icon, centre, colour, scale); return; }
+            SharpFonts.PushIcon();
+            var text = icon.ToIconString();
+            var fontSize = ImGui.GetFontSize() * scale;
+            var font = SharpFonts.For(fontSize, true);
+            var at = centre - ImGui.CalcTextSize(text) * scale / 2;
+            unsafe {
+                var glyph = font.FindGlyph(text[0]);
+                if(glyph != null && font.FontSize > 0) {
+                    var k = fontSize / font.FontSize;
+                    at = centre - new Vector2(glyph->X0 + glyph->X1, glyph->Y0 + glyph->Y1) * (k / 2);
+                }
+            }
+            draw.AddText(font, fontSize, UiTheme.Snap(at), ImGui.GetColorU32(colour), text);
+            ImGui.PopFont();
+        }
 
         // The main DPS tab and the standalone window share this row. GPose has its own speed slider.
         private bool DpsSpeedAndHeart(float width) {
@@ -675,7 +692,7 @@ public sealed partial class Plugin {
             var which = plugin.CapturingKey;
             plugin.CapturingKey = 0;
             capturingSoFar = 0;
-            if(cancelled) return;
+            if(cancelled) { captureCancelledFrame = ImGui.GetFrameCount(); return; }
             if(which == 2) config.GroupKey = combo;
             else if(which == 3) config.HandLockKey = combo;
             else if(which == 4) config.UpDownMirrorKey = combo;
@@ -1210,7 +1227,7 @@ public sealed partial class Plugin {
                 var rowH = MathF.Max(MathF.Max(ImGui.GetItemRectSize().Y, stopSize.Y), toysSize.Y);
                 var toysAt = new Vector2(wrap ? left : segAt.X + switchW + 8 * Scale, rowY + (rowH - toysSize.Y) / 2);
                 ImGui.SetCursorScreenPos(toysAt);
-                var toysLit = plugin.toyboxWindow?.IsOpen == true || plugin.HoldingToys;
+                var toysLit = plugin.toyboxWindow?.PanelActive == true || plugin.HoldingToys;
                 if(DpsPill("dpstoybox", "玩具", toysSize, DpsPinkLit, !toysLit)) plugin.toyboxWindow?.TogglePanel(UiPanelState.ButtonCenter);
                 Tip("可拿在左手或右手的互动玩具");
                 changed |= DpsSwitch("dpsautoalign", "自动对齐", ref config.AutoAlign, new Vector2(left + width, rowY + (rowH - 18 * Scale) / 2));

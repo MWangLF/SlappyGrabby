@@ -39,6 +39,8 @@ internal sealed partial class SharedConfigStore {
     private const string Receipt = "MigratedLegacyHash";
     private readonly string mainPath, legacyPath, legacyDirectory, extensionPath;
     internal string SharedDirectory { get; }
+    private string KnownCodesPath => Path.Combine(SharedDirectory, "sync", "known_codes.json");
+    internal bool MigratedLegacyAccess { get; private set; }
     private readonly object gate = new();
     private bool ready, awaitingChoice;
     private JObject raw = new(), projection = new(), extension = new();
@@ -118,8 +120,42 @@ internal sealed partial class SharedConfigStore {
         }
     }
 
+    private JObject? ReadKnownCodesSnapshot() {
+        foreach(var path in new[] { KnownCodesPath, KnownCodesPath + ".bak" }) {
+            var bytes = Bytes(path);
+            if(bytes == null) continue;
+            try {
+                var text = Utf8.GetString(bytes);
+                if(text.StartsWith('\uFEFF')) text = text[1..];
+                using var document = System.Text.Json.JsonDocument.Parse(text);
+                using var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(text)) { DateParseHandling = Newtonsoft.Json.DateParseHandling.None };
+                return JObject.Load(reader, Strict);
+            } catch(Exception) { }
+        }
+        return null;
+    }
+
+    private static JToken MergedCodePins(JObject source, JObject? external) {
+        var merged = new JObject();
+        if(external != null) foreach(var p in external.Properties()) merged[p.Name] = p.Value.DeepClone();
+        if(source["CodePins"] is JObject embedded)
+            foreach(var p in embedded.Properties())
+                if(merged[p.Name] == null) merged[p.Name] = p.Value.DeepClone();
+        return merged;
+    }
+
+    private void RetireKnownCodes() {
+        foreach(var path in new[] { KnownCodesPath, KnownCodesPath + ".bak" }) {
+            var bytes = Bytes(path);
+            if(bytes == null) continue;
+            Backup(path, bytes, migration: true);
+            File.Delete(path);
+        }
+    }
+
     internal T Load<T>(SharedConfigChoice choice = SharedConfigChoice.None) where T : class, new() => Guard(() => {
         ready = false;
+        MigratedLegacyAccess = false;
         CheckBatch();
         if(choice != SharedConfigChoice.None) {
             if(!awaitingChoice || !Enum.IsDefined(choice)) throw Changed();
@@ -149,8 +185,9 @@ internal sealed partial class SharedConfigStore {
         var import = (legacy != null || oldFiles.Count > 0) && (string?)extension[Receipt] != fingerprint;
         if(original == null && extension[Receipt] != null) throw Invalid();
         raw = original != null ? Copy(original) : legacy != null ? Copy(legacy) : Encode(new T());
+        var replaceKnownCodes = false;
         if(import) {
-            Migrate(original, legacy, oldFiles, choice);
+            replaceKnownCodes = Migrate(original, legacy, oldFiles, choice);
             extension[Receipt] = fingerprint;
         }
         // Same precedence as the original Sync.cs. A sidecar is owned by the character's session.
@@ -163,20 +200,28 @@ internal sealed partial class SharedConfigStore {
         if(import) StageMain(raw);
         if(!JToken.DeepEquals(extension, before)) Stage(extensionPath, extension);
         Commit(import);
+        if(replaceKnownCodes) {
+            MigratedLegacyAccess = true;
+            RetireKnownCodes();
+        }
         ready = true;
         return loaded;
     }, true);
 
-    private void Migrate(JObject? original, JObject? legacy, Dictionary<ulong, JObject> oldFiles, SharedConfigChoice choice) {
+    private bool Migrate(JObject? original, JObject? legacy, Dictionary<ulong, JObject> oldFiles, SharedConfigChoice choice) {
         var common = Embedded(original ?? new JObject());
         var old = Embedded(legacy ?? new JObject());
         foreach(var (id, sync) in files) common[id] = sync;
         foreach(var (id, sync) in oldFiles) old[id] = sync;
         var conflicts = old.Keys.Where(id => common.TryGetValue(id, out var other) && !Equivalent(old[id], other)).ToHashSet();
-        var fields = raw.Properties().Concat(legacy?.Properties() ?? []).Select(p => p.Name).Where(IsAccess).Distinct().ToArray();
-        var access = original != null && legacy != null && fields.Any(f => !JToken.DeepEquals(AccessValue(original, f), AccessValue(legacy, f)));
-        var server = (original != null || files.Count != 0) &&
-            !string.Equals((string?)original?["SyncServer"] ?? "", (string?)legacy?["SyncServer"] ?? "", StringComparison.Ordinal);
+        var originalCodes = original != null && legacy != null ? ReadKnownCodesSnapshot() : null;
+        var fields = raw.Properties().Concat(legacy?.Properties() ?? []).Select(p => p.Name).Where(IsAccess)
+            .Concat(originalCodes is { Count: > 0 } ? ["CodePins"] : []).Distinct().ToArray();
+        JToken OriginalAccess(string f) => f == "CodePins" && originalCodes != null ? MergedCodePins(original!, originalCodes) : AccessValue(original!, f);
+        var access = original != null && legacy != null && fields.Any(f => !JToken.DeepEquals(OriginalAccess(f), AccessValue(legacy, f)));
+        var orphanLegacy = legacy == null && oldFiles.Count > 0;
+        var server = (original != null || files.Count != 0) && (orphanLegacy ||
+            !string.Equals((string?)original?["SyncServer"] ?? "", (string?)legacy?["SyncServer"] ?? "", StringComparison.Ordinal));
         // A pre-character identity has no reliable association with a numbered character.
         var unassigned = common.ContainsKey(0) && (old.Keys.Any(id => id != 0) || legacy != null && Owner(legacy) != 0) ||
             old.ContainsKey(0) && (common.Keys.Any(id => id != 0) || original != null && Owner(original) != 0);
@@ -189,6 +234,7 @@ internal sealed partial class SharedConfigStore {
                 if((property.Name.StartsWith("Stat", StringComparison.Ordinal) || property.Name == "IntroSeen") && raw[property.Name] == null)
                     raw[property.Name] = property.Value.DeepClone();
         }
+        var replaceKnownCodes = false;
         if(server || unassigned) {
             // An endpoint change or a possible collision with an unbound account requires one whole source.
             var fromUi = choice == SharedConfigChoice.LegacyUI;
@@ -197,13 +243,15 @@ internal sealed partial class SharedConfigStore {
                 raw.Remove(field);
                 if(selected?[field] is { } value) raw[field] = value.DeepClone();
             }
-            if(!fromUi) return;
+            if(!fromUi) return false;
+            replaceKnownCodes = true;
             foreach(var id in files.Keys.Where(id => !old.ContainsKey(id)).ToArray()) {
                 pending[SyncPath(SharedDirectory, id)] = null;
                 files.Remove(id);
             }
             common.Clear();
         } else if(access && choice == SharedConfigChoice.LegacyUI) {
+            replaceKnownCodes = true;
             foreach(var field in fields.Append("AutoPrefsHaveCodes")) {
                 raw.Remove(field);
                 if(legacy![field] != null) raw[field] = legacy[field]!.DeepClone();
@@ -216,6 +264,7 @@ internal sealed partial class SharedConfigStore {
             files[id] = Copy(sync);
             Stage(SyncPath(SharedDirectory, id), sync);
         }
+        return replaceKnownCodes;
     }
 
     internal void Save<T>(T settings) where T : class => Guard(() => {

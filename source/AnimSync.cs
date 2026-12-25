@@ -89,7 +89,7 @@ public sealed partial class Plugin {
             return string.Empty;
         }
         if(!config.Enabled || syncUid.Length == 0) return "Slappy & Grabby 未连接。";
-        if(uids.Length is 0 or > AnimMost || data.Length > AnimPacketMax) return "Slappy & Grabby 无法发送这么多数据。";
+        if(uids.Length is 0 or > AnimMost || Encoding.UTF8.GetByteCount(data) > AnimPacketMax) return "Slappy & Grabby 无法发送这么多数据。";
         foreach(var uid in uids) {
             if(!TryGetAuthorizedOwner(uid, out var actor)) return "你的配对伙伴已断开连接。";
             if(AnimPolicy(uid) == Settings.EmotePolicy.Deny) return $"已拒绝 {NameOf(actor)} 的动画同步。";

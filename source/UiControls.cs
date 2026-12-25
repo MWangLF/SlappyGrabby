@@ -13,8 +13,8 @@ internal static partial class UiTheme {
     public const FontAwesomeIcon BalloonIcon = (FontAwesomeIcon)1;
 
     /// <summary>A balloon, drawn: an oval, its knot, a curly string, a shine - as big as an icon at this scale.</summary>
-    private static void DrawBalloonIcon(ImDrawListPtr draw, Vector2 centre, Vector4 colour) {
-        var size = ImGui.GetFontSize();
+    private static void DrawBalloonIcon(ImDrawListPtr draw, Vector2 centre, Vector4 colour, float scale = 1f) {
+        var size = ImGui.GetFontSize() * scale;
         var col = ImGui.GetColorU32(colour);
         var body = centre - new Vector2(0, size * 0.14f);
         float rx = size * 0.32f, ry = size * 0.38f;
@@ -36,8 +36,8 @@ internal static partial class UiTheme {
         draw.AddCircleFilled(body + new Vector2(-rx * 0.4f, -ry * 0.42f), size * 0.065f, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.55f * colour.W)), 10);
     }
 
-    public static void DrawIcon(ImDrawListPtr draw, FontAwesomeIcon icon, Vector2 center, Vector4 color) {
-        if(icon == BalloonIcon) { DrawBalloonIcon(draw, center, color); return; }
+    public static void DrawIcon(ImDrawListPtr draw, FontAwesomeIcon icon, Vector2 center, Vector4 color, float scale = 1f) {
+        if(icon == BalloonIcon) { DrawBalloonIcon(draw, center, color, scale); return; }
         ImGui.PushFont(UiBuilder.IconFont);
         var text = icon.ToIconString();
         var size = ImGui.CalcTextSize(text);

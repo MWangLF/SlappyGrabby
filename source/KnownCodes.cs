@@ -37,7 +37,7 @@ public sealed partial class Plugin {
             fresh = true;
         }
         if(had < 0 || fresh) {
-            try { WriteKnownCodes(path, JsonSerializer.Serialize(kept, SyncFileJson)); }
+            try { WriteKnownCodes(path, kept); }
             catch(Exception ex) { mainConfig.CodePins = kept; Log.Warning($"[sync] the known codes stay in the settings: {ex.Message}"); return; }
         }
         mainConfig.CodePins = kept;
@@ -55,15 +55,26 @@ public sealed partial class Plugin {
     }
 
     // (whole on the disk before it takes the last one's place: the power going meanwhile costs nothing)
-    private static void WriteKnownCodes(string path, string text) {
+    private static void WriteKnownCodes(string path, Dictionary<string, CodePin> codes) {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".tmp";
-        using(var file = new FileStream(temp, FileMode.Create, FileAccess.Write)) {
-            file.Write(System.Text.Encoding.UTF8.GetBytes(text));
-            file.Flush(true);
+        var existing = File.Exists(path) ? ReadKnownCodes(path) : null;
+        var merged = codes;
+        if(existing is { Count: > 0 }) {
+            merged = new Dictionary<string, CodePin>(codes);
+            foreach(var (ident, pin) in existing) merged.TryAdd(ident, pin);
         }
-        if(File.Exists(path) && ReadKnownCodes(path) != null) File.Replace(temp, path, path + ".bak", true);
-        else File.Move(temp, path, true);   // (none yet - or a damaged one, which mustn't take the good one's place beside it)
+        var text = JsonSerializer.Serialize(merged, SyncFileJson);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            using(var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                file.Write(System.Text.Encoding.UTF8.GetBytes(text));
+                file.Flush(true);
+            }
+            if(existing != null) File.Replace(temp, path, path + ".bak", true);
+            else File.Move(temp, path, true);   // (none yet - or a damaged one, which mustn't take the good one's place beside it)
+        } finally {
+            try { if(File.Exists(temp)) File.Delete(temp); } catch(Exception) { }
+        }
     }
 
     /// <summary>A new one, or one seen again: written within a minute (at once when you said so, or unloading).</summary>
@@ -77,7 +88,7 @@ public sealed partial class Plugin {
                 // (as they are now: they go on changing meanwhile. Each is only ever put another in place of, never changed itself)
                 var (path, codes) = (KnownCodesFile, new Dictionary<string, CodePin>(mainConfig.CodePins));
                 codesWriting = codesWriting.ContinueWith(_ => {
-                    try { WriteKnownCodes(path, JsonSerializer.Serialize(codes, SyncFileJson)); }
+                    try { WriteKnownCodes(path, codes); }
                     catch(Exception ex) { codesFailed = true; Log.Warning($"[sync] the known codes couldn't be written, tried again: {ex.Message}"); }
                 }, TaskScheduler.Default);
             }

@@ -347,7 +347,8 @@ public sealed partial class Plugin {
         if(inDps) {
             if(!SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt) {
                 var epoch = LinkEpoch;
-                SequenceStart(); climaxSyncCount++;
+                SequenceStart();
+                if(!Client.IsGPosing) climaxSyncCount++;
                 NoteLiveSequence(epoch);
             }
         }

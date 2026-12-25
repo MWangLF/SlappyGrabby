@@ -47,6 +47,14 @@ internal static class Program {
             Check("reset, the settings not saved", After(Of(160), path), 3);
             Check("...and counted on", After(Of(2, 1), path), 3);
 
+            // (a stale writer with lower counts never regresses newer live counts on disk, and leaves no new .tmp behind)
+            CountsFile.Write(path, Of(25, 1));
+            CountsFile.Write(path, Of(10, 1));
+            Check("stale writer keeps higher on-disk count", Slaps(CountsFile.Read(path)), 25);
+            var extraTmp = 0;
+            foreach(var f in Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp")) if(!string.Equals(f, path + ".tmp", StringComparison.OrdinalIgnoreCase)) extraTmp++;
+            Check("no leftover temp files", extraTmp, 0);
+
             // (one counted from the next version on; one that isn't any more)
             var newer = new CountsFile.Kept(1, new() { ["StatSlapsGiven"] = 1, ["StatNew"] = 7 });
             var both = CountsFile.Together(newer, CountsFile.Read(path));

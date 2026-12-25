@@ -150,6 +150,7 @@ public sealed partial class Plugin {
         // (...and it may be between several pairs of breasts at once)
         dpsPose.RemoveAll(p => p.Giver == giver && !(DpsHand(hole) && DpsHand(p.Hole) && p.Receiver == receiver && p.Hole != hole) &&
                                !(hole == DpsTits && p.Hole == DpsTits && p.Receiver != receiver));
+        dpsPoseKinds.Remove((giver, receiver, hole));
         if(dpsPose.Count < 16) dpsPose.Add((giver, receiver, hole));
         DpsPoseByIpcPrune();
         if(TimingIsTheirs || AnimHeld(giver) || AnimHeld(receiver)) { ReleaseTimedByIpc(); return; }   // (the other plugin lines them up, whoever put them there)

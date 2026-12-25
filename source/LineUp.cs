@@ -228,7 +228,7 @@ public sealed partial class Plugin {
     private bool alignNudgeOwn;   // a temporary offset applied without an automatic line-up
     private bool alignInDpsWas;
     private double alignDpsSeenAt = double.MinValue;     // (a DPS with you last seen - yours, or one someone else started)
-    private bool AlignInDps => myDps.Count > 0 || clock.Elapsed.TotalSeconds - alignDpsSeenAt < 2;   // (gone a moment isn't over)
+    private bool AlignInDps => myDps.Count > 0 || clock.Elapsed.TotalSeconds - alignDpsSeenAt < DpsGraceSeconds;   // (gone a moment isn't over)
     internal bool AlignNudgeReady => config.Enabled && config.DpsOn && !Client.IsGPosing && lineUp == null && (linedUpFor != null || AlignInDps) && !AnimHeld(Objects.LocalPlayer?.Address ?? 0);
 
     internal void AlignNudgeApply() {
@@ -371,7 +371,8 @@ public sealed partial class Plugin {
         WatchDpsStarts();
         if(lineUp is not { } job) return;
         var me = Objects.LocalPlayer;
-        if(me == null || !ObjectAlive(job.Partner) || Client.IsGPosing || NoFollowHere) { Fail("对方不在了。"); return; }
+        if(Client.IsGPosing || NoFollowHere) { CancelLineUp(false); return; }
+        if(me == null || !ObjectAlive(job.Partner)) { Fail("对方不在了。"); return; }
         if(clock.Elapsed.TotalSeconds - job.Started > 20) { Fail("花的时间太长了。"); return; }
         (long Frame, bool Ok, Vector3 From, Vector3 To, float MyYaw, float TheirYaw, float MyRotation) seen;
         lock(lineUpGate) seen = lineUpSeen;
@@ -442,7 +443,7 @@ public sealed partial class Plugin {
             lineUp = null;
             Heels(HeelsReset);
             Say($"[Slappy & Grabby] 无法为你对齐：{why}DPS 将按当前状态开始。");
-            if(failed != null && ObjectAlive(failed.Partner)) DpsBegin(failed.Partner, failed.Ident, failed.Which, failed.Bottom, failed.ButtonOrigin);
+            if(failed != null && ObjectAlive(failed.Partner) && !Client.IsGPosing && !NoFollowHere && config.DpsOn) DpsBegin(failed.Partner, failed.Ident, failed.Which, failed.Bottom, failed.ButtonOrigin);
         }
         void Finish(LineUpJob j) {
             lineUp = null;

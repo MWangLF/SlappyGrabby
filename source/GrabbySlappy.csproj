@@ -12,10 +12,10 @@
 		<IconUrl>https://raw.githubusercontent.com/MWangLF/SlappyGrabby/refs/heads/ui-purple/images/peach-cat.png</IconUrl>
 												<Description>【UI 重做版 · 仅限 18+】立体扁平化圆角双主题（点击左上角小猫切换雾紫/白桃粉），支持主窗与迷你条平滑过渡、侧边标签与顶部图标分组设置。完整同步中文版全部功能（基于上游 0.1.1885，含抓取拍打、手搭物体、牵手抱起、牵引绳、DPS、液体、悬浮快捷栏、Plappy 动画同步、手机拍照与群像、手势表情、RP 道具与调酒微醺、手持与遥控玩具、本地演员及 GPose/Brio 兼容等）。与普通版共用存档，请只启用一版；支持可选 Corruption 联动（默认关闭）。输入 /slappy 打开。</Description>
 												<Punchline>立体扁平化圆角双主题、丝滑迷你条与分组设置（18+）</Punchline>
-													<AssemblyVersion>0.1.1886</AssemblyVersion>
-													<Author>CandyApple（中文翻译与UI重做：MWangLF）</Author>
-													<Name>Slappy &amp; Grabby（中文版 · UI重做版）</Name>
-													<Version>0.1.1886</Version>
+														<AssemblyVersion>0.1.1887</AssemblyVersion>
+														<Author>CandyApple（中文翻译与UI重做：MWangLF）</Author>
+														<Name>Slappy &amp; Grabby（中文版 · UI重做版）</Name>
+														<Version>0.1.1887</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
