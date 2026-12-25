@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     private sealed partial class OptionsWindow {
-        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats }
+        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
         private static readonly (Page Page, string Chapter, string Label, FontAwesomeIcon Icon)[] Pages = {
             (Page.Favorites, "", "收藏", FontAwesomeIcon.Star),
             (Page.General, "General", "通用", FontAwesomeIcon.Cog),
@@ -20,6 +20,7 @@ public sealed partial class Plugin {
             (Page.Toys, "Advanced", "玩具", FontAwesomeIcon.Plug),
             (Page.Sound, "System", "音效", FontAwesomeIcon.VolumeUp),
             (Page.Stats, "System", "统计", FontAwesomeIcon.ChartBar),
+            (Page.Dependencies, "System", "关联插件", FontAwesomeIcon.PuzzlePiece),
         };
 
         private static string PageLabel(Page page) => page switch {
@@ -36,6 +37,7 @@ public sealed partial class Plugin {
             Page.Toys => "玩具",
             Page.Sound => "音效",
             Page.Stats => "统计",
+            Page.Dependencies => "关联插件",
             _ => page.ToString()
         };
 
@@ -47,11 +49,11 @@ public sealed partial class Plugin {
             _ => chapter
         };
 
-        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour }
+        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour, Choice }
         private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
             Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
             float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null) {
+            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null, string[]? Choices = null) {
             internal readonly string Index = $"{Page} {PageLabel(Page)} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
             internal readonly string Heading = $"{PageLabel(Page)}  /  {Group}";
         }
@@ -113,6 +115,11 @@ public sealed partial class Plugin {
             c => (int)c.PairEmotes, (c,v) => c.PairEmotes = (Settings.EmotePolicy)(int)v, Control.Permission,
             Tip: "允许：双手空闲时自动加入。询问：弹出请求提示。拒绝：静默拒绝。单人权限设置优先级更高。");
 
+        private static readonly Option AnimOption = new(Page.Consent, "默认权限", "AnimSync", "动画同步",
+            "响应他人通过 Plappy 向你发起的双人动画。", "plappy pair animation emote dance pose allow ask deny block 动画 同步 双人",
+            c => (int)c.AnimSync, (c,v) => c.AnimSync = (Settings.EmotePolicy)(int)v, Control.Permission,
+            Tip: "允许：自动加入。询问：弹出请求提示。拒绝：静默拒绝。需要双方均安装 Plappy 插件。单人权限设置优先级更高。");
+
         private static readonly Option[] Catalog = {
             Toggle(Page.General, "插件", "Enabled", "启用插件", "关闭会结束当前互动并断开同步。", "enable plugin on off pause 开启 关闭 暂停", c => ref c.Enabled,
                 "战斗中与 PvP 中互动始终禁用。"),
@@ -128,6 +135,12 @@ public sealed partial class Plugin {
                 Control.Slider,-50,100,"%.0f 厘米", Requires:HeadRequired),
             new(Page.Interface, "第一人称", "PovHeadSize", "头部大小", "", "camera pov head size", c=>c.PovHeadSize,(c,v)=>c.PovHeadSize=v,
                 Control.Slider,1,100,"%.0f%%", Requires:HeadRequired),
+            Toggle(Page.Interface, "RP 道具", "RpBubble", "道具气泡", "在屏幕上显示当前手持道具的快捷气泡。点击使用，悬停展开更多，拖动移动位置，滚轮缩放大小。", "rp drink smoke cigarette button heart 道具 气泡 饮品 香烟", c=>ref c.RpBubble),
+            Toggle(Page.Interface, "RP 道具", "RpLoose", "轻量模型", "用于道具、手机、玩具、牵引绳和液体，可同时容纳更多物体。若不显示请关闭此项。", "rp prop model weapon character slot invisible toy leash phone liquid 轻量 模型 道具 武器", c=>ref c.RpLoose),
+            new(Page.Interface, "RP 道具", "RpBubbleScale", "气泡大小", "也可以直接在气泡上滚动鼠标滚轮调整。", "rp prop size scale 气泡 大小", c=>c.RpBubbleScale,(c,v)=>c.RpBubbleScale=v,
+                Control.Slider,Plugin.BubbleLeast,Plugin.BubbleMost,"%.2fx", Requires:c=>c.RpBubble ? null : "请先启用「道具气泡」。"),
+            new(Page.Interface, "RP 道具", "RpBubbleOpacity", "气泡透明度", "", "rp prop transparent opacity 气泡 透明", c=>c.RpBubbleOpacity,(c,v)=>c.RpBubbleOpacity=v,
+                Control.Slider,.1f,1,"%.2f", Requires:c=>c.RpBubble ? null : "请先启用「道具气泡」。"),
             Toggle(Page.Notifications, "聊天", "ChatMuted", "关闭聊天提示", "隐藏除命令帮助外的插件聊天提示。", "mute chat quiet silence", c=>ref c.ChatMuted),
             Note("NotesScreen","屏幕悬浮提示","在游戏画面上显示手部锁定与镜像抓取状态。",Settings.NoteWays.OnScreen),
             Toggle(Page.Notifications,"按键状态提示","NotesLocked","锁定位置","将提示固定在当前位置。", "lock position move drag",c=>ref c.NotesLocked,
@@ -174,8 +187,11 @@ public sealed partial class Plugin {
             PreviewColour("HandPreviewFarColor","超出范围颜色","超出距离时预览会以此颜色脉冲闪烁。",c=>ref c.HandPreviewFarColor),
             Toggle(Page.Grab,"动作","GrabCrouchOn","弯腰跪下以便够到","抓取位置够不到时自动弯腰或跪下。", "crouch kneel reach",c=>ref c.GrabCrouchOn,warning:"实验性功能。角色可能会向前迈步靠近。"),
             Toggle(Page.Grab,"动作","KissCrouch","弯腰跪下亲吻","调整高度以便亲吻目标。", "crouch kneel kiss",c=>ref c.KissCrouch),
+            Toggle(Page.Grab,"动作","GrabObjects","手搭物体","扶住周围的墙壁、桌子等物体。俯身键 + 滚轮：俯身靠上去。悬停脚部或膝盖可调整腿部姿势。", "surface wall table furniture lean touch rail 墙壁 桌子 家具 扶靠 腿部",c=>ref c.GrabObjects),
             Toggle(Page.Grab,"动作","GrabApproach","走过去抓够不到的人","自动走近手臂够不到的目标。", "walk approach reach",c=>ref c.GrabApproach),
             Toggle(Page.Grab,"动作","GrabTwist","转向正在抓取的对象","身体转向正在抓取的位置。", "turn rotation twist",c=>ref c.GrabTwist),
+            Toggle(Page.Grab,"体型适配","MeasuredSpots","适配角色体型","夹子、玩具、射精与 DPS 自动适配角色当前体型（含体型 Mod）。", "measured spots dps pussy butthole anus breasts butt shaft tail ears ape 体型 适配 测量",c=>ref c.MeasuredSpots,
+                "手动调整过的 DPS 部位会保留你的设置。在完成测量前会使用默认位置。"),
             Toggle(Page.Grab,"头发","HairOff","禁止抓我的头发","手会落到头发下面的头部。", "prevent ignore hair",c=>ref c.HairOff),
             Toggle(Page.Walking,"牵手","DelayedFollowing","延迟随机跟随","比同行伙伴稍晚一点起步、转向和停下。", "delay random walking",c=>ref c.DelayedFollowing,
                 "每次延迟会略微随机浮动，仅影响你自己的角色。", "实验性功能。仅对牵手生效，不含牵引绳。"),
@@ -190,6 +206,7 @@ public sealed partial class Plugin {
             Permission("Undress","脱衣","允许通过 Glamourer 脱去衣物。",c=>ref c.DefUndressOk,c=>ref c.AutoDenyUndress),
             Permission("DPS","DPS","开始 DPS 互动。",c=>ref c.DefDpsOk,c=>ref c.AutoDenyDps),
             EmoteOption,
+            AnimOption,
             Permission("Touch","触碰","无需询问即可接受抓取与拍打。",c=>ref c.DefTouchOk),
             Toggle(Page.Undress,"衣物","PartialUndress","局部脱衣","只隐藏手所在位置的局部衣物。", "partial undressing glamourer mod",c=>ref c.PartialUndress,
                 warning:"需要你的服装 Mod 提供对应的局部部件选项。"),
@@ -229,6 +246,8 @@ public sealed partial class Plugin {
             Toggle(Page.Stats,"记录","StatsOn","记录统计数据","仅在本机保存统计计数。", "track statistics history counters stats",c=>ref c.StatsOn,
                 "关闭后停止计数，并保留已有统计数据。"),
             new(Page.Stats,"活动","Stats","互动统计","","interaction counts history counters reset stats statistics sfw nsfw",Kind:Control.Editor),
+            new(Page.Dependencies,"其他插件","Dependencies","Slappy 联动插件","每项均为可选，未安装时仅缺少对应功能。",
+                "installed plappy penumbra glamourer customize+ simple heels simpleheels 关联 插件 依赖",Kind:Control.Editor),
         };
     }
 }

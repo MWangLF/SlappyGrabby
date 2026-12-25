@@ -55,6 +55,7 @@ public sealed partial class Plugin {
             Say("[Slappy & Grabby] 只能对你自己和你的配对玩家脱衣。");
             return;
         }
+        if(LalaGuard(who)) return;
         undressCount++;
         undressTo = ident;
         undressSlot = slot;

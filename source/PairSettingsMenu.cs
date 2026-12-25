@@ -14,6 +14,7 @@ public sealed partial class Plugin {
         "Undress" => "脱衣",
         "DPS" => "DPS",
         "Pair Emotes" or "PairEmotes" => "双人动作",
+        "Animation Sync" or "AnimSync" => "动画同步",
         "Touch" => "触碰",
         _ => name,
     };
@@ -26,6 +27,7 @@ public sealed partial class Plugin {
         "Undress" => FontAwesomeIcon.Tshirt,
         "DPS" => FontAwesomeIcon.Fire,
         "Pair Emotes" or "PairEmotes" => FontAwesomeIcon.UserFriends,
+        "Animation Sync" or "AnimSync" => FontAwesomeIcon.Film,
         "Touch" => FontAwesomeIcon.HandPointer,
         _ => FontAwesomeIcon.UserShield,
     };
@@ -37,6 +39,20 @@ public sealed partial class Plugin {
         if(changed) policy = value;
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
         if(ImGui.IsItemHovered()) PluginTip.Show("双人动作", "仅对来自此玩家的邀请生效。",
+            ("设置权限", "左键"), ("使用默认", "右键"));
+        if(!reset || !policy.HasValue) return changed;
+        policy = null;
+        return true;
+    }
+
+    private bool AnimSyncOverride(string key, ref Settings.EmotePolicy? policy, float width) {
+        ImGui.TextDisabled(policy.HasValue ? "动画同步" : "动画同步（默认）");
+        var value = policy ?? config.AnimSync;
+        var changed = optionsWindow.AnimSwitch(ref value, width);
+        if(changed) policy = value;
+        var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        if(ImGui.IsItemHovered()) PluginTip.Show("动画同步", "该玩家通过 Plappy 向你发起的双人动画。" +
+            (AnimReadyFor(key) switch { true => "\n对方已安装 Plappy。", false => "\n对方似乎未安装 Plappy。", _ => string.Empty }),
             ("设置权限", "左键"), ("使用默认", "右键"));
         if(!reset || !policy.HasValue) return changed;
         policy = null;
@@ -75,6 +91,7 @@ public sealed partial class Plugin {
         changed |= Toggle("Touch", ref choices.Touch);
         ImGui.Separator();
         changed |= PairEmoteOverride(ref choices.PairEmotes, width);
+        changed |= AnimSyncOverride(key, ref choices.AnimSync, width);
         ImGui.Separator();
         var reset = Row("reset", FontAwesomeIcon.Undo, resetLabel);
         if(ImGui.IsItemHovered()) PluginTip.Action("恢复默认权限与音效");
