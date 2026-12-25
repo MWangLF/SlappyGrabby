@@ -97,6 +97,22 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         nameof(Settings.RpEdits), nameof(Settings.RpPoses), nameof(Settings.ToyColors), nameof(Settings.ToyAccents),
         nameof(Settings.ToySizes), nameof(Settings.ToyLengths), nameof(Settings.ToyWidths), nameof(Settings.ToyClears),
         nameof(Settings.ToyEdits)];
+    private static readonly string[] Added1885Bool = [
+        nameof(Settings.RpTipsyBody), nameof(Settings.RpTipsyWalk), nameof(Settings.RpScreen),
+        nameof(Settings.RpScreenCalm), nameof(Settings.RpShare), nameof(Settings.RpBubble),
+        nameof(Settings.RpLoose), nameof(Settings.RpIce), nameof(Settings.MeasuredSpots),
+        nameof(Settings.GrabObjects)
+    ];
+    private static readonly string[] Added1885Int = [
+        nameof(Settings.RpTab), nameof(Settings.CountsReset)
+    ];
+    private static readonly string[] Added1885Float = [
+        nameof(Settings.RpHead), nameof(Settings.RpWears), nameof(Settings.RpScreenDrunk),
+        nameof(Settings.RpScreenHigh), nameof(Settings.RpBubbleScale), nameof(Settings.RpBubbleOpacity)
+    ];
+    private static readonly string[] Added1885 = [.. Added1885Bool, .. Added1885Int, .. Added1885Float,
+        nameof(Settings.AnimSync), nameof(Settings.RpSections), nameof(Settings.RpMixes),
+        nameof(Settings.RpBubbleAt), nameof(Settings.QuickBar)];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -152,6 +168,19 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             RpEdits = new() { ["rp_cigarette:1"] = [0.05f, -0.02f, 0.01f, 0f, 0f, 0f, 1f, 0.1f, 0f, 0f] },
             RpPoses = new() { ["rp_cigarette"] = 2 },
             RpLipAt = 0.35f, RpSmoke = false, RpHolds = 2, RpLife = 1.4f, RpSounds = false,
+            AnimSync = N.Settings.EmotePolicy.Allow,
+            RpHead = 1.35f, RpWears = 0.65f, RpTipsyBody = false, RpTipsyWalk = false,
+            RpScreenDrunk = 0.55f, RpScreenHigh = 0.45f, RpScreen = false, RpScreenCalm = true,
+            RpTab = 2, RpSections = new() { ["吧台"] = true, ["咖啡厅"] = false },
+            RpMixes = [new() { Name = "样本特调", Colour = new(0.6f, 0.25f, 0.4f), Strength = 0.75f }],
+            RpShare = false, RpBubble = false, RpLoose = false,
+            RpBubbleScale = 1.25f, RpBubbleOpacity = 0.75f, RpBubbleAt = new(420f, 260f), RpIce = false,
+            MeasuredSpots = false, GrabObjects = false, CountsReset = 3,
+            QuickBar = new() {
+                On = true, Rows = 2, Vertical = true, Locked = true, ShowInCombat = true,
+                Size = 1.2f, WheelSize = false, Fade = 0.8f, X = 0.35f, Y = 0.65f,
+                Slots = ["main:kiss", "prop:rp_cigarette", null, "main:phone", null, "main:hug", null, null, null, null]
+            },
             FacePoseFolder = "synthetic-poses",
             ToyMotionKey = 75, ToyMotionToggle = false, ToySpeed = 62f, ToyDepth = 0.85f, ToyDepthMin = 0.22f,
             ToyColors = [new(0.8f, 0.3f, 0.5f)], ToyAccents = [new(0.2f, 0.4f, 0.9f)],
@@ -172,12 +201,12 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             UndressAs = { [3] = new() { Item = 42, Dye1 = 5 } },
             CharacterSyncs = { [Other] = new() {
                 Key = Convert.ToBase64String(Enumerable.Repeat((byte)1, 32).ToArray()),
-                Pairs = [new() { Uid = "other", Note = "untouched", CarryOk = true, PairEmotes = N.Settings.EmotePolicy.Deny }]
+                Pairs = [new() { Uid = "other", Note = "untouched", CarryOk = true, PairEmotes = N.Settings.EmotePolicy.Deny, AnimSync = N.Settings.EmotePolicy.Allow }]
             } }
         };
         foreach(var id in new[] { "remove-ui", "remove-normal", "keep" }) {
-            s.SyncPairs.Add(new() { Uid = id, Note = "样本-" + id, HandsOk = true, TouchOk = true, KissOk = true, PairEmotes = id == "keep" ? N.Settings.EmotePolicy.Allow : null });
-            s.AutoPairPrefs.Add(new() { Ident = id, Uid = id, Name = id, HandsOk = true, TouchOk = true, CarryOk = true, PairEmotes = id == "keep" ? N.Settings.EmotePolicy.Deny : null });
+            s.SyncPairs.Add(new() { Uid = id, Note = "样本-" + id, HandsOk = true, TouchOk = true, KissOk = true, PairEmotes = id == "keep" ? N.Settings.EmotePolicy.Allow : null, AnimSync = id == "keep" ? N.Settings.EmotePolicy.Deny : null });
+            s.AutoPairPrefs.Add(new() { Ident = id, Uid = id, Name = id, HandsOk = true, TouchOk = true, CarryOk = true, PairEmotes = id == "keep" ? N.Settings.EmotePolicy.Deny : null, AnimSync = id == "keep" ? N.Settings.EmotePolicy.Allow : null });
             s.CodePins.Add(id, new() { Uid = id, Seen = new DateTime(2025, 6, 2, 4, 5, 6, DateTimeKind.Utc) });
         }
         int count = 0;
@@ -226,17 +255,21 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
+        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat(Added1885).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
                                                                nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)]))
             Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
-        foreach(var name in Added1606Bool.Concat(Added1660Bool).Concat(Added1716Bool).Concat(Added1746Bool).Concat(Added1824Bool))
+        foreach(var name in Added1606Bool.Concat(Added1660Bool).Concat(Added1716Bool).Concat(Added1746Bool).Concat(Added1824Bool).Concat(Added1885Bool))
             Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == (bool)typeof(Settings).GetField(name)!.GetValue(ui)!);
-        foreach(var name in Added1606Int.Concat(Added1660Int).Concat(Added1716Int).Concat(Added1824Int))
+        foreach(var name in Added1606Int.Concat(Added1660Int).Concat(Added1716Int).Concat(Added1824Int).Concat(Added1885Int))
             Check(main[name]?.Type == JTokenType.Integer && (int)main[name]! == (int)typeof(Settings).GetField(name)!.GetValue(ui)!);
-        foreach(var name in Added1660Float.Concat(Added1716Float).Concat(Added1746Float).Concat(Added1824Float))
+        foreach(var name in Added1660Float.Concat(Added1716Float).Concat(Added1746Float).Concat(Added1824Float).Concat(Added1885Float))
             Check(main[name]?.Type == JTokenType.Float && (float)main[name]! == (float)typeof(Settings).GetField(name)!.GetValue(ui)!);
         Check(main[nameof(Settings.PhoneShape)]?.Type == JTokenType.String && (string?)main[nameof(Settings.PhoneShape)] == ui.PhoneShape);
         Check(main[nameof(Settings.PairEmotes)]?.Type == JTokenType.Integer && (int)main[nameof(Settings.PairEmotes)]! == (int)ui.PairEmotes);
+        Check(main[nameof(Settings.AnimSync)]?.Type == JTokenType.Integer && (int)main[nameof(Settings.AnimSync)]! == (int)ui.AnimSync);
+        Check(main[nameof(Settings.RpBubbleAt)] is JObject bubbleAt &&
+              (float?)bubbleAt["X"] == ui.RpBubbleAt.X && (float?)bubbleAt["Y"] == ui.RpBubbleAt.Y);
+        Check(main[nameof(Settings.QuickBar)] is JObject);
         foreach(var name in Added1356.Concat(Added1519).Concat([nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)])) {
             var expectedValue = typeof(Settings).GetField(name)!.GetValue(ui);
             Check(expectedValue is bool b ? main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == b
@@ -276,7 +309,13 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
                             ConsentSound: 5, IdleFace: 0, IdleFaceStrength: 0.8f, IdleFaceTongue: false, IdleFaceDrool: false,
                             IdleFaceTongueLift: 0f, FaceTongueLift: 0f, SettingsPage: "General", HideSettingsOverview: true,
                             CharacterCollapsed: false, PairListRows: 0f, SoundChainMoving: true, SoundLeashVolume: 1f,
-                            Version: 49, PairEmotes: N.Settings.EmotePolicy.Ask, PreserveEmotion: false, PreserveSign: false,
+                            Version: 51, PairEmotes: N.Settings.EmotePolicy.Ask, AnimSync: N.Settings.EmotePolicy.Ask,
+                            PreserveEmotion: false, PreserveSign: false,
+                            GrabObjects: true, MeasuredSpots: true,
+                            RpHead: 1f, RpWears: 1f, RpTipsyBody: true, RpTipsyWalk: true,
+                            RpScreenDrunk: 1f, RpScreenHigh: 1f, RpScreen: true, RpScreenCalm: false,
+                            RpTab: 0, RpShare: true, RpBubble: true, RpLoose: true,
+                            RpBubbleScale: 1f, RpBubbleOpacity: 1f, RpIce: true, CountsReset: 0,
                             IdleFaceLinked: false, IdleMouthStrength: 0.8f, IdleFaceTongueSide: 0f, IdleCheekStrength: 0.8f,
                             IdleFaceInEmotes: false, IdleFaceCombine: false, IdleFaceMouth: 0, FaceTongueSide: 0f,
                             PhoneStick: false, PhoneStickLength: 0.55f, PhoneCamHeight: 0f, PhoneSitDown: 0f, PhoneShake: 1f,
@@ -704,7 +743,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             p => p.MissingSettings(false, true, missing: Added1356, version: 1297), TypeNameAssemblyFormatHandling.Full);
         Run("1298 legacy UI missing 1356 fields", TypeNameHandling.Auto,
             p => p.MissingSettings(false, true, legacy: true, missing: Added1356));
-        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Concat(Added1824).Append(nameof(Settings.CumAmount)))
+        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat(Added1885).Append(nameof(Settings.CumAmount)))
             Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing: [field]));
         foreach(var (revision, amount, expected) in new[] { (7, 1f, 2f), (7, .75f, .75f), (8, 1.0005f, 2f),
                                                            (8, 1.002f, 1.002f), (9, 1f, 1f), (10, 1f, 1f) })

@@ -18,6 +18,7 @@ public sealed class DpsPreset {
 public sealed class DpsPresetPair {
     public string Giver = string.Empty, Receiver = string.Empty;
     public int Spot;
+    public int Kind;   // (a hand: 1 fingering her pussy, 2 the butthole; a mouth: 2 a rimjob - 0, or saved before it was kept: neither)
 }
 
 // DPS presets (the DPS window, above its dropdowns): every DPS setting saved under a name - and in GPose who's posed into
@@ -86,17 +87,47 @@ public sealed partial class Plugin {
             var actors = DpsPoseActors();
             nint Find(string name) { foreach(var (address, actorName) in actors) if(actorName == name) return address; return 0; }
             dpsPose.Clear();
+            dpsPoseKinds.Clear();
             var missing = 0;
             foreach(var pair in preset.Pairs) {
                 var giver = Find(pair.Giver);
                 var receiver = Find(pair.Receiver);
                 if(giver == 0 || receiver == 0) { missing++; continue; }
                 DpsPoseAdd(giver, receiver, pair.Spot);
+                if(pair.Kind is 1 or 2 && dpsPose.Contains((giver, receiver, pair.Spot))) dpsPoseKinds[(giver, receiver, pair.Spot)] = pair.Kind;
             }
             if(missing > 0) Say($"[Slappy & Grabby] 预设 \"{preset.Name}\"：有 {missing} 组配对不在这里（按名字找）。");
         }
         Save();
         Say($"[Slappy & Grabby] 已载入 DPS 预设 \"{preset.Name}\"。");
+    }
+
+    /// <summary>The settings shown now - and in GPose who's posed into whom - saved under that name (over the one that has it).</summary>
+    private void DpsPresetSaveAs(string name) {
+        var presets = mainConfig.DpsPresets ??= new List<DpsPreset>();
+        var existing = presets.FindIndex(p => p.Name == name);
+        var preset = new DpsPreset { Name = name, Settings = DpsPresetSave() };
+        if(Client.IsGPosing) {
+            var actors = DpsPoseActors();
+            string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return NameOf(who); }
+            foreach(var (giver, receiver, spot) in dpsPose)
+                preset.Pairs.Add(new DpsPresetPair { Giver = NameHere(giver), Receiver = NameHere(receiver), Spot = spot, Kind = dpsPoseKinds.GetValueOrDefault((giver, receiver, spot)) });
+        }
+        if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
+        dpsPresetPicked = existing >= 0 ? existing : presets.Count - 1;
+        Save();
+        Say($"[Slappy & Grabby] 已保存 DPS 预设 \"{name}\"。");
+    }
+
+    private void DpsPresetRemove(int at) {
+        if(mainConfig.DpsPresets is not { } presets) return;
+        var gone = presets[at].Name;
+        presets.RemoveAt(at);
+        if(dpsPresetPicked == at) dpsPresetPicked = -1;
+        else if(dpsPresetPicked > at) dpsPresetPicked--;
+        pendingDpsPresetDelete = null;   // (one being asked about: its place may be another's now)
+        Save();
+        Say($"[Slappy & Grabby] 已删除 DPS 预设 \"{gone}\"。");
     }
 
     /// <summary>(The DPS window, above its dropdowns) pick a preset to load it, save the settings as one, delete one.</summary>
@@ -137,17 +168,7 @@ public sealed partial class Plugin {
             if(existing >= 0) ImGui.TextDisabled("（这个名字已被占用：会覆盖保存）");
             if(name.Length == 0) ImGui.BeginDisabled();
             if((UiTheme.SoftButton("dpspreset_save_ok", existing >= 0 ? "覆盖保存" : "保存", primary: true) || enter) && name.Length > 0) {
-                var preset = new DpsPreset { Name = name, Settings = DpsPresetSave() };
-                if(Client.IsGPosing) {
-                    var actors = DpsPoseActors();
-                    string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return NameOf(who); }
-                    foreach(var (giver, receiver, spot) in dpsPose)
-                        preset.Pairs.Add(new DpsPresetPair { Giver = NameHere(giver), Receiver = NameHere(receiver), Spot = spot });
-                }
-                if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
-                dpsPresetPicked = existing >= 0 ? existing : presets.Count - 1;
-                Save();
-                Say($"[Slappy & Grabby] 已保存 DPS 预设 \"{name}\"。");
+                DpsPresetSaveAs(name);
                 UiTheme.CloseCurrentPopup();
             }
             if(name.Length == 0) ImGui.EndDisabled();
@@ -165,13 +186,8 @@ public sealed partial class Plugin {
                 ImGui.TextUnformatted($"删除预设 \"{presets[dpsPresetDelete].Name}\"？无法撤销。");
                 ImGui.Spacing();
                 if(UiTheme.SoftButton("dpspresetyes", "删除", width: 90 * scale, danger: true)) {
-                    var gone = presets[dpsPresetDelete].Name;
-                    presets.RemoveAt(dpsPresetDelete);
-                    if(dpsPresetPicked == dpsPresetDelete) dpsPresetPicked = -1;
-                    else if(dpsPresetPicked > dpsPresetDelete) dpsPresetPicked--;
+                    DpsPresetRemove(dpsPresetDelete);
                     pendingDpsPresetDelete = null;
-                    Save();
-                    Say($"[Slappy & Grabby] 已删除 DPS 预设 \"{gone}\"。");
                     UiTheme.CloseCurrentPopup();
                 }
                 ImGui.SameLine();

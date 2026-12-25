@@ -43,6 +43,7 @@ namespace Dalamud.Bindings.ImGui {
 namespace GrabbySlappy {
     internal sealed class TestHost(string root) {
         internal FileInfo ConfigFile { get; } = new(Path.Combine(root, "GrabbySlappyUI.json"));
+        internal string GetPluginConfigDirectory() => Path.Combine(ConfigFile.DirectoryName!, "GrabbySlappyUI");
         internal readonly List<(string InternalName, bool IsLoaded)> InstalledPlugins = [];
         internal readonly CommandManager Manager = new();
         internal TestHost UiBuilder => this;
@@ -61,6 +62,7 @@ namespace GrabbySlappy {
     }
 
     internal sealed class Settings {
+        internal static bool CodesApart;
         public bool AutoPair { get; set; }
     }
 

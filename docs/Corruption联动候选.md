@@ -20,6 +20,8 @@
 | C-06 | **软态柱体拍弄（Penis Pat）** | `0.1.1606` (`UI-0.1.1607`) | `PenisPat.cs`、`HandDps.cs` (`pk` / `pt`) | 在手部 DPS 菜单对软态柱体进行拍弄，当前仅视觉摆动与同步，未接入兴奋度 | 可评估作为轻度持续触碰纳入既有 5 秒节流兴奋度窗口，不触发精液或受孕 |
 | C-07 | **挑逗手势与联动表情（Suggestive Signs，`/slappy signs`）** | `0.1.1660` (`UI-0.1.1661`) | `CharacterSigns.cs`、`SignFaces.cs`、`SignEdit.cs` (`hsg` / `hsga`) | 4 种挑逗手势（手指进出 / 嘴边撸动 / 轻触下唇 / 框住嘴唇）与可选联动表情/吐舌，当前纯视觉与同步，未接入兴奋度 | 低优先级候选；若未来评估接入轻度兴奋度，须使用独立开关且仅作为自发表现，不触发高潮、精液或受孕 |
 | C-08 | **DPS 手持玩具箱（ToyBox：假阳具 / 双头阳具 / 触手 / 兽形阳具 / 飞机杯 / 按摩棒）** | `0.1.1824` (`UI-0.1.1825`) | `ToyBox.cs`、`ToyWindow.cs`、`Toys.cs` (`tbx` / `ToyMotionOn` / `wandToyTaken` / `wandToyGiven`) | 手持 6 种互动玩具抽插（7 种节奏与深度范围）及贴身按摩棒震动（驱动身体颤抖与本机 Buttplug 实体玩具），当前纯视觉/硬件联动，不触发精液、受孕或 Corr 上报 | 可评估在「本人被已授权配对（或自身）持玩具抽插/贴按摩棒」时通过**独立默认关闭开关**纳入既有 5 秒节流兴奋度窗口；须严格区分本地手持自用与远端合法授权配对，绝不复用精液 `layer` / `creampie` 或 `Breed` |
+| C-09 | **Plappy 双人动画同步（AnimSync）** | `0.1.1885` (`UI-0.1.1886`) | `AnimSync.cs`、`AnimStatus.cs`、`IpcLive.cs` (`animOn` / `anim` / `animNo` / `animSent`、`Settings.AnimSync`) | 通过 Plappy 与配对玩家协调双人同步动画播放及对齐，支持默认与单配对「允许 / 询问 / 拒绝」授权；当前纯动画同步与对齐，不触发兴奋度、高潮或 Exposure 上报 | 同步的第三方动画可能为任意 SFW 或 NSFW 内容，不可仅凭播放事件直接视为性行为；未来若评估联动，必须结合独立默认关闭开关、显式角色级授权与明确动画分类信号，绝不借此放宽 `creampie` / `Breed` 或 Exposure v1 边界 |
+| C-10 | **RP 饮品微醺/醉酒与手卷烟抽嗨状态** | `0.1.1885` (`UI-0.1.1886`) | `RpDrunk.cs`、`RpMood.cs`、`RpTipsy.cs`、`RpTipsyBody.cs`、`RpTipsyWalk.cs`、`RpScreen.cs` (`rpt`、`RpHead` / `RpWears` / `RpTipsyBody` / `RpTipsyWalk` / `RpScreenDrunk` / `RpScreenHigh`) | 饮用含酒精饮品或吸食手卷烟后累计微醺/抽嗨值，表现为身体摇晃、醉酒步态、厚重眼皮与本机屏幕滤镜，并同步视觉摇晃给配对玩家；当前纯角色扮演表现，不上报 Corr | 若未来 Corruption 侧新增微醺/醉酒/迷离状态联动兴奋度或易受影响度，可作为独立默认关闭开关的候选评估；须明确区分纯本地饮酒与配对互动来源，绝不复用精液 `layer` / `creampie` |
 
 ---
 
@@ -92,6 +94,12 @@
   - **3D 实时手部/姿势预览与独立手肘拖动（`HandPreview*.cs`、`HandleGhost.cs`、`ElbowHandle.cs`、`HoldElbow.cs`、`Arm*.cs`、`HandPlace*.cs`、`SkinSurface.cs`）**：纯客户端视觉引导、皮肤贴合求解与手部/手肘姿态编辑，不涉及网络授权或 Exposure 事件。
   - **手机群像面板与快捷手势/表情下拉框（`PhoneCrowd.cs`、`PhoneCrowdUi.cs`、`PhonePick.cs`、`PhoneToolbar.cs`、`PhonePoses.cs`）**：延续 `0.1.1746` 的纯本地客户端摆拍定位（不发送群像网络包、无真实玩家互动授权），不纳入联动候选。
   - **待机表情导出 `.pose`、遥控玩具位置旋转微调、同步码变更显式确认与后台预编译/性能监控（`FacePose.cs`、`RemoteToy.cs`、`CodeTrust.cs`、`Warm.cs`、`Perf*.cs`）**：均属本地姿势导出、玩具位置微调、配对账号安全确认或性能诊断工具；经源码审计与 `WireExposure`/`SkinExposure`/`ExposureContract` 回归验证，本次全部同步未触碰 Exposure v1 冻结契约与 `cl`/`cx` 边界。
+- `0.1.1885`（`UI-0.1.1886`）：
+  - **悬浮快捷栏（`QuickBar*.cs`、`/slappy bar`、`/slappy bar settings`）**：纯客户端快捷动作触发与拖拽排版入口，不改变任何动作授权或 Exposure 边界。
+  - **APE 体型测量与精确表面命中（`Ape/` 子模块、`MeasuredBody.cs`、`ShotHits.cs`、`BoneName.cs`、`ArmCores.cs`、`MeasuredSpots`）**：为不同体型精准测量胸部、臀部、乳头、孔位、柱体、尾巴与耳朵并提升射精落点表面命中精度；经源码审计与 `SkinExposure` / `WireExposure` / `ExposureContract` 回归验证，仅优化底层几何测量与落点精度，未改动 Exposure v1 9 字段契约、真实命中门槛或 `cl`/`cx` 边界。
+  - **RP 道具扩充、吧台调酒配方、手持气泡与放置共享（`RpWindow.cs` 5 标签 14 组、`PropBubble.cs`、`PropOver.cs`、`RpMake.cs`、`RpMaking.cs`、`RpPlaced*.cs`、`RpWeapon.cs`、`RpAtTheBar.cs`）**：除 C-10 单独记录的微醺/抽嗨状态外，其余饮品/咖啡/雪茄/水烟、调酒配方与自定义混调、手持快捷气泡及放置共享均为纯角色扮演道具与界面表现，不涉及高潮、精液或受孕。
+  - **手搭物体表面、腿部/脚部 3D 句柄与手锁拍打回位（`SurfaceHands.cs`、`SurfaceBody.cs`、`LegHandle.cs`、`LeanAgain.cs`、`SlapBack.cs`、`GrabObjects`、`lnh`/`lgs`/`stn`）**：纯肢体撑靠墙面/桌面、腿脚姿态微调与手锁拍打回位物理效果，不涉及高潮或精液。
+  - **关联插件页、配置分拆与异步文件队列（`PluginLinks.cs`、`KnownCodes.cs`、`CountsFile.cs`、`FilesAhead.cs`）**：纯外部插件快捷打开/查找/管理页及 `known_codes.json` / `stats.json` 文件分拆与异步写队列重构。
 
 ---
 

@@ -67,10 +67,12 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
         'IdleFace': ['IdleFacePreset'],
         'Cages': ['CageSetup'], 'PairAudio': ['PairAudioSettings'],
         'ToyLink': ['ToyRoute'], 'RemoteToy': ['RemoteToyGear'],
+        'QuickBarData': ['QuickBarSettings'],
     }.items():
         declarations.extend(model(file, name) for name in names)
     # This empty container preserves the nested type's CLR name. No initializer or plugin code.
     declarations.extend(['public static class Plugin {', model('LeashSkins', 'LeashSkinLook'),
+                         one(r'^ +public sealed class RpKeptMix\b[^\n]+', 'RpColour.cs'),
                          one(r'^ +internal const string DefaultToysUrl = "[^"\n]*";', 'Toys.cs'),
                          one(r'^ +internal static RemoteToyGear\[\] RemoteToyDefaults\(\) => .*?^ +\};', 'RemoteToy.cs'), '}'])
     # Both assemblies run their own preset and migration code. No plugin constructor,
@@ -85,6 +87,7 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
     private static class Client { public static bool IsGPosing => true; }
     private static (nint, string)[] DpsPoseActors() => [(1, "A"), (2, "B")];
     public readonly List<(nint, nint, int)> dpsPose = new();
+    public readonly Dictionary<(nint, nint, int), int> dpsPoseKinds = new();
     private void DpsPoseAdd(nint from, nint to, int spot) => dpsPose.Add((from, to, spot));
     private static void Say(string text) { }
     private static void Save() { }
@@ -92,6 +95,7 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
     public string Preset() => DpsPresetSave();
     public void Apply(DpsPreset preset) => DpsPresetLoad(preset);
     public void Migrate() {
+        Settings.CodesApart = false;
         var config = mainConfig;''',
         one(r'^        if\(config\.PenisDefaults < 8\) [^\n]+\n(?: *//[^\n]*\n)*        if\(config\.PenisDefaults < 9\) [^\n]+', 'Plugin.cs'),
         '    }',

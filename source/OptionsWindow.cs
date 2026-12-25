@@ -114,7 +114,8 @@ public sealed partial class Plugin {
         private int poseAction;
         // (Type: 0 a shaft in a spot (Hole: which); 1 a hand (Hole: 0 left, 1 right - Kind: 0 a stroke, 1 fingering her pussy, 2 the butthole);
         // 2 carried; 3 a hand held; 4 a leash; 5 a balloon; 6 a rimjob - the giver's mouth)
-        private static readonly (string Label, int Type, int Hole, int Kind)[] PoseActions = {
+        // (IPC gives an action by its place here - IpcGpose.cs: a new one goes last)
+        internal static readonly (string Label, int Type, int Hole, int Kind)[] PoseActions = {
             ("阴部", 0, 0, 0), ("后庭", 0, 1, 0), ("口部", 0, 2, 0), ("舔后庭", 6, 0, 0), ("乳交", 0, DpsTits, 0),
             ("右手撸动", 1, 1, 0), ("左手撸动", 1, 0, 0), ("右手阴部指交", 1, 1, 1), ("左手阴部指交", 1, 0, 1), ("右手后庭指交", 1, 1, 2), ("左手后庭指交", 1, 0, 2),
             ("抱起", 2, 0, 0), ("牵手", 3, 0, 0), ("牵引绳", 4, 0, 0), ("气球", 5, 0, 0),
@@ -764,10 +765,10 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        private static readonly string[] CumStyleNames = { "仅丝束", "丝束 + 液滴" };
-        private static readonly string[] CumShapeNames = { "平滑", "飞溅" };
+        internal static readonly string[] CumStyleNames = { "仅丝束", "丝束 + 液滴" };
+        internal static readonly string[] CumShapeNames = { "平滑", "飞溅" };
 
-        private static readonly string[] CageSquirtStyles = { "水柱", "喷溅" };
+        internal static readonly string[] CageSquirtStyles = { "水柱", "喷溅" };
 
         /// <summary>The Penis dropdown - and at its bottom, the cages set up.</summary>
         private bool PenisSettings(Settings config) {
@@ -877,12 +878,18 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(mode == PenisFlaccid) { if(tipSet && ImGui.Button("清除##cleartip")) { config.PenisTipSetF = false; changed = true; } }
             else if(ImGui.Button("默认##cleartip")) { config.PenisTip = Settings.DefaultPenisTip; config.PenisTipSet = true; changed = true; }
+            // (a tip left as it comes, on a measured body, is where its skin ends: the sliders show it from there, and the first
+            // one moved puts all of it down as it's shown - so what the slider doesn't move stays where it is)
+            var shown = plugin.MeasuredTipAsSet(whose, config);
+            var drip = shown?.Drip ?? new Vector3(config.DripTipAlong, config.DripTipUp, config.DripTipSide);
+            var cum = shown?.Cum ?? (mode == PenisFlaccid ? new Vector3(config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF) : new Vector3(config.CumTipAlong, config.CumTipUp, config.CumTipSide));
+            var tipMoved = false;
             ImGui.TextDisabled("高潮后滴落偏移（相对顶端蓝点）：");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("沿轴向##driptip", ref config.DripTipAlong, -5f, 5f, "%.1f 厘米");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("沿轴向##driptip", ref drip.X, -5f, 5f, "%.1f 厘米");
             changed |= plugin.ResetIcon("DripTipAlong");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("下 / 上##driptip", ref config.DripTipUp, -3f, 3f, "%.1f 厘米");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("下 / 上##driptip", ref drip.Y, -3f, 3f, "%.1f 厘米");
             changed |= plugin.ResetIcon("DripTipUp");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("左 / 右##driptip", ref config.DripTipSide, -3f, 3f, "%.1f 厘米");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("左 / 右##driptip", ref drip.Z, -3f, 3f, "%.1f 厘米");
             changed |= plugin.ResetIcon("DripTipSide");
             if(ImGui.Button("重置##driptip")) { config.DripTipAlong = 1.5f; config.DripTipUp = -0.8f; config.DripTipSide = -0.2f; changed = true; }
             ImGui.Separator();
@@ -891,11 +898,11 @@ public sealed partial class Plugin {
             Tip("在射精起点显示粉色圆点及方向线。仅在展开此项时显示。");
             changed |= plugin.ResetIcon("CumShowTip");
             if(mode == PenisFlaccid) {
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("沿轴向##cumtipf", ref config.CumTipAlongF, -5f, 5f, "%.1f 厘米");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("沿轴向##cumtipf", ref cum.X, -5f, 5f, "%.1f 厘米");
                 changed |= plugin.ResetIcon("CumTipAlongF");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("下 / 上##cumtipf", ref config.CumTipUpF, -3f, 3f, "%.1f 厘米");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("下 / 上##cumtipf", ref cum.Y, -3f, 3f, "%.1f 厘米");
                 changed |= plugin.ResetIcon("CumTipUpF");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("左 / 右##cumtipf", ref config.CumTipSideF, -3f, 3f, "%.1f 厘米");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("左 / 右##cumtipf", ref cum.Z, -3f, 3f, "%.1f 厘米");
                 changed |= plugin.ResetIcon("CumTipSideF");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("俯仰角（下 / 上）##cumtipf", ref config.CumTipPitchF, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipPitchF");
@@ -903,17 +910,24 @@ public sealed partial class Plugin {
                 changed |= plugin.ResetIcon("CumTipYawF");
                 if(ImGui.Button("重置##cumtipf")) { config.CumTipAlongF = config.CumTipUpF = config.CumTipSideF = config.CumTipPitchF = config.CumTipYawF = 0; changed = true; }
             } else {
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("沿轴向##cumtip", ref config.CumTipAlong, -5f, 5f, "%.1f 厘米");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("沿轴向##cumtip", ref cum.X, -5f, 5f, "%.1f 厘米");
                 changed |= plugin.ResetIcon("CumTipAlong");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("下 / 上##cumtip", ref config.CumTipUp, -3f, 3f, "%.1f 厘米");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("下 / 上##cumtip", ref cum.Y, -3f, 3f, "%.1f 厘米");
                 changed |= plugin.ResetIcon("CumTipUp");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("左 / 右##cumtip", ref config.CumTipSide, -3f, 3f, "%.1f 厘米");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("左 / 右##cumtip", ref cum.Z, -3f, 3f, "%.1f 厘米");
                 changed |= plugin.ResetIcon("CumTipSide");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("俯仰角（下 / 上）##cumtip", ref config.CumTipPitch, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipPitch");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("偏航角（左 / 右）##cumtip", ref config.CumTipYaw, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipYaw");
                 if(ImGui.Button("重置##cumtip")) { config.CumTipAlong = config.CumTipSide = config.CumTipPitch = config.CumTipYaw = 0; config.CumTipUp = 0.5f; changed = true; }
+            }
+            if(tipMoved) {
+                if(shown is { } was) { if(mode == PenisFlaccid) (config.PenisTipF, config.PenisTipSetF) = (was.Tip, true); else (config.PenisTip, config.PenisTipSet) = (was.Tip, true); }
+                (config.DripTipAlong, config.DripTipUp, config.DripTipSide) = (drip.X, drip.Y, drip.Z);
+                if(mode == PenisFlaccid) (config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF) = (cum.X, cum.Y, cum.Z);
+                else (config.CumTipAlong, config.CumTipUp, config.CumTipSide) = (cum.X, cum.Y, cum.Z);
+                changed = true;
             }
             ImGui.TreePop();
             return changed;
@@ -966,6 +980,22 @@ public sealed partial class Plugin {
             return changed;
         }
 
+        // (a spot's place, its middle and its end as they were when the slider was taken hold of)
+        private (Vector3 At, (Vector3 Mid, Vector3 Inside) Inner) spotHeld;
+
+        /// <summary>A slider of one of a spot's points. One left as it comes, on a measured body, is on its opening and its
+        /// canal, or in its mouth: it's moved from there (HoleAt, HoleInner) - so what the slider doesn't move stays where it is.</summary>
+        private bool SpotSlider(string label, ref float value, float least, float most, string format, DpsHole hole, int which) {
+            var moved = ImGui.SliderFloat(label, ref value, least, most, format);
+            if(ImGui.IsItemActivated()) spotHeld = (plugin.HoleAt(plugin.HoleActor, which, hole), plugin.HoleInner(plugin.HoleActor, which, hole));
+            return moved;
+        }
+
+        /// <summary>(Its start moved) the rest kept where it was - but the mouth's: that's where the face has it, wherever the start is.</summary>
+        private void KeepSpot(DpsHole hole, int which) {
+            if(which != 2) (hole.At, hole.Mid) = (spotHeld.At, spotHeld.Inner.Mid);
+        }
+
         /// <summary>The DPS configurations: DPS itself, your spots (and their markers), the test prop.</summary>
         internal bool DpsConfig(Settings config) {
             var changed = false;
@@ -1013,38 +1043,38 @@ public sealed partial class Plugin {
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "起点（入口）");
                 ImGui.SetNextItemWidth(width);
                 var centimetres = hole.InOut * 100;
-                if(ImGui.SliderFloat($"内 / 外##dps{i}", ref centimetres, -5f, 5f, "%.1f 厘米")) { hole.InOut = centimetres / 100; changed = true; }
+                if(SpotSlider($"内 / 外##dps{i}", ref centimetres, -5f, 5f, "%.1f 厘米", hole, i)) { KeepSpot(hole, i); hole.InOut = centimetres / 100; changed = true; }
                 // (the start moved a little: left / right, up / down, forward / back)
                 var start = hole.StartBy * 100;
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"左 / 右##dpsstart{i}", ref start.X, -5f, 5f, "%.1f 厘米")) { hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"左 / 右##dpsstart{i}", ref start.X, -5f, 5f, "%.1f 厘米", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"上 / 下##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f 厘米")) { hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"上 / 下##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f 厘米", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"前 / 后##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f 厘米")) { hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"前 / 后##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f 厘米", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
 
                 // the middle: as deep as it goes - past it, it's pushed into itself
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "中点（最深的位置——超过这里就会被压回自身）");
                 ImGui.SetNextItemWidth(width);
                 var along = hole.MidAlong * 100;
-                if(ImGui.SliderFloat($"到终点的距离##dpsmid{i}", ref along, 5f, 95f, "%.0f%%")) { hole.MidAlong = along / 100; changed = true; }
-                var off = hole.Mid * 100;
+                if(SpotSlider($"到终点的距离##dpsmid{i}", ref along, 5f, 95f, "%.0f%%", hole, i)) { hole.Mid = spotHeld.Inner.Mid; hole.MidAlong = along / 100; changed = true; }
+                var (off, by) = plugin.HoleInner(plugin.HoleActor, i, hole);
+                off *= 100; by *= 100;
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"左 / 右##dpsmid{i}", ref off.X, -15f, 15f, "%.1f 厘米")) { hole.Mid = off / 100; changed = true; }
+                if(SpotSlider($"左 / 右##dpsmid{i}", ref off.X, -15f, 15f, "%.1f 厘米", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { X = off.X / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"上 / 下##dpsmid{i}", ref off.Y, -15f, 15f, "%.1f 厘米")) { hole.Mid = off / 100; changed = true; }
+                if(SpotSlider($"上 / 下##dpsmid{i}", ref off.Y, -15f, 15f, "%.1f 厘米", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { Y = off.Y / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"前 / 后##dpsmid{i}", ref off.Z, -15f, 15f, "%.1f 厘米")) { hole.Mid = off / 100; changed = true; }
+                if(SpotSlider($"前 / 后##dpsmid{i}", ref off.Z, -15f, 15f, "%.1f 厘米", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { Z = off.Z / 100 }; changed = true; }
 
                 // the end: where inside the body it heads for
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), i == 2 ? "终点（朝向的位置——从颈部算起）" : "终点（朝向的位置——从脊柱中点算起）");
-                var by = hole.Inside * 100;
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"左 / 右##dpsin{i}", ref by.X, -15f, 15f, "%.1f 厘米")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"左 / 右##dpsin{i}", ref by.X, -15f, 15f, "%.1f 厘米", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { X = by.X / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"上 / 下##dpsin{i}", ref by.Y, -25f, 25f, "%.1f 厘米")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"上 / 下##dpsin{i}", ref by.Y, -25f, 25f, "%.1f 厘米", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { Y = by.Y / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"前 / 后##dpsin{i}", ref by.Z, -20f, 20f, "%.1f 厘米")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"前 / 后##dpsin{i}", ref by.Z, -20f, 20f, "%.1f 厘米", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { Z = by.Z / 100 }; changed = true; }
                 ImGui.Unindent();
                 ImGui.Spacing();
             }

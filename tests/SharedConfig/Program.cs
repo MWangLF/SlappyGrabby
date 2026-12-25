@@ -15,6 +15,7 @@ internal static class Program {
         public bool DefHandsOk = false, AutoDenyHands = false;
         public bool AutoPrefsHaveCodes = false;
         public int PairEmotes = 1;
+        public int AnimSync = 1;
         public ulong SyncOwner = 0;
         public string SyncKey = "";
         public List<Pair> SyncPairs = new();
@@ -31,12 +32,14 @@ internal static class Program {
         public string Uid = "";
         public bool HandsOk = false;
         public int? PairEmotes;
+        public int? AnimSync;
     }
     private sealed class Preference {
         public string Ident = "";
         public string Uid = "";
         public bool Paused = false;
         public int? PairEmotes;
+        public int? AnimSync;
     }
     private sealed class Look { public int Level = 0; }
 
@@ -463,6 +466,28 @@ internal static class Program {
         Assert(reopened.PairEmotes == 2 && reopened.SyncPairs[0].PairEmotes == 0 && reopened.AutoPairPrefs[0].PairEmotes == 2);
     }
 
+    private static void AnimSyncAccess(bool fromUi) {
+        var first = MainData(87, Data());
+        var second = MainData(88, Data());
+        first["StatCame"] = 9;
+        second["StatCame"] = 90;
+        second["AnimSync"] = 0; // Allow vs default Ask (1)
+        Write(Common, first);
+        Write(Legacy, second);
+        var store = new SharedConfigStore(root);
+        var conflict = Throws<SharedConfigConflictException>(() => store.Load<Model>());
+        Assert(conflict.GlobalConflict && !conflict.ServerConflict && conflict.CharacterCount == 0);
+        var model = store.Load<Model>(fromUi ? SharedConfigChoice.LegacyUI : SharedConfigChoice.Original);
+        Assert(model.StatCame == 9 && model.AnimSync == (fromUi ? 0 : 1));
+        Assert(model.CharacterSyncs.ContainsKey("88"));
+        model.AnimSync = 2;
+        model.SyncPairs[0].AnimSync = 0;
+        model.AutoPairPrefs.Add(new Preference { Ident = "p2", AnimSync = 2 });
+        store.Save(model);
+        var reopened = new SharedConfigStore(root).Load<Model>();
+        Assert(reopened.AnimSync == 2 && reopened.SyncPairs[0].AnimSync == 0 && reopened.AutoPairPrefs[0].AnimSync == 2);
+    }
+
     private static void AutoPairPrefUidPreservation() {
         var main = MainData(84, Data());
         main["AutoPrefsHaveCodes"] = false;
@@ -507,6 +532,7 @@ internal static class Program {
             ("unbound original", () => EntireSource(true, false)), ("unbound legacy", () => EntireSource(true, true)),
             ("defaults", () => Defaults("DefHandsOk", true)), ("deny", () => Defaults("AutoDenyHands", false)),
             ("pair emotes original", () => PairEmotesAccess(false)), ("pair emotes legacy", () => PairEmotesAccess(true)),
+            ("anim sync original", () => AnimSyncAccess(false)), ("anim sync legacy", () => AnimSyncAccess(true)),
             ("auto pair pref uid preservation", AutoPairPrefUidPreservation),
             ("auto prefs codes original", () => AutoPrefsHaveCodesMigration(false)),
             ("auto prefs codes legacy", () => AutoPrefsHaveCodesMigration(true)),
@@ -514,6 +540,9 @@ internal static class Program {
             ("invalid pair emotes type", () => Corrupt(Common, "{\"Version\":44,\"PairEmotes\":\"Allow\"}")),
             ("invalid pair emotes range", () => Corrupt(Common, "{\"Version\":44,\"PairEmotes\":9}")),
             ("invalid per-pair emotes", () => Corrupt(Side(4, true), "{\"Key\":\"x\",\"Pairs\":[{\"Uid\":\"a\",\"PairEmotes\":3}]}")),
+            ("invalid anim sync type", () => Corrupt(Common, "{\"Version\":51,\"AnimSync\":\"Allow\"}")),
+            ("invalid anim sync range", () => Corrupt(Common, "{\"Version\":51,\"AnimSync\":9}")),
+            ("invalid per-pair anim sync", () => Corrupt(Side(4, true), "{\"Key\":\"x\",\"Pairs\":[{\"Uid\":\"a\",\"AnimSync\":3}]}")),
             ("types", TypesAndFlags), ("guard", WriteGuard), ("revoke", RevokeMidBatch),
             ("previous UI settings", PreviousUiSettings),
             ("non-boolean exposure", () => Corrupt(Extra, "{\"CorruptionExposure\":\"true\"}")),

@@ -110,7 +110,7 @@ internal sealed partial class SharedConfigStore {
                     throw Invalid();
                 if(p.Name == "Uid" && p.Value.Type != JTokenType.String)
                     throw Invalid();
-                if(p.Name == "PairEmotes" && p.Value.Type != JTokenType.Null &&
+                if(p.Name is "PairEmotes" or "AnimSync" && p.Value.Type != JTokenType.Null &&
                    (p.Value.Type != JTokenType.Integer || (long)p.Value is < 0 or > 2))
                     throw Invalid();
             }
@@ -178,7 +178,7 @@ internal sealed partial class SharedConfigStore {
         if(main["SyncServer"] is { } server && server.Type != JTokenType.String) throw Invalid();
         foreach(var p in main.Properties())
             if(IsAccess(p.Name) && p.Name is not ("AutoPairPrefs" or "CodePins")) {
-                if(p.Name == "PairEmotes") {
+                if(p.Name is "PairEmotes" or "AnimSync") {
                     if(p.Value.Type != JTokenType.Integer || (long)p.Value is < 0 or > 2) throw Invalid();
                 } else if(p.Value.Type != JTokenType.Boolean) throw Invalid();
             }

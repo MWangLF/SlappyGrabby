@@ -46,6 +46,13 @@ partial class Fixture {
     static class Targets { public static Actor? Target; }
     static class Client { public static bool IsGPosing; }
     static bool WorldSteady() => true;
+    static bool AnimHeld(nint actor) => false;
+    static Vector3 LineUpShift(nint actor, int which) => Vector3.Zero;
+    static bool TimedByIpc(nint actor) => false;
+    static bool TimingIsTheirs => false;
+    readonly nint[] animHeld = Array.Empty<nint>();
+    readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
+    readonly List<(nint Giver, nint Receiver, int Spot)> dpsPose = new();
 
     void ButtonRoutes() {
         Check(DpsTits == 5 && DpsNames.Length == 6 && !DpsHand(5), "spot numbering");

@@ -720,7 +720,8 @@ public sealed partial class Plugin {
                             var clicked = devOnly
                                 ? ChoiceTile("gesture" + i, SignIcon(sign), GestureNames[i], itemSize, picked, UiTheme.Danger, UiTheme.DangerSoft, coloured: true)
                                 : ChoiceTile("gesture" + i, SignIcon(sign), GestureNames[i], itemSize, picked);
-                            if(clicked) kind = picked ? Gesture.None : sign;
+                            if(clicked && plugin.quickDrag == null) kind = picked ? Gesture.None : sign;
+                            plugin.QuickDragSource("sign:" + sign);
                             if(ImGui.IsItemHovered()) PluginTip.Show(GestureNames[i], sign switch {
                                 Gesture.InAndOut => "双手动作：右手食指在左手圈中进出滑动。",
                                 Gesture.MouthStroke => "轻握的手在嘴唇前前后移动。",

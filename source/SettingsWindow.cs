@@ -18,6 +18,8 @@ public sealed partial class Plugin {
         internal static Vector4 White => UiTheme.Text;
         internal static Vector4 Coral => UiTheme.Violet;
         internal static Vector4 CoralLit => UiTheme.Accent;
+        internal static Vector4 Violet => UiTheme.Violet;
+        internal static Vector4 VioletLit => UiTheme.Accent;
         internal static Vector4 Teal => UiTheme.Iris;
         internal static Vector4 TealLit => UiTheme.IrisLit;
         internal static Vector4 Amber => UiTheme.Orchid;
@@ -29,6 +31,7 @@ public sealed partial class Plugin {
         internal static Vector4 Wait => UiTheme.Warning;
         internal static Vector4 CardBg => UiTheme.CardBgFor(UiTheme.CurrentDark);
         internal static Vector4 TileBg => UiTheme.TileBgFor(UiTheme.CurrentDark);
+        internal static Vector4 ActionBackground => TileBg;
         internal static Vector4 TileHover => UiTheme.TileHoverFor(UiTheme.CurrentDark);
         internal static Vector4 ChromeHover => UiTheme.TileHover;
         internal static Vector4 ChromeActive => UiTheme.AccentSoft;
@@ -61,6 +64,63 @@ public sealed partial class Plugin {
             return pressed;
         }
 
+        internal static bool ActionButton(string id, FontAwesomeIcon? icon, string? text, Vector2 size,
+            bool lit, Vector4 accent, Vector4 fill, bool missing = false, bool coloured = false) =>
+            ActionTile(id.StartsWith("##", StringComparison.Ordinal) ? id[2..] : id, icon, text, size, lit, accent, fill, missing, coloured);
+
+        internal static void CardBack(ImDrawListPtr draw, Vector2 min, Vector2 max, Vector4 accent) {
+            UiTheme.DrawBevelBox(draw, min, max, UiTheme.CardBg, UiTheme.BorderSubtle, UiTheme.CardRounding, pressed: false, shadow: true);
+            draw.AddRectFilled(min, new Vector2(min.X + 3 * Scale, max.Y), ImGui.GetColorU32(accent), UiTheme.CardRounding, ImDrawFlags.RoundCornersLeft);
+        }
+
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] TogetherTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+            ("hold", FontAwesomeIcon.HandHoldingHeart, "牵手", plugin.AnyHandHeld(), () => plugin.HoldCommand(UiPanelState.ButtonCenter), "牵起目标的手（5 米内）——再按一次：松手。没有目标时：松开所有人。（/slappy hold）"),
+            ("carry", FontAwesomeIcon.PeopleCarry, "抱起", plugin.carries.Exists(c => c.On), () => plugin.CarryCommand(button: UiPanelState.ButtonCenter), "抱起目标（站在对方旁边）——配对玩家会先征求同意，也可以是 NPC，最多同时抱四个。\n对着已抱着的人使用：放下。没有目标时：打开你抱着谁的列表。（/slappy carry）"),
+            ("kiss", FontAwesomeIcon.Kiss, "亲吻目标", plugin.kissTimedOn != 0 && plugin.kissTimedEnd != DateTime.MaxValue, plugin.KissTargetCommand, "与身旁的目标轻轻一吻——配对玩家会先征求同意，除非对方始终允许你。（/slappy kiss target）"),
+            ("hug", FontAwesomeIcon.Heart, "拥抱", plugin.hugOn != 0, plugin.HugCommand, "从你站的位置伸臂抱住目标——再按一次：松开。（/slappy hug）"),
+            ("leash", FontAwesomeIcon.Link, "牵引绳", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null, UiPanelState.ButtonCenter), "选一条牵引绳拿在手里，然后按住 Ctrl 或 Alt 点击近处的人把它扣上。（/slappy leash）"),
+        };
+
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] FunTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+            ("fight", FontAwesomeIcon.FistRaised, "打斗", plugin.fightOn, () => plugin.FightCommand(string.Empty), "与目标打一场——或打开打斗菜单。（/slappy fight）"),
+            ("phone", FontAwesomeIcon.MobileAlt, "手机", plugin.phoneUp, plugin.PhoneCommand, "手里拿一台手机——自拍、后置摄像头，或看自己拿着它。（/slappy phone）"),
+            ("dangle", FontAwesomeIcon.Feather, "布娃娃", (plugin.config.DangleParts & LooseAll) != 0, () => plugin.dangleWindow.TogglePanel(UiPanelState.ButtonCenter), "选择哪些肢体松垂。（/slappy dangle）"),
+            ("balloon", UiTheme.BalloonIcon, "气球", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "用绳子把你的目标挂在你手上方，像气球一样飘着——可以是 NPC 或配对玩家。\n没有选中目标时：打开气球窗口。（/slappy balloon）"),
+        };
+
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] CharacterTiles(Plugin plugin) {
+            var faceLit = plugin.mainConfig.IdleFace != 0 || (plugin.mainConfig.IdleFaceCombine && plugin.mainConfig.IdleFaceMouth != 0);
+            var signsLit = plugin.characterSign.Kind != Gesture.None || plugin.duoState != null;
+            return new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+                ("face", FontAwesomeIcon.Smile, "待机表情", faceLit, () => plugin.idleFaceWindow.TogglePanel(UiPanelState.ButtonCenter), "选择平时保持的待机表情（非 DPS 状态下生效，附近配对玩家可见）。（/slappy faces 或 /slappy face <名称>）"),
+                ("signs", FontAwesomeIcon.HandPaper, "手势", signsLit, () => plugin.signsWindow.TogglePanel(UiPanelState.ButtonCenter), "抬起单手或双手做手势与双人动作（支持挑逗手势与 3D 拖动编辑）。（/slappy signs 或 /slappy sign <名称>）"),
+                ("props", FontAwesomeIcon.GlassMartiniAlt, "RP 道具", plugin.RpAnyMine, () => plugin.rpWindow.TogglePanel(UiPanelState.ButtonCenter), "饮品、香烟/电子烟、鲜花、麦克风、相机等：拿在手里并使用它们。（/slappy props）"),
+            };
+        }
+
+        internal static (bool Waiting, bool Missing) TileNow(Plugin plugin, string id, bool lit) {
+            var waiting = id == "carry" && plugin.carries.Exists(c => !c.On && c.To.Length > 0) ||
+                id == "kiss" && plugin.kissTimedOn != 0 && plugin.kissTimedEnd == DateTime.MaxValue;
+            var needsTarget = id == "kiss" && plugin.kissTimedOn == 0 || id is "hug" or "tail" && !lit;
+            return (waiting, needsTarget && Targets.Target == null);
+        }
+
+        private static readonly (int Which, string Letter, string Name)[] CompactSpots = {
+            (0, "阴", "阴部"), (1, "后", "后庭"), (2, "口", "口部"), (DpsTits, "胸", "胸部"), (DpsLeftHand, "左", "左手"), (DpsRightHand, "右", "右手"),
+        };
+
+        internal static (string Letter, string Name) Spot(int which) {
+            foreach(var spot in CompactSpots) if(spot.Which == which) return (spot.Letter, spot.Name);
+            return ("?", DpsNames[which]);
+        }
+
+        internal static bool TileOnTarget(string id) => id is not ("phone" or "dangle" or "leash" or "face" or "signs" or "props");
+
+        internal static int TileKeyCombo(Plugin plugin, string id) => id switch {
+            "hold" => plugin.config.HoldHandsKey, "carry" => plugin.config.CarryKey, "tail" => plugin.config.TailDragKey, "kiss" => plugin.config.LipKissKey,
+            "hug" => plugin.config.HugKey, "leash" => plugin.config.LeashKey, _ => 0,
+        };
+
         private int keysDrawnFrame = -1;
         internal bool CaptureVisible => keysDrawnFrame >= ImGui.GetFrameCount() - 1;
 
@@ -70,34 +130,9 @@ public sealed partial class Plugin {
 
         private void DrawInteractTab(float width) {
             DrawActivity(width);
-            // ---- Together actions
-            var together = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("hold", FontAwesomeIcon.HandHoldingHeart, "牵手", plugin.AnyHandHeld(), () => plugin.HoldCommand(UiPanelState.ButtonCenter), "牵起目标的手（5 米内）——再按一次：松手。没有目标时：松开所有人。（/slappy hold）"),
-                ("carry", FontAwesomeIcon.PeopleCarry, "抱起", plugin.carries.Count > 0, () => plugin.CarryCommand(button: UiPanelState.ButtonCenter), "抱起目标（站在对方旁边）——配对玩家会先征求同意，也可以是 NPC，最多同时抱四个。\n对着已抱着的人使用：放下。没有目标时：打开你抱着谁的列表。（/slappy carry）"),
-                ("kiss", FontAwesomeIcon.Kiss, "亲吻目标", plugin.kissTimedOn != 0, plugin.KissTargetCommand, "与身旁的目标轻轻一吻——配对玩家会先征求同意，除非对方始终允许你。（/slappy kiss target）"),
-                ("hug", FontAwesomeIcon.Heart, "拥抱", plugin.hugOn != 0, plugin.HugCommand, "从你站的位置伸臂抱住目标——再按一次：松开。（/slappy hug）"),
-                ("leash", FontAwesomeIcon.Link, "牵引绳", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null, UiPanelState.ButtonCenter), "选一条牵引绳拿在手里，然后按住 Ctrl 或 Alt 点击近处的人把它扣上。（/slappy leash）"),
-            };
-            DrawActions(width, "同行", together, true);
-
-            // ---- Fun actions
-            var fun = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("fight", FontAwesomeIcon.FistRaised, "打斗", plugin.fightOn, () => plugin.FightCommand(string.Empty), "与目标打一场——或打开打斗菜单。（/slappy fight）"),
-                ("phone", FontAwesomeIcon.MobileAlt, "手机", plugin.phoneUp, plugin.PhoneCommand, "手里拿一台手机——自拍、后置摄像头，或看自己拿着它。（/slappy phone）"),
-                ("dangle", FontAwesomeIcon.Feather, "布娃娃", (plugin.config.DangleParts & LooseAll) != 0, () => plugin.dangleWindow.TogglePanel(UiPanelState.ButtonCenter), "选择哪些肢体松垂。（/slappy dangle）"),
-                ("balloon", UiTheme.BalloonIcon, "气球", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "用绳子把你的目标挂在你手上方，像气球一样飘着——可以是 NPC 或配对玩家。\n没有选中目标时：打开气球窗口。（/slappy balloon）"),
-            };
-            DrawActions(width, "娱乐", fun, false);
-
-            // ---- Character actions (idle face, hand signs & RP props)
-            var faceLit = plugin.mainConfig.IdleFace != 0 || (plugin.mainConfig.IdleFaceCombine && plugin.mainConfig.IdleFaceMouth != 0);
-            var signsLit = plugin.characterSign.Kind != Gesture.None || plugin.duoState != null;
-            var character = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("face", FontAwesomeIcon.Smile, "待机表情", faceLit, () => plugin.idleFaceWindow.TogglePanel(UiPanelState.ButtonCenter), "选择平时保持的待机表情（非 DPS 状态下生效，附近配对玩家可见）。（/slappy faces 或 /slappy face <名称>）"),
-                ("signs", FontAwesomeIcon.HandPaper, "手势", signsLit, () => plugin.signsWindow.TogglePanel(UiPanelState.ButtonCenter), "抬起单手或双手做手势与双人动作（支持挑逗手势与 3D 拖动编辑）。（/slappy signs 或 /slappy sign <名称>）"),
-                ("props", FontAwesomeIcon.GlassMartiniAlt, "RP 道具", plugin.RpAnyMine, () => plugin.rpWindow.TogglePanel(UiPanelState.ButtonCenter), "饮品、香烟/电子烟、鲜花、麦克风、相机等：拿在手里并使用它们。（/slappy props）"),
-            };
-            DrawActions(width, "角色", character, false);
+            DrawActions(width, "同行", TogetherTiles(plugin), true);
+            DrawActions(width, "娱乐", FunTiles(plugin), false);
+            DrawActions(width, "角色", CharacterTiles(plugin), false);
         }
 
         private bool DrawDpsTab(float width) {
@@ -111,11 +146,15 @@ public sealed partial class Plugin {
                 var rowTop = UiTheme.Snap(ImGui.GetCursorScreenPos());
 
                 var btnH = MathF.Round(26f * s);
+                var hasPlappy = plugin.PluginHere(Plappy).Opens;
                 var toyBoxLit = plugin.toyboxWindow?.IsOpen == true || plugin.HoldingToys;
+                var plappyLit = plugin.AnimOn || plugin.AnimAsks().Count > 0;
                 var toyBtnW = MathF.Round(ImGui.CalcTextSize("玩具").X + 20f * s);
                 var openBtnW = MathF.Round(ImGui.CalcTextSize("完整 DPS").X + 22f * s);
                 var syncBtnW = MathF.Round(ImGui.CalcTextSize("同步动画").X + 18f * s);
-                var switchW = MathF.Floor(inner - toyBtnW - openBtnW - syncBtnW - gap * 3f);
+                var plappyBtnW = hasPlappy ? btnH : 0f;
+                var rightBtnsW = toyBtnW + openBtnW + syncBtnW + (hasPlappy ? plappyBtnW + gap : 0f) + gap * 2f;
+                var switchW = MathF.Floor(inner - rightBtnsW - gap);
                 var wrap = switchW < 2f * ImGui.CalcTextSize("给予").X + 24f * s;
                 if(wrap) switchW = inner;
                 ImGui.BeginDisabled(Client.IsGPosing);
@@ -125,13 +164,21 @@ public sealed partial class Plugin {
                 var afterSwitch = ImGui.GetCursorScreenPos();
                 if(wrap) rowTop.Y = afterSwitch.Y;
 
-                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - toyBtnW - openBtnW - syncBtnW - gap * 2f, rowTop.Y));
+                var cursorX = rowTop.X + inner - rightBtnsW;
+                if(hasPlappy) {
+                    ImGui.SetCursorScreenPos(new Vector2(cursorX, rowTop.Y));
+                    if(UiTheme.ToolButton("tab_dps_plappy", FontAwesomeIcon.Film, "Plappy 动作库：挑选双人动画并与配对玩家一起播放。（/plappy）", btnH, plappyLit)) OpenPlugin(Plappy);
+                    cursorX += plappyBtnW + gap;
+                }
+                ImGui.SetCursorScreenPos(new Vector2(cursorX, rowTop.Y));
                 if(UiTheme.SoftButton("tab_dps_toybox", "玩具", width: toyBtnW, height: btnH, primary: toyBoxLit)) plugin.toyboxWindow?.TogglePanel(UiPanelState.ButtonCenter);
                 Tip("可拿在左手或右手的互动玩具。");
-                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - openBtnW - syncBtnW - gap, rowTop.Y));
+                cursorX += toyBtnW + gap;
+                ImGui.SetCursorScreenPos(new Vector2(cursorX, rowTop.Y));
                 if(UiTheme.SoftButton("open_dps_win", "完整 DPS", width: openBtnW, height: btnH, primary: true)) plugin.dpsWindow.TogglePanel(UiPanelState.ButtonCenter);
                 Tip("打开完整 DPS 窗口，展开「设置」可找到「部位设置」。");
-                ImGui.SetCursorScreenPos(new Vector2(rowTop.X + inner - syncBtnW, rowTop.Y));
+                cursorX += openBtnW + gap;
+                ImGui.SetCursorScreenPos(new Vector2(cursorX, rowTop.Y));
                 if(UiTheme.SoftButton("dpssyncanims", "同步动画", width: syncBtnW, height: btnH)) plugin.AnimSyncCommand();
                 Tip("让附近所有参与 DPS 的角色同时从头播放动画，仅影响你的画面。");
                 ImGui.SetCursorScreenPos(new Vector2(rowTop.X, MathF.Max(afterSwitch.Y, rowTop.Y + btnH + gap)));
@@ -196,7 +243,7 @@ public sealed partial class Plugin {
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
             "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon",
-            "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", _ => string.Empty,
+            "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", "plappy" => "/plappy", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsTits => "tits", DpsLeftHand => "lhand", DpsRightHand => "rhand", _ => throw new ArgumentOutOfRangeException(nameof(which)) })}";
@@ -665,7 +712,7 @@ public sealed partial class Plugin {
         // height's left). Every piece drawn the same way: rounded, the window's own colours, no raw widgets among them.
 
         // Labels use the actual spot ID. Button and combo positions are display indices only.
-        private static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
+        internal static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
         private static string[]? carryOrderNames;
         private static readonly string[] DpsWindowSpots = { "阴部", "后庭", "口部", "左手", "右手", "胸部" };
         private static readonly int[] DpsTileOrder = { 0, 1, 2, DpsTits, DpsLeftHand, DpsRightHand };
@@ -700,7 +747,8 @@ public sealed partial class Plugin {
                     ? UiTheme.SoftButton($"dpsgo{(bottom ? 1 : 0)}{which}", label, width: tile, height: height)
                     : TextTile(mainTab ? id : "dpsgo" + id, label, tile, height,
                         lit, bottom ? DpsPinkLit : AmberLit);
-                if(pressed && !UiTheme.IsContextMenuOpen) DpsSpotClicked(which, bottom);
+                if(pressed && !UiTheme.IsContextMenuOpen && plugin.quickDrag == null) DpsSpotClicked(which, bottom);
+                plugin.QuickDragSource($"dps:{(bottom ? "bot" : "top")}:{which}");
                 var command = DpsCommandText(which, bottom);
                 var action = which == DpsTits ? (bottom ? "抓胸 / 你为目标乳交" : "抓胸 / 目标为你乳交")
                     : bottom ? $"目标的插入你的{label}" : $"你的插入目标的{label}";
@@ -710,8 +758,8 @@ public sealed partial class Plugin {
             ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + order.Length / across * (height + gap)));
             if(drawPicker) DrawDpsPartPicker();
         }
-        private static Vector4 DpsPink => UiTheme.Rose;
-        private static Vector4 DpsPinkLit => UiTheme.RoseLit;
+        internal static Vector4 DpsPink => UiTheme.Rose;
+        internal static Vector4 DpsPinkLit => UiTheme.RoseLit;
 
         /// <summary>The DPS window's insides, at the width it has (DpsWindows.cs sizes it).</summary>
         internal bool DrawDpsWindow(float width) => DpsWindowBody(width);
@@ -1205,6 +1253,21 @@ public sealed partial class Plugin {
                 // (at the bar's right: whether a DPS or Grab Tits starting brings this window up)
                 changed |= DpsSwitch("dpsautoopen", "自动打开", ref config.DpsAutoOpen, new Vector2(left + width, barAt.Y + (barHeight - 18 * Scale) / 2));
                 Tip("DPS 或抓胸开始时自动打开此窗口");
+                // (between the two: everyone in a DPS around you started over together - as /slappy sync)
+                {
+                    var syncLabel = "同步动画";
+                    var syncW = ImGui.CalcTextSize(syncLabel).X + 34 * Scale;
+                    var from = barAt.X + barWidth + 8 * Scale;
+                    var to = left + width - 36 * Scale - ImGui.CalcTextSize("自动打开").X - 16 * Scale;
+                    if(to - from >= barHeight) {
+                        var compact = to - from < syncW;
+                        var w = compact ? barHeight : syncW;
+                        ImGui.SetCursorScreenPos(new Vector2(from + (to - from - w) * 0.5f, barAt.Y));
+                        if(UiTheme.SoftButton("dpswin_syncanims", compact ? string.Empty : syncLabel, FontAwesomeIcon.Sync, w, barHeight))
+                            plugin.AnimSyncCommand();
+                        Tip("让附近所有参与 DPS 的角色同时从头播放动画，仅影响你的画面。");
+                    }
+                }
                 ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
                 if(!open) return changed;
                 if(Client.IsGPosing) plugin.FollowGposeTarget();

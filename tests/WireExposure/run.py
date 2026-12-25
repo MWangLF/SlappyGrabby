@@ -197,9 +197,9 @@ def run(work):
                         raise ValueError('NewUI missing 0.1.1716 paged/stamped SendHands call')
                     after = sorted(plain if c == paged else c for c in after)
                 elif label == 'HandsState fields':
-                    # Remove exact upstream insertions: (td, g) after chain g, fa after fg, (pk, pt) after gh.
+                    # Remove exact upstream insertions: (g, td) after chain g, fa after fg, (pk, pt) after gh.
                     trimmed = list(after)
-                    for seq in (['td', 'g'], ['fa'], ['pk', 'pt']):
+                    for seq in (['g', 'td'], ['fa'], ['pk', 'pt']):
                         pos = next((i for i in range(len(trimmed) - len(seq) + 1) if trimmed[i:i + len(seq)] == seq), -1)
                         if pos < 0:
                             raise ValueError(f'NewUI missing {seq} hand field(s)')
@@ -209,7 +209,10 @@ def run(work):
                     trimmed[trimmed.index('gtw')] = 'gt'
                     after = trimmed
                 elif label == 'state builders':
-                    expected_builders = ('RateState', 'RemoteToyState', 'CageState', 'IdleFaceState', 'KeptSyncSaysState', 'ToyboxState', 'RpState')
+                    expected_builders = (
+                        'LooseSpotState', 'AnimState', 'TipsyState', 'LeanState', 'StanceState', 'LegsState',
+                        'RateState', 'RemoteToyState', 'CageState', 'IdleFaceState', 'KeptSyncSaysState', 'ToyboxState', 'RpState',
+                    )
                     for builder in expected_builders:
                         if builder not in after:
                             raise ValueError(f'NewUI missing {builder} builder')

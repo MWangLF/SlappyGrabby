@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     private sealed partial class OptionsWindow {
-        private enum Page { General, Keys, Grab, Consent, Clothing, Dps, Toys, Walk, Sound, Stats }
+        private enum Page { General, Keys, Grab, Consent, Clothing, Dps, Toys, Walk, Sound, Stats, Dependencies }
 
         private static readonly (Page Page, string Label, FontAwesomeIcon Icon)[] Tabs = {
             (Page.General, "通用", FontAwesomeIcon.SlidersH),
@@ -21,6 +21,7 @@ public sealed partial class Plugin {
             (Page.Walk, "行走", FontAwesomeIcon.Walking),
             (Page.Sound, "音效", FontAwesomeIcon.VolumeUp),
             (Page.Stats, "统计", FontAwesomeIcon.ChartBar),
+            (Page.Dependencies, "插件", FontAwesomeIcon.PuzzlePiece),
         };
 
         private static readonly Vector2 MinOptionsSize = new(640, 440);
@@ -83,7 +84,7 @@ public sealed partial class Plugin {
                     ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * pageAlpha);
                     ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Round((1f - pageAlpha) * 4f * s));
                 }
-                ImGui.BeginDisabled(page is not (Page.General or Page.Stats) && !config.Enabled);
+                ImGui.BeginDisabled(page is not (Page.General or Page.Stats or Page.Dependencies) && !config.Enabled);
                 changed |= page switch {
                     Page.General => General(config),
                     Page.Keys => plugin.settingsWindow.DrawKeys(config),
@@ -95,6 +96,7 @@ public sealed partial class Plugin {
                     Page.Sound => Sound(config),
                     Page.Toys => plugin.DrawToys(),
                     Page.Stats => Stats(),
+                    Page.Dependencies => DependenciesPage(),
                     _ => false,
                 };
                 ImGui.EndDisabled();
@@ -287,6 +289,24 @@ public sealed partial class Plugin {
                     Tip("右键：恢复默认（1%）。");
                 }
             }
+            Title("RP 道具");
+            using(UiTheme.Card("opt_general_rp", dark, 12f)) {
+                changed |= UiTheme.SwitchRow("道具气泡", ref config.RpBubble, "在屏幕上显示当前手持道具的快捷气泡。点击使用，悬停展开更多，拖动移动位置，滚轮缩放大小。");
+                if(config.RpBubble) {
+                    Rule();
+                    var bubbleScale = Math.Clamp(config.RpBubbleScale, Plugin.BubbleLeast, Plugin.BubbleMost) * 100f;
+                    if(Slider("气泡大小", ref bubbleScale, Plugin.BubbleLeast * 100f, Plugin.BubbleMost * 100f, "%")) { config.RpBubbleScale = Math.Clamp(bubbleScale / 100f, Plugin.BubbleLeast, Plugin.BubbleMost); changed = true; }
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.RpBubbleScale = 1f; changed = true; }
+                    Tip("也可以直接在气泡上滚动鼠标滚轮调整。右键：恢复默认（100%）。");
+                    Rule();
+                    var bubbleOpacity = Math.Clamp(config.RpBubbleOpacity, 0.1f, 1f) * 100f;
+                    if(Slider("气泡透明度", ref bubbleOpacity, 10f, 100f, "%")) { config.RpBubbleOpacity = Math.Clamp(bubbleOpacity / 100f, 0.1f, 1f); changed = true; }
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.RpBubbleOpacity = 1f; changed = true; }
+                    Tip("右键：恢复默认（100%）。");
+                }
+                Rule();
+                changed |= UiTheme.SwitchRow("轻量模型", ref config.RpLoose, "用于道具、手机、玩具、牵引绳和液体，可同时容纳更多物体。若不显示请关闭此项。");
+            }
             Title("Corruption 联动", plugin.linkStatus);
             using(UiTheme.Card("opt_general_corruption", dark, 12f)) {
                 changed |= UiTheme.SwitchRow("同步本人高潮", ref config.CorruptionClimax);
@@ -342,9 +362,15 @@ public sealed partial class Plugin {
                 Rule();
                 changed |= UiTheme.SwitchRow("弯腰或跪下亲吻", ref config.KissCrouch, "亲吻时根据对方的高度调整姿势。");
                 Rule();
+                changed |= UiTheme.SwitchRow("手搭物体", ref config.GrabObjects, "扶住周围的墙壁、桌子等物体。俯身键 + 滚轮：俯身靠上去。悬停脚部或膝盖可调整腿部姿势。");
+                Rule();
                 changed |= UiTheme.SwitchRow("自动走近目标", ref config.GrabApproach, "只在伸手够不到目标时靠近。");
                 Rule();
                 changed |= UiTheme.SwitchRow("转向抓取对象", ref config.GrabTwist, "抓取时让身体朝向对方。");
+            }
+            Title("体型适配", "由 APE 自动测量当前体型");
+            using(UiTheme.Card("opt_grab_body", config.PurpleTheme, 12f)) {
+                changed |= UiTheme.SwitchRow("适配角色体型", ref config.MeasuredSpots, "夹子、玩具、射精与 DPS 自动适配角色当前体型（含体型 Mod）。");
             }
             Title("抓取范围");
             using(UiTheme.Card("opt_grab_range", config.PurpleTheme, 12f)) {
@@ -435,6 +461,23 @@ public sealed partial class Plugin {
                         changed = true;
                     }
                     Tip("允许：双手空闲时自动加入。询问：弹出请求提示。拒绝：静默拒绝。单人权限设置优先级更高。");
+                }
+                Rule();
+                {
+                    var s = Scale;
+                    var width = MathF.Floor(UiTheme.InnerAvailWidth);
+                    var controls = MathF.Floor(MathF.Min(width - 96f * s, MathF.Max(280f * s, width * 0.62f)));
+                    var pos = UiTheme.Snap(ImGui.GetCursorScreenPos());
+                    var rowH = MathF.Round(MathF.Max(26f * s, ImGui.GetTextLineHeight() + 9f * s));
+                    UiTheme.DrawIcon(ImGui.GetWindowDrawList(), FontAwesomeIcon.Film, new Vector2(pos.X + MathF.Round(9f * s), pos.Y + rowH * 0.5f), UiTheme.Highlight);
+                    UiTheme.CenteredTextAt(new Vector2(pos.X + MathF.Round(24f * s), pos.Y), rowH, "动画同步");
+                    ImGui.SetCursorScreenPos(new Vector2(pos.X + width - controls, pos.Y));
+                    var animState = (int)config.AnimSync;
+                    if(UiTheme.Segments("动画同步", ConsentLabels, ref animState, controls, consent: true)) {
+                        config.AnimSync = (Settings.EmotePolicy)animState;
+                        changed = true;
+                    }
+                    Tip("允许：自动与配对玩家一起播放动画（如 Plappy）。询问：弹出请求提示。拒绝：静默拒绝。单人权限设置优先级更高。");
                 }
             }
             ImGui.Spacing();

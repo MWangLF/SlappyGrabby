@@ -13,6 +13,19 @@ public sealed partial class Plugin {
     /// <summary>The UI's scale for what's being drawn now: Dalamud's native GlobalScale.</summary>
     internal static float UiScale => Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
 
+    internal static class ZoomDrag {
+        /// <summary>Ctrl + the mouse wheel over the window: a notch a tenth bigger or smaller, landing on whole tenths.</summary>
+        public static bool Wheel(ref float zoom, float least, float most) {
+            var io = ImGui.GetIO();
+            if(!io.KeyCtrl || io.MouseWheel == 0 || !ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows)) return false;
+            var tenths = io.MouseWheel > 0 ? MathF.Floor(zoom * 10f + 0.01f) + 1f : MathF.Ceiling(zoom * 10f - 0.01f) - 1f;
+            var next = Math.Clamp(tenths / 10f, least, most);
+            if(MathF.Abs(next - zoom) < 0.001f) return false;
+            zoom = next;
+            return true;
+        }
+    }
+
     internal abstract class ZoomWindow : PanelWindow {
         private readonly Zoom zoom;
         private readonly string displayTitle;

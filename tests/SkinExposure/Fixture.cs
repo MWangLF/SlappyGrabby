@@ -103,10 +103,26 @@ public sealed partial class Plugin {
     private void RequestSkin(nint actor) { }
     private void ShrinkForeign(nint actor, double time) { }
     private void ThrobShaft(nint actor, double t) { }
-    private void CumEyeHit(nint target, Vector3 at) { }
+    private void CumEyeHit(nint target, Vector3 at, bool measured = false) { }
     private bool CumStays => false;
     private sealed class KeptBlob { public Vector3 Centre, Stretch, Where; public Quaternion Turn; public string Look = string.Empty; public nint Shooter; }
     private sealed class KeptGroup { public readonly List<KeptBlob> Blobs = new(); public void Add(KeptBlob b) => Blobs.Add(b); }
+    private readonly record struct ShotLanding(nint Actor, int Vertex, int Read, Vector3 At, Vector3 Normal, OwnPoint? Own);
+    private sealed class OwnPoint { public int Read => 0; }
+    private unsafe bool OwnPointNow(int body, FakePose* pose, SkinCloud cloud, OwnPoint own, out Vector3 at, out Vector3 normal) { at = default; normal = Vector3.UnitY; return false; }
+    private void DropLeftOut() { }
+    private void ShotsAt(nint[] targets) { }
+    private void ShotsOver() { }
+    private bool ShotHit(nint[] targets, nint shooter, nint skip, Vector3 from, Vector3 to, float reach, out ShotLanding hit) {
+        hit = default;
+        foreach(var target in targets) {
+            if(target == 0 || target == skip) continue;
+            if(!ShotHitSkin(target, from, to, reach, target == shooter, out var vertex, out var at, out var normal, out var read, out _)) continue;
+            hit = new(target, vertex, read, at, normal, null);
+            return true;
+        }
+        return false;
+    }
     private static string CumLookOf(nint from) => string.Empty;
     private static void TouchNewSkinVertexFlags(SkinVertex v) { v.TwoSided = false; v.Lined = false; v.ArmEnd = false; }
     private readonly Dictionary<string, KeptGroup> keptGroups = new() { ["floor"] = new() };
@@ -156,6 +172,7 @@ public sealed partial class Plugin {
     private static IEnumerable<int> RestNear(SkinCloud cloud, Vector3 rest) => System.Linq.Enumerable.Range(0, cloud.Vertices.Count);
     private KeptAnchor SkinAnchorOf(nint actor, int read, int vertex) => default;
     private bool SkinPointStill(nint actor, ref int read, ref int vertex, ref int[] around, KeptAnchor anchor) => true;
+    private bool SkinPointStill(nint actor, ref int read, ref int vertex, ref int[] around, KeptAnchor anchor, ref OwnPoint? own) => true;
     private readonly Dictionary<nint, SkinCloud> skins = new();
     private void MakePatches(SkinCloud cloud) => throw new NotSupportedException();
     private unsafe bool SkinBoneNow(int body, FakePose* pose, SkinCloud cloud, int bone, out Matrix4x4 transform) {

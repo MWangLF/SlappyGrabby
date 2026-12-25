@@ -27,13 +27,13 @@ internal sealed partial class SharedConfigStore {
     private void EnsureAllowed() {
         if(canWrite != null && !canWrite()) throw new SharedConfigException("共享配置已被占用，已停止读写。");
     }
-    private static bool IsAccess(string name) => name is "AutoPairPrefs" or "CodePins" or "AutoPair" or "PairEmotes" ||
+    private static bool IsAccess(string name) => name is "AutoPairPrefs" or "CodePins" or "AutoPair" or "PairEmotes" or "AnimSync" ||
         name.StartsWith("AutoDeny", StringComparison.Ordinal) ||
         name.StartsWith("Def", StringComparison.Ordinal) && name.EndsWith("Ok", StringComparison.Ordinal);
 
     private static JToken AccessValue(JObject source, string name) => source[name] ?? (name switch {
         "AutoPairPrefs" => new JArray(), "CodePins" => new JObject(),
-        "PairEmotes" => new JValue(1),
+        "PairEmotes" or "AnimSync" => new JValue(1),
         _ => new JValue(name is "AutoPair" or "DefTouchOk")
     });
     private const string Receipt = "MigratedLegacyHash";

@@ -144,6 +144,8 @@ sealed class Fixture : IWire {
     private sealed record MyDpsRow(string To, int Hole, bool Bottom) { public bool Anal { get; set; } }
     private readonly List<MyDpsRow> myDps = new();
     private readonly Dictionary<string, DateTime> dpsDenied = new();
+    private readonly Dictionary<int, nint> dpsHeld = new();
+    private static bool DpsTurnedAway(Dictionary<int, nint> held, RemotePlayer remote, int hole, bool bottom) => false;
     private static bool DpsAccepted(string uid) => false;
     private int dpsSpeedSeq;
     private static float[] JiggleSettings(Settings s) => [1, 2, 1, .5f];

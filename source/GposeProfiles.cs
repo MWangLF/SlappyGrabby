@@ -111,8 +111,9 @@ public sealed partial class Plugin {
         var picked = Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.ObjectIndex >= 200 ? t.Address : 0;
         if(picked == gposeTargetSeen) return;
         gposeTargetSeen = picked;
-        // (yourself there: your own settings - "You")
-        GposeEditActor(picked != 0 && picked == (GposeSelfCopy()?.Address ?? 0) ? 0 : picked);
+        // (yourself there: your own settings - "You"; given some of its own there (over IPC): those - they're what it goes by)
+        var ownThere = gposeSettings.TryGetValue(picked, out var own) && !ReferenceEquals(own, mainConfig);
+        GposeEditActor(picked != 0 && picked == (GposeSelfCopy()?.Address ?? 0) && !ownThere ? 0 : picked);
     }
 
     /// <summary>/slappy test gpose: whose DPS settings are whose, said in chat - each actor, the one being edited, a few
@@ -227,6 +228,7 @@ public sealed partial class Plugin {
     /// <summary>That actor's settings, put in the form a pair's come in - what the bodies go by.</summary>
     private string gposeSelfMirrorJson = string.Empty;
     private void RebuildStyle(nint actor, bool mirror = false) {
+        if(!mirror) ipcSettingsTouched = true;
         if(!gposeSettings.TryGetValue(actor, out var own)) { gposeStyles.TryRemove(actor, out _); return; }
         string json;
         var saved = config;

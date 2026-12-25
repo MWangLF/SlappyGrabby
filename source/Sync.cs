@@ -18,7 +18,7 @@ namespace GrabbySlappy;
 [Serializable]
 /// <summary>Your choices for one auto pair (by their character - kept for next time you meet).</summary>
 public sealed class AutoPairPref {
-    public Settings.EmotePolicy? PairEmotes;
+    public Settings.EmotePolicy? PairEmotes, AnimSync;
     public string Ident = string.Empty;  // their character's hash
     public string Uid = string.Empty;    // the sync code these were given to (another code on that character: asked again - CodeTrust.cs)
     public string Name = string.Empty;   // (as last seen - for the list)
@@ -47,7 +47,7 @@ public sealed class CodePin {
 }
 
 public sealed class SyncPair {
-    public Settings.EmotePolicy? PairEmotes;
+    public Settings.EmotePolicy? PairEmotes, AnimSync;
     public string Uid = string.Empty;
     public string Note = string.Empty;
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)
@@ -81,6 +81,7 @@ public sealed partial class Plugin {
     private sealed class PeerInfo {
         public bool Online;
         public string Ident = string.Empty, Zone = string.Empty;
+        public bool AnimReady;   // (a plugin like Plappy runs there - kept here: a remote is dropped with each new body, and their next state may be 30 s off - AnimSync.cs)
     }
 
     /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
@@ -120,7 +121,9 @@ public sealed partial class Plugin {
             identsAt = DateTime.UtcNow;
             RefreshIdents();
         }
-        while(pending-- > 0 && sync.Inbox.TryDequeue(out var message)) TakeSync(message);
+        // (a pile of them, after a loading screen or with a crowd of pairs: over a few frames, not all in this one)
+        var takingFrom = System.Diagnostics.Stopwatch.GetTimestamp();
+        while(pending-- > 0 && (sync.Inbox.Count > 400 || System.Diagnostics.Stopwatch.GetElapsedTime(takingFrom).TotalMilliseconds < 1.5) && sync.Inbox.TryDequeue(out var message)) TakeSync(message);
         UpdateAutoPairs();
         RetryAutoHeld();
         RetryDirectHeld();
@@ -183,7 +186,7 @@ public sealed partial class Plugin {
             return string.Empty;
         }
         var now = DateTime.UtcNow;
-        if(config.CodePins.TryGetValue(ident, out var pin) && pin.Uid != uid && (now - pin.Seen).TotalDays < PinDays) {
+        if(mainConfig.CodePins.TryGetValue(ident, out var pin) && pin.Uid != uid && (now - pin.Seen).TotalDays < PinDays) {
             // (never by itself - one of your own pairs could show up as someone else you'd met: two codes on the one
             // character at once, one of them's pretending; the known one quiet - reinstalled, another PC - you're asked:
             // CodeTrust.cs)
@@ -208,17 +211,17 @@ public sealed partial class Plugin {
     private void PinHere(string uid, string ident) {
         if(ident.Length == 0 || !byIdent.ContainsKey(ident)) return;
         var now = DateTime.UtcNow;
-        var known = config.CodePins.TryGetValue(ident, out var pin) && pin.Uid == uid;
+        var known = mainConfig.CodePins.TryGetValue(ident, out var pin) && pin.Uid == uid;
         if(known && (now - pin!.Seen).TotalDays <= 1) return;
         if(!known) {
             var made = pinsMade.GetValueOrDefault(uid);
             if(made >= PinsMost) return;
             pinsMade[uid] = made + 1;
         }
-        config.CodePins[ident] = new CodePin { Uid = uid, Seen = now };
-        if(config.CodePins.Count > 3000)
-            foreach(var old in config.CodePins.OrderBy(p => p.Value.Seen).Take(500).Select(p => p.Key).ToList()) config.CodePins.Remove(old);
-        statsDirty = true;   // (saved with the counts: within a minute, and on unloading)
+        mainConfig.CodePins[ident] = new CodePin { Uid = uid, Seen = now };
+        if(mainConfig.CodePins.Count > 3000)
+            foreach(var old in mainConfig.CodePins.OrderBy(p => p.Value.Seen).Take(500).Select(p => p.Key).ToList()) mainConfig.CodePins.Remove(old);
+        codesNew = true;   // (written within a minute, and on unloading: KnownCodes.cs)
     }
 
     private const int PinsMost = 20;   // (new characters one code can be written down for, till the plugin's loaded again)
@@ -372,6 +375,7 @@ public sealed partial class Plugin {
                         Log.Warning($"[sync] pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
                     }
                     peer.Online = true;
+                    if(peer.Ident != ident) peer.AnimReady = false;
                     if(access == PairAccess.Direct && peer.Ident != ident && AudioPrefs.Overrides.ContainsKey(ident)) {
                         PromoteAudio(uid, ident);
                         Save();
@@ -672,7 +676,7 @@ public sealed partial class Plugin {
             else if(config.SyncPairs.Any(p => p.Uid == uid)) addPairProblem = "已经添加过了。";
             else if(config.SyncPairs.Count >= 200) addPairProblem = "配对数量已达上限（200）。";
             else {
-                foreach(var (ident, pin) in config.CodePins)
+                foreach(var (ident, pin) in mainConfig.CodePins)
                     if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) PromoteAudio(uid, ident);
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
@@ -751,8 +755,8 @@ public sealed partial class Plugin {
         changed |= DrawPairMenu(pair, ref remove);
         UiTheme.Collapsible(idPrefix + "pair_perm_" + pair.Uid, expandedPair == pair.Uid, () => {
             var held = pair.HandsOk;
-            changed |= DrawPairPermissions(name, ref pair.HandsOk, ref pair.CarryOk, ref pair.KissOk, ref pair.LeashOk,
-                ref pair.TouchOk, ref pair.UndressOk, ref pair.DpsOk, ref pair.PairEmotes, idPrefix + "dir_em_" + pair.Uid);
+            changed |= DrawPairPermissions(pair.Uid, name, ref pair.HandsOk, ref pair.CarryOk, ref pair.KissOk, ref pair.LeashOk,
+                ref pair.TouchOk, ref pair.UndressOk, ref pair.DpsOk, ref pair.PairEmotes, ref pair.AnimSync, idPrefix + "dir_em_" + pair.Uid);
             if(held && !pair.HandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow;
         });
         return changed;
@@ -799,11 +803,12 @@ public sealed partial class Plugin {
             var undress = pref?.UndressOk ?? config.DefUndressOk;
             var dps = pref?.DpsOk ?? config.DefDpsOk;
             var emotes = pref?.PairEmotes;
-            if(!DrawPairPermissions(row.Name, ref hands, ref carry, ref kiss, ref leash, ref touch, ref undress, ref dps, ref emotes, idPrefix + "auto_em_" + row.Ident)
+            var animSync = pref?.AnimSync;
+            if(!DrawPairPermissions(row.Ident, row.Name, ref hands, ref carry, ref kiss, ref leash, ref touch, ref undress, ref dps, ref emotes, ref animSync, idPrefix + "auto_em_" + row.Ident)
                || expandedPair != row.Ident) return;
             pref = AutoPrefMake(row.Ident, row.Name);
             pref.HandsOk = hands; pref.CarryOk = carry; pref.KissOk = kiss; pref.LeashOk = leash;
-            pref.TouchOk = touch; pref.UndressOk = undress; pref.DpsOk = dps; pref.PairEmotes = emotes;
+            pref.TouchOk = touch; pref.UndressOk = undress; pref.DpsOk = dps; pref.PairEmotes = emotes; pref.AnimSync = animSync;
             changed = true;
         });
         return changed;
@@ -993,8 +998,8 @@ public sealed partial class Plugin {
         return confirmed;
     }
 
-    private bool DrawPairPermissions(string name, ref bool hands, ref bool carry, ref bool kiss, ref bool leash,
-        ref bool touch, ref bool undress, ref bool dps, ref Settings.EmotePolicy? pairEmotes, string emoteId) {
+    private bool DrawPairPermissions(string pairKey, string name, ref bool hands, ref bool carry, ref bool kiss, ref bool leash,
+        ref bool touch, ref bool undress, ref bool dps, ref Settings.EmotePolicy? pairEmotes, ref Settings.EmotePolicy? animSync, string emoteId) {
         var s = UiScale;
         var width = UiTheme.InnerAvailWidth;
         var left = ImGui.GetCursorPosX();
@@ -1018,7 +1023,7 @@ public sealed partial class Plugin {
         var changed = ConfirmPairAction("resetPermissions", name, "将此人的全部授权恢复为你的默认设置？", "恢复");
         if(changed) {
             hands = config.DefHandsOk; carry = config.DefCarryOk; kiss = config.DefKissOk; leash = config.DefLeashOk;
-            touch = config.DefTouchOk; undress = config.DefUndressOk; dps = config.DefDpsOk; pairEmotes = null;
+            touch = config.DefTouchOk; undress = config.DefUndressOk; dps = config.DefDpsOk; pairEmotes = null; animSync = null;
         }
         var cellWidth = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("牵引绳").X + 10 * s;
         var columns = Math.Clamp((int)(width / cellWidth), 1, 4);
@@ -1041,6 +1046,8 @@ public sealed partial class Plugin {
         Permission("DPS", "DPS", ref dps);
         ImGui.Spacing();
         changed |= PairEmoteOverride(ref pairEmotes, width, emoteId);
+        ImGui.Spacing();
+        changed |= AnimSyncOverride(pairKey, ref animSync, width, emoteId + "_anim");
         return changed;
     }
 

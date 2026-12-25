@@ -153,6 +153,8 @@ public sealed partial class Plugin {
                         RpPropsWindow => ("道具", FontAwesomeIcon.GlassMartiniAlt),
                         ToyboxWindow => ("玩具", FontAwesomeIcon.BoxOpen),
                         PerfWindowView => ("性能", FontAwesomeIcon.TachometerAlt),
+                        QuickBarWindow => ("快捷栏", FontAwesomeIcon.GripHorizontal),
+                        QuickPickWindow => ("选动作", FontAwesomeIcon.PlusSquare),
                         _ when this == plugin.balloonWindow => ("气球", UiTheme.BalloonIcon),
                         _ => (title, icon ?? FontAwesomeIcon.Cog),
                     };

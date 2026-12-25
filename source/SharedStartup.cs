@@ -48,10 +48,13 @@ public sealed partial class Plugin {
         nextExclusiveCheck = 0;
     }
 
+    private string SharedConfigDir => store?.SharedDirectory ?? Interface.GetPluginConfigDirectory();
+
     private void StartWithConfig(SharedConfigChoice choice) {
         initializing = true;
         try {
             RequireExclusive();
+            Settings.CodesApart = false;
             store ??= new SharedConfigStore(Interface.ConfigFile.DirectoryName!, Exclusive);
             mainConfig = store.Load<Settings>(choice);
             pendingConflict = null;
@@ -140,5 +143,6 @@ public sealed partial class Plugin {
         Interface.ActivePluginsChanged -= PluginsChanged;
         Interface.UiBuilder.Draw -= DrawStartupNotice;
         StopRuntime();
+        Settings.CodesApart = false;
     }
 }

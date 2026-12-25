@@ -38,7 +38,7 @@ public sealed partial class Plugin {
         private bool focusMain, focusMini, focusTransition;
         private bool mainAnyOpenLast;
         private readonly List<Activity> activities = new();
-        private readonly record struct Activity(string Id, string Title, string Detail, string End, Action Release);
+        private readonly record struct Activity(string Id, string Title, string Detail, string? End, Action? Release);
         private readonly record struct SharedTransitionLayout(
             RectF Cat,
             Vector2 DotCenter,
@@ -278,7 +278,7 @@ public sealed partial class Plugin {
             var dev = plugin.IsDev();
             var btnSide = MathF.Round(26f * s);
             var btnGap = MathF.Round(4f * s);
-            var toolCount = dev ? 4 : 3;
+            var toolCount = dev ? 5 : 4;
             var toolsW = toolCount * btnSide + (toolCount - 1) * btnGap;
             var tabAreaW = MathF.Max(120f * s, width - toolsW - MathF.Round(10f * s));
             var tabH = MathF.Round(28f * s);
@@ -309,6 +309,12 @@ public sealed partial class Plugin {
                 if(UiTheme.ToolButton("dev", FontAwesomeIcon.Wrench, "开发者工具", btnSide, plugin.devWindow.PanelVisible)) plugin.devWindow.TogglePanel(UiPanelState.ButtonCenter);
                 ImGui.SameLine(0, btnGap);
             }
+            if(UiTheme.ToolButton("quickbar", FontAwesomeIcon.GripHorizontal,
+                plugin.mainConfig.QuickBar.On ? "左键：隐藏快捷栏\n右键：快捷栏设置" : "左键：显示快捷栏\n右键：快捷栏设置",
+                btnSide, plugin.mainConfig.QuickBar.On))
+                plugin.QuickBarToggle();
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.quickBarWindow.OpenFor(-1);
+            ImGui.SameLine(0, btnGap);
             if(UiTheme.ToolButton("stats", FontAwesomeIcon.ChartBar, "你的统计", btnSide, plugin.statsWindow.IsOpen)) plugin.statsWindow.TogglePanel(UiPanelState.ButtonCenter);
             ImGui.SameLine(0, btnGap);
             if(UiTheme.ToolButton("keys", FontAwesomeIcon.Keyboard, "按键设置", btnSide)) plugin.optionsWindow.ShowKeys(UiPanelState.ButtonCenter);
@@ -462,6 +468,14 @@ public sealed partial class Plugin {
                     plugin.Save();
                 }));
             }
+            foreach(var (from, token, text) in plugin.AnimAsks())
+                activities.Add(new($"animask_{from.Uid}_{token}", "动画邀请", text, "拒绝", () => plugin.AnimDeny(from, token)));
+            var animRows = plugin.AnimRows();
+            for(var i = 0; i < animRows.Count; i++) {
+                var row = animRows[i];
+                var canStop = i == 0 && plugin.AnimOn;
+                activities.Add(new($"animrow_{i}", row.What.Length > 0 ? row.What : "动画", row.Rest, canStop ? "结束" : null, canStop ? plugin.AnimStop : null));
+            }
         }
 
         private void DrawActivity(float width) {
@@ -484,16 +498,16 @@ public sealed partial class Plugin {
                 if(first)
                     UiTheme.Mascots(new Vector2(right - MathF.Round(84f * s), mid), false);
 
-                if(activity is { } item) {
-                    var endW = MathF.Round(MathF.Max(62f * s, ImGui.CalcTextSize(item.End).X + 24f * s));
+                if(activity is { End: { } endText, Release: { } release } item) {
+                    var endW = MathF.Round(MathF.Max(62f * s, ImGui.CalcTextSize(endText).X + 24f * s));
                     var endH = MathF.Round((first ? 28f : 24f) * s);
                     var btnX = first
                         ? MathF.Floor(MathF.Min(x + MathF.Max(104f * s, ImGui.CalcTextSize(detail).X + 18f * s), labelEnd - endW - MathF.Round(6f * s)))
                         : MathF.Floor(right - endW - MathF.Round(10f * s));
                     ImGui.SetCursorScreenPos(new Vector2(btnX, MathF.Floor(mid - endH * 0.5f)));
-                    if(UiTheme.RaisedButton("end_" + item.Id, item.End, new Vector2(endW, endH), UiTheme.CardBg, UiTheme.CurrentDark ? UiTheme.Highlight : UiTheme.Accent, UiTheme.ControlRounding))
-                        item.Release();
-                    UiTheme.Hint($"{item.End} · {item.Detail}");
+                    if(UiTheme.RaisedButton("end_" + item.Id, endText, new Vector2(endW, endH), UiTheme.CardBg, UiTheme.CurrentDark ? UiTheme.Highlight : UiTheme.Accent, UiTheme.ControlRounding))
+                        release();
+                    UiTheme.Hint($"{endText} · {item.Detail}");
                     labelEnd = btnX - MathF.Round(8f * s);
                 }
 
@@ -507,7 +521,7 @@ public sealed partial class Plugin {
                 first = false;
             }
 
-            if(activities.Count == 0) BannerRow("当前没有进行中的互动", "选中目标后，点击下方动作", null);
+            if(activities.Count == 0) BannerRow("当前没有进行中的互动", plugin.AnimIdle() is { } idle ? $"Plappy：{idle}" : "选中目标后，点击下方动作", null);
             foreach(var item in activities) BannerRow(item.Title, item.Detail, item);
         }
 
@@ -540,8 +554,9 @@ public sealed partial class Plugin {
                 var clicked = ImGui.InvisibleButton("##tile_" + a.Id, size);
                 var hovered = ImGui.IsItemHovered();
                 var down = ImGui.IsItemActive();
+                plugin.QuickDragSource("main:" + a.Id);
                 var h = UiTheme.HoverLevel(hovKey, hovered, down);
-                if(clicked && !UiTheme.IsContextMenuOpen) a.Do();
+                if(clicked && !UiTheme.IsContextMenuOpen && plugin.quickDrag == null) a.Do();
 
                 var radius = tall ? UiTheme.CardRounding : UiTheme.ControlRounding;
                 Vector4 bg, border, iconCol, textCol;
@@ -841,6 +856,7 @@ public sealed partial class Plugin {
             CollectActivities();
 
             var active = plugin.config.Enabled && activities.Count > 0;
+            var canEnd = active && activities[0] is { End: not null, Release: not null };
             var title = active ? activities[0].Title : plugin.config.Enabled ? "空闲" : "已暂停";
             if(!active && plugin.config.Enabled && DpsActive()) title = "DPS 中";
 
@@ -848,7 +864,7 @@ public sealed partial class Plugin {
             var expandSide = MathF.Round(24f * s);
             var btnH = MathF.Round(26f * s);
             var stopW = MathF.Round(86f * s);
-            var endW = active ? MathF.Round(48f * s) : 0f;
+            var endW = canEnd ? MathF.Round(48f * s) : 0f;
             var gap = MathF.Round(5f * s);
 
             ImGui.SetCursorScreenPos(new Vector2(at.X, MathF.Floor(mid - catSide * 0.5f)));
@@ -857,7 +873,7 @@ public sealed partial class Plugin {
             var right = at.X + width;
             var expandX = right - expandSide;
             var stopX = expandX - gap - stopW;
-            var endX = active ? stopX - gap - endW : stopX;
+            var endX = canEnd ? stopX - gap - endW : stopX;
             var dragLeft = at.X + catSide + MathF.Round(6f * s);
             var dragW = MathF.Max(16f, endX - dragLeft - gap);
 
@@ -870,11 +886,10 @@ public sealed partial class Plugin {
             draw.AddCircleFilled(new Vector2(dragLeft + MathF.Round(4f * s), mid), MathF.Round(3f * s), ImGui.GetColorU32(dotCol), 10);
             UiTheme.Label(draw, new Vector2(dragLeft + MathF.Round(12f * s), mid), MathF.Max(8f, dragW - MathF.Round(12f * s)), title, UiTheme.Text);
 
-            if(active) {
-                var first = activities[0];
+            if(active && activities[0] is { End: { } firstEnd, Release: { } firstRelease } first) {
                 ImGui.SetCursorScreenPos(new Vector2(endX, MathF.Floor(mid - btnH * 0.5f)));
-                if(UiTheme.SoftButton("mini_" + first.Id, first.End, width: endW, height: btnH)) first.Release();
-                UiTheme.Hint($"{first.End} · {first.Detail}");
+                if(UiTheme.SoftButton("mini_" + first.Id, firstEnd, width: endW, height: btnH)) firstRelease();
+                UiTheme.Hint($"{firstEnd} · {first.Detail}");
             }
 
             ImGui.SetCursorScreenPos(new Vector2(stopX, MathF.Floor(mid - btnH * 0.5f)));
