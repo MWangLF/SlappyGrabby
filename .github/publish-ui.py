@@ -31,13 +31,16 @@ def ui_entry(listing):
 
 
 def version_key(text):
-    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', text):
-        raise ValueError('Expected a three-part plugin version')
-    return tuple(map(int, text.split('.')))
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?', text):
+        raise ValueError('Expected a three- or four-part plugin version')
+    parts = tuple(map(int, text.split('.')))
+    return parts if len(parts) == 4 else parts + (-1,)
 
 
 def prepare(listing):
     version = Path('version.txt').read_text().strip()
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+', version):
+        raise ValueError('Expected a four-part plugin version')
     project = ET.parse('source/GrabbySlappy.csproj')
     if project.findtext('.//AssemblyName') != PLUGIN or any(
             project.findtext('.//' + key) != version for key in ('Version', 'AssemblyVersion')):

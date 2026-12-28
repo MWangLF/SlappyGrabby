@@ -1,9 +1,9 @@
-# UI 重做版 0.2.14 同步与维护记录
+# UI 重做版 0.2.14.0 同步与维护记录
 
 - 日期（UTC+8）：2026-12-29
 - 分支：`ui-purple`
 - 上游基线：`0.2.13.0`（基于 `main` `9450e5f`，从 `0.1.1933` 增量同步至 UI 版 `0.1.1934` `d7cf71c`）
-- UI 版本号：`0.2.14`
+- UI 版本号：`0.2.14.0`（规范为四段版本号，与上游及主分支格式保持一致）
 
 ## 一、同步上游 `0.2.13.0` 内容
 
@@ -25,12 +25,14 @@
    - 修复 `GamesWindow.cs`、`GameMenus.cs`、`DpsPanel.cs`、`DpsWindows.cs`、`StatsWindow.cs`、`QuickBarWindow.cs`、`QuickBar.cs`、`HonorificPage.cs`、`PluginLinks.cs`、`KeyConditions.cs`、`SettingsKeys.cs`、`CharacterStatus.cs`、`PairContextMenu.cs`、`PairSettingsMenu.cs`、`PairAudioUi.cs`、`LeashWindow.cs`、`HoldHandsWindow.cs`、`RemoteToyWindow.cs`、`IdleFace.cs`、`RpWindow.cs`、`ToyWindow.cs`、`OptionsWindow.cs`、`ActorsPanel.cs`、`ActorPresetsWindow.cs` 在白桃粉亮色主题下的字体/边框/底色对比度，保持全站统一 `ui-purple` 卡片风格。
 4. **共享存档与 Corruption 联动兼容**：
    - 接入 `SharedConfigStore`/`SharedStartup`/`SettingsStore`（完整兼容 `bool?` 权限字段 `ThrowOk`/`FluidsOk`），严格守护 Corruption Exposure v1 冻结契约，外射曝光守卫适配 `PairFluidsAllowed` 独立液体权限；更新 `docs/Corruption联动候选.md` 与 `README.md`。
+5. **版本号四段规范化**：
+   - 统一 `version.txt`、`source/GrabbySlappy.csproj`、包内 `GrabbySlappyUI.json`、`repo.json` 及 `.github/publish-ui.py` 为四段版本号 `0.2.14.0`，与上游及主分支格式保持一致。
 
 ## 三、验证结果
 
 - **构建与打包**：
-  - `GrabbySlappy.csproj`（`0.2.14`）Release 构建 0 错误通过；`GrabbySlappyUI.dll` 已确认内嵌 `GrabbySlappy.Ui.mascots.png` 与 `GrabbySlappy.Ui.peach_violet.png`。
-  - `latest.zip` 包含全部 16 个平铺运行文件，包内 `GrabbySlappyUI.json` 的 `AssemblyVersion` 已规范为三段 `0.2.14`，通过 `.github/publish-ui.py` 本地预检。
+  - `GrabbySlappy.csproj`（`0.2.14.0`）Release 构建 0 错误通过；`GrabbySlappyUI.dll` 已确认内嵌 `GrabbySlappy.Ui.mascots.png` 与 `GrabbySlappy.Ui.peach_violet.png`。
+  - `latest.zip` 包含全部 16 个平铺运行文件，包内 `GrabbySlappyUI.json` 的 `AssemblyVersion` 为四段 `0.2.14.0`，通过 `.github/publish-ui.py` 本地预检。
 - **离线回归测试与卫月核验**：
   - `WindowMotion`、`SharedConfig`（60/60）、`Startup`（10/10）、`Counts`、`CorruptionEvents`（13/13）、`Bridge`（25/25）、`Link`（93/93）、`RoundTrip --simulate-normal`、`ExposureContract`、`WireExposure`（11 版本 / 121 组 / 3993 包 + 115 边界用例）、`SkinExposure`（42/42）全数通过。
   - 卫月开发版热重载核验 `buildVerified: true`、`state: Loaded`，错误级日志 0 条。

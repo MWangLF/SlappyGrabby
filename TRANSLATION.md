@@ -7,7 +7,7 @@
 
 `ui-purple` 和 `main` 各自维护根目录 `latest.zip`，分别更新 `ui-purple` 和 `latest` 两个 Release。每个发布页只保留一个 `latest.zip`，旧包从对应分支的 Git 历史取回。
 
-1. 在 `refs/heads/ui-purple` 工作树中准备 `GrabbySlappyUI` 的 Release 构建。确认项目、`version.txt`、包内清单和 `repo.json` 中 UI 正式及测试版本一致，统一为新的三段版本号。更新 UI 的 `LastUpdate`、三个 `releases/download/ui-purple/latest.zip?v=<版本号>` 链接和 `.github/ui-release.md`。
+1. 在 `refs/heads/ui-purple` 工作树中准备 `GrabbySlappyUI` 的 Release 构建。确认项目、`version.txt`、包内清单和 `repo.json` 中 UI 正式及测试版本一致，统一为新的四段版本号（与上游及主分支格式一致）。更新 UI 的 `LastUpdate`、三个 `releases/download/ui-purple/latest.zip?v=<版本号>` 链接和 `.github/ui-release.md`。
 2. 仅在发布正式版时替换根目录 `latest.zip`。正常推送 `HEAD:refs/heads/ui-purple` 后，GitHub Actions 校验包和分支，滚动替换同一发布页的附件，核对 SHA-256，再更新 `main/repo.json` 中的 UI 条目。只改源码不会发布。
 3. 核对公开仓库索引及两个正式下载地址，确保普通版 `GrabbySlappy` 与 UI 版 `GrabbySlappyUI` 没有混用。同步主线功能时保留 UI 分支的发布脚本和工作流。
 
@@ -38,7 +38,7 @@
 | 2026-12-25 | 0.1.1886 | 0.1.1885 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1885（悬浮快捷栏、Plappy 双人动画同步与 Live DPS IPC、APE 体型测量与表面命中、RP 道具 5 标签调酒/微醺/气泡与外置 RpProps.zip、手搭物体与脚部 3D 句柄、关联插件页、known_codes/stats 共享分拆与异步写队列）](docs/UI-0.1.1886.md) |
 | 2026-12-26 | 0.1.1887 | 0.1.1885 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [代码审查问题全量修复（卸载刷盘、APE 落点 Exposure 部位与法线、过渡判空、旧 UI 迁移与 known_codes、AnimSync 换码隔离、GPose 高潮防广播、侧栏停靠与右键绑定录制、UTF-8 预算与落盘防覆盖）](docs/UI-0.1.1887.md) |
 | 2026-12-28 | 0.1.1934 | 0.1.1933 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1933（RP 道具零食与运动/投掷打碎/递交喂食/咖啡因与听觉晕倒/名牌状态/Honorific 联动/授权重构）并保持双主题与兼容](docs/UI-0.1.1934.md) |
-| 2026-12-29 | 0.2.14 | 0.2.13.0 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.2.13.0（小游戏中心/烟花/演员预设/18+显隐/投掷液体权限/空闲手/诊断日志）并修复双主题与同步页回归](docs/UI-0.2.14.md) |
+| 2026-12-29 | 0.2.14.0 | 0.2.13.0 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.2.13.0（小游戏中心/烟花/演员预设/18+显隐/投掷液体权限/空闲手/诊断日志）并修复双主题与同步页回归](docs/UI-0.2.14.0.md) |
 
 下文的主线同步、版本和推送步骤仅适用于普通中文版。
 
