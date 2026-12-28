@@ -210,7 +210,7 @@ def run(work):
                     after = trimmed
                 elif label == 'state builders':
                     expected_builders = (
-                        'LooseSpotState', 'AnimState', 'TipsyState', 'LeanState', 'StanceState', 'LegsState',
+                        'LooseSpotState', 'StatusState', 'AnimState', 'TipsyState', 'PassOutState', 'LeanState', 'StanceState', 'LegsState',
                         'RateState', 'RemoteToyState', 'CageState', 'IdleFaceState', 'KeptSyncSaysState', 'ToyboxState', 'RpState',
                     )
                     for builder in expected_builders:

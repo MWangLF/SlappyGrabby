@@ -26,6 +26,7 @@ public sealed partial class Plugin {
         if(ident.Length == 0) return;
         if(!cumGroup.Contains(ident) && cumGroup.Count >= 16) { Say("[Slappy & Grabby] 射精分组最多添加 16 人，请先移除其他成员。"); return; }
         if(cumGroup.Remove(ident)) Say($"[Slappy & Grabby] {NameOf(remote.Owner)} 已移出你的射精分组。");
+        else if(TouchRefused(remote.Owner)) Say($"[Slappy & Grabby] {NameOf(remote.Owner)} 已对你关闭「触碰」权限——你的效果不会落到对方身上。");
         else { cumGroup.Add(ident); Say($"[Slappy & Grabby] {NameOf(remote.Owner)} 已加入你的射精分组，无需开始 DPS 即可互相射精。"); }
     }
 
@@ -37,16 +38,19 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI) who's grouped with you and around: the ones you added, the ones who added you.</summary>
     private void UpdateCumGroup() {
+        UpdateShotRefused();   // (whom nothing of whose lands on: ConsentRules.cs)
         var territory = (ushort)Client.TerritoryType;
         if(territory != cumGroupTerritory) { cumGroupTerritory = territory; cumGroup.Clear(); }
         if(SelfActor() is not { } self || SelfLalafell || NoFollowHere || !config.Enabled || !Root(self.Address, out var mine, out _, out _)) { if(cumGroupActors.Length > 0) cumGroupActors = Array.Empty<nint>(); return; }
         List<nint>? now = null;
         var me = MyIdent();
-        foreach(var (uid, remote) in remotes) {
+        foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
-            // The dictionary key is a connection UID. Group entries use character identities.
-            if(!syncPeers.TryGetValue(uid, out var peer) || peer.Ident.Length == 0) continue;
-            if(!cumGroup.Contains(peer.Ident) && !(me.Length > 0 && remote.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
+            if(TouchRefused(remote.Owner) || !PairTouchAllowed(remote.Uid)) continue;   // (Touch off, either way: not together)
+            // (yours are kept by who they are - the remotes by their sync id: looked up by theirs, it never matched, and only
+            // the ones who'd added you were in it)
+            var added = cumGroup.Count > 0 && cumGroup.Contains(IdentOf(remote.Owner));
+            if(!added && !(me.Length > 0 && remote.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
             if(DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var at, out _, out _) || Vector3.Distance(mine, at) > CumGroupWithin) continue;
             (now ??= new()).Add(remote.Owner);
         }

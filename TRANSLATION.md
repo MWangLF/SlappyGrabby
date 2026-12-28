@@ -37,6 +37,7 @@
 | 2026-12-23 | 0.1.1825 | 0.1.1824 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1824（RP 道具与 Aftertouch 渲染、DPS 手持玩具箱与按摩棒通道、3D 实时手部预览与独立手肘拖动、手机群像面板与快捷下拉框、待机表情导出 .pose、遥控玩具微调、同步码变更确认与 SharedConfigStore AutoPairPref.Uid 兼容修复）](docs/UI-0.1.1825.md) |
 | 2026-12-25 | 0.1.1886 | 0.1.1885 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1885（悬浮快捷栏、Plappy 双人动画同步与 Live DPS IPC、APE 体型测量与表面命中、RP 道具 5 标签调酒/微醺/气泡与外置 RpProps.zip、手搭物体与脚部 3D 句柄、关联插件页、known_codes/stats 共享分拆与异步写队列）](docs/UI-0.1.1886.md) |
 | 2026-12-26 | 0.1.1887 | 0.1.1885 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [代码审查问题全量修复（卸载刷盘、APE 落点 Exposure 部位与法线、过渡判空、旧 UI 迁移与 known_codes、AnimSync 换码隔离、GPose 高潮防广播、侧栏停靠与右键绑定录制、UTF-8 预算与落盘防覆盖）](docs/UI-0.1.1887.md) |
+| 2026-12-28 | 0.1.1934 | 0.1.1933 | [ui-purple](https://github.com/MWangLF/SlappyGrabby/commits/refs/heads/ui-purple) | [main/repo.json](https://github.com/MWangLF/SlappyGrabby/blob/main/repo.json) | [同步主线 0.1.1933（RP 道具零食与运动/投掷打碎/递交喂食/咖啡因与听觉晕倒/名牌状态/Honorific 联动/授权重构）并保持双主题与兼容](docs/UI-0.1.1934.md) |
 
 下文的主线同步、版本和推送步骤仅适用于普通中文版。
 

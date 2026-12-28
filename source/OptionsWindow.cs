@@ -132,6 +132,7 @@ public sealed partial class Plugin {
         private static readonly string[] GroupNames = { "目标互动", "身体", "声音与表情", "其他效果" };
         private static readonly string[] ShortGroupNames = { "目标", "身体", "声音表情", "效果" };
         private int dpsGroup;
+        private bool showAdultStats;
 
         private bool DpsUnavailable() {
             if(!SelfLalafell) return false;

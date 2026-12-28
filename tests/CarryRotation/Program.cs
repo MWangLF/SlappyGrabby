@@ -29,6 +29,7 @@ public sealed partial class Plugin {
     private static string MyIdent() => "self";
     private static string IdentOf(nint owner) => "peer";
     private static bool CarryAccepted(string uid) => false;
+    private static bool LewdOk(string uid) => true;
     private static CarryOne? CarryOf(nint owner) => null;
     private static Vector3 SafeNormal(Vector3 v, Vector3 fallback) => v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : fallback;
 

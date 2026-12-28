@@ -29,7 +29,7 @@ public sealed partial class Plugin {
         if(NoFollowHere || Client.IsGPosing) return "副本、PvP 或集体动作中不可用。";
         var who = RealActor(IpcActorAt(partner));
         if(who == 0 || who == (Objects.LocalPlayer?.Address ?? 0) || RemoteFor(who) is not { } remote) return "仅限你的配对玩家。";
-        if(!ask || DpsAccepted(remote.Uid)) return DpsLiveBegin(who, spot, receive);
+        if(!ask || DpsAcceptedFor(remote, spot, !receive)) return DpsLiveBegin(who, spot, receive);
         if((config.AutoDenyDps && !config.DefDpsOk) || DpsToldNo(remote.Uid)) return $"你未允许与 {NameOf(who)} 进行此互动。";
         if(!dpsLiveAsks.Any(a => a.Uid == remote.Uid && a.Spot == spot && a.Receive == receive)) dpsLiveAsks.Add((remote.Uid, spot, receive, clock.Elapsed.TotalSeconds));
         return string.Empty;
@@ -62,11 +62,10 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var (uid, spot, receive, at) = dpsLiveAsks[0];
         if(now - at > DpsLiveAskSeconds || !config.DpsOn || DpsToldNo(uid) || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) { dpsLiveAsks.RemoveAt(0); return; }
-        // (any other question up now: after it - two windows in the same place, and a click meant for one lands on the other)
-        if(phoneUp || Client.IsGPosing || consentHeard.Any(h => h.Key != id && now - h.Value.At < 0.5)) return;
+        if(phoneUp || Client.IsGPosing) return;
         var name = NameOf(remote.Owner);
         var where = $"{(receive ? "你的" : "对方的")}{DpsNames[spot]}{(spot == DpsTits ? "之间" : "里")}";
-        var answer = DpsAccepted(uid) ? ConsentChoice.Once : ConsentPrompt(id, remote, name, $"——该动画会让{(receive ? "对方的" : "你的")}进入{where}。");
+        var answer = DpsAcceptedFor(remote, spot, !receive) ? ConsentChoice.Once : ConsentPrompt(id, remote, name, $"——该动画会让{(receive ? "对方的" : "你的")}进入{where}。");
         if(answer == ConsentChoice.Pending) return;
         dpsLiveAsks.RemoveAt(0);
         if(answer == ConsentChoice.Deny) { dpsDenied[uid] = DateTime.UtcNow.AddSeconds(20); return; }

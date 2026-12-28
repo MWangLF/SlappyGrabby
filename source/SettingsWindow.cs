@@ -94,7 +94,8 @@ public sealed partial class Plugin {
             return new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
                 ("face", FontAwesomeIcon.Smile, "待机表情", faceLit, () => plugin.idleFaceWindow.TogglePanel(UiPanelState.ButtonCenter), "选择平时保持的待机表情（非 DPS 状态下生效，附近配对玩家可见）。（/slappy faces 或 /slappy face <名称>）"),
                 ("signs", FontAwesomeIcon.HandPaper, "手势", signsLit, () => plugin.signsWindow.TogglePanel(UiPanelState.ButtonCenter), "抬起单手或双手做手势与双人动作（支持挑逗手势与 3D 拖动编辑）。（/slappy signs 或 /slappy sign <名称>）"),
-                ("props", FontAwesomeIcon.GlassMartiniAlt, "RP 道具", plugin.RpAnyMine, () => plugin.rpWindow.TogglePanel(UiPanelState.ButtonCenter), "饮品、香烟/电子烟、鲜花、麦克风、相机等：拿在手里并使用它们。（/slappy props）"),
+                ("props", FontAwesomeIcon.GlassMartiniAlt, "RP 道具", plugin.RpAnyMine, () => plugin.rpWindow.TogglePanel(UiPanelState.ButtonCenter), "饮品、零食、烟具、球类、摄像机等：拿在手里并使用它们。（/slappy props）"),
+                ("status", FontAwesomeIcon.CommentDots, "状态", plugin.myStatus != 0, () => plugin.statusWindow.TogglePanel(UiPanelState.ButtonCenter), "在名字上方显示状态（暂离、摸鱼等），附近的配对玩家也能看到。（/slappy status 或 /slappy status <名称>）"),
             };
         }
 
@@ -244,7 +245,7 @@ public sealed partial class Plugin {
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
             "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon",
-            "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", "plappy" => "/plappy", _ => string.Empty,
+            "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", "status" => "/slappy status", "plappy" => "/plappy", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsTits => "tits", DpsLeftHand => "lhand", DpsRightHand => "rhand", _ => throw new ArgumentOutOfRangeException(nameof(which)) })}";
@@ -601,19 +602,22 @@ public sealed partial class Plugin {
         internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
             if(icon == UiTheme.BalloonIcon) { UiTheme.DrawIcon(draw, icon, centre, colour, scale); return; }
             SharpFonts.PushIcon();
-            var text = icon.ToIconString();
-            var fontSize = ImGui.GetFontSize() * scale;
-            var font = SharpFonts.For(fontSize, true);
-            var at = centre - ImGui.CalcTextSize(text) * scale / 2;
-            unsafe {
-                var glyph = font.FindGlyph(text[0]);
-                if(glyph != null && font.FontSize > 0) {
-                    var k = fontSize / font.FontSize;
-                    at = centre - new Vector2(glyph->X0 + glyph->X1, glyph->Y0 + glyph->Y1) * (k / 2);
+            try {
+                var text = icon.ToIconString();
+                var fontSize = ImGui.GetFontSize() * scale;
+                var font = SharpFonts.For(fontSize, true);
+                var at = centre - ImGui.CalcTextSize(text) * scale / 2;
+                unsafe {
+                    var glyph = font.FindGlyph(text[0]);
+                    if(glyph != null && font.FontSize > 0) {
+                        var k = fontSize / font.FontSize;
+                        at = centre - new Vector2(glyph->X0 + glyph->X1, glyph->Y0 + glyph->Y1) * (k / 2);
+                    }
                 }
+                draw.AddText(font, fontSize, UiTheme.Snap(at), ImGui.GetColorU32(colour), text);
+            } finally {
+                ImGui.PopFont();
             }
-            draw.AddText(font, fontSize, UiTheme.Snap(at), ImGui.GetColorU32(colour), text);
-            ImGui.PopFont();
         }
 
         // The main DPS tab and the standalone window share this row. GPose has its own speed slider.

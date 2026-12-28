@@ -157,7 +157,7 @@ public sealed partial class Plugin {
         if(drag.Pair) {
             if(RemoteFor(hold.Actor) is not { } theirs) { TailDragStop("对方已离开——已松开对方的尾巴。"); return; }
             var mine = MyIdent();
-            if(theirs.Carry.Accepts.Contains(mine)) {
+            if(theirs.Carry.Accepts.Contains(mine) && !theirs.Carry.CarryOnly.Contains(mine)) {
                 if(!drag.WasOn) Say($"[Slappy & Grabby] {drag.Name} 已同意——走动即可牵着尾巴拖走对方。");
                 drag.WasOn = true;
             } else if(drag.WasOn) { TailDragStop("对方挣脱了——已松开对方的尾巴。"); return; }
@@ -172,7 +172,7 @@ public sealed partial class Plugin {
     /// you did (both as carrying is).</summary>
     private bool TailDragAgreed(RemotePlayer remote) {
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
-        if(MyTailDragOn(remote.Owner, false) != null && remote.Carry.Accepts.Contains(MyIdent())) return true;
+        if(MyTailDragOn(remote.Owner, false) != null && remote.Carry.Accepts.Contains(MyIdent()) && !remote.Carry.CarryOnly.Contains(MyIdent())) return true;
         return DragsMyTail(remote, self.Address, false) && TailDragAccepted(remote.Uid);
     }
 

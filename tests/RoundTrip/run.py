@@ -67,7 +67,7 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
         'IdleFace': ['IdleFacePreset'],
         'Cages': ['CageSetup'], 'PairAudio': ['PairAudioSettings'],
         'ToyLink': ['ToyRoute'], 'RemoteToy': ['RemoteToyGear'],
-        'QuickBarData': ['QuickBarSettings'],
+        'QuickBarData': ['QuickBarSettings'], 'HonorificTitle': ['HonorificStat'],
     }.items():
         declarations.extend(model(file, name) for name in names)
     # This empty container preserves the nested type's CLR name. No initializer or plugin code.

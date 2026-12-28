@@ -25,6 +25,7 @@ public sealed partial class Plugin {
     };
 
     private readonly HashSet<string> autoPairUids = new();       // auto pairs now (the server says)
+    private readonly HashSet<string> autoPairSaid = new();       // (...with those who are direct pairs as well)
     private readonly List<string> autoFound = new();             // which sync plugins answered
     private readonly Dictionary<string, (nint Address, string Name)> autoNearby = new();   // synced around you: hash -> who
     private DateTime autoAskedAt;
@@ -63,6 +64,7 @@ public sealed partial class Plugin {
         try { UpdateCorruption(); } catch(Exception) { CorruptionUnavailable(); }
         UpdateLoose();        // (the props' models: RpWeapon.cs)
         EnsurePhoneMouse();   // (the selfie's right mouse button kept from the game: put on from the window's own thread)
+        PassOutKeysTick();    // (passed out: you don't walk off in your sleep - RpPassOut.cs)
         FightKeysTick();      // (a fight's keys: read, and kept from the game, before it reads them)
         PhotoKeyTick();       // (the phone out: Space held - PhoneSnap.cs)
         ComboKeysTick();      // (a key combo held: its key kept from the game - KeyCombos.cs)
@@ -136,9 +138,11 @@ public sealed partial class Plugin {
 
     private void ReceiveAutoPairs(JsonElement root) {
         var next = new HashSet<string>(StringComparer.Ordinal);
+        autoPairSaid.Clear();
         if(config.AutoPair && syncUid.Length > 0 && root.TryGetProperty("uids", out var uids) && uids.ValueKind == JsonValueKind.Array)
             foreach(var u in uids.EnumerateArray()) {
                 if(u.ValueKind != JsonValueKind.String || u.GetString() is not { } uid || !ValidSyncUid(uid) || uid == syncUid) continue;
+                autoPairSaid.Add(uid);
                 if(!config.SyncPairs.Any(p => p.Uid == uid)) next.Add(uid);
             }
         // Each roster replaces the last. Revoke before handling the next queued message.
@@ -200,6 +204,7 @@ public sealed partial class Plugin {
         foreach(var uid in autoPairUids)
             if(!config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
         autoPairUids.Clear();
+        autoPairSaid.Clear();
         autoWaiting.Clear();
         autoNearby.Clear();
         autoSeen.Clear();
@@ -241,14 +246,14 @@ public sealed partial class Plugin {
         pref.Paused = paused;
         if(paused) {
             foreach(var uid in autoPairUids)
-                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) ForgetPeer(uid);
+                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) { ForgetPeer(uid); onceKept.Remove(uid); }
         }
         autoAskedAt = default;
     }
 
     private AutoPairPref AutoPrefMake(string ident, string name) {
         var pref = AutoPrefFor(ident);
-        if(pref == null) { config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk }); if(config.AutoPairPrefs.Count > 500) config.AutoPairPrefs.RemoveAt(0); }
+        if(pref == null) { config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk, Own = 0 }); if(config.AutoPairPrefs.Count > 500) config.AutoPairPrefs.RemoveAt(0); }
         if(name.Length > 0) pref.Name = name;
         if(CodeOf(ident) is { Length: > 0 } code && pref.Uid != code) { OnlyRefusals(pref); pref.Uid = code; }   // (given to another code: not this one's)
         return pref;
@@ -433,17 +438,18 @@ public sealed partial class Plugin {
             if(IconButton("settings", FontAwesomeIcon.Cog)) ImGui.OpenPopup("##autosettings");
             if(ImGui.BeginPopup("##autosettings")) {
                 var pref = AutoPrefMake(ident, name);
-                if(ImGui.Checkbox("牵手", ref pref.HandsOk)) changed = true; ConsentTip("Hands");
-                if(ImGui.Checkbox("牵引绳", ref pref.LeashOk)) changed = true; ConsentTip("Leash");
-                if(ImGui.Checkbox("抱起", ref pref.CarryOk)) changed = true; ConsentTip("Carry");
-                if(ImGui.Checkbox("亲吻", ref pref.KissOk)) changed = true; ConsentTip("Kiss");
-                if(ImGui.Checkbox("脱衣", ref pref.UndressOk)) changed = true; ConsentTip("Undress");
-                if(ImGui.Checkbox("DPS", ref pref.DpsOk)) changed = true; ConsentTip("DPS");
-                if(ImGui.Checkbox("触碰", ref pref.TouchOk)) changed = true; ConsentTip("Touch");
+                if(ImGui.Checkbox("牵手", ref pref.HandsOk)) { pref.Own = Math.Max(pref.Own, 0) | OwnHands; changed = true; } ConsentTip("Hands");
+                if(ImGui.Checkbox("牵引绳", ref pref.LeashOk)) { pref.Own = Math.Max(pref.Own, 0) | OwnLeash; if(!pref.LeashOk && !pref.CarryOk) pref.LewdOk = false; changed = true; } ConsentTip("Leash");
+                if(ImGui.Checkbox("抱起", ref pref.CarryOk)) { pref.Own = Math.Max(pref.Own, 0) | OwnCarry; if(!pref.LeashOk && !pref.CarryOk) pref.LewdOk = false; changed = true; } ConsentTip("Carry");
+                if(ImGui.Checkbox("亲吻", ref pref.KissOk)) { pref.Own = Math.Max(pref.Own, 0) | OwnKiss; changed = true; } ConsentTip("Kiss");
+                if(ImGui.Checkbox("脱衣", ref pref.UndressOk)) { pref.Own = Math.Max(pref.Own, 0) | OwnUndress; changed = true; } ConsentTip("Undress");
+                if(ImGui.Checkbox("DPS", ref pref.DpsOk)) { pref.Own = Math.Max(pref.Own, 0) | OwnDps; changed = true; } ConsentTip("DPS");
+                if(ImGui.Checkbox("触碰", ref pref.TouchOk)) { pref.Own = Math.Max(pref.Own, 0) | OwnTouch; changed = true; } ConsentTip("Touch");
                 ImGui.Separator();
                 if(ImGui.Button("恢复默认##autoreset")) {
                     pref.HandsOk = config.DefHandsOk; pref.LeashOk = config.DefLeashOk; pref.CarryOk = config.DefCarryOk; pref.KissOk = config.DefKissOk;
                     pref.UndressOk = config.DefUndressOk; pref.DpsOk = config.DefDpsOk; pref.TouchOk = config.DefTouchOk;
+                    pref.Own = 0; pref.LewdOk = false;
                     changed = true;
                 }
                 ImGui.EndPopup();

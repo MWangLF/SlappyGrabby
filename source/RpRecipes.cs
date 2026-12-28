@@ -41,7 +41,7 @@ internal static class RpRecipes {
         ["elderflower"] = new("接骨木花利口酒", C("EDE6B0"), 0, 0, .20f, .3f), ["bitterorange"] = new("红苦橙开胃酒", C("D8261A"), 0, 0, .24f, .2f), ["herbal"] = new("草本利口酒", C("3A1A0A"), 0, 0, .35f, .3f),
         ["amaretto"] = new("杏仁利口酒", C("A85418"), 0, 0, .28f, .3f), ["mintliqueur"] = new("薄荷利口酒", C("0A8A54"), 0, 0, .24f, .5f), ["redvermouth"] = new("红味美思", C("7E2214"), 0, 0, .16f, .1f), ["dryvermouth"] = new("干味美思", C("ECE6BC"), 0, 0, .18f),
         // wine, beer
-        ["redwine"] = new("红葡萄酒", C("5A0A1C"), 0, 0, .135f), ["whitewine"] = new("白葡萄酒", C("EFE3A2"), 0, 0, .12f), ["rose"] = new("桃红葡萄酒", C("F2A79A"), 0, 0, .12f), ["champagne"] = new("香槟", C("EFDC9A"), 0, .9f, .12f), ["beer"] = new("啤酒", C("E3A32A"), .03f, .6f, .05f), ["stout"] = new("世涛黑啤", C("1C0C06"), .02f, .3f, .05f), ["cider"] = new("苹果酒", C("E6B450"), 0, .6f, .05f),
+        ["redwine"] = new("红葡萄酒", C("5A0A1C"), 0, 0, .135f), ["whitewine"] = new("白葡萄酒", C("EFE3A2"), 0, 0, .12f), ["rose"] = new("桃红葡萄酒", C("F2A79A"), 0, 0, .12f), ["champagne"] = new("香槟", C("EFDC9A"), 0, .9f, .12f), ["sake"] = new("清酒", C("ECE8D0"), .02f, 0, .15f), ["beer"] = new("啤酒", C("E3A32A"), .03f, .6f, .05f), ["stout"] = new("世涛黑啤", C("1C0C06"), .02f, .3f, .05f), ["cider"] = new("苹果酒", C("E6B450"), 0, .6f, .05f),
         // coffee, tea, cocoa
         ["espresso"] = new("浓缩咖啡", C("2B1208"), .10f, 0, 0, -.2f), ["coffee"] = new("咖啡", C("3A1A0A"), .03f), ["coldbrew"] = new("冷萃咖啡", C("30150A"), 0),
         ["blacktea"] = new("红茶", C("B24A12"), 0), ["greentea"] = new("绿茶", C("CBC668"), .03f), ["herbtea"] = new("花草茶", C("E2B64A"), 0), ["fruittea"] = new("水果茶", C("C01C38"), 0), ["mintea"] = new("薄荷茶", C("C7C56E"), 0),
@@ -99,7 +99,7 @@ internal static class RpRecipes {
         new("vodkashot", "伏特加", Shelf.Shots, "rp_shot", "vodka 23"), new("tequilashot", "龙舌兰", Shelf.Shots, "rp_shot", "tequila 23", Top.Salt), new("whiskeyshot", "威士忌", Shelf.Shots, "rp_shot", "whiskey 23"),
         new("herbalshot", "草本利口酒", Shelf.Shots, "rp_shot", "herbal 23"), new("layered", "B-52 轰炸机", Shelf.Shots, "rp_shot", "coffeeliqueur 8, irishcream 8, orangeliqueur 7", Pour: 0), new("mintshot", "餐后薄荷", Shelf.Shots, "rp_shot", "mintliqueur 10, irishcream 12", Pour: 0), new("greenfairy", "苦艾酒", Shelf.Shots, "rp_shot", "absinthe 23"),
         // ---- wine and beer
-        new("red", "红葡萄酒", Shelf.WineAndBeer, "rp_wine", "redwine 150", Full: .80f), new("white", "白葡萄酒", Shelf.WineAndBeer, "rp_wine", "whitewine 150", Full: .80f), new("roseglass", "桃红葡萄酒", Shelf.WineAndBeer, "rp_wine", "rose 150", Full: .80f), new("bubbly", "香槟", Shelf.WineAndBeer, "rp_coupe", "champagne 140"),
+        new("red", "红葡萄酒", Shelf.WineAndBeer, "rp_wine", "redwine 150", Full: .80f), new("white", "白葡萄酒", Shelf.WineAndBeer, "rp_wine", "whitewine 150", Full: .80f), new("roseglass", "桃红葡萄酒", Shelf.WineAndBeer, "rp_wine", "rose 150", Full: .80f), new("bubbly", "香槟", Shelf.WineAndBeer, "rp_coupe", "champagne 140"), new("sakecup", "清酒", Shelf.WineAndBeer, "rp_shot", "sake 23"),
         new("mulled", "热红酒", Shelf.WineAndBeer, "rp_mug", "redwine 220, orange 30, honey 12", Top.Stick, Hot: true), new("lager", "啤酒", Shelf.WineAndBeer, "rp_soda", "beer 330", Froth: 17, Foam: "FBF4E2"), new("stoutglass", "世涛黑啤", Shelf.WineAndBeer, "rp_soda", "stout 330", Froth: 15, Foam: "E2C79C"), new("ciderglass", "苹果酒", Shelf.WineAndBeer, "rp_soda", "cider 330", Top.Ice),
         // ---- coffee
         new("espresso", "意式浓缩", Shelf.Coffee, "rp_espresso", "espresso 45", Froth: 2, Foam: "A5662C", Hot: true), new("macchiato", "玛奇朵", Shelf.Coffee, "rp_espresso", "espresso 40, milk 6", Froth: 2, Foam: "B57A40", Art: Art.Heart, Hot: true),
@@ -138,7 +138,7 @@ internal static class RpRecipes {
     /// <summary>A drink as it stands in a glass: what's in it, how strong, what's on it, how it's painted.</summary>
     internal sealed record Made(RpMix Mix, float Fill, float Strength, Top Tops, DrinkDress Dress);
     /// <summary>What a pot, a jug or a cup that's shut comes with.</summary>
-    internal static readonly Dictionary<string, string> Starts = new() { ["rp_coffeepot"] = "coffee", ["rp_teapot"] = "blacktea", ["rp_milkjug"] = "milk", ["rp_togo"] = "coffee", ["rp_mug"] = "coffee", ["rp_cup"] = "espresso", ["rp_espresso"] = "espresso", ["rp_teacup"] = "blacktea", ["rp_latte"] = "milk", ["rp_iced"] = "coldbrew", ["rp_soda"] = "lemonade", ["rp_shake"] = "icecream", ["rp_syrup"] = "grenadine", ["rp_juice"] = "orange" };
+    internal static readonly Dictionary<string, string> Starts = new() { ["rp_coffeepot"] = "coffee", ["rp_teapot"] = "blacktea", ["rp_milkjug"] = "milk", ["rp_togo"] = "coffee", ["rp_mug"] = "coffee", ["rp_cup"] = "espresso", ["rp_espresso"] = "espresso", ["rp_teacup"] = "blacktea", ["rp_latte"] = "milk", ["rp_iced"] = "coldbrew", ["rp_soda"] = "lemonade", ["rp_shake"] = "icecream", ["rp_syrup"] = "grenadine", ["rp_juice"] = "orange", ["rp_sake"] = "sake" };
     /// <summary>Its colour half way up (linear): what the rest of the plugin takes for the colour of it.</summary>
     internal static Vector3 Middle(RpMix mix) => L(mix.Colour(.5f));
     /// <summary>Can't be seen through: milky, or as dark as coffee. (Its glass's other set of pictures.)</summary>

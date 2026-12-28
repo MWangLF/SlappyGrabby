@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using System.Text.Json;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using SlappyProps;
+
+namespace GrabbySlappy;
+
+// A puff or a drink out of your own hand: held to a pair's lips, and once they've said yes they have as much of it as you give them. Theirs
+// alone to say: it's asked on their screen, they've had enough whenever they say so - and what's in it goes to their head, not yours.
+public sealed partial class Plugin {
+    // ---- given
+    private static bool RpFeedable(RpItem item) => item.From.Length == 0 && !item.P.Busy && !item.P.Placed && PropScene.Feeds(item.P);
+    private static string RpFeedWords(Prop p, string name) => p.Rig.Kind == "drink" ? $"喂 {name} 喝" : $"喂 {name} 抽一口";
+    private static FontAwesomeIcon RpFeedSign(Prop p) => p.Rig.Kind == "drink" ? FontAwesomeIcon.WineGlass : FontAwesomeIcon.Smoking;
+
+    /// <summary>Nothing else that mouth's at, and nobody's carrying them.</summary>
+    private bool RpMouthFree(nint who) => !carryPosed.Contains(who) && !(faceMoods.TryGetValue(who, out var mood) && (mood.In || mood.KissHide > .01f));
+
+    /// <summary>Held to their lips - up to them first, if they're further off.</summary>
+    private void RpFeed(RpItem held, nint who, bool hold = false) {
+        rpSaid = string.Empty;
+        if(rpScene is not { } scene || SelfActor() is not { } me || held.P.Side is not { } with) return;
+        if(!RpCanWith(who)) { rpSaid = "对方不在这里。"; return; }
+        if(!RpMouthFree(who)) { rpSaid = "对方正忙。"; return; }
+        void Now() {
+            if(!rpItems.ContainsKey(held.P.Id) || !RpTrack(me.Address) || !RpTrack(who)) return;
+            if(!scene.Feed(me.Address, held.P.Id, who, hold && ImGui.IsMouseDown(ImGuiMouseButton.Left))) { rpSaid = scene.Reason; return; }
+            held.Said++;
+            if(hold) rpHeldOn = held.P.Id;
+        }
+        if(RpTrack(me.Address) && RpTrack(who) && scene.FeedReach(held.P.Id, who) is { } spot) RpUpTo(spot, RpSide(with), Now, spot); else Now();
+    }
+
+    /// <summary>Another sip, another puff: one of them, or for as long as the mouse is held down.</summary>
+    private void RpFeedMore(RpItem held, bool hold) {
+        if(rpScene?.Another(held.P.Id, hold) == true && hold) rpHeldOn = held.P.Id;
+    }
+
+    /// <summary>(The bubble of what you're giving) what a click on it does, a held one.</summary>
+    private (string Name, string Hold, string Off, Action? Tap, Action? HoldOn)? BubbleFed(RpItem item) {
+        if(item.From.Length > 0 || rpScene?.Fed(item.P.Id) is not { } fed) return null;
+        var name = RpFirstName((nint)fed.To);
+        if(!fed.Yes) return ($"正在询问 {name}", string.Empty, string.Empty, () => { }, null);
+        var drink = item.P.Rig.Kind == "drink";
+        return (drink ? "再来一口" : "再抽一口", drink ? "按住：继续喂对方喝" : "按住：长吸一口", string.Empty, () => RpFeedMore(item, false), () => RpFeedMore(item, true));
+    }
+
+    /// <summary>(The mouse on what you hold to somebody's lips) as with its bubble.</summary>
+    private void RpFedHover(RpItem item) {
+        if(rpScene?.Fed(item.P.Id) is not { } fed) return;
+        var drink = item.P.Rig.Kind == "drink";
+        if(fed.Yes) PluginTip.Show(RpName(item.P.Type), null, (drink ? "倾杯喂喝" : "再抽一口", "按住左键"), ("够了", "右键"));
+        else PluginTip.Show(RpName(item.P.Type), $"等待 {RpFirstName((nint)fed.To)} 同意。", ("取消", "右键"));
+        if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) RpFeedMore(item, true);
+        else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) RpStopIt(item);
+    }
+
+    // ---- had
+    /// <summary>Who a drink goes down, whose breath it is: who has it, or whoever they give it to.</summary>
+    private nint RpWhoHas(Prop p) => rpScene?.FedTo(p.Id) is > 0 and var fed ? (nint)fed : (nint)p.Owner;
+
+    private void RpYesPlease(RpItem item) {
+        rpSaid = string.Empty;
+        if(rpScene is not { } scene || SelfActor() is not { } me) return;
+        if(!scene.TakesIt(item.P.Id, me.Address)) { rpSaid = scene.Reason; return; }
+        RpSayShare(item.Key, 3, 1.6);
+    }
+
+    /// <summary>What a click on it does, for whoever it's held to.</summary>
+    private RpTheirsAct? RpFedAct(RpItem item, nint me) {
+        if(item.From.Length == 0 || rpScene?.Fed(item.P.Id) is not { } fed || fed.To != me) return null;
+        var name = RpName(item.P.Type);
+        return fed.Yes ? new(name, string.Empty, new[] { ("够了", "右键") }, () => { }, null, () => RpNoThanks(item))
+            : new(name, string.Empty, new[] { (item.P.Rig.Kind == "drink" ? "喝一口" : "吸一口", "左键"), ("不用了", "右键") }, () => RpYesPlease(item), null, () => RpNoThanks(item));
+    }
+
+    private readonly HashSet<long> rpFedSeen = new();       // (answered already, as it's set)
+    /// <summary>(The UI, every frame) what's held to your lips: as you've set it - asked, let, never. And nobody's given anything who's out, or busy with their mouth.</summary>
+    private void RpFedStep(PropScene scene, nint me) {
+        foreach(var item in rpItems.Values.ToArray()) {
+            if(scene.Fed(item.P.Id) is not { } fed) { rpFedSeen.Remove(item.P.Id); continue; }
+            if(RpAwayFrom((nint)fed.To) || !RpMouthFree((nint)fed.To)) { scene.NotNow(item.P.Id); if(fed.To == me) RpSayShare(item.Key, -1, 1.6); continue; }
+            if(item.From.Length == 0 || fed.To != me || fed.Yes || config.RpFed == 0 || !rpFedSeen.Add(item.P.Id)) continue;
+            if(config.RpFed == 1) RpYesPlease(item); else RpNoThanks(item);
+        }
+    }
+
+    /// <summary>(Told by a pair) what they've begun is held to somebody's lips: how many so far, whether it goes on, how it's held.</summary>
+    private static void RpFedHears(PropScene scene, long id, in RpMoreSaid tells, bool held) { if(scene.FedTo(id) != 0) scene.FeedUpto(id, tells.Fed, held, tells.FedSo); }
+
+    private static readonly (string Name, string Tip)[] RpFedNames = {
+        ("询问我", "在递到嘴边的道具旁显示按钮：接受，或不用了。"),
+        ("直接允许", "任意配对玩家都可以喂你喝或抽，右键点击即可停下。"),
+        ("从不接受", "自动替你拒绝。"),
+    };
+    /// <summary>(The settings) a drink or a puff out of a pair's hand.</summary>
+    private bool RpFedChoice() {
+        var saves = false;
+        ImGui.TextUnformatted("配对玩家亲手喂酒或喂烟");
+        var wide = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X * 2) / 3;
+        for(var k = 0; k < RpFedNames.Length; k++) {
+            if(k > 0) ImGui.SameLine();
+            if(UiTheme.SoftButton($"rpfed_{k}", RpFedNames[k].Name, width: wide, primary: config.RpFed == k)) { config.RpFed = k; saves = true; }
+            if(ImGui.IsItemHovered()) PluginTip.Text(RpFedNames[k].Tip);
+        }
+        return saves;
+    }
+
+    // ---- which way a hand has it easiest there
+    /// <summary>(The scene asks) how hard the hand that has it would have it there so, with that side of it that way - leant over to it, if it's
+    /// further than the arm goes. (What the table of arms says at once: near enough to choose by.)</summary>
+    private (float Cost, Vector3 Wrist, Vector3 Fingers, Vector3 Palm)? RpStrain(Prop p, SlappyProps.Pose there, Vector3 way, bool rough) {
+        if(p.Side is not { } hand || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Form == null || arm.Length < .01f || !Root((nint)p.Owner, out var rootAt, out var rootTurn, out var rootScale)) return null;
+        var outward = RpSide(hand) == 0 ? 1f : -1f;
+        var scale = MathF.Max(rootScale.Y, .05f);
+        var frame = Quaternion.Normalize(rootTurn * arm.Heading);
+        var back = Quaternion.Inverse(frame);
+        Vector3 Own(Vector3 v) => OwnSide(Vector3.Transform(v, back), outward);
+        Vector3 World(Vector3 v) => Vector3.Transform(OwnSide(v, outward), frame);
+        var shoulder = rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn);
+        var knuckles = arm.HandLength * scale;
+        var toTable = HandPlace.Arm / (arm.Length * scale);
+        var hold = RpGripFor(RpOutHow(p), arm.Form, knuckles, p.Size, p.Rig.Anchor.Z);
+        var axis = SafeNormal(Own(there.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
+        var side = RpAcross(axis, Own(way), Vector3.UnitY);
+        if(hold.How.Faces) { var across = Own(there.Axis(Vector3.UnitX)); side = Vector3.Dot(across, Own(way)) < 0 ? -across : across; }
+        var grip = Own(there.At - shoulder);
+        var (w, f, n) = hold.Hand(grip, axis, side, knuckles);
+        // (as they'd be leant over to it: that much nearer)
+        var far = w.Length();
+        var lean = MathF.Max(0, far - .94f * arm.Length * scale);
+        var from = far > 1e-4f ? w * (1 - lean / far) : w;
+        // (from how the arm is now: it goes over to what's near that, as RpBringing has it)
+        Span<float> q = stackalloc float[HandPlace.Joints];
+        ReadOnlySpan<float> now = RpCarries(p) && arm.Carry is { } c ? c.Motion.Now : arm.Placed.Arm.Now;
+        var cost = PropMotion.Solve(HandPlace.Shoulder + from * toTable, f, n, now, .12f, q, rough);
+        var bent = RpBringing.Folded(q, HandPlace.Shoulder + from * toTable, f);
+        cost += RpBringing.FoldCost(bent) + MathF.Max(0, bent - 30) + 60 * lean;
+        return (cost, shoulder + World(w), World(f), World(n));
+    }
+}

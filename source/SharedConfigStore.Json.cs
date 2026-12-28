@@ -113,6 +113,8 @@ internal sealed partial class SharedConfigStore {
                 if(p.Name is "PairEmotes" or "AnimSync" && p.Value.Type != JTokenType.Null &&
                    (p.Value.Type != JTokenType.Integer || (long)p.Value is < 0 or > 2))
                     throw Invalid();
+                if(p.Name == "Own" && p.Value.Type != JTokenType.Integer)
+                    throw Invalid();
             }
         }
     }

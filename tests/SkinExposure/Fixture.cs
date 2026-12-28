@@ -69,6 +69,7 @@ public sealed partial class Plugin {
     private readonly List<(nint From, nint On, int Which, int Hole)> dpsNow = new(), handStrokesNow = new();
     private sealed class RemotePlayer(nint owner) {
         public nint Owner => owner;
+        public string Uid = "pair-uid";
         public int ClimaxStarts = 1;
         public (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;
         public string[]? CumGroup;
@@ -77,6 +78,10 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, RemotePlayer> remotes = new();
     private sealed record TestPeer(string Ident);
     private bool NoFollowHere => false;
+    private void UpdateShotRefused() { }
+    private static bool TouchRefused(nint actor) => false;
+    private static bool PairTouchAllowed(string uid) => true;
+    private string IdentOf(nint actor) => actor == Sender ? "Remote" : actor == Me ? "Self" : string.Empty;
     private readonly Dictionary<string, TestPeer> syncPeers = new() { ["pair-uid"] = new("Remote") };
     private RemotePlayer AddSender() => remotes["pair-uid"] = new(Sender);
     private string MyIdent() => "Self";

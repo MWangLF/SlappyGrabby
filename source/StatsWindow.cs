@@ -77,7 +77,8 @@ public sealed partial class Plugin {
             }
             var totalRows = (rows.Length + cols - 1) / cols;
             ImGui.Dummy(new Vector2(availW, totalRows * height + (totalRows - 1) * gap + 6f * s));
-            ImGui.TextColored(T.Muted, "仅在本机统计，不会发送到任何地方。");
+            ImGui.TextColored(T.Muted, plugin.mainConfig.HonorificOn ? "仅在本机统计，你的 Honorific 称号会显示已勾选的项目。"
+                : "仅在本机统计，不会发送到任何地方。");
         }
     }
 }

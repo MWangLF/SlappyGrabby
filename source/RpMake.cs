@@ -75,7 +75,7 @@ public sealed partial class Plugin {
     internal static readonly (string Name, string[] Things)[] RpShelves = {
         ("烈酒", new[] { "vodka", "gin", "rum", "darkrum", "tequila", "whiskey", "brandy", "absinthe" }),
         ("利口酒", new[] { "orangeliqueur", "blueliqueur", "coffeeliqueur", "irishcream", "melonliqueur", "peachliqueur", "elderflower", "bitterorange", "herbal", "amaretto", "mintliqueur", "redvermouth", "dryvermouth" }),
-        ("红酒与啤酒", new[] { "redwine", "whitewine", "rose", "champagne", "beer", "stout", "cider" }),
+        ("红酒与啤酒", new[] { "redwine", "whitewine", "rose", "champagne", "sake", "beer", "stout", "cider" }),
         ("咖啡与可可", new[] { "espresso", "coffee", "coldbrew", "cocoa", "whitecocoa" }),
         ("茶饮", new[] { "blacktea", "greentea", "herbtea", "fruittea", "mintea", "matcha", "chai", "taro" }),
         ("奶与奶油", new[] { "milk", "foam", "creamy", "oatmilk", "coconut", "icecream" }),

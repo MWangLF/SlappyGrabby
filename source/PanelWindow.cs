@@ -156,6 +156,7 @@ public sealed partial class Plugin {
                         PerfWindowView => ("性能", FontAwesomeIcon.TachometerAlt),
                         QuickBarWindow => ("快捷栏", FontAwesomeIcon.GripHorizontal),
                         QuickPickWindow => ("选动作", FontAwesomeIcon.PlusSquare),
+                        StatusWindow => ("状态", FontAwesomeIcon.CommentDots),
                         _ when this == plugin.balloonWindow => ("气球", UiTheme.BalloonIcon),
                         _ => (title, icon ?? FontAwesomeIcon.Cog),
                     };

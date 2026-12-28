@@ -22,6 +22,8 @@
 | C-08 | **DPS 手持玩具箱（ToyBox：假阳具 / 双头阳具 / 触手 / 兽形阳具 / 飞机杯 / 按摩棒）** | `0.1.1824` (`UI-0.1.1825`) | `ToyBox.cs`、`ToyWindow.cs`、`Toys.cs` (`tbx` / `ToyMotionOn` / `wandToyTaken` / `wandToyGiven`) | 手持 6 种互动玩具抽插（7 种节奏与深度范围）及贴身按摩棒震动（驱动身体颤抖与本机 Buttplug 实体玩具），当前纯视觉/硬件联动，不触发精液、受孕或 Corr 上报 | 可评估在「本人被已授权配对（或自身）持玩具抽插/贴按摩棒」时通过**独立默认关闭开关**纳入既有 5 秒节流兴奋度窗口；须严格区分本地手持自用与远端合法授权配对，绝不复用精液 `layer` / `creampie` 或 `Breed` |
 | C-09 | **Plappy 双人动画同步（AnimSync）** | `0.1.1885` (`UI-0.1.1886`) | `AnimSync.cs`、`AnimStatus.cs`、`IpcLive.cs` (`animOn` / `anim` / `animNo` / `animSent`、`Settings.AnimSync`) | 通过 Plappy 与配对玩家协调双人同步动画播放及对齐，支持默认与单配对「允许 / 询问 / 拒绝」授权；当前纯动画同步与对齐，不触发兴奋度、高潮或 Exposure 上报 | 同步的第三方动画可能为任意 SFW 或 NSFW 内容，不可仅凭播放事件直接视为性行为；未来若评估联动，必须结合独立默认关闭开关、显式角色级授权与明确动画分类信号，绝不借此放宽 `creampie` / `Breed` 或 Exposure v1 边界 |
 | C-10 | **RP 饮品微醺/醉酒与手卷烟抽嗨状态** | `0.1.1885` (`UI-0.1.1886`) | `RpDrunk.cs`、`RpMood.cs`、`RpTipsy.cs`、`RpTipsyBody.cs`、`RpTipsyWalk.cs`、`RpScreen.cs` (`rpt`、`RpHead` / `RpWears` / `RpTipsyBody` / `RpTipsyWalk` / `RpScreenDrunk` / `RpScreenHigh`) | 饮用含酒精饮品或吸食手卷烟后累计微醺/抽嗨值，表现为身体摇晃、醉酒步态、厚重眼皮与本机屏幕滤镜，并同步视觉摇晃给配对玩家；当前纯角色扮演表现，不上报 Corr | 若未来 Corruption 侧新增微醺/醉酒/迷离状态联动兴奋度或易受影响度，可作为独立默认关闭开关的候选评估；须明确区分纯本地饮酒与配对互动来源，绝不复用精液 `layer` / `creampie` |
+| C-11 | **过量醉酒自动晕倒（Pass Out）** | `0.1.1933` (`UI-0.1.1934`) | `RpPassOut.cs`、`RpSleepy.cs`、`RpOutPose.cs`、`RpOutBubble.cs`、`Bodies.cs` (`out` / `outCold` / `outColdMe` / `RpPassOut` / `RpScreenOut`) | 饮酒过量触发倒地晕倒 1 分钟（同步晕倒姿态，需玩家主动点击气泡起身），晕倒期间已由 `LalaGuard` 强制屏蔽全部 18+ 互动并拒绝请求，当前不上报 Corr | 若未来 Corruption 侧考虑引入「醉酒昏迷 / 失能」状态联动，可作为独立默认关闭开关的候选评估；**严禁削弱晕倒期间屏蔽 18+ 互动与拒绝请求的保护屏障**，绝不放宽授权门槛或复用 `layer` / `creampie` |
+| C-12 | **RP 亲手喂酒/喂烟与咖啡因过量状态** | `0.1.1933` (`UI-0.1.1934`) | `RpFeed.cs`、`RpFeeding.cs`、`RpCaffeine.cs`、`RpJittery.cs` (`rph` / `RpFed` / `RpScreenCaffeine` / `RpCaffeineBody`) | 配对玩家经对方允许后举杯/举烟亲手喂喝或喂抽，酒精度/咖啡因作用于被喂方自身（咖啡因另带手抖、抖腿与画面效果）；当前纯角色扮演与视觉表现，不上报 Corr | 可与 C-10 一并评估为角色扮演生理/迷离状态扩展；须使用独立默认关闭开关并区分本人自饮与配对亲手喂食来源，绝不复用精液 `layer` / `creampie` |
 
 ---
 
@@ -100,6 +102,12 @@
   - **RP 道具扩充、吧台调酒配方、手持气泡与放置共享（`RpWindow.cs` 5 标签 14 组、`PropBubble.cs`、`PropOver.cs`、`RpMake.cs`、`RpMaking.cs`、`RpPlaced*.cs`、`RpWeapon.cs`、`RpAtTheBar.cs`）**：除 C-10 单独记录的微醺/抽嗨状态外，其余饮品/咖啡/雪茄/水烟、调酒配方与自定义混调、手持快捷气泡及放置共享均为纯角色扮演道具与界面表现，不涉及高潮、精液或受孕。
   - **手搭物体表面、腿部/脚部 3D 句柄与手锁拍打回位（`SurfaceHands.cs`、`SurfaceBody.cs`、`LegHandle.cs`、`LeanAgain.cs`、`SlapBack.cs`、`GrabObjects`、`lnh`/`lgs`/`stn`）**：纯肢体撑靠墙面/桌面、腿脚姿态微调与手锁拍打回位物理效果，不涉及高潮或精液。
   - **关联插件页、配置分拆与异步文件队列（`PluginLinks.cs`、`KnownCodes.cs`、`CountsFile.cs`、`FilesAhead.cs`）**：纯外部插件快捷打开/查找/管理页及 `known_codes.json` / `stats.json` 文件分拆与异步写队列重构。
+- `0.1.1933`（`UI-0.1.1934`）：
+  - **RP 道具零食、运动游戏、健身、小物件、4 区染色、可燃尽烟具与弹丢、投掷打碎与递交/帮点烟倒酒（`RpSnack*.cs`、`RpBall*.cs`、`RpGym*.cs`、`RpPurse*.cs`、`RpBook*.cs`、`RpBubbles.cs`、`RpPistol.cs`、`RpTowel.cs`、`RpToss*.cs`、`RpThrow.cs`、`RpTumble.cs`、`RpBreaking.cs`、`Shatter.cs`、`RpSharing*.cs`）**：除 C-11 / C-12 单独记录的晕倒、亲手喂食与咖啡因状态外，其余均属纯 SFW 角色扮演道具、物理投掷/碎裂与视觉配色互动，不涉及高潮、精液或受孕。
+  - **醉酒/抽嗨原生听觉滤镜（`RpEars.cs`、`RpHearing.cs`、`RpGameSound.cs`、`source/Ears/SlappyEars.dll`）**：纯本机音频失真与混响滤镜，无网络同步或游戏内互动事件。
+  - **角色名牌上方状态（`/slappy status`，`CharacterStatus.cs`、`StatusLine.cs`，`stl`）**：源码明确限定为纯文字展示，**不授予任何互动权限**（且受 `LalaGuard` 过滤成人项），不作为 Corruption 授权或状态依据。
+  - **Honorific 统计称号联动（`HonorificTitle.cs`、`StatTitle.cs`）**：仅单向将既有本地统计数字经 Honorific IPC 显示在名牌上，不产生新的互动、精液或高潮事件。
+  - **授权队列、默认授权跟随与渲染安全重构（`ConsentRules.cs`、`AutoPairPref.Own`/`LewdOk`、`SyncPair.LewdOk`、`UiTidy.cs`、`ElbowHandle.cs`）**：优化授权弹窗排队防误触、自动配对权限跟随默认页、18+ 抱姿/牵引绳独立二次确认以及 `UiTidy` 堆栈保护；经源码审计与 `WireExposure` / `SkinExposure` / `ExposureContract` 回归验证，未触碰 Exposure v1 冻结契约与 `cl`/`cx` 真实命中边界。
 
 ---
 

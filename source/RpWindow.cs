@@ -16,30 +16,31 @@ public sealed partial class Plugin {
     private long rpPlacing;                     // (the one being put down: the next click's where)
 
     // (which of its tabs each is on: RpTabs)
-    private enum RpTab { Bar, Cafe, Smokes, Gifts, More }
+    private enum RpTab { Bar, Cafe, Snacks, Smokes, More = 5 }   // (4 was the gifts': the numbers are kept in the settings)
     private static readonly (RpTab Tab, string Name, FontAwesomeIcon Icon)[] RpTabs = {
-        (RpTab.Bar, "酒吧", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "咖啡馆", FontAwesomeIcon.Coffee), (RpTab.Smokes, "烟具", FontAwesomeIcon.Smoking), (RpTab.Gifts, "礼物", FontAwesomeIcon.Gift), (RpTab.More, "更多", FontAwesomeIcon.EllipsisH),
+        (RpTab.Bar, "酒吧", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "咖啡馆", FontAwesomeIcon.Coffee), (RpTab.Snacks, "零食", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "烟具", FontAwesomeIcon.Smoking), (RpTab.More, "更多", FontAwesomeIcon.EllipsisH),
     };
     private static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpGroups = {
         (RpTab.Bar, "酒杯", FontAwesomeIcon.GlassMartini, new[] { ("rp_rocks", "威士忌杯"), ("rp_shot", "烈酒杯"), ("rp_highball", "高球杯"), ("rp_martini", "马提尼杯"), ("rp_coupe", "碟形香槟杯"), ("rp_wine", "红酒杯"), ("rp_soda", "长饮杯") }),
-        (RpTab.Bar, "酒瓶", FontAwesomeIcon.WineBottle, new[] { ("rp_bottle", "波本威士忌"), ("rp_decanter", "醒酒器"), ("rp_vodka", "伏特加"), ("rp_whiskey", "威士忌"), ("rp_liqueur", "草本利口酒"), ("rp_winebottle", "红酒"), ("rp_champagne", "香槟"), ("rp_syrup", "糖浆"), ("rp_juice", "果汁"), ("rp_shaker", "调酒壶") }),
+        (RpTab.Bar, "酒瓶", FontAwesomeIcon.WineBottle, new[] { ("rp_bottle", "波本威士忌"), ("rp_decanter", "醒酒器"), ("rp_vodka", "伏特加"), ("rp_whiskey", "威士忌"), ("rp_liqueur", "草本利口酒"), ("rp_winebottle", "红酒"), ("rp_champagne", "香槟"), ("rp_sake", "清酒"), ("rp_syrup", "糖浆"), ("rp_juice", "果汁"), ("rp_shaker", "调酒壶") }),
         (RpTab.Bar, "啤酒", FontAwesomeIcon.Beer, new[] { ("rp_beer_amber", "琥珀艾尔"), ("rp_beer_lager", "拉格啤酒"), ("rp_can_dry", "干啤罐"), ("rp_can_stout", "世涛罐"), ("rp_six_amber", "六瓶装艾尔"), ("rp_six_lager", "六瓶装拉格"), ("rp_six_dry", "六罐装干啤"), ("rp_six_stout", "六罐装世涛") }),
         (RpTab.Cafe, "咖啡杯", FontAwesomeIcon.Coffee, new[] { ("rp_mug", "马克杯"), ("rp_cup", "咖啡杯"), ("rp_espresso", "浓缩咖啡杯"), ("rp_teacup", "茶杯"), ("rp_latte", "拿铁杯"), ("rp_togo", "外带纸杯"), ("rp_iced", "冷饮杯"), ("rp_shake", "奶昔杯") }),
         (RpTab.Cafe, "壶具", FontAwesomeIcon.FillDrip, new[] { ("rp_coffeepot", "咖啡壶"), ("rp_teapot", "茶壶"), ("rp_milkjug", "奶盅") }),
         (RpTab.Cafe, "软饮", FontAwesomeIcon.Tint, new[] { ("rp_can_cola", "可乐"), ("rp_can_citrus", "柑橘汽水"), ("rp_can_energy", "能量饮料"), ("rp_water", "矿泉水") }),
-        (RpTab.Smokes, "抽烟", FontAwesomeIcon.Smoking, new[] { ("rp_cigarette", "香烟"), ("rp_joint", "手卷烟"), ("rp_lighter", "打火机"), ("rp_pack", "烟盒"), ("rp_vape", "换弹电子烟"), ("rp_vapepen", "电子烟笔") }),
+        (RpTab.Snacks, "餐食", FontAwesomeIcon.Hamburger, new[] { ("rp_sandwich", "总汇三明治"), ("rp_burger", "汉堡"), ("rp_pizza", "披萨片"), ("rp_hotdog", "热狗"), ("rp_taco", "塔可"), ("rp_onigiri", "饭团"), ("rp_apple", "苹果") }),
+        (RpTab.Snacks, "甜点", FontAwesomeIcon.IceCream, new[] { ("rp_lolly", "棒棒糖"), ("rp_donut", "甜甜圈"), ("rp_cookie", "曲奇饼干"), ("rp_icecream", "冰淇淋"), ("rp_chocolate", "巧克力棒") }),
+        (RpTab.Snacks, "分享零食", FontAwesomeIcon.ShoppingBag, new[] { ("rp_crisps", "薯片袋"), ("rp_popcorn", "爆米花"), ("rp_fries", "薯条"), ("rp_pizzabox", "披萨盒") }),
+        (RpTab.Smokes, "抽烟", FontAwesomeIcon.Smoking, new[] { ("rp_cigarette", "香烟"), ("rp_joint", "手卷烟"), ("rp_lighter", "打火机"), ("rp_torch", "喷枪"), ("rp_pack", "烟盒"), ("rp_vape", "换弹电子烟"), ("rp_vapepen", "电子烟笔") }),
+        (RpTab.Smokes, "可燃尽烟具", FontAwesomeIcon.Burn, new[] { ("rp_burn_cigarette", "燃烧中的香烟"), ("rp_burn_joint", "燃烧中的手卷烟"), ("rp_burn_cigar", "燃烧中的雪茄") }),
         (RpTab.Smokes, "雪茄", FontAwesomeIcon.Fire, new[] { ("rp_cigar", "雪茄"), ("rp_cigarbox", "雪茄盒"), ("rp_cutter", "雪茄剪"), ("rp_matchbox", "火柴盒"), ("rp_ashtray", "玻璃烟灰缸"), ("rp_ashtray_big", "大理石烟灰缸") }),
-        (RpTab.Smokes, "水烟与烟具", FontAwesomeIcon.Burn, new[] { ("rp_hookah", "水烟壶"), ("rp_bong", "水烟斗"), ("rp_rig", "浓缩烟具"), ("rp_torch", "喷枪") }),
-        (RpTab.Gifts, "甜品", FontAwesomeIcon.Cookie, new[] { ("rp_lolly", "棒棒糖"), ("rp_lolly_swirl", "漩涡棒棒糖") }),
-        (RpTab.Gifts, "鲜花与礼物", FontAwesomeIcon.Gift, new[] { ("rp_rose", "玫瑰"), ("rp_bouquet", "玫瑰花束"), ("rp_flowers", "雏菊"), ("rp_gift", "礼盒"), ("rp_ringbox", "戒指盒") }),
         (RpTab.More, "舞台与拍摄", FontAwesomeIcon.Microphone, new[] { ("rp_mic", "麦克风"), ("rp_pressmic", "采访话筒"), ("rp_newscam", "摄像机") }),
-        (RpTab.More, "梳妆台", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "口红"), ("rp_brush", "发梳"), ("rp_mirror", "手镜") }),
-        (RpTab.Gifts, "派对", FontAwesomeIcon.BirthdayCake, new[] { ("rp_balloon", "气球") }),
+        (RpTab.More, "运动与游戏", FontAwesomeIcon.BasketballBall, new[] { ("rp_basketball", "篮球"), ("rp_hoop", "篮筐"), ("rp_volleyball", "排球"), ("rp_dart", "飞镖"), ("rp_dartboard", "飞镖靶") }),
+        (RpTab.More, "健身", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "哑铃"), ("rp_towel", "毛巾") }),
+        (RpTab.More, "小物件", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "口红"), ("rp_fan", "折扇"), ("rp_bubbles", "肥皂泡泡"), ("rp_pistol", "手枪") }),
     };
 
-    // (what's ready for everyone: all that's drunk, smoked or tasted, and what goes with it. The rest's for the dev till it is)
-    private static bool RpDevOnly(string type) => type is "rp_rose" or "rp_bouquet" or "rp_flowers" or "rp_gift" or "rp_ringbox" or "rp_mic"
-        or "rp_lipstick" or "rp_brush" or "rp_mirror" or "rp_balloon" or "rp_hookah" or "rp_bong" or "rp_rig" or "rp_torch" or "rp_lolly" or "rp_lolly_swirl" or "rp_vape";
+    // (what only the dev would see till it's ready: nothing, just now)
+    private static bool RpDevOnly(string type) => false;
     private const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>
@@ -50,7 +51,7 @@ public sealed partial class Plugin {
 
     private static string RpName(string type) {
         foreach(var group in RpGroups) foreach(var (id, name) in group.Props) if(id == type) return name;
-        return type switch { "rp_match" => "火柴", "rp_hose" => "水烟管", "rp_spoon" => "吧勺", _ => type };
+        return type switch { "rp_match" => "火柴", "rp_spoon" => "吧勺", "rp_crisp" => "薯片", "rp_popcorn_bit" => "爆米花", "rp_fry" => "薯条", _ => type };
     }
 
     private static (string Name, FontAwesomeIcon Icon, string Tip) RpUse(Use use) => use switch {
@@ -59,7 +60,7 @@ public sealed partial class Plugin {
         Use.Finish => ("喝", FontAwesomeIcon.GlassCheers, "轻点：抿一口。按住：持续喝，Shift 加速。"),
         Use.Uncap => ("打开瓶盖", FontAwesomeIcon.WineBottle, "用空着的另一只手打开，瓶盖会保持打开。"),
         Use.Recap => ("盖回瓶盖", FontAwesomeIcon.WineBottle, "重新盖上。"),
-        Use.Puff => ("吸一口", FontAwesomeIcon.Wind, "吸一口后吐出烟雾。"),
+        Use.Puff => ("吸一口", FontAwesomeIcon.Wind, "轻点：吸一口。按住：按多久吸多久。"),
         Use.Shake => ("摇晃", FontAwesomeIcon.Blender, "如果另一只手空着，会用双手摇晃。"),
         Use.LightUp => ("点燃", FontAwesomeIcon.Fire, "叼在嘴里并用打火机点燃。需要另一只手空着或拿着打火机。"),
         Use.ToLips => ("叼在嘴里", FontAwesomeIcon.Kiss, "叼在嘴唇间，解放双手。"),
@@ -73,11 +74,33 @@ public sealed partial class Plugin {
         Use.Tap => ("弹烟灰", FontAwesomeIcon.ArrowDown, "弹到伸手可及的烟灰缸里，或弹到一旁。"),
         Use.StubOut => ("掐灭", FontAwesomeIcon.FireExtinguisher, "按熄在伸手可及的烟灰缸里，烟蒂会留在里面。"),
         Use.RestOn => ("搁在缸沿", FontAwesomeIcon.ChevronCircleDown, "点燃状态下搁在伸手可及的烟灰缸边沿。"),
+        Use.Throw => ("投掷", FontAwesomeIcon.LocationArrow, "瞄准地面或某个角色后点击投出，玻璃制品会摔碎。也可右键点击气泡投掷；六联装会逐瓶投出。"),
+        Use.Toss => ("随手弹丢", FontAwesomeIcon.Share, "弹丢出去，落地几秒后消失。"),
         Use.Taste => ("品尝", FontAwesomeIcon.Cookie, string.Empty),
+        Use.Bite => ("咬一口", FontAwesomeIcon.Utensils, "咬一口。"),
+        Use.Eat => ("吃掉", FontAwesomeIcon.Hamburger, "一口接一口地吃，直到吃完或手动停止。"),
+        Use.Play => ("玩耍", FontAwesomeIcon.Gamepad, "双手握持游玩，直到手动停止。"),
         Use.Kindle => ("点燃水烟炭", FontAwesomeIcon.Fire, "点燃放在伸手可及处的水烟壶炭火。"),
         Use.HangUp => ("挂回", FontAwesomeIcon.Undo, "挂回挂钩上。"),
         Use.Stir => ("搅拌", FontAwesomeIcon.UtensilSpoon, "搅拌另一只手拿着或伸手可及的饮品。"),
         Use.PutDown => ("放下", FontAwesomeIcon.ChevronCircleDown, string.Empty),
+        Use.Dribble => ("运球", FontAwesomeIcon.ArrowsAltV, "在地面拍球直到手动停止，可边走边运球。"),
+        Use.Juggle => ("抛接", FontAwesomeIcon.ArrowUp, "向上抛起并接住，直到手动停止。"),
+        Use.Curl => ("弯举", FontAwesomeIcon.Dumbbell, "上下弯举直到手动停止，双手各拿一个时会交替举起。"),
+        Use.Press => ("过头推举", FontAwesomeIcon.ArrowUp, "举过头顶推举，直到手动停止。"),
+        Use.Read => ("阅读", FontAwesomeIcon.BookReader, "一页一页翻阅，直到手动停止。"),
+        Use.Leaf => ("下一页", FontAwesomeIcon.ChevronRight, string.Empty),
+        Use.LeafBack => ("上一页", FontAwesomeIcon.ChevronLeft, string.Empty),
+        Use.Blow => ("吹泡泡", FontAwesomeIcon.Soap, "配合另一只手吹泡泡，直到手动停止。"),
+        Use.Fan => ("扇风", FontAwesomeIcon.Fan, "持续给自己扇风，直到手动停止。"),
+        Use.Wipe => ("擦脸", FontAwesomeIcon.Tint, "擦过额头、脸颊与脖颈。"),
+        Use.Sling => ("搭在肩上", FontAwesomeIcon.LevelUpAlt, "搭在肩上，解放双手。"),
+        Use.Scarf => ("挂在脖子上", FontAwesomeIcon.User, "挂在脖子上，解放双手。"),
+        Use.TakeOff => ("取下", FontAwesomeIcon.HandHolding, "取下拿到空着的手里。"),
+        Use.HandOver => ("递出中", FontAwesomeIcon.HandHolding, "伸手递着，直到对方接走。"),
+        Use.LightFor => ("帮对方点烟", FontAwesomeIcon.Fire, string.Empty),
+        Use.Feed => ("喂到嘴边", FontAwesomeIcon.HandHolding, "举到对方嘴边，直到对方吃完或你收手。"),
+        Use.Catch => ("已点燃", FontAwesomeIcon.Fire, string.Empty),
         Use.Present => ("递出", FontAwesomeIcon.HandHolding, "伸手递向对方。"),
         Use.Reveal => ("打开", FontAwesomeIcon.BoxOpen, "掀开盖子，然后再合上。"),
         Use.Smell => ("闻香", FontAwesomeIcon.Seedling, "凑到鼻尖轻嗅。"),
@@ -149,7 +172,10 @@ public sealed partial class Plugin {
     private long rpHeldOn;                                 // (the one drunk or poured from for as long as the mouse is down)
     private void RpDo(RpItem item, Use use, long target = 0, int side = 1, bool fast = false, bool hold = false, float ml = 0) {
         rpSaid = string.Empty;
+        if(use == Use.Puff && rpPuffHold) (hold, rpPuffHold) = (RpMouseDown, false);
         if(rpScene is not { } scene || SelfActor() is not { } me) return;
+        // (something a pair holds: up to them)
+        if(target != 0 && RpUpToThem(item, use, target, () => RpDo(item, use, target, side, fast, hold && Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left), ml))) return;
         // (something that stands there: up to it first, if it's further than an arm)
         if(!rpArrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
             RpUpTo(stands.Grip.At, RpSide(with), () => {
@@ -160,7 +186,7 @@ public sealed partial class Plugin {
         }
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
         if(use == Use.Pour && scene.Props.TryGetValue(target, out var into) && into.Fill <= .001f) {
-            (into.Liquid, into.Strength) = (item.P.Liquid, item.P.Strength);
+            (into.Liquid, into.Strength, into.Wakes) = (item.P.Liquid, item.P.Strength, item.P.Wakes);
             if(rpItems.TryGetValue(target, out var glass)) { into.Fill = .002f; RpLookOf(glass); }
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { rpSaid = scene.Reason; return; }
@@ -182,7 +208,7 @@ public sealed partial class Plugin {
                 if(RpTakeOne(me.Address, 1 - hand)) return 1 - hand;
                 if(rpSaid.Length == 0) rpSaid = "另一只手正忙。";
                 return hand;
-            case Use.TakeOut: {
+            case Use.TakeOut or Use.TakeOff: {
                 var phone = phoneUp ? PhoneHandSide : -1;
                 var free = RpHeld(me.Address, 1) == null && phone != 1 ? 1 : RpHeld(me.Address, 0) == null && phone != 0 ? 0 : -1;
                 if(free < 0) { rpSaid = "两只手都满了。"; return hand; }
@@ -207,6 +233,7 @@ public sealed partial class Plugin {
 
     private void RpPoseSet(Prop prop, int pose) {
         if(rpScene?.SetPose(prop.Owner, prop.Id, pose) != true) return;
+        if(prop.Rig.Kind == "drink" && pose > 0) prop.AsGripped = null;   // (taken up some other way before: not any more)
         (config.RpPoses ??= new())[prop.Type] = pose;
         Save();
     }
@@ -242,7 +269,7 @@ public sealed partial class Plugin {
         internal void Show(int which) { hand = which; seek = true; }
         private bool seek = true;                              // (its tab: that of what's in the hand picked)
 
-        private static readonly string[] SideNames = { "左", "右", "嘴唇" };
+        private static readonly string[] SideNames = { "左", "右", "嘴唇", "穿戴" };
         private int hand = 1, phoneWas = -1;
         private float listTall;
         private string mixName = string.Empty;
@@ -300,8 +327,9 @@ public sealed partial class Plugin {
             var half = (width - gap) / 2f;
             var btnH = ImGui.GetFrameHeight() * 1.18f;
             var lips = p.RpInMouth(me.Address);
-            if(hand == 2 && lips == null) hand = 1;
-            RpItem? InIt() => hand == 2 ? p.RpInMouth(me.Address) : p.RpHas(me.Address, hand);
+            var worn = p.RpWorn(me.Address);
+            if(hand == 2 && lips == null || hand == 3 && worn == null) hand = 1;
+            RpItem? InIt() => hand == 3 ? p.RpWorn(me.Address) : hand == 2 ? p.RpInMouth(me.Address) : p.RpHas(me.Address, hand);
             var item = InIt();
             var phoneHand = p.phoneUp ? p.PhoneHandSide : -1;
             // (the phone come into the hand picked here: the other one, where what it held is)
@@ -311,18 +339,20 @@ public sealed partial class Plugin {
             }
 
             // ---- the hands
-            var spots = lips == null ? 2 : 3;
+            var spots = 2 + (lips == null ? 0 : 1) + (worn == null ? 0 : 1);
             var big = new Vector2((width - (spots - 1) * gap) / spots, ImGui.GetFrameHeight() * 1.55f);
-            for(var side = 0; side < spots; side++) {
+            for(var spot = 0; spot < spots; spot++) {
+                var side = spot == 2 && lips == null ? 3 : spot;
                 if(side > 0) ImGui.SameLine();
-                var held = side == 2 ? lips : p.RpHas(me.Address, side);
-                if(ChoiceTile(side == 0 ? "rpleft" : side == 1 ? "rpright" : "rplips",
-                    spots == 3 ? null : side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
+                var held = side == 3 ? worn : side == 2 ? lips : p.RpHas(me.Address, side);
+                if(ChoiceTile(side == 0 ? "rpleft" : side == 1 ? "rpright" : side == 2 ? "rplips" : "rpworn",
+                    spots > 2 ? null : side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
                     $"{SideNames[side]}：{(held != null ? RpName(held.P.Type) : side == phoneHand ? "手机" : "空")}",
                     big, hand == side)) { hand = side; seek = true; p.rpSaid = string.Empty; }
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { if(held != null) p.RpLetGo(held.P.Id); else if(side == phoneHand) p.PutPhoneAway(); }
                 if(!ImGui.IsItemHovered()) continue;
                 if(side == 2) PluginTip.Show("嘴唇间", null, ("选中", "左键"), ("收起", "右键"));
+                else if(side == 3) PluginTip.Show(held?.P.Worn == 3 ? "挂在脖子上" : "搭在肩上", null, ("选中", "左键"), ("收起", "右键"));
                 else if(held == null && side == phoneHand) PluginTip.Show(ToyHandNames[side], "这只手正拿着手机。", ("选择这只手", "左键"), ("收起手机", "右键"));
                 else if(held == null) PluginTip.Show(ToyHandNames[side], "在下方选择一个道具拿在手里。", ("选择这只手", "左键"));
                 else PluginTip.Show(ToyHandNames[side], "拖动手部即可调整位置。", ("选择这只手", "左键"), ("收起", "右键"));
@@ -356,7 +386,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("鸡尾酒、咖啡、茶饮、热可可、奶昔、汽水：自动选好对应杯型并倒入原料。");
                 if(PluginTip.BeginPopup("##rpmake")) {
                     if(p.RpDrawMenu(em) is { } made) {
-                        if(hand == 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
+                        if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
                         if(phoneHand != hand) p.RpMakePicked(me.Address, hand, made.R, made.How);
                     }
                     PluginTip.EndPopup();
@@ -412,7 +442,7 @@ public sealed partial class Plugin {
             else Actions(item);
 
             // ---- the ones put down
-            var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed).ToArray();
+            var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed && !i.Test).ToArray();
             if(placed.Length > 0 && Section("Put down", FontAwesomeIcon.ChevronCircleDown, width, true, $"已放下（{placed.Length}）")) {
                 var many = placed.Length > 5;
                 var rowWidth = width;
@@ -426,7 +456,7 @@ public sealed partial class Plugin {
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextUnformatted(down.P.Capacity > 0 ? $"{RpName(down.P.Type)}，{down.P.Fill * 100:0}%" : RpName(down.P.Type));
                     ImGui.SameLine(rowStart + rowWidth - 2 * ImGui.GetFrameHeight() - gap);
-                    ImGui.BeginDisabled(item != null || down.P.Busy || hand == 2);
+                    ImGui.BeginDisabled(item != null || down.P.Busy || hand >= 2);
                     if(UiTheme.ToolButton("rp_pickup", FontAwesomeIcon.HandHolding, item != null ? "那只手正拿着东西" : "拿起", ImGui.GetFrameHeight()))
                         p.RpTakeUp(down, hand);
                     ImGui.EndDisabled();
@@ -476,7 +506,7 @@ public sealed partial class Plugin {
                         ImGui.PushID(kept.Name);
                         ImGui.ColorButton("##of", new Vector4(kept.Colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(1.2f * em));
                         ImGui.SameLine();
-                        if(ImGui.Selectable(kept.Name)) { p.rpScene!.SetColour(prop.Id, RpLinear(kept.Colour)); p.rpScene.SetStrength(prop.Id, kept.Strength); }
+                        if(ImGui.Selectable(kept.Name)) { p.rpScene!.SetColour(prop.Id, RpLinear(kept.Colour)); p.rpScene.SetStrength(prop.Id, kept.Strength, kept.Wakes); }
                         if(ImGui.IsItemHovered()) PluginTip.Show(kept.Name, FormattableString.Invariant($"{kept.Strength * 100:0.#}% 酒精"), ("使用", "左键"), ("删除", "右键"));
                         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) gone = kept;
                         ImGui.PopID();
@@ -491,7 +521,7 @@ public sealed partial class Plugin {
                     done |= UiTheme.SoftButton("rp_keep_ok", "保存", primary: true);
                     if(done && mixName.Trim().Length > 0) {
                         p.mainConfig.RpMixes.RemoveAll(m => m.Name == mixName.Trim());
-                        if(p.mainConfig.RpMixes.Count < 40) p.mainConfig.RpMixes.Add(new RpKeptMix { Name = mixName.Trim(), Colour = shown, Strength = prop.Strength });
+                        if(p.mainConfig.RpMixes.Count < 40) p.mainConfig.RpMixes.Add(new RpKeptMix { Name = mixName.Trim(), Colour = shown, Strength = prop.Strength, Wakes = prop.Wakes });
                         p.Save();
                         ImGui.CloseCurrentPopup();
                     }
@@ -499,12 +529,102 @@ public sealed partial class Plugin {
                 }
             }
 
+            // A bag: where it is, its four colours.
+            void Bag(RpItem held) {
+                var prop = held.P;
+                Gap();
+                var wrist = RpOnWrist(prop);
+                if(prop.Worn == 0) for(var i = 0; i < PropScene.BagPoses(prop.Rig); i++) {
+                    var (name, icon, tip) = i switch {
+                        0 => ("手提", FontAwesomeIcon.HandHolding, wrist ? "平托在手指上。" : "自然垂在身侧。"),
+                        1 => wrist ? ("挂在手腕", FontAwesomeIcon.ShoppingBag, "套在手腕上，手部可自由展示。") : ("挽在臂弯", FontAwesomeIcon.ShoppingBag, "抬起小臂，将包挽在臂弯处。"),
+                        2 => ("搭在肩后", FontAwesomeIcon.LevelUpAlt, "手抬至肩头，将包搭在背后。"),
+                        _ => ("手扶肩带", FontAwesomeIcon.GripLines, "背在肩上并手扶肩带；使用「搭在肩上」可解放双手。"),
+                    };
+                    if(i % 2 == 1) ImGui.SameLine();
+                    if(ChoiceTile("rpbag_" + i, icon, name, new Vector2(half, btnH), prop.Pose == i)) p.RpPoseSet(prop, i);
+                    if(ImGui.IsItemHovered()) PluginTip.Text(tip);
+                }
+                Dyes(held, RpDyeNames, RpDyeSets);
+            }
+
+            // A dumbbell, a fan, a towel, a book, bubbles: how it's held, its four colours.
+            void Gym(RpItem held) {
+                var prop = held.P;
+                var (poses, tips, dyes, sets) = RpShelfWords(prop.Type) ?? RpPlayWords(prop.Type) ?? RpGymWords(prop.Rig.Kind);
+                Gap();
+                if(prop.Worn == 0) for(var i = 0; i < poses.Length; i++) {
+                    if(i > 0) ImGui.SameLine();
+                    if(ChoiceTile("rpgym_" + i, null, poses[i], new Vector2((width - (poses.Length - 1) * gap) / poses.Length, btnH), prop.Pose == i)) p.RpPoseSet(prop, i);
+                    if(ImGui.IsItemHovered()) PluginTip.Text(tips[i]);
+                }
+                Dyes(held, dyes, sets);
+            }
+
+            // (where in the lips: its left the left of them)
+            void InLips(Prop prop) {
+                var aside = -prop.Lips * 100;
+                var set = false;
+                var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "偏左" : "偏右")}");
+                if(PanelSlider("嘴唇位置", ref aside, -100, 100, 0, said, "叼在嘴唇上的位置：0 为居中，可按喜好向左或向右偏移。", width, ref set)) {
+                    if(MathF.Abs(aside) < 3) aside = 0;
+                    p.rpScene!.SetLips(prop.Owner, prop.Id, -aside / 100);
+                    if(prop.Rig.Kind == "sweet") p.config.RpLollyAt = prop.Lips; else p.config.RpLipAt = prop.Lips;
+                }
+                if(set) p.Save();
+            }
+
+            // A pistol: how it's held, its four colours.
+            void Pistol(RpItem held) {
+                var prop = held.P;
+                Gap();
+                for(var i = 0; i < RpPistolPoses.Length; i++) {
+                    if(i % 2 == 1) ImGui.SameLine();
+                    if(ChoiceTile("rppistol_" + i, null, RpPistolPoses[i], new Vector2(half, btnH), prop.Pose == i)) p.RpPoseSet(prop, i);
+                    if(ImGui.IsItemHovered()) PluginTip.Text(RpPistolPoseTips[i]);
+                }
+                Dyes(held, RpPistolDyes, RpPistolSets);
+            }
+
+            void Dyes(RpItem held, string[] names, (string Name, string Dyes)[] sets) {
+                var prop = held.P;
+                Gap();
+                PanelLabel("配色");
+                var dyes = RpDyesOf(held);
+                for(var zone = 0; zone < names.Length; zone++) {   // (as many as it has: the rest of the four go unused)
+                    if(zone > 0) ImGui.SameLine();
+                    var shown = RpDyeAt(dyes, zone);
+                    ImGui.SetNextItemWidth(ImGui.GetFrameHeight());
+                    if(ImGui.ColorEdit3("##rpdye" + zone, ref shown, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) p.RpDye(held, RpDyeWith(dyes, zone, shown));
+                    if(ImGui.IsItemDeactivatedAfterEdit()) p.Save();
+                    if(ImGui.IsItemHovered()) PluginTip.Text(names[zone]);
+                }
+                ImGui.SameLine();
+                var presetW = MathF.Max(64f * UiScale, ImGui.GetContentRegionAvail().X);
+                if(UiTheme.SoftButton("rp_dyes_preset", "预设配色", FontAwesomeIcon.Palette, width: presetW)) ImGui.OpenPopup("##rpdyes");
+                if(ImGui.IsItemHovered()) PluginTip.Text("搭配好的预设配色，或恢复默认外观。");
+                if(!PluginTip.BeginPopup("##rpdyes")) return;
+                bool Set(string name, string of) {
+                    ImGui.PushID(name);
+                    for(var zone = 0; zone < names.Length; zone++) {
+                        ImGui.ColorButton("##z" + zone, new Vector4(RpDyeAt(of, zone), 1), ImGuiColorEditFlags.NoTooltip | ImGuiColorEditFlags.NoDragDrop, new Vector2(1.1f * em));
+                        ImGui.SameLine(0, zone < names.Length - 1 ? 1 : gap);
+                    }
+                    var picked = ImGui.Selectable(name, dyes == of);
+                    ImGui.PopID();
+                    return picked;
+                }
+                if(Set("默认配色", string.Concat(prop.Rig.Zones))) { p.RpDye(held, string.Concat(prop.Rig.Zones)); p.Save(); }
+                foreach(var (name, of) in sets) if(Set(name, of)) { p.RpDye(held, of); p.Save(); }
+                PluginTip.EndPopup();
+            }
+
             // How it's gone to your head: by what you drink and smoke.
             void Feeling() {
                 if(!Section("Drunk and high", FontAwesomeIcon.Dizzy, width, true, "醉酒与微醺")) return;
-                ImGui.TextColored(UiTheme.TextMuted, RpTipsy.Feels(p.tipsy.Drunk, p.tipsy.High));
+                ImGui.TextColored(UiTheme.TextMuted, p.CaffeineFeels());
                 if(UiTheme.SoftButton("rp_sober", "解酒", FontAwesomeIcon.Tint, half, btnH)) SoberUp();
-                if(ImGui.IsItemHovered()) PluginTip.Text("拿一瓶矿泉水，喝得越多醒酒越快。");
+                if(ImGui.IsItemHovered()) PluginTip.Text("拿一瓶矿泉水，喝几口即可快速醒酒。");
                 ImGui.SameLine();
                 if(UiTheme.SoftButton("rp_effects", "效果设置", FontAwesomeIcon.SlidersH, half, btnH)) ImGui.OpenPopup("##rpeffects");
                 if(ImGui.IsItemHovered()) PluginTip.Text("设置对你自身与画面的影响。");
@@ -520,19 +640,42 @@ public sealed partial class Plugin {
                 if(PanelSlider("醉酒画面效果", ref seen, 0, 100, 100, seen < .5f ? "关闭" : "%.0f%%", "仅影响你自己的屏幕。过场动画、PvP 及副本外战斗中自动关闭。", wide, ref save)) p.mainConfig.RpScreenDrunk = seen / 100;
                 seen = p.mainConfig.RpScreenHigh * 100;
                 if(PanelSlider("微醺迷离画面", ref seen, 0, 100, 100, seen < .5f ? "关闭" : "%.0f%%", "仅影响你自己的屏幕。过场动画、PvP 及副本外战斗中自动关闭。", wide, ref save)) p.mainConfig.RpScreenHigh = seen / 100;
-                ImGui.BeginDisabled(p.mainConfig.RpScreenDrunk <= 0 && p.mainConfig.RpScreenHigh <= 0);
+                p.CaffeineSettings(wide, em, ref save);
+                ImGui.BeginDisabled(p.mainConfig.RpScreenDrunk <= 0 && p.mainConfig.RpScreenHigh <= 0 && p.mainConfig.RpScreenCaffeine <= 0 && (!p.mainConfig.RpEarsOn || p.mainConfig.RpEars <= 0));
                 save |= ImGui.Checkbox("减弱画面晃动", ref p.mainConfig.RpScreenCalm);
                 ImGui.EndDisabled();
-                if(ImGui.IsItemHovered()) PluginTip.Text("只保留色调与模糊：不会晕眩、重影或拖尾。");
+                if(ImGui.IsItemHovered()) PluginTip.Text("只保留色调与模糊：不会晕眩、重影或拖尾，声音也不会摇晃起伏。");
+                Gap();
+                save |= ImGui.Checkbox("醉酒听觉效果", ref p.mainConfig.RpEarsOn);
+                if(ImGui.IsItemHovered()) PluginTip.Text("醉酒或抽嗨时，声音会变得发闷、摇晃并带回声。仅你自己能听到。");
+                ImGui.BeginDisabled(!p.mainConfig.RpEarsOn);
+                var heard = p.mainConfig.RpEars * 100;
+                if(PanelSlider("听觉效果强度", ref heard, 5, 100, 100, "%.0f%%", "调整听觉失真的明显程度。", wide, ref save)) p.mainConfig.RpEars = heard / 100;
+                save |= ImGui.Checkbox("同时影响游戏声音", ref p.mainConfig.RpEarsAll);
+                ImGui.EndDisabled();
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("包括音乐、脚步与语音。若醉酒时游戏发生崩溃，请关闭此项。");
+                Gap();
+                save |= ImGui.Checkbox("过量晕倒", ref p.mainConfig.RpPassOut);
+                if(ImGui.IsItemHovered()) PluginTip.Text("喝得太醉时会晕倒一分钟，随后点击气泡即可起身。");
+                ImGui.BeginDisabled(!p.mainConfig.RpPassOut);
+                var dark = p.mainConfig.RpScreenOut * 100;
+                if(PanelSlider("晕倒黑屏强度", ref dark, 0, 100, 100, dark < .5f ? "关闭" : "%.0f%%", "晕倒时画面变暗与模糊的程度。", wide, ref save)) p.mainConfig.RpScreenOut = dark / 100;
+                ImGui.EndDisabled();
                 Gap();
                 save |= ImGui.Checkbox("身体摇晃与眼神迷离", ref p.mainConfig.RpTipsyBody);
                 if(ImGui.IsItemHovered()) PluginTip.Text("配对玩家也能看到。");
+                save |= ImGui.Checkbox("咖啡因手抖与抖腿", ref p.mainConfig.RpCaffeineBody);
+                if(ImGui.IsItemHovered()) PluginTip.Text("双手发抖、膝盖停不下来。配对玩家也能看到。");
                 ImGui.BeginDisabled(!p.mainConfig.RpTipsyBody);
                 save |= ImGui.Checkbox("醉酒步态", ref p.mainConfig.RpTipsyWalk);
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered()) PluginTip.Text("仅影响外观表现，不会偏离你的实际移动方向。");
                 Gap();
                 save |= ImGui.Checkbox("允许配对玩家拿取我放下的道具", ref p.mainConfig.RpShare);
+                save |= ImGui.Checkbox("允许配对玩家帮我点烟与倒酒", ref p.mainConfig.RpLetIn);
+                if(ImGui.IsItemHovered()) PluginTip.Text("帮点燃你手中的烟，或往你拿着的杯子里添酒。");
+                save |= ImGui.Checkbox("接住朝我扔来的球", ref p.mainConfig.RpCatch);
+                save |= p.RpFedChoice();
                 if(save) p.Save();
                 PluginTip.EndPopup();
             }
@@ -543,13 +686,14 @@ public sealed partial class Plugin {
                 var to = hand < 2 && p.RpFreeHand(me.Address, hand) ? hand : p.RpFreeHand(me.Address, 1) ? 1 : p.RpFreeHand(me.Address, 0) ? 0 : -1;
                 if(to < 0) { p.rpSaid = "两只手都满了，需要空出一只手拿水。"; return; }
                 if(p.RpEquip(me.Address, to, "rp_water", 1, out p.rpSaid) == null) return;
-                (hand, p.rpSaid) = (to, "喝下去吧，喝水可以醒酒。");
+                (hand, p.rpSaid) = (to, "喝下去吧，喝几口水就能醒酒。");
             }
 
             void Take(string type, float fill) {
-                if(hand == 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
+                if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
                 if(p.toyInHand[hand] >= 0) p.toyInHand[hand] = -1;   // (one thing in a hand)
                 if(type == "rp_cigarette" && fill > 0 && p.RpTakeOne(me.Address, hand)) return;
+                if(p.rpRigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { p.RpSetUp(type); return; }
                 p.RpEquip(me.Address, hand, type, fill, out p.rpSaid);
             }
 
@@ -564,7 +708,7 @@ public sealed partial class Plugin {
                 SettingsWindow.IconText(draw, (from + high) / 2, FontAwesomeIcon.SyncAlt, held.Auto ? UiTheme.OnAccent : over ? UiTheme.Text : UiTheme.TextMuted, .72f);
                 if(!over) return false;
                 if(pressed) { if(held.Auto) p.RpAutoSet(held, false); else p.RpAutoStart(held); }
-                PluginTip.Text(held.Auto ? "自动抽吸已开启，点击停止。" : "自动抽吸：每隔一会儿自动吸一口。两只手都拿着时会轮流吸。");
+                PluginTip.Text(held.Auto ? "自动抽吸已开启，点击停止。" : "自动抽吸：自动以自然节奏间歇抽吸。");
                 return true;
             }
 
@@ -606,6 +750,8 @@ public sealed partial class Plugin {
                         if(sip && !chosen) p.RpDo(held, Use.Sip);
                         var fast = holds && ImGui.GetIO().KeyShift;
                         var loop = use == Use.Puff && Loop(held, chosen);
+                        // (held down: drawn on till it's let go of)
+                        if(use == Use.Puff && !loop && ImGui.IsItemActive() && RpMouseDown && ImGui.GetIO().MouseDownDuration[0] > .25f) p.RpPuffHeld(held, hand);
                         if(chosen && !loop) {
                             if(use == Use.Finish) p.RpDo(held, use, fast: fast, hold: true);
                             else if(use != Use.Pour) hand = p.RpUseIt(held, use, hand);
@@ -623,15 +769,53 @@ public sealed partial class Plugin {
                             if(ImGui.Selectable($"{RpName(glass.Type)}，{glass.Fill * 100:0}%（{(glass.Side is { } at ? ToyHandNames[RpSide(at)] : "已放下")}）##{glass.Id}")) p.RpDo(held, Use.Pour, glass.Id);
                         PluginTip.EndPopup();
                     }
-                    if(RpPutsDown && prop.Rig.Kind is not ("rope" or "hose") && !prop.Mouth) {
+                    if(RpPutsDown && prop.Rig.Kind is not ("rope" or "hose") && !prop.Mouth && prop.Worn == 0) {
                         Next();
                         if(ChoiceTile("rp_putdown", FontAwesomeIcon.ChevronCircleDown, "放下", new Vector2(third, btnH), p.rpPlacing == prop.Id)) { p.rpPlacing = p.rpPlacing == prop.Id ? 0 : prop.Id; p.rpPlaceYaw = 0; p.rpSaid = string.Empty; }
                         if(ImGui.IsItemHovered()) PluginTip.Text("放到附近的桌子、吧台或地面上。");
+                    }
+                    // (somebody near: for them)
+                    var themIdx = 0;
+                    foreach(var (forThem, says, sign, tap, held_) in p.RpForThem(held)) {
+                        Next();
+                        var pressed = ChoiceTile("rp_them_" + themIdx++, sign, forThem, new Vector2(third, btnH), false);
+                        if(held_ != null ? ImGui.IsItemActivated() : pressed) (held_ ?? tap)!();
+                        if(ImGui.IsItemHovered()) PluginTip.Text(says);
                     }
                     if(prop.Rig.Kind == "smoke" && prop.Lit && !prop.Mouth) {
                         Next();
                         if(ChoiceTile("rp_reston", FontAwesomeIcon.ChevronCircleDown, "搁在缸沿", new Vector2(third, btnH), false)) p.RpUseIt(held, Use.RestOn, hand);
                         if(ImGui.IsItemHovered()) PluginTip.Text(RpUse(Use.RestOn).Tip);
+                    }
+                    if(held.Auto) {
+                        Gap();
+                        var often = p.config.RpPuffs * 100;
+                        var done = false;
+                        if(PanelSlider("抽吸频率", ref often, 40, 250, 100, "%.0f%%", "自动抽吸频率。真实吸烟节奏大约在 50% 左右。", width, ref done)) p.config.RpPuffs = often / 100;
+                        if(done) p.Save();
+                        n = 0;
+                    }
+                    if(prop.Rig.Kind == "purse") Bag(held);
+                    if(prop.Rig.Kind == "pistol") Pistol(held);
+                    if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
+                    if(PropScene.Gym(prop) || prop.Type == "rp_lolly") Gym(held);
+                    if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }
+                    if(PropScene.BurnsDown(prop) && !prop.Mouth) {
+                        Next();
+                        if(ChoiceTile("rp_aimtoss", FontAwesomeIcon.Crosshairs, "瞄准弹丢", new Vector2(third, btnH), p.rpAims == prop.Id)) p.RpAimToss(held);
+                        if(ImGui.IsItemHovered()) PluginTip.Text("用鼠标选择弹丢落点。");
+                    }
+                    // (a glass: how it's held)
+                    if(prop.Rig.Kind == "drink" && TopHold.Of(prop.Type, prop.Rig) != null) {
+                        Gap();
+                        var each = (width - 2 * gap) / 3;
+                        ImGui.BeginDisabled(prop.ByStraw);
+                        for(var i = 0; i < 3; i++) {
+                            if(i > 0) ImGui.SameLine();
+                            if(ChoiceTile("rptop_" + i, null, RpTopNames_[i], new Vector2(each, btnH), prop.Pose == i)) p.RpPoseSet(prop, i);
+                            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(prop.ByStraw ? "插着吸管时不可用。" : RpTopTips[i]);
+                        }
+                        ImGui.EndDisabled();
                     }
                     if(prop.Rig.Kind == "smoke") {
                         if(prop.Lit) {
@@ -650,16 +834,8 @@ public sealed partial class Plugin {
                                 if(ImGui.IsItemHovered()) PluginTip.Text(RpPoseTips[i]);
                             }
                         }
-                        // (where in the lips: its left the left of them)
-                        var aside = -prop.Lips * 100;
-                        var set = false;
-                        var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "偏左" : "偏右")}");
-                        if(PanelSlider("嘴唇位置", ref aside, -100, 100, 0, said, "叼在嘴唇上的位置：0 为居中，可按喜好向左或向右偏移。", width, ref set)) {
-                            if(MathF.Abs(aside) < 3) aside = 0;
-                            scene.SetLips(me.Address, prop.Id, -aside / 100);
-                            p.config.RpLipAt = prop.Lips;
-                        }
-                        if(set) p.Save();
+                        InLips(prop);
+                        if(PropScene.BurnsDown(prop)) p.RpBurnSettings(width, gap);
                     }
                     if(unlit != null) {
                         Next();
@@ -694,13 +870,14 @@ public sealed partial class Plugin {
                         if(ImGui.IsItemHovered()) PluginTip.Text("杯中带有气泡效果。");
                     }
                 }
+                if(p.RpTumbles(prop)) p.RpBreakSettings(width, prop.Rig.Bits.Length > 0);
                 if(prop.Capacity <= 0) return;
                 if(prop.Rig.Kind == "drink") {
                     // (what it is, apart from what's done with it)
                     Gap();
                     if(!prop.Rig.Can) Colours(prop);
                     // (how much, how strong: by what's poured into it)
-                    ImGui.TextColored(UiTheme.TextMuted, prop.Fill <= .001f ? "空杯" : prop.Strength < .005f ? FormattableString.Invariant($"液量 {prop.Fill * 100:0}%，无酒精") : FormattableString.Invariant($"液量 {prop.Fill * 100:0}%，{RpStrength.Name(prop.Strength)}，{prop.Strength * 100:0.#}% 酒精"));
+                    ImGui.TextColored(UiTheme.TextMuted, prop.Fill <= .001f ? "空杯" : (prop.Strength < .005f ? FormattableString.Invariant($"液量 {prop.Fill * 100:0}%，无酒精") : FormattableString.Invariant($"液量 {prop.Fill * 100:0}%，{RpStrength.Name(prop.Strength)}，{prop.Strength * 100:0.#}% 酒精")) + (prop.Wakes * prop.Ml < 1 ? string.Empty : FormattableString.Invariant($"，{prop.Wakes * prop.Ml:0} 毫克咖啡因")));
                 }
             }
         }
@@ -718,7 +895,9 @@ public sealed partial class Plugin {
     }
 
     private void DrawRpHandles() {
-        RpPlacedHover();
+        RpShoutsDrawn();
+        RpCountDrawn();
+        if(RpTossAims() || RpThrowAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { rpDrag = -1; RpPlaceClick(placer.Address); return; }

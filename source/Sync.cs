@@ -30,6 +30,8 @@ public sealed class AutoPairPref {
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not - their hand holding / leash asks as ever)
     public bool UndressOk;               // they can take your clothes off (the undress key) without you being asked
     public bool DpsOk;                   // DPS with you (their /slappy pussy | butthole | mouth) without you being asked
+    public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking)
+    public int Own = -1;                 // which of those you set for them yourself (the rest go by the Consent tab, as it is) - -1: from before that was kept (ConsentRules.cs)
 }
 
 /// <summary>One of your characters' sync: its own secret (its own code) and its own pairs.</summary>
@@ -52,6 +54,7 @@ public sealed class SyncPair {
     public string Note = string.Empty;
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)
     public bool LeashOk;
+    public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking - ConsentRules.cs)
     public bool KissOk;                  // whitelisted to kiss you (no asking)
     public bool CarryOk;                 // whitelisted to pick you up and carry you (no asking)
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not)
@@ -388,6 +391,7 @@ public sealed partial class Plugin {
                     var uid = Str(root, "from");
                     if(syncPeers.ContainsKey(uid)) Log.Warning($"[sync] pair {uid} went offline");
                     autoPairUids.Remove(uid);
+                    autoPairSaid.Remove(uid);
                     ForgetPeer(uid);
                     break;
                 }
@@ -680,6 +684,7 @@ public sealed partial class Plugin {
                     if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) PromoteAudio(uid, ident);
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
+                TakeAutoChoices(config.SyncPairs[^1]);   // (...or from what you'd set for them as an auto pair)
                 addPairText = addPairProblem = pairSearch = string.Empty;
                 addingPair = false;
                 directOpen = true;
@@ -722,9 +727,11 @@ public sealed partial class Plugin {
     private void SetDirectPaused(SyncPair pair, bool paused) {
         if(pair.Paused == paused) return;
         pair.Paused = paused;
+        onceKept.Remove(pair.Uid);
         if(paused) {
             autoPairUids.Remove(pair.Uid);
             DropRemote(pair.Uid);
+            onceKept.Remove(pair.Uid);   // (nothing you'd said yes to once outlasts that)
             if(syncPeers.TryGetValue(pair.Uid, out var peer)) peer.Online = false;
         } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
         SendPairs();
@@ -755,8 +762,12 @@ public sealed partial class Plugin {
         changed |= DrawPairMenu(pair, ref remove);
         UiTheme.Collapsible(idPrefix + "pair_perm_" + pair.Uid, expandedPair == pair.Uid, () => {
             var held = pair.HandsOk;
-            changed |= DrawPairPermissions(pair.Uid, name, ref pair.HandsOk, ref pair.CarryOk, ref pair.KissOk, ref pair.LeashOk,
-                ref pair.TouchOk, ref pair.UndressOk, ref pair.DpsOk, ref pair.PairEmotes, ref pair.AnimSync, idPrefix + "dir_em_" + pair.Uid);
+            var permChanged = DrawPairPermissions(pair.Uid, name, ref pair.HandsOk, ref pair.CarryOk, ref pair.KissOk, ref pair.LeashOk,
+                ref pair.TouchOk, ref pair.UndressOk, ref pair.DpsOk, ref pair.PairEmotes, ref pair.AnimSync, idPrefix + "dir_em_" + pair.Uid, out var resetToDefaults);
+            if(permChanged) {
+                if(resetToDefaults || (!pair.LeashOk && !pair.CarryOk)) pair.LewdOk = false;
+                changed = true;
+            }
             if(held && !pair.HandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow;
         });
         return changed;
@@ -804,9 +815,20 @@ public sealed partial class Plugin {
             var dps = pref?.DpsOk ?? config.DefDpsOk;
             var emotes = pref?.PairEmotes;
             var animSync = pref?.AnimSync;
-            if(!DrawPairPermissions(row.Ident, row.Name, ref hands, ref carry, ref kiss, ref leash, ref touch, ref undress, ref dps, ref emotes, ref animSync, idPrefix + "auto_em_" + row.Ident)
+            if(!DrawPairPermissions(row.Ident, row.Name, ref hands, ref carry, ref kiss, ref leash, ref touch, ref undress, ref dps, ref emotes, ref animSync, idPrefix + "auto_em_" + row.Ident, out var resetToDefaults)
                || expandedPair != row.Ident) return;
             pref = AutoPrefMake(row.Ident, row.Name);
+            if(resetToDefaults) {
+                pref.Own = 0;
+                pref.LewdOk = false;
+            } else {
+                pref.Own = Math.Max(pref.Own, 0)
+                    | (pref.HandsOk != hands ? OwnHands : 0) | (pref.LeashOk != leash ? OwnLeash : 0)
+                    | (pref.CarryOk != carry ? OwnCarry : 0) | (pref.KissOk != kiss ? OwnKiss : 0)
+                    | (pref.UndressOk != undress ? OwnUndress : 0) | (pref.DpsOk != dps ? OwnDps : 0)
+                    | (pref.TouchOk != touch ? OwnTouch : 0);
+                if(!leash && !carry) pref.LewdOk = false;
+            }
             pref.HandsOk = hands; pref.CarryOk = carry; pref.KissOk = kiss; pref.LeashOk = leash;
             pref.TouchOk = touch; pref.UndressOk = undress; pref.DpsOk = dps; pref.PairEmotes = emotes; pref.AnimSync = animSync;
             changed = true;
@@ -818,9 +840,13 @@ public sealed partial class Plugin {
         if(expandedPair == pair.Uid) expandedPair = string.Empty;
         AudioPrefs.Set(pair.Uid, null);
         StopPairAudio(pair.Uid);
+        LeaveRefusals(pair);
         config.SyncPairs.Remove(pair);
         autoPairUids.Remove(pair.Uid);
         ForgetPeer(pair.Uid);
+        onceKept.Remove(pair.Uid);
+        // (an auto pair all along: one again - the server only says so when that changes)
+        if(config.AutoPair && autoPairSaid.Contains(pair.Uid)) { autoPairUids.Add(pair.Uid); hereAt = hereSentAt = DateTime.MinValue; }
         SendPairs();
     }
 
@@ -999,7 +1025,7 @@ public sealed partial class Plugin {
     }
 
     private bool DrawPairPermissions(string pairKey, string name, ref bool hands, ref bool carry, ref bool kiss, ref bool leash,
-        ref bool touch, ref bool undress, ref bool dps, ref Settings.EmotePolicy? pairEmotes, ref Settings.EmotePolicy? animSync, string emoteId) {
+        ref bool touch, ref bool undress, ref bool dps, ref Settings.EmotePolicy? pairEmotes, ref Settings.EmotePolicy? animSync, string emoteId, out bool resetToDefaults) {
         var s = UiScale;
         var width = UiTheme.InnerAvailWidth;
         var left = ImGui.GetCursorPosX();
@@ -1020,8 +1046,9 @@ public sealed partial class Plugin {
             ImGui.SetCursorPosX(left + MathF.Max(0, width - resetWidth));
         }
         if(UiTheme.SoftButton("defaults", "恢复默认", width: resetWidth, height: resetHeight)) UiTheme.OpenPopup("resetPermissions");
-        var changed = ConfirmPairAction("resetPermissions", name, "将此人的全部授权恢复为你的默认设置？", "恢复");
-        if(changed) {
+        resetToDefaults = ConfirmPairAction("resetPermissions", name, "将此人的全部授权恢复为你的默认设置？", "恢复");
+        var changed = resetToDefaults;
+        if(resetToDefaults) {
             hands = config.DefHandsOk; carry = config.DefCarryOk; kiss = config.DefKissOk; leash = config.DefLeashOk;
             touch = config.DefTouchOk; undress = config.DefUndressOk; dps = config.DefDpsOk; pairEmotes = null; animSync = null;
         }

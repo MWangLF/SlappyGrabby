@@ -121,6 +121,7 @@ public sealed partial class Plugin {
                 Rule();
                 if(UiTheme.SoftButton("statsshow", "查看统计", FontAwesomeIcon.ChartBar)) plugin.statsWindow.TogglePanel(UiPanelState.ButtonCenter);
             }
+            changed |= HonorificSection(plugin.mainConfig);
             ImGui.Spacing();
             Title("重置统计");
             using(UiTheme.Card("opt_stats_reset", UiTheme.CurrentDark)) {
@@ -620,7 +621,7 @@ public sealed partial class Plugin {
                 Rule();
                 changed |= UiTheme.SwitchRow("拍打", ref config.SoundSlaps);
                 Rule();
-                changed |= UiTheme.SwitchRow("RP 道具", ref config.RpSounds, "打火机声、吐烟声。");
+                changed |= UiTheme.SwitchRow("RP 道具", ref config.RpSounds, "打火机、开瓶、倒酒、进食、球类与飞镖等音效。");
                 Rule();
                 changed |= UiTheme.SwitchRow("亲吻", ref config.SoundKiss);
                 Rule();

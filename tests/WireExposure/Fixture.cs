@@ -20,6 +20,7 @@ sealed class Fixture : IWire {
         public bool MilkDripping, PussyDripping;
         public FluidLook? Fluids;
         public (int Hole, Vector3 At, float Width)[] Puddles = Array.Empty<(int, Vector3, float)>();
+        public readonly HashSet<string> HandDenies = new();
 #endif
     }
     private readonly RemotePlayer peer = new() { Carry = { Said = false } };
@@ -104,12 +105,14 @@ sealed class Fixture : IWire {
     private readonly List<(string To, int Kind, int Slot, CarryFit? Fit)> carries = new();
     private readonly Dictionary<string, RemotePlayer> remotes = new();
     private readonly Dictionary<string, DateTime> carryDenied = new();
-    private static class CarryData { public static readonly int[] Poses = [0, 1]; }
+    private static class CarryData { public static readonly int[] Poses = [0, 1]; public const int UpsideDown = 14; }
     private static (string Joint, Vector3 At) CarryNominal(int kind, int spot, bool near, float t) => ("joint", default);
     private static Vector3 SafeNormal(Vector3 v, Vector3 fallback) => v == default ? fallback : Vector3.Normalize(v);
     private static string MyIdent() => "mine";
     private static string IdentOf(nint actor) => "";
     private static bool CarryAccepted(string uid) => false;
+    private static bool LewdOk(string uid) => true;
+    private static bool ConsentSaid(RemotePlayer remote) => true;
     private static bool DragsMyTail(RemotePlayer remote, nint self, bool check) => false;
     private static bool TailDragAccepted(string uid) => false;
     private static object? CarryOf(nint actor) => null;
@@ -147,6 +150,7 @@ sealed class Fixture : IWire {
     private readonly Dictionary<int, nint> dpsHeld = new();
     private static bool DpsTurnedAway(Dictionary<int, nint> held, RemotePlayer remote, int hole, bool bottom) => false;
     private static bool DpsAccepted(string uid) => false;
+    private static bool DpsAcceptedFor(RemotePlayer remote, int hole, bool bottom) => false;
     private int dpsSpeedSeq;
     private static float[] JiggleSettings(Settings s) => [1, 2, 1, .5f];
     private static int[] JigglePartStyles(Settings s) => [0, 1, 2, 3];
