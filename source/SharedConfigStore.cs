@@ -31,11 +31,13 @@ internal sealed partial class SharedConfigStore {
         name.StartsWith("AutoDeny", StringComparison.Ordinal) ||
         name.StartsWith("Def", StringComparison.Ordinal) && name.EndsWith("Ok", StringComparison.Ordinal);
 
-    private static JToken AccessValue(JObject source, string name) => source[name] ?? (name switch {
-        "AutoPairPrefs" => new JArray(), "CodePins" => new JObject(),
-        "PairEmotes" or "AnimSync" => new JValue(1),
-        _ => new JValue(name is "AutoPair" or "DefTouchOk")
-    });
+    private static JToken AccessValue(JObject source, string name) => name switch {
+        "AutoPairPrefs" => source[name] ?? new JArray(),
+        "CodePins" => source[name] ?? new JObject(),
+        "PairEmotes" or "AnimSync" => source[name] ?? new JValue(1),
+        "DefThrowOk" or "DefFluidsOk" => source[name] is { Type: not JTokenType.Null } v ? v : (source["DefTouchOk"] ?? new JValue(true)),
+        _ => source[name] ?? new JValue(name is "AutoPair" or "DefTouchOk")
+    };
     private const string Receipt = "MigratedLegacyHash";
     private readonly string mainPath, legacyPath, legacyDirectory, extensionPath;
     internal string SharedDirectory { get; }
@@ -267,8 +269,13 @@ internal sealed partial class SharedConfigStore {
         return replaceKnownCodes;
     }
 
-    internal void Save<T>(T settings) where T : class => Guard(() => {
-        var next = Encode(settings);
+    internal string MainPath => mainPath;
+
+    internal JObject Snapshot<T>(T settings) where T : class => Encode(settings);
+
+    internal void Save<T>(T settings) where T : class => SaveSnapshot<T>(Encode(settings));
+
+    internal void SaveSnapshot<T>(JObject next) where T : class => Guard(() => {
         var merged = (JObject)Preserve(raw, projection, next);
         var previous = Embedded(raw);
         var known = Embedded(projection);

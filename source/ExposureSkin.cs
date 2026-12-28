@@ -3,14 +3,14 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+internal sealed partial class CorruptionLink {
     // Only the two successful ShotHit branches enter here. Render thread: copy a verified
     // part id from the hit vertex and queue the contact. Never call IPC or resolve a name here.
-    private void NoteSkinContact(ExposureBurst? burst, nint from, nint target, int vertex, Vector3? ownRestNormal = null) {
-        if(burst == null || LinkEpoch == 0 || target == 0 || target != linkFrame?.Me) return;
+    internal void NoteSkinContact(ExposureBurst? burst, nint from, nint target, int vertex, Vector3? ownRestNormal = null) {
+        if(burst == null || Epoch == 0 || target == 0 || target != linkFrame?.Me) return;
         try {
             var part = "";
-            if(skins.TryGetValue(target, out var cloud) && (uint)vertex < cloud.Vertices.Count) {
+            if(Skin(target) is { } cloud && (uint)vertex < cloud.Vertices.Count) {
                 var point = cloud.Vertices[vertex];
                 var bone = cloud.Patches is { } patches && (uint)point.MainBone < patches.Length ? patches[point.MainBone].Bone : -1;
                 if((uint)bone >= cloud.BoneNames.Count && point.Bones is { Length: > 0 } && point.Weights is { Length: > 0 }) {

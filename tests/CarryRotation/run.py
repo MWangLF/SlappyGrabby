@@ -11,9 +11,11 @@ SOURCE = HERE.parents[1] / 'source'
 
 
 def extract():
-    text = (SOURCE / 'Carry.cs').read_text('utf-8-sig')
+    carry = (SOURCE / 'Carry.cs').read_text('utf-8-sig')
+    poser = (SOURCE / 'CarryPoser.cs').read_text('utf-8-sig')
+    hands = (SOURCE / 'RemoteHands.cs').read_text('utf-8-sig')
 
-    def between(start, end):
+    def between(text, start, end):
         if text.count(start) != 1:
             raise ValueError('Expected one occurrence of ' + start)
         at = text.index(start)
@@ -22,22 +24,28 @@ def extract():
     # Use real UI, persistence, sync, per-frame assignment and render math. Only the
     # host, ImGui and the game-provided inputs to the two frame blocks are stand-ins.
     return '\n'.join([
-        between('using System;', 'using Dalamud.'),
-        'namespace GrabbySlappy; public sealed partial class Plugin {',
-        between('    private sealed class CarrySide {', '    /// <summary>Your carry'),
-        between('    private sealed class CarryOne {', '    private nint carriedByOwner'),
-        between('    private Vector3[]? carryNudges', '    // ---'),
-        between('    private string CarryState()', '    // ---'),
+        between(carry, 'using System;', 'using Dalamud.'),
+        'namespace GrabbySlappy;',
+        between(carry, 'internal sealed class CarryFit {', '/// <summary>Published frame snapshot'),
+        between(hands, 'internal sealed class CarrySide {', '/// <summary>Whose something'),
+        'public sealed partial class Plugin {',
+        between(carry, '    internal sealed class CarryOne {', '    private nint carriedByOwner'),
+        between(carry, '    private Vector3[]? carryNudges', '    // ---------------------------------------------------------------- GPose'),
+        between(carry, '    internal string CarryState()', '\n}\n'),
         'void UpdateFit(CarryOne one) {',
-        between('                if(one.Fit != null && CarryNudgeAt(', '\n            }'),
+        '    if(one.Fit is { } mine) {',
+        between(carry, '                if(CarryNudgeAt(one.Slot, one.Kind)', '\n            }'),
+        '    }',
         '}',
         '''static (Vector3 Hips, Vector3 Neck, Quaternion World, Quaternion Model) Apply(
             (int Kind, bool Drag, CarryFit? Fit) c, Quaternion kTurn, Quaternion toModel,
             Vector3 hipsWorld, Vector3 neckWorld, Quaternion turnWorld) {
-            var hipsTurn = Quaternion.Normalize(toModel * turnWorld);''',
-        between('            if(!c.Drag && c.Fit != null && c.Fit.Kind == c.Kind && c.Fit.Nudge',
-                '            var hipsAt ='),
-        'return (hipsWorld, neckWorld, turnWorld, hipsTurn); } }',
+            var k = (Turn: kTurn, _unused: 0);
+            var p = (HipsWorld: hipsWorld, NeckWorld: neckWorld, TurnWorld: turnWorld, ToModel: toModel,
+                     HipsTurn: Quaternion.Normalize(toModel * turnWorld));''',
+        between(poser, '        if(!c.Drag && c.Fit != null && c.Fit.Kind == c.Kind && c.Fit.Nudge',
+                '    }\n\n    private DangleRun?'),
+        'return (p.HipsWorld, p.NeckWorld, p.TurnWorld, p.HipsTurn); } }',
     ])
 
 

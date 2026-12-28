@@ -7,22 +7,26 @@ namespace GrabbySlappy;
 
 // The fight on screen: the health bars over the fighters' heads, the numbers that float up off a hit, the fight bar
 // (the moves - movable, like the phone's bars), the invite and the knocked-out prompt.
-public sealed partial class Plugin {
-    private Vector2? fightBarDrag;
-
-    private void DrawFight(double now) {
-        if(Objects.LocalPlayer is not { } self) return;
-        if(FightActive) {
-            DrawFightBarOver(self.Address, fightMe, now, true);
-            if(fightDummyOn && testClone != 0) DrawFightBarOver(testClone, fightDummy, now, false);
-            foreach(var (ident, remote) in fightByIdent)
-                if(fightGroup.ContainsKey(ident) && remote.Fight.In) DrawFightBarOver(remote.Owner, remote.Fight, now, false);
+internal sealed partial class Fight {
+    internal void Accept(RemotePlayer remote, string name, double now) {
+        if(pairs.IdentOf(remote.Owner) is { Length: > 0 } ident) {
+            if(!fightOn) FightStart();
+            fightGone.Remove(ident);
+            FightAdd(ident, now);
+            Say($"[Slappy & Grabby] 你已开始与 {name} 打斗！使用按键 1-5 和 F，或点击打斗动作栏。输入 /slappy fight leave 退出。");
         }
-        DrawFightNumbers(now);
-        if(GameGui.GameUiHidden) return;
-        if(fightOn && !fightMe.Down && fightLeaveAt < 0) DrawFightBar(now);
-        else fightBlockButton = false;
-        if(fightMe.Down) DrawKnockedOut(now);
+    }
+
+    internal bool HasOverheads => Active || fightNumbers.Count > 0;
+
+    internal void DrawOverheads(nint self, double now, float scale) {
+        if(Active) {
+            DrawFightBarOver(self, fightMe, now, true, scale);
+            if(fightSparring.Fighting) DrawFightBarOver(fightSparring.Who, fightSparring.Side, now, false, scale);
+            foreach(var (ident, remote) in fightByIdent)
+                if(fightGroup.ContainsKey(ident) && remote.Fight.In) DrawFightBarOver(remote.Owner, remote.Fight, now, false, scale);
+        }
+        DrawFightNumbers(now, scale);
     }
 
     /// <summary>Where a fighter's head is on screen (as posed this frame - on the floor too).</summary>
@@ -35,38 +39,42 @@ public sealed partial class Plugin {
         return GameGui.WorldToScreen(head + Vector3.UnitY * above, out at);
     }
 
-    private void DrawFightBarOver(nint actor, FightSide side, double now, bool mine) {
+    private void DrawFightBarOver(nint actor, FightSide side, double now, bool mine, float scale) {
         if(actor == 0 || !FightHeadOnScreen(actor, side, now, 0.34f, out var at)) return;
-        var scale = UiScale;
         var draw = ImGui.GetForegroundDrawList();
         var size = new Vector2(96, 9) * scale;
         var min = at - new Vector2(size.X / 2, size.Y);
         var max = min + size;
         var share = Math.Clamp(side.Hp / (float)FightMaxHp, 0f, 1f);
-        draw.AddRectFilled(min - new Vector2(1, 1), max + new Vector2(1, 1), 0xD0000000, 3 * scale);
+        var pad = new Vector2(5 * scale, ImGui.GetTextLineHeight() + 6 * scale);
+        var top = min - pad;
+        var panel = size + pad + new Vector2(5 * scale);
+        draw.AddRectFilled(top, top + panel, 0xF2171616, 5 * scale);
+        draw.AddRect(top, top + panel, mine ? 0xFFD9D9D9u : 0x38FFFFFFu, 5 * scale);
+        draw.AddRectFilled(min, max, 0x38FFFFFF, 2 * scale);
         // (green, through yellow, to red as it empties)
         var colour = ImGui.GetColorU32(new Vector4(Math.Clamp(2 - 2 * share, 0, 1) * 0.9f + 0.1f, Math.Clamp(2 * share, 0, 1) * 0.8f, 0.15f, 1f));
         if(share > 0) draw.AddRectFilled(min, new Vector2(min.X + size.X * share, max.Y), colour, 2 * scale);
-        if(mine) draw.AddRect(min - new Vector2(1, 1), max + new Vector2(1, 1), 0xFFFFFFFF, 3 * scale);
-        var tag = side.Down ? "倒地" : side.Stagger ? "失衡" : side.Block ? "格挡" : string.Empty;
-        var text = tag.Length > 0 ? $"{side.Hp}  {tag}" : side.Hp.ToString();
+        var tag = side.Down ? "  击倒" : side.Stagger ? "  硬直" : side.Block ? "  格挡" : string.Empty;
+        Span<char> label = stackalloc char[24];
+        label.TryWrite($"{side.Hp}{tag}", out var length);
+        var text = label[..length];
         var textSize = ImGui.CalcTextSize(text);
         var textAt = new Vector2(at.X - textSize.X / 2, min.Y - textSize.Y - 2 * scale);
         draw.AddText(textAt + new Vector2(1, 1), 0xE0000000, text);
         draw.AddText(textAt, side.Down ? 0xFF6060FF : side.Stagger ? 0xFF40C0FF : 0xFFFFFFFF, text);
     }
 
-    private void DrawFightNumbers(double now) {
+    private void DrawFightNumbers(double now, float scale) {
         if(fightNumbers.Count == 0) return;
         var draw = ImGui.GetForegroundDrawList();
-        var scale = UiScale;
         foreach(var (actor, text, colour, at, size) in fightNumbers) {
             var age = (float)(now - at);
             if(age < 0 || age > 1.1f) continue;
             FightSide? side = null;
             if(Objects.LocalPlayer is { } self && self.Address == actor) side = fightMe;
-            else if(actor == testClone && actor != 0) side = fightDummy;
-            else if(RemoteFor(actor) is { } remote) side = remote.Fight;
+            else if(actor == fightSparring.Who && actor != 0) side = fightSparring.Side;
+            else if(pairs.For(actor) is { } remote) side = remote.Fight;
             if(side == null || !FightHeadOnScreen(actor, side, now, 0.62f, out var screen)) continue;
             var textSize = ImGui.CalcTextSize(text);
             // (up and a little out, quick at first; gone in the last third)
@@ -76,6 +84,45 @@ public sealed partial class Plugin {
             draw.AddText(drawAt + new Vector2(1, 1), alpha << 24, text);
             draw.AddText(drawAt, (colour & 0x00FFFFFF) | (alpha << 24), text);
         }
+    }
+
+    internal void ExpireNumbers(double now) {
+        for(var i = fightNumbers.Count - 1; i >= 0; i--)
+            if(now - fightNumbers[i].At > 1.1) fightNumbers.RemoveAt(i);
+    }
+}
+
+/// <summary>Draws the draggable fight action bar, knockout countdown overlay, overhead bars, and fight invite prompts.</summary>
+internal sealed class FightWindow(Fight fight, Consents consents, Settings config, Action Save, Pairs pairs) {
+    private static readonly string[] FightKeyNames = { "1", "2", "3", "4", "5", "F" };
+    private static readonly string[][] MoveLines = Array.ConvertAll(FightMoves, static move => move.Name.Split(' '));
+    private static readonly string[] BlockLines = { "格挡" };
+    private static readonly string DragButton = Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.ArrowsAlt) + "##fightmove";
+    private static readonly (string Label, string Key)[] DragActions = { ("移动", "拖动"), ("重置到下方居中", "双击左键") };
+    private readonly string?[] buttonTips = new string?[FightKeyNames.Length];
+    private Vector2? fightBarDrag;
+
+    internal void UpdateFight() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(!fight.UpdateFight(now, consents.FightAsked)) { consents.EndFightAsk(); return; }
+        UpdateFightAsk(now);
+        fight.ExpireNumbers(now);
+        DrawFight(now);
+    }
+
+    private readonly GameView fightHelp = new("fighthelp");
+    private void DrawFight(double now) {
+        if(Objects.LocalPlayer is not { } self) return;
+        if(fight.HasOverheads) fight.DrawOverheads(self.Address, now, UiScale);
+        if(GameGui.GameUiHidden) return;
+        if(fight.ShowBar) {
+            GamePanels.Controls(ImGui.GetBackgroundDrawList(), fightHelp, config, Save, GameRoom.Now, "打斗操作", UiScale, 1, "",
+                ("1", FightMoves[0].Name), ("2", FightMoves[1].Name), ("3", FightMoves[2].Name), ("4", FightMoves[3].Name),
+                ("5", "治疗"), ("F", "按住格挡"));
+            DrawFightBar(now);
+        }
+        else fight.BlockButton(false);
+        if(fight.Down) DrawKnockedOut(now);
     }
 
     // ---------------------------------------------------------------- the fight bar
@@ -90,20 +137,19 @@ public sealed partial class Plugin {
         var barAt = fightBarDrag ?? (config.FightBarAt is { } set ? viewport.Pos + set * viewport.Size
             : viewport.Pos + new Vector2((viewport.Size.X - bar.X) / 2, viewport.Size.Y * 0.74f));
         barAt = Vector2.Clamp(barAt, viewport.Pos, viewport.Pos + viewport.Size - bar);
-        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(barAt, ImGuiCond.Always);
         ImGui.SetNextWindowSize(bar, ImGuiCond.Always);
-        ImGui.SetNextWindowBgAlpha(0.4f);
+        ImGui.SetNextWindowBgAlpha(0f);
+        UiTheme.PinToMainViewport();
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
                     ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
-        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
+        using var theme = UiTheme.PushWindow(UiHost.Dark, floating: true);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 8 * scale);
         if(ImGui.Begin("##slappyfight", flags)) {
+            GamePanels.Panel(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), bar, scale, 1);
             // the handle: drag it to move the bar (double-click: back to where it starts)
-            ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
-            ImGui.Button(Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.ArrowsAlt) + "##fightmove", small);
-            ImGui.PopFont();
+            using(SharpFonts.Icon()) ImGui.Button(DragButton, small);
             if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0)) {
                 fightBarDrag = (fightBarDrag ?? barAt) + ImGui.GetIO().MouseDelta;
             } else if(fightBarDrag is { } dropped) {
@@ -112,20 +158,20 @@ public sealed partial class Plugin {
                 Save();
             }
             if(ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { fightBarDrag = null; config.FightBarAt = null; Save(); }
-            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) PluginTip.Show("打斗条", null, ("移动", "拖动"), ("重置到下方居中", "双击左键"));
+            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) PluginTip.Show("打斗条", null, DragActions);
 
             var blockHeld = false;
             for(var i = 0; i < 6; i++) {
                 ImGui.SameLine();
                 var pressed = FightButton(i, button, now, out var held);
                 if(i == FightBlock) blockHeld = held;
-                else if(pressed) FightUse(i);
+                else if(pressed) fight.FightUse(i);
             }
-            fightBlockButton = blockHeld;
+            fight.BlockButton(blockHeld);
 
             ImGui.SameLine();
-            if(ImGui.Button("X##fightleave", small)) FightEnd("你已退出这场打斗。");
-            if(ImGui.IsItemHovered()) PluginTip.Text("退出打斗（也可用 /slappy fight leave）。");
+            if(ImGui.Button("X##fightleave", small)) fight.FightEnd("你已退出打斗。");
+            if(ImGui.IsItemHovered()) PluginTip.Text("退出打斗（或输入 /slappy fight leave）。");
         }
         ImGui.End();
         ImGui.PopStyleVar(2);
@@ -140,12 +186,10 @@ public sealed partial class Plugin {
         Vector2 min = ImGui.GetItemRectMin(), max = ImGui.GetItemRectMax();
         var draw = ImGui.GetWindowDrawList();
         var cooldown = which < FightMoves.Length ? FightMoves[which].Cooldown : which == FightHeal ? FightHealCooldown : 0f;
-        var left = which < 5 ? (float)Math.Max(0, fightReadyAt[which] - now) : 0f;
-        var off = FightCantAct || (which < FightHeal && fightMe.Block);
-        var on = which == FightBlock && fightMe.Block;
-        var back = on ? 0xFF906030u : held && !off ? 0xFF505050u : hovered && !off ? 0xFF3C3C3Cu : 0xFF282828u;
-        draw.AddRectFilled(min, max, back, 8 * scale);
-        draw.AddRect(min, max, on ? 0xFFFFC080u : 0xFF707070u, 8 * scale);
+        var left = which < 5 ? (float)Math.Max(0, fight.ReadyAt(which) - now) : 0f;
+        var off = fight.FightCantAct || (which < FightHeal && fight.Blocking);
+        var on = which == FightBlock && fight.Blocking;
+        GamePanels.Action(draw, (min + max) / 2, size / 2, scale, off ? .55f : 1, hovered && !off, on);
         var ink = off ? 0xFF808080u : 0xFFFFFFFFu;
         if(which == FightHeal) {
             // a green +
@@ -155,8 +199,7 @@ public sealed partial class Plugin {
             draw.AddRectFilled(centre - new Vector2(arm, thick), centre + new Vector2(arm, thick), green, 2 * scale);
             draw.AddRectFilled(centre - new Vector2(thick, arm), centre + new Vector2(thick, arm), green, 2 * scale);
         } else {
-            var name = which == FightBlock ? "格挡" : FightMoves[which].Name;
-            var lines = name.Split(' ');
+            var lines = which == FightBlock ? BlockLines : MoveLines[which];
             var lineHeight = ImGui.GetTextLineHeight();
             var top = (min.Y + max.Y) / 2 - lineHeight * lines.Length / 2 + 5 * scale;
             for(var l = 0; l < lines.Length; l++) {
@@ -169,68 +212,66 @@ public sealed partial class Plugin {
         // the cooldown: a shade wiping down off it, and the seconds left
         if(left > 0 && cooldown > 0) {
             var share = Math.Clamp(left / cooldown, 0f, 1f);
-            draw.AddRectFilled(new Vector2(min.X, max.Y - (max.Y - min.Y) * share), max, 0xB0000000, 8 * scale);
+            draw.AddRectFilled(new Vector2(min.X, max.Y - (max.Y - min.Y) * share), max, 0xB0000000, 5 * scale);
             if(cooldown >= 1) {
-                var seconds = left >= 10 ? MathF.Ceiling(left).ToString("0") : left.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                Span<char> label = stackalloc char[16];
+                int length;
+                if(left >= 10) MathF.Ceiling(left).TryFormat(label, out length, "0");
+                else left.TryFormat(label, out length, "0.0", System.Globalization.CultureInfo.InvariantCulture);
+                var seconds = label[..length];
                 var width = ImGui.CalcTextSize(seconds).X;
                 draw.AddText(new Vector2((min.X + max.X - width) / 2, max.Y - ImGui.GetTextLineHeight() - 3 * scale), 0xFFFFFFFFu, seconds);
             }
         }
-        if(hovered) {
-            if(which == FightHeal) PluginTip.Text($"治疗 [{FightKeyNames[which]}]\n+{FightHealBy} 生命——每 {FightHealCooldown:0} 秒。");
-            else if(which == FightBlock) PluginTip.Text($"格挡 [{FightKeyNames[which]}]——按住\n受击伤害大减，且不会被打得摇晃。格挡时不能攻击。");
-            else {
-                var move = FightMoves[which];
-                PluginTip.Text($"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} 点伤害——每 {move.Cooldown:0.#} 秒。" +
-                    (move.Stagger > 0 ? $"\n{move.Stagger * 100:0}% 几率使其失衡：{FightStaggerTime:0} 秒内无法移动或攻击。" : string.Empty));
-            }
-        }
+        if(hovered) PluginTip.Text(buttonTips[which] ??= FightTip(which));
         return pressed && !off;
+    }
+
+    private static string FightTip(int which) {
+        if(which == FightHeal) return $"治疗 [{FightKeyNames[which]}]\n恢复 {FightHealBy} HP（冷却 {FightHealCooldown:0} 秒）。";
+        if(which == FightBlock) return $"格挡 [{FightKeyNames[which]}]（按住）\n减少所受伤害并免疫硬直。格挡期间无法攻击。";
+        var move = FightMoves[which];
+        return $"{move.Name} [{FightKeyNames[which]}]\n造成 {move.Damage} 点伤害（冷却 {move.Cooldown:0.#} 秒）。" +
+            (move.Stagger > 0 ? $"\n{move.Stagger * 100:0}% 概率造成硬直（{FightStaggerTime:0} 秒内无法移动或攻击）。" : string.Empty);
     }
 
     // ---------------------------------------------------------------- prompts
 
     /// <summary>A pair's invite waiting: accept (you're in their fight) or deny.</summary>
     private void UpdateFightAsk(double now) {
-        if(fightAsking.Length == 0) return;
-        if(!remotes.TryGetValue(fightAsking, out var remote) || remote.Owner == 0 || now - fightAskedAt > 30 || !remote.Fight.In) { fightAsking = string.Empty; return; }
-        var name = NameOf(remote.Owner);
+        if(consents.FightInvitation(now) is not { } remote) return;
+        var name = pairs.NameOf(remote.Owner);
         var message = "想和你打一场——拳打脚踢的小游戏（进行时按 1-5 和 F）。";
-        var answer = ConsentPrompt("fight", remote, name, message);
+        var answer = consents.ConsentPrompt("fight", remote, name, message);
         if(answer == ConsentChoice.Once) {
-            if(IdentOf(remote.Owner) is { Length: > 0 } ident) {
-                if(!fightOn) FightStart();
-                fightGone.Remove(ident);
-                FightAdd(ident, now);
-                Say($"[Slappy & Grabby] 你正在和 {name} 打斗！按 1-5 和 F，或用打斗条。/slappy fight leave 可以让你退出。");
-            }
-            fightAsking = string.Empty;
+            fight.Accept(remote, name, now);
+            consents.EndFightAsk();
         }
         if(answer == ConsentChoice.Deny) {
-            fightDenied[fightAsking] = DateTime.UtcNow.AddSeconds(15);
-            fightAsking = string.Empty;
+            consents.DenyConsent(ConsentKind.Fight, remote.Uid);
+            consents.EndFightAsk();
         }
     }
 
     /// <summary>Knocked out: nothing to do but get up - once the wait's over.</summary>
     private void DrawKnockedOut(double now) {
         var viewport = ImGui.GetMainViewport();
-        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size * new Vector2(0.5f, 0.42f), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
+        UiTheme.PinToMainViewport();
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking;
-        using var _ = UiTheme.PushWindow(config.PurpleTheme, floating: true);
+        using var theme = UiTheme.PushWindow(UiHost.Dark, floating: true);
         if(!ImGui.Begin("##fightdown", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(UiTheme.DangerHover, "被打倒了！");
+        ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), "被打倒了！");
         ImGui.TextUnformatted("站起来后你就会退出这场打斗。");
         ImGui.Spacing();
-        var wait = fightReviveAt - now;
+        var wait = fight.ReviveAt - now;
         var width = 200 * UiScale;
         if(wait > 0) {
             ImGui.BeginDisabled();
             ImGui.Button($"站起来（{Math.Ceiling(wait):0}）###fightrevive", new Vector2(width, 0));
             ImGui.EndDisabled();
-        } else if(ImGui.Button("站起来###fightrevive", new Vector2(width, 0))) FightRevive();
+        } else if(ImGui.Button("站起来###fightrevive", new Vector2(width, 0))) fight.FightRevive();
         ImGui.End();
     }
 }

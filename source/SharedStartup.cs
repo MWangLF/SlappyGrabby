@@ -5,32 +5,35 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+public sealed partial class Plugin : IDalamudPlugin {
     private const string DualLoad = "普通版与 UI 版只能启用一个。请关闭两版，再重新启用要使用的版本。";
     private readonly Dictionary<string, CommandInfo> ownedCommands = new();
     private SharedConfigStore store = null!;
+    private Runtime? runtime;
     private volatile string? blocked;
     private SharedConfigConflictException? pendingConflict;
     private volatile SharedConfigChoice chosenSource;
     private SharedConfigChoice confirmSource;
-    private bool initializing, migrationDirty, runtimeStarted, disposed, noticeClosed;
+    private bool initializing, disposed, noticeClosed;
     private long nextExclusiveCheck;
 
-    public Plugin() {
+    public Plugin(IDalamudPluginInterface pluginInterface) {
+        if(pluginInterface.Create<Services>() == null) throw new InvalidOperationException("Couldn't load Dalamud's services.");
         Interface.ActivePluginsChanged += PluginsChanged;
         StartWithConfig(SharedConfigChoice.None);
         Interface.UiBuilder.Draw += DrawStartupNotice;
-        Framework.Update += OnFrameworkUpdate;
+        Framework.Update += OnStartupUpdate;
     }
 
     private bool Exclusive() {
         if(blocked != null) return false;
         try {
             if(!Interface.InstalledPlugins.Any(p => p.InternalName == "GrabbySlappy" && p.IsLoaded) &&
-               !CommandNames.Any(name => Commands.Commands.TryGetValue(name, out var actual) &&
+               !SlashCommands.CommandNames.Any(name => Commands.Commands.TryGetValue(name, out var actual) &&
                    (!ownedCommands.TryGetValue(name, out var ours) || !ReferenceEquals(actual, ours)))) return true;
         } catch(Exception) { }
         blocked = DualLoad;
@@ -43,12 +46,9 @@ public sealed partial class Plugin {
 
     private void PluginsChanged(IActivePluginsChangedEventArgs args) {
         if(args.Kind == PluginListInvalidationKind.Loaded && args.AffectedInternalNames.Contains("GrabbySlappy")) blocked = DualLoad;
-        corruption?.ForgetAbsence();
-        ResetCorruption();
+        runtime?.OnPluginsChanged();
         nextExclusiveCheck = 0;
     }
-
-    private string SharedConfigDir => store?.SharedDirectory ?? Interface.GetPluginConfigDirectory();
 
     private void StartWithConfig(SharedConfigChoice choice) {
         initializing = true;
@@ -56,40 +56,52 @@ public sealed partial class Plugin {
             RequireExclusive();
             Settings.CodesApart = false;
             store ??= new SharedConfigStore(Interface.ConfigFile.DirectoryName!, Exclusive);
-            mainConfig = store.Load<Settings>(choice);
+            var loaded = store.Load<Settings>(choice);
             pendingConflict = null;
-            InitializeRuntime();
+            runtime = new Runtime(store, loaded, () => blocked != null, RegisterCommand, RemoveOwnedCommands, BlockStorage);
         } catch(SharedConfigConflictException conflict) {
             pendingConflict = conflict;
         } catch(SharedConfigException ex) {
             blocked ??= ex.Message;
-        } catch(Exception) {
+            StopRuntime();
+        } catch(Exception ex) {
+            Log.Error(ex, "[startup] UI edition initialization failed");
             blocked ??= "初始化失败。请检查存档和插件冲突后重新加载 UI 版。";
+            StopRuntime();
         } finally { initializing = false; }
     }
 
     private void BlockStorage() {
         blocked ??= "共享存档无法安全读写，UI 版已停止。请检查文件、备份和其他客户端，再重新加载。";
-        ResetCorruption();
+        runtime?.ResetCorruption();
     }
 
-    private bool RuntimeReady() {
-        if(disposed || initializing) return false;
+    private void StopRuntime() {
+        var active = runtime;
+        runtime = null;
+        if(active != null) {
+            try { active.Dispose(); } catch(Exception ex) { Log.Error(ex, "[startup] runtime stop failed"); }
+        }
+        RemoveOwnedCommands();
+    }
+
+    private void OnStartupUpdate(IFramework framework) {
+        if(disposed || initializing) return;
         var now = Environment.TickCount64;
         if(blocked == null && now >= nextExclusiveCheck) {
             nextExclusiveCheck = now + 1000;
             Exclusive();
         }
         if(blocked != null) {
-            StopRuntime();
-            return false;
+            if(runtime != null) StopRuntime();
+            return;
         }
         if(pendingConflict != null && chosenSource != SharedConfigChoice.None) {
             var choice = chosenSource;
             chosenSource = SharedConfigChoice.None;
             StartWithConfig(choice);
         }
-        return runtimeStarted && blocked == null;
+        if(runtime != null && blocked == null) runtime.OnFrameworkUpdate(framework);
     }
 
     private void RegisterCommand(string name, CommandInfo info) {
@@ -107,13 +119,15 @@ public sealed partial class Plugin {
     private void DrawStartupNotice() {
         var conflict = pendingConflict;
         if(noticeClosed || initializing || (blocked == null && conflict == null)) return;
+        using var theme = UiTheme.PushWindow(true);
+        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowSize(new Vector2(34 * ImGui.GetFontSize(), 0), ImGuiCond.Always);
-        var visible = ImGui.Begin("Slappy & Grabby UI · 共享存档###SlappyUIStorage", ImGuiWindowFlags.AlwaysAutoResize);
+        var visible = ImGui.Begin("Slappy & Grabby UI · 共享存档###SlappyUIStorage", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoDocking);
         try {
             if(!visible) return;
             if(blocked != null) {
                 ImGui.TextWrapped(blocked);
-                if(ImGui.Button("关闭提示")) noticeClosed = true;
+                if(UiTheme.SoftButton("storage_close", "关闭提示")) noticeClosed = true;
                 return;
             }
             if(conflict == null || chosenSource != SharedConfigChoice.None) return;
@@ -125,13 +139,13 @@ public sealed partial class Plugin {
             } else if(conflict.GlobalConflict) ImGui.TextWrapped("配对授权或身份绑定记录不同，将采用所选版本的记录。");
             ImGui.TextWrapped("此选择适用于全部冲突项。不会合并授权。保留旧 UI 原件，覆盖前备份普通版文件。一般设置和已有统计沿用普通版。");
             if(confirmSource == SharedConfigChoice.None) {
-                if(ImGui.Button("采用普通版")) confirmSource = SharedConfigChoice.Original;
+                if(UiTheme.SoftButton("storage_orig", "采用普通版", primary: true)) confirmSource = SharedConfigChoice.Original;
                 ImGui.SameLine();
-                if(ImGui.Button("采用旧 UI 版")) confirmSource = SharedConfigChoice.LegacyUI;
+                if(UiTheme.SoftButton("storage_legacy", "采用旧 UI 版")) confirmSource = SharedConfigChoice.LegacyUI;
             } else {
-                if(ImGui.Button(confirmSource == SharedConfigChoice.Original ? "确认采用普通版" : "确认采用旧 UI 版")) chosenSource = confirmSource;
+                if(UiTheme.SoftButton("storage_confirm", confirmSource == SharedConfigChoice.Original ? "确认采用普通版" : "确认采用旧 UI 版", primary: true)) chosenSource = confirmSource;
                 ImGui.SameLine();
-                if(ImGui.Button("返回")) confirmSource = SharedConfigChoice.None;
+                if(UiTheme.SoftButton("storage_back", "返回")) confirmSource = SharedConfigChoice.None;
             }
         } finally { ImGui.End(); }
     }
@@ -139,10 +153,31 @@ public sealed partial class Plugin {
     public void Dispose() {
         if(disposed) return;
         disposed = true;
-        Framework.Update -= OnFrameworkUpdate;
+        Framework.Update -= OnStartupUpdate;
         Interface.ActivePluginsChanged -= PluginsChanged;
         Interface.UiBuilder.Draw -= DrawStartupNotice;
         StopRuntime();
         Settings.CodesApart = false;
     }
+
+    // ---- saved by name: a settings file says "GrabbySlappy.Plugin+LeashSkinLook", "GrabbySlappy.Plugin+CardOwe",
+    // and "GrabbySlappy.Plugin+RpKeptMix" of what's in it. Under any other name they'd be lost.
+
+    /// <summary>One skin's look: the metal (colour, roughness, how metal, how bright its shine, a little glow), the leather.</summary>
+    public sealed class LeashSkinLook {
+        public Vector3 Metal;
+        public float MetalRough, Metalness = 1, Shine = 1, Glow;
+        public Vector3 Leather;
+        public float LeatherRough = 0.65f;
+        public Vector3 LeatherGlow;
+        [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore] public float[]? LeatherRow, MetalRow, PlasticRow, LiningRow;
+
+        public LeashSkinLook Copy() => (LeashSkinLook)MemberwiseClone();
+    }
+
+    /// <summary>What's still to be paid after a card table: saved by this name too.</summary>
+    public sealed class CardOwe { public string Who = string.Empty, Uid = string.Empty, Name = string.Empty; public long Much, GilThen; public bool Mine, Sent, Apart, Theirs; public DateTime When; }
+
+    /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
+    public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }
 }

@@ -4,7 +4,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
-// Keep the styling local to the tooltip, including tooltips opened from disabled controls.
+// Keep the styling local to the tooltip/popup and synced with UiTheme light/dark themes.
 internal static class PluginTip {
     private static void PushStyle() {
         var font = ImGui.GetFontSize();
@@ -25,6 +25,7 @@ internal static class PluginTip {
     }
 
     internal static void Begin() {
+        UiTheme.PinToMainViewport();
         PushStyle();
         ImGui.BeginTooltip();
     }
@@ -36,6 +37,7 @@ internal static class PluginTip {
 
     internal static bool BeginPopup(string id, bool contextItem = false) {
         if(!contextItem && !ImGui.IsPopupOpen(id)) return false;
+        UiTheme.PinToMainViewport();
         PushStyle();
         if(contextItem ? ImGui.BeginPopupContextItem(id) : ImGui.BeginPopup(id)) return true;
         PopStyle();
@@ -101,12 +103,15 @@ internal static class PluginTip {
 
     internal static float BadgeWidth(string key, Vector2 padding) => ImGui.CalcTextSize(key).X + 2 * padding.X;
 
+    internal static void BadgeBack(ImDrawListPtr draw, Vector2 min, Vector2 max, float rounding, bool active, float alpha) {
+        var fill = active ? UiTheme.AccentSoft : UiTheme.FrameBg;
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(UiTheme.WithAlpha(fill, fill.W * alpha)), rounding);
+    }
+
     internal static void Badge(string key, Vector2 at, Vector2 padding, float height, bool active = false) {
         var draw = ImGui.GetWindowDrawList();
         var size = new Vector2(BadgeWidth(key, padding), height);
-        var bg = active ? UiTheme.AccentSoft : UiTheme.TileBg;
-        draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), padding.X);
-        draw.AddRect(at, at + size, ImGui.GetColorU32(active ? UiTheme.BorderActive : UiTheme.BorderSubtle), padding.X);
+        BadgeBack(draw, at, at + size, padding.X, active, 1);
         draw.AddText(at + padding, ImGui.GetColorU32(active ? UiTheme.Highlight : UiTheme.Text), key);
     }
 }

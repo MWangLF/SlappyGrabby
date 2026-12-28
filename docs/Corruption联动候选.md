@@ -108,6 +108,13 @@
   - **角色名牌上方状态（`/slappy status`，`CharacterStatus.cs`、`StatusLine.cs`，`stl`）**：源码明确限定为纯文字展示，**不授予任何互动权限**（且受 `LalaGuard` 过滤成人项），不作为 Corruption 授权或状态依据。
   - **Honorific 统计称号联动（`HonorificTitle.cs`、`StatTitle.cs`）**：仅单向将既有本地统计数字经 Honorific IPC 显示在名牌上，不产生新的互动、精液或高潮事件。
   - **授权队列、默认授权跟随与渲染安全重构（`ConsentRules.cs`、`AutoPairPref.Own`/`LewdOk`、`SyncPair.LewdOk`、`UiTidy.cs`、`ElbowHandle.cs`）**：优化授权弹窗排队防误触、自动配对权限跟随默认页、18+ 抱姿/牵引绳独立二次确认以及 `UiTidy` 堆栈保护；经源码审计与 `WireExposure` / `SkinExposure` / `ExposureContract` 回归验证，未触碰 Exposure v1 冻结契约与 `cl`/`cx` 真实命中边界。
+- `0.2.13.0`（`UI-0.2.14`）：经评估本轮新增功能均不构成新的 Corruption 联动候选，全部归档如下：
+  - **小游戏中心（`/slappy games`：`GamesWindow.cs`、`RpGames*.cs`、`RpRace*.cs`、`RpPool*.cs`、`RpCards*.cs`、`RpBoard*.cs`、`RpGameHidesHud`）**：弹珠峡谷卡丁车赛、黑八台球、德州扑克、21 点、欧式轮盘、国际象棋、跳棋及小游戏时隐藏游戏界面，均为纯 SFW 多人娱乐与桌面棋牌玩法，不涉及高潮、精液或受孕。
+  - **烟花道具与发射菜单（`FireMenuWindow.cs`、`RpFire*.cs`、`RpFire` / `RpFireLight` / `RpFireSoft`）**：纯角色扮演烟花燃放、光照与柔光效果，不涉及高潮、液体或 Corruption 状态。
+  - **本地演员预设（`ActorPresetsWindow.cs`、`ActorPresets.cs`）**：延续 A-01 本地演员隔离边界，仅本地保存与载入演员组合配置，不包含真实玩家身份、授权或 Exposure 上报。
+  - **全局 18+ 选项显隐开关与投掷物 / 18+ 液体独立权限（`AdultOptions.cs`、`ShowNsfwOptions`、`DefThrowOk` / `DefFluidsOk`、`ThrowOk` / `FluidsOk`、`Consents.Touch.PairFluidsAllowed`）**：`ShowNsfwOptions` 仅控制界面 18+ 入口与设置项可见性；`ThrowOk` 属纯道具投掷权限；`PairFluidsAllowed` 已接入既有 `CorruptionLink.ObserveRemoteClimax` 的远端射精暴露授权守卫，在完全维持 Exposure v1 冻结契约（`ApiVersion = 2`、`ExposureApiVersion = 1`、9 字段 JSON、`kind` 仅限 `layer | creampie | drip-end | clean | reset`）与 `cl`/`cx` 真实命中边界的前提下收窄液体暴露范围，不新增契约字段或独立联动开关。
+  - **DPS 空闲手自动搭放（`DpsRestHands`、`RestingHands.cs`）**：纯 DPS 期间空闲手臂自然贴合姿态优化，不改变既有 DPS 兴奋度、高潮或受孕判定门槛。
+  - **同步码静默接管、诊断信息与支持日志、游戏画面绘制总开关与 Honorific 统计称号完善（`CodeTrust.cs`、`SupportLog.cs`、`SupportSettings.cs`、`SettingsConnection.cs`、`/slappy mark`、`DrawInPicture`、`HonorificTitle.cs`）**：纯配对重连、白名单脱敏诊断导出（`SupportSettings.May` 排除密钥、同步码与角色名）、画面绘制隔离与单向名牌展示；本轮六层模块化重构经 `ExposureContract` / `WireExposure` / `SkinExposure` / `Link` 回归验证未触碰 Exposure v1 冻结契约。
 
 ---
 

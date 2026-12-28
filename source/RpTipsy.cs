@@ -18,7 +18,7 @@ internal sealed class RpTipsy {
     /// <summary>...in a word or two, the high with it.</summary>
     internal static string Feels(float drunk, float high) {
         var smoked = high < .04f ? null : high < .3f ? "有点上头" : high < .7f ? "飘飘然" : "嗨翻了";
-        return drunk < .06f && smoked != null ? smoked : Name(drunk) + (smoked != null ? "，" + smoked : string.Empty);
+        return drunk < .06f && smoked != null ? char.ToUpperInvariant(smoked[0]) + smoked[1..] : Name(drunk) + (smoked != null ? ", " + smoked : string.Empty);
     }
 
     internal void Drank(float share, float drinksInIt) => glass = MathF.Min(glass + share * drinksInIt, Deep);

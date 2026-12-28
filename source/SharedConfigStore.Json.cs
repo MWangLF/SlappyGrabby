@@ -106,7 +106,9 @@ internal sealed partial class SharedConfigStore {
             if(item is not JObject pair || pair[identifier]?.Type != JTokenType.String ||
                string.IsNullOrWhiteSpace((string?)pair[identifier]) || !seen.Add((string)pair[identifier]!)) throw Invalid();
             foreach(var p in pair.Properties()) {
-                if((p.Name.EndsWith("Ok", StringComparison.Ordinal) || p.Name == "Paused") && p.Value.Type != JTokenType.Boolean)
+                if(p.Name is "ThrowOk" or "FluidsOk") {
+                    if(p.Value.Type is not (JTokenType.Boolean or JTokenType.Null)) throw Invalid();
+                } else if((p.Name.EndsWith("Ok", StringComparison.Ordinal) || p.Name == "Paused") && p.Value.Type != JTokenType.Boolean)
                     throw Invalid();
                 if(p.Name == "Uid" && p.Value.Type != JTokenType.String)
                     throw Invalid();
@@ -182,6 +184,8 @@ internal sealed partial class SharedConfigStore {
             if(IsAccess(p.Name) && p.Name is not ("AutoPairPrefs" or "CodePins")) {
                 if(p.Name is "PairEmotes" or "AnimSync") {
                     if(p.Value.Type != JTokenType.Integer || (long)p.Value is < 0 or > 2) throw Invalid();
+                } else if(p.Name is "DefThrowOk" or "DefFluidsOk") {
+                    if(p.Value.Type is not (JTokenType.Boolean or JTokenType.Null)) throw Invalid();
                 } else if(p.Value.Type != JTokenType.Boolean) throw Invalid();
             }
         if(main["AutoPairPrefs"] != null) ValidatePairs(main["AutoPairPrefs"], "Ident");

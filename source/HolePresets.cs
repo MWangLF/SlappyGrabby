@@ -13,108 +13,100 @@ public sealed class HolePreset {
 
 // Hole presets (Configure Holes, at its top): the three spots saved under a name, loaded again or deleted (asked first).
 // In GPose they load into the actor picked - its spots for GPose only - and can be saved from there too.
-public sealed partial class Plugin {
+internal sealed class HolePresets(ActorSettings actorSettings, DpsProfiles profiles, Func<nint, string> gposeActorName, Action save) {
+    private Settings config => actorSettings.Yours();
     private string holePresetName = string.Empty;
     private int holePresetPicked = -1;
-    private HolePreset? pendingHolePresetDelete;
+    private int holePresetDelete = -1;
+    private bool holePresetDeleteAsk;
 
-    private static DpsHole CopyHole(DpsHole h) => new() {
-        Set = h.Set, At = h.At, Way = h.Way, InOut = h.InOut, Tilt = h.Tilt, Turn = h.Turn, StartBy = h.StartBy,
-        MidAlong = h.MidAlong, Mid = h.Mid, Inside = h.Inside,
-    };
-
-    /// <summary>One of these settings' spots - as it comes until set up.</summary>
-    private static DpsHole HoleIn(Settings s, int which) {
-        if(DpsHand(which)) return DpsHandSpot;
-        if(which == DpsTits) return DpsTitsSpot;
-        if(s.DpsHoles == null || s.DpsHoles.Length != 3) s.DpsHoles = new DpsHole[3];
-        if(s.DpsHoles[which] is not { Set: true }) s.DpsHoles[which] = DpsDefault(which);
-        return s.DpsHoles[which];
+    private void Apply(List<HolePreset> presets, int i, Settings target) {
+        holePresetPicked = i;
+        holePresetName = presets[i].Name;
+        target.DpsHoles = new DpsHole[3];
+        for(var h = 0; h < 3; h++) target.DpsHoles[h] = presets[i].Holes is { Length: 3 } saved && saved[h] is { Set: true } one ? CopyHole(one) : DpsDefault(h);
+        profiles.Refresh(target);
+        save();
+        Say($"[Slappy & Grabby] 已{(target != config ? $"为 {gposeActorName(actorSettings.EditedActor)} " : string.Empty)}加载穴预设「{presets[i].Name}」。");
     }
 
-    /// <summary>Whose spots Configure Holes shows: in GPose the actor picked (or you there) - else yours.</summary>
-    internal nint HoleActor => gposeEditing != 0 && SceneMode ? gposeEditing : Client.IsGPosing ? SelfActor()?.Address ?? 0 : Objects.LocalPlayer?.Address ?? 0;
+    private void Save(List<HolePreset> presets, string name, int existing, Settings target) {
+        var preset = new HolePreset { Name = name };
+        for(var h = 0; h < 3; h++) preset.Holes[h] = CopyHole(HoleIn(target, h));
+        if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
+        holePresetPicked = existing >= 0 ? existing : presets.Count - 1;
+        save();
+        Say($"[Slappy & Grabby] 已保存穴预设「{name}」。");
+    }
+
+    private void Remove(List<HolePreset> presets) {
+        var gone = presets[holePresetDelete].Name;
+        presets.RemoveAt(holePresetDelete);
+        if(holePresetPicked == holePresetDelete) holePresetPicked = -1;
+        else if(holePresetPicked > holePresetDelete) holePresetPicked--;
+        holePresetDelete = -1;
+        save();
+        Say($"[Slappy & Grabby] 已删除穴预设「{gone}」。");
+    }
 
     /// <summary>(Configure Holes, the GPose window) pick a preset to load the spots, save them as one, delete one.</summary>
-    internal bool HolePresetsBar(float scale, float width = 200f) {
-        mainConfig.HolePresets ??= new List<HolePreset>();
-        var presets = mainConfig.HolePresets;
-        var askDelete = false;
-        var target = EditingSettings;   // (GPose: the actor picked's own - else yours)
+    internal bool Draw(float scale, float width = 200f) {
+        config.HolePresets ??= new List<HolePreset>();
+        var presets = config.HolePresets;
+        var target = actorSettings.Editing;   // (GPose: the actor picked's own - else yours)
         if(holePresetPicked >= presets.Count) holePresetPicked = -1;
         var changed = false;
-        var preview = holePresetPicked >= 0 ? presets[holePresetPicked].Name : "穴预设";
-        if(UiTheme.BeginAnimatedCombo("##holepresets", preview, width * scale, maxHeight: 240f, minPopupWidth: width * scale)) {
+        ImGui.SetNextItemWidth(width * scale);
+        if(ImGui.BeginCombo("##holepresets", holePresetPicked >= 0 ? presets[holePresetPicked].Name : "穴预设")) {
             if(presets.Count == 0) ImGui.TextDisabled("还没有保存过。");
             for(var i = 0; i < presets.Count; i++) {
                 ImGui.PushID(i);
                 var deleteWidth = ImGui.CalcTextSize("删除").X + ImGui.GetStyle().FramePadding.X * 2;
                 if(ImGui.Selectable(presets[i].Name, i == holePresetPicked, ImGuiSelectableFlags.None, new Vector2(ImGui.GetContentRegionAvail().X - deleteWidth - ImGui.GetStyle().ItemSpacing.X, 0))) {
-                    holePresetPicked = i;
-                    holePresetName = presets[i].Name;
-                    target.DpsHoles = new DpsHole[3];
-                    for(var h = 0; h < 3; h++) target.DpsHoles[h] = presets[i].Holes is { Length: 3 } saved && saved[h] is { Set: true } one ? CopyHole(one) : DpsDefault(h);
-                    if(target != mainConfig && gposeEditing != 0) RebuildStyle(gposeEditing);
-                    Save();
-                    Say($"[Slappy & Grabby] 已载入穴预设“{presets[i].Name}”{(target != mainConfig ? $"（{GposeActorName(gposeEditing)}）" : string.Empty)}。");
+                    Apply(presets, i, target);
                     changed = true;
-                    UiTheme.CloseCurrentCombo();
                 }
                 ImGui.SameLine();
-                if(ImGui.SmallButton("删除")) { pendingHolePresetDelete = presets[i]; askDelete = true; UiTheme.CloseCurrentCombo(); }
+                if(ImGui.SmallButton("删除")) { holePresetDelete = i; holePresetDeleteAsk = true; ImGui.CloseCurrentPopup(); }
                 ImGui.PopID();
             }
-            UiTheme.EndAnimatedCombo();
+            ImGui.EndCombo();
         }
         ImGui.SameLine();
-        if(ImGui.Button("保存##holepresetsave")) { if(holePresetName.Length == 0) holePresetName = $"穴 {presets.Count + 1}"; UiTheme.OpenPopup("##holepresetname"); }
-        if(UiTheme.BeginPopup("##holepresetname", 240f * scale)) {
-            ImGui.TextUnformatted("把这些位置保存为：");
+        if(ImGui.Button("保存##holepresetsave")) { if(holePresetName.Length == 0) holePresetName = $"穴 {presets.Count + 1}"; ImGui.OpenPopup("##holepresetname"); }
+        if(PluginTip.BeginPopup("##holepresetname")) {
+            ImGui.TextUnformatted("将穴位位置保存为：");
             ImGui.SetNextItemWidth(220 * scale);
-            if(UiTheme.IsPopupAppearing) ImGui.SetKeyboardFocusHere();
+            if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
             var enter = ImGui.InputText("##holepresetnameinput", ref holePresetName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
             var name = holePresetName.Trim();
             var existing = presets.FindIndex(p => p.Name == name);
-            if(existing >= 0) ImGui.TextDisabled("（这个名字已被占用：会覆盖保存）");
+            if(existing >= 0) ImGui.TextDisabled("名称已存在，保存将会覆盖原预设。");
             if(name.Length == 0) ImGui.BeginDisabled();
-            if((UiTheme.SoftButton("holepreset_save_ok", existing >= 0 ? "覆盖保存" : "保存", primary: true) || enter) && name.Length > 0) {
-                var preset = new HolePreset { Name = name };
-                for(var h = 0; h < 3; h++) preset.Holes[h] = CopyHole(HoleIn(target, h));
-                if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
-                holePresetPicked = existing >= 0 ? existing : presets.Count - 1;
-                Save();
-                Say($"[Slappy & Grabby] 已保存穴预设“{name}”。");
-                UiTheme.CloseCurrentPopup();
+            if((ImGui.Button(existing >= 0 ? "覆盖" : "保存") || enter) && name.Length > 0) {
+                Save(presets, name, existing, target);
+                ImGui.CloseCurrentPopup();
             }
             if(name.Length == 0) ImGui.EndDisabled();
             ImGui.SameLine();
-            if(UiTheme.SoftButton("holepresetcancel", "取消")) UiTheme.CloseCurrentPopup();
-            UiTheme.EndPopup();
+            if(ImGui.Button("取消##holepresetcancel")) ImGui.CloseCurrentPopup();
+            PluginTip.EndPopup();
         }
-        if(askDelete) UiTheme.OpenPopup("##holepresetdelete");
-        if(UiTheme.BeginPopup("##holepresetdelete", 220f * scale)) {
-            // Multiple windows can draw this bar. Only the open confirmation owns the selection.
-            var holePresetDelete = pendingHolePresetDelete == null ? -1 : presets.IndexOf(pendingHolePresetDelete);
-            if(holePresetDelete < 0) UiTheme.CloseCurrentPopup();
+        if(holePresetDeleteAsk) { holePresetDeleteAsk = false; ImGui.OpenPopup("##holepresetdelete"); }
+        if(PluginTip.BeginPopup("##holepresetdelete")) {
+            if(holePresetDelete < 0 || holePresetDelete >= presets.Count) ImGui.CloseCurrentPopup();
             else {
-                ImGui.TextUnformatted($"删除穴预设“{presets[holePresetDelete].Name}”？此操作无法撤销。");
+                ImGui.TextUnformatted($"确定删除穴预设「{presets[holePresetDelete].Name}」？此操作无法撤销。");
                 ImGui.Spacing();
-                if(UiTheme.SoftButton("holepresetyes", "删除", width: 90 * scale, danger: true)) {
-                    var gone = presets[holePresetDelete].Name;
-                    presets.RemoveAt(holePresetDelete);
-                    if(holePresetPicked == holePresetDelete) holePresetPicked = -1;
-                    else if(holePresetPicked > holePresetDelete) holePresetPicked--;
-                    pendingHolePresetDelete = null;
-                    Save();
-                    Say($"[Slappy & Grabby] 已删除穴预设“{gone}”。");
-                    UiTheme.CloseCurrentPopup();
+                if(ImGui.Button("删除##holepresetyes", new Vector2(90 * scale, 0))) {
+                    Remove(presets);
+                    ImGui.CloseCurrentPopup();
                 }
                 ImGui.SameLine();
-                if(UiTheme.SoftButton("holepresetno", "取消", width: 90 * scale)) { pendingHolePresetDelete = null; UiTheme.CloseCurrentPopup(); }
+                if(ImGui.Button("取消##holepresetno", new Vector2(90 * scale, 0))) { holePresetDelete = -1; ImGui.CloseCurrentPopup(); }
             }
-            UiTheme.EndPopup();
-        }
-        if(!UiTheme.AnyPopupVisible) pendingHolePresetDelete = null;
+            PluginTip.EndPopup();
+        } else if(!holePresetDeleteAsk) holePresetDelete = -1;
         return changed;
     }
 }

@@ -37,8 +37,8 @@
     "Name": "Slappy & Grabby（中文版 · UI重做版）",
     "InternalName": "GrabbySlappyUI",
     "IconUrl": "https://raw.githubusercontent.com/MWangLF/SlappyGrabby/refs/heads/ui-purple/images/peach-cat.png",
-    "AssemblyVersion": "0.1.1934",
-    "Description": "【UI 重做版 · 仅限 18+】立体扁平化圆角双主题（点击左上角小猫切换雾紫/白桃粉），支持主窗与迷你条平滑过渡、侧边标签与顶部图标分组设置。完整同步中文版全部功能（基于上游 0.1.1933，含抓取拍打、手搭物体、牵手抱起、牵引绳、DPS、液体、悬浮快捷栏、Plappy 动画同步、手机拍照与群像、手势表情、RP 道具与零食/运动/投掷打碎/递交喂食/微醺咖啡因/听觉晕倒、名牌状态、Honorific 统计称号、手持与遥控玩具、本地演员及 GPose/Brio 兼容等）。与普通版共用存档，请只启用一版；支持可选 Corruption 联动（默认关闭）。输入 /slappy 打开。",
+    "AssemblyVersion": "0.2.14",
+    "Description": "【UI 重做版 · 仅限 18+】立体扁平化圆角双主题（点击左上角小猫切换雾紫/白桃粉），支持主窗与迷你条平滑过渡、侧边标签与顶部图标分组设置。完整同步中文版全部功能（基于上游 0.2.13.0，含抓取拍打、手搭物体、牵手抱起、牵引绳、DPS 与空闲手搭放、液体、悬浮快捷栏、Plappy 动画同步、手机拍照与群像、手势表情、RP 道具与烟花/零食/投掷打碎/递交喂食/微醺咖啡因/听觉晕倒、小游戏中心、名牌状态、Honorific 统计称号、手持与遥控玩具、本地演员与预设、18+ 显隐开关、诊断日志及 GPose/Brio 兼容等）。与普通版共用存档，请只启用一版；支持可选 Corruption 联动（默认关闭）。输入 /slappy 打开。",
     "ApplicableVersion": "any",
     "Tags": [
       "physics",
@@ -58,12 +58,12 @@
     "Punchline": "立体扁平化圆角双主题、丝滑迷你条与分组设置（18+）",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/MWangLF/SlappyGrabby/tree/ui-purple",
-    "TestingAssemblyVersion": "0.1.1934",
+    "TestingAssemblyVersion": "0.2.14",
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.1.1934",
-    "DownloadLinkTesting": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.1.1934",
-    "DownloadLinkUpdate": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.1.1934",
-    "LastUpdate": 1798424530,
-    "DownloadCount": 99
+    "DownloadLinkInstall": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.14",
+    "DownloadLinkTesting": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.14",
+    "DownloadLinkUpdate": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.14",
+    "LastUpdate": 1798485841,
+    "DownloadCount": 116
   }
 ]

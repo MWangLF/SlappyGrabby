@@ -15,6 +15,7 @@ internal sealed record AnimSays(bool Host, int People, long Start, AnimStep Step
 /// <summary>Someone your packet goes to: whether they've said yes, the last they said, whether their Plappy runs (null: not known).</summary>
 internal sealed record AnimPerson(string Name, bool Yes, AnimSays? Says, bool? HasPlugin);
 
+/// <summary>Status badge category for a Plappy partner animation row in the Right Now view.</summary>
 internal enum AnimMark { Idle, Asked, Working, Ready, Playing, Over }
 
 /// <summary>A row of Right Now.</summary>
@@ -43,6 +44,11 @@ internal static class AnimStatus {
         } catch(Exception e) when(e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { return null; }
     }
 
+    /// <summary>Whether playing <paramref name="uid"/>'s would end one you're in or have asked for (<paramref name="to"/>: who you tell
+    /// about it, null: nobody). Not when it's with them: two who ask each other at once end up in one of the two.</summary>
+    public static bool Ends(string uid, IReadOnlyList<string>? to, AnimSays? mine) =>
+        to != null && !to.Contains(uid) && mine is not { Host: false, Step: AnimStep.Failed };
+
     /// <summary>The one you're in or have asked for. <paramref name="title"/> null: you tell nobody about one - it plays only here, if
     /// it does (<paramref name="held"/>: Plappy has hold of someone).</summary>
     public static List<AnimRow> Rows(string? title, AnimSays? mine, IReadOnlyList<AnimPerson> people, bool held) {
@@ -51,7 +57,7 @@ internal static class AnimStatus {
             if(held) rows.Add(new(AnimMark.Playing, Animation, "播放中"));
             return rows;
         }
-        var name = title.Length > 0 ? $"“{title}”" : "某段动画";
+        var name = title.Length > 0 ? $"\"{title}\"" : "某段动画";
         var names = Names(people.Select(p => p.Name).ToList());
 
         // (you said yes to someone's: they're the only one you tell)
@@ -59,7 +65,7 @@ internal static class AnimStatus {
             var host = people.Count > 0 ? people[0].Says : null;
             if(mine.Step == AnimStep.Failed) rows.Add(new(AnimMark.Over, Animation, $"{name} 未能启动"));
             else if(host is { Host: true, Start: not 0 }) rows.Add(new(AnimMark.Playing, Animation, $"{name}：正与 {names}{More(host.People - 2)} 一起播放"));
-            else rows.Add(new(mine.Step == AnimStep.Ready ? AnimMark.Ready : AnimMark.Working, Animation, $"{name}：" + mine.Step switch {
+            else rows.Add(new(mine.Step == AnimStep.Ready ? AnimMark.Ready : AnimMark.Working, Animation, $"{name}: " + mine.Step switch {
                 AnimStep.Looking => "正在你的 Mod 中查找",
                 AnimStep.Missing => $"你的 Mod 中没有该文件，等待 {names} 发送",
                 AnimStep.Preparing => "正在就位",
@@ -72,14 +78,14 @@ internal static class AnimStatus {
         var unanswered = people.Count(p => !p.Yes);
         // (packets of a Plappy this doesn't know: who said yes, and whether it has hold of you, is known all the same)
         if(mine == null && unanswered == 0) {
-            rows.Add(new(held ? AnimMark.Playing : AnimMark.Working, Animation, $"{name}：与 {names} {(held ? "播放中" : "准备中")}"));
+            rows.Add(new(held ? AnimMark.Playing : AnimMark.Working, Animation, $"{name}：与 {names} {(held ? "正在播放" : "准备中")}"));
             return rows;
         }
         var what = unanswered > 0 ? YouAsked : Animation;
-        if(people.All(p => p.Yes && p.Says?.Step == AnimStep.Ready)) rows.Add(new(AnimMark.Working, what, $"{name}：{names} 已就绪，正在就位"));
+        if(people.All(p => p.Yes && p.Says?.Step == AnimStep.Ready)) rows.Add(new(AnimMark.Working, what, $"{name}：{names} 已就绪，正在为你调整位置"));
         else if(people.Count == 1) {
             var (mark, state) = Theirs(people[0]);
-            rows.Add(new(mark, what, $"{name}：{people[0].Name} {state}"));
+            rows.Add(new(mark, what, $"{name}: {people[0].Name} {state}"));
         } else {
             rows.Add(new(unanswered > 0 ? AnimMark.Asked : AnimMark.Working, what,
                 unanswered > 0 ? $"{name}：{people.Count - unanswered} / {people.Count} 人已同意" : $"{name}：{people.Count(p => p.Says?.Step == AnimStep.Ready)} / {people.Count} 人已就绪"));
@@ -110,7 +116,7 @@ internal static class AnimStatus {
         0 => "某人",
         1 => names[0],
         2 => $"{names[0]} 和 {names[1]}",
-        _ => $"{names[0]}、{names[1]}{More(names.Count - 2)}",
+        _ => $"{names[0]}, {names[1]}{More(names.Count - 2)}",
     };
 
     private static string More(int count) => count > 0 ? $" 等另外 {count} 人" : string.Empty;

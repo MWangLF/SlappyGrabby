@@ -29,7 +29,7 @@ def models(src, *, simulate_normal=False):
     def one(pattern, file):
         matches = list(re.finditer(pattern, read(file), re.M | re.S))
         if len(matches) != 1:
-            raise ValueError(f'Unexpected declaration in {file}')
+            raise ValueError(f'Unexpected declaration in {file} for {pattern}')
         return matches[0][0]
 
     def model(file, name):
@@ -41,7 +41,11 @@ def models(src, *, simulate_normal=False):
         print(f'Ordinary Settings from {NORMAL.parent.name}/source {version}', flush=True)
     declarations = [f'''using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using System.Reflection;
+using System.Text.Json;
+using PresetSettings = GrabbySlappy.Settings;
 [assembly: System.Reflection.AssemblyVersion("{version}")]
 namespace GrabbySlappy;
 // Only the SDK's configuration contract and virtual-key constants are needed.
@@ -50,7 +54,7 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
                     one(r'^public enum ZoneKind \{[^\n]+\}', 'Physics.cs'),
                     one(r'^public enum MainSection \{[^\n]+\}', 'MainLayout.cs'),
                     one(r'^internal static class MainLayout \{.*?^\}', 'MainLayout.cs')]
-    settings = model('Plugin', 'Settings')
+    settings = model('Settings', 'Settings')
     if simulate_normal:
         # Compile a separate ordinary Settings type with no UI-only members.
         for field in ('    public bool PurpleTheme = true;',
@@ -61,59 +65,77 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
     declarations.append(settings)
     for file, names in {
         'Sync': ['SyncPair', 'CharacterSync', 'AutoPairPref', 'CodePin'],
-        'OptionsWindow': ['HandStroke', 'UndressPiece'], 'PhonePose': ['PhonePose'],
+        'OptionsWindow': ['HandStroke'], 'Undress': ['UndressPiece'], 'PhonePose': ['PhonePose'],
         'Dps': ['DpsHole'], 'DpsPresets': ['DpsPreset', 'DpsPresetPair'],
         'HolePresets': ['HolePreset'], 'HandSigns': ['SignPlace'],
-        'IdleFace': ['IdleFacePreset'],
+        'IdleFace': ['IdleFacePreset'], 'ActorPreset': ['ActorLink', 'ActorPreset', 'ActorAssignment'],
         'Cages': ['CageSetup'], 'PairAudio': ['PairAudioSettings'],
         'ToyLink': ['ToyRoute'], 'RemoteToy': ['RemoteToyGear'],
         'QuickBarData': ['QuickBarSettings'], 'HonorificTitle': ['HonorificStat'],
     }.items():
         declarations.extend(model(file, name) for name in names)
-    # This empty container preserves the nested type's CLR name. No initializer or plugin code.
-    declarations.extend(['public static class Plugin {', model('LeashSkins', 'LeashSkinLook'),
-                         one(r'^ +public sealed class RpKeptMix\b[^\n]+', 'RpColour.cs'),
-                         one(r'^ +internal const string DefaultToysUrl = "[^"\n]*";', 'Toys.cs'),
-                         one(r'^ +internal static RemoteToyGear\[\] RemoteToyDefaults\(\) => .*?^ +\};', 'RemoteToy.cs'), '}'])
+    # This empty container preserves the nested types' CLR names. No initializer or plugin code.
+    nested_src = 'SharedStartup' if (src / 'SharedStartup.cs').is_file() else 'Plugin'
+    declarations.extend([
+        'public static class Plugin {',
+        model(nested_src, 'LeashSkinLook'),
+        one(r'^ +public sealed class CardOwe\b[^\n]+', nested_src + '.cs'),
+        one(r'^ +public sealed class RpKeptMix\b[^\n]+', nested_src + '.cs'),
+        '}',
+    ])
     # Both assemblies run their own preset and migration code. No plugin constructor,
     # services, live actors or file access. Only the UI side needs the save path.
-    declarations.insert(0, 'using System.Linq;\nusing System.Text.Json;\nusing System.Reflection;')
     declarations.extend(['''public sealed class SaveFixture(Settings settings) {
     private readonly Settings mainConfig = settings;
-    private Settings EditingSettings => mainConfig;
-    private static nint gposeEditing => 0;
-    private static void RebuildStyle(nint actor) => throw new InvalidOperationException();
-    private static class Log { public static void Warning(string text) => throw new InvalidOperationException(); }
+    private Settings config => mainConfig;
+    private sealed class ProfilesStub { internal void Refresh(Settings s) { } }
+    private sealed class ActorsStub { internal (nint, string)[] DpsPoseActors() => [(1, "A"), (2, "B")]; }
+    private sealed class PosedStub(SaveFixture owner) {
+        internal void ClearWithKinds() { owner.dpsPose.Clear(); owner.dpsPoseKinds.Clear(); }
+        internal void AddFromPreset(nint from, nint to, int spot, int kind) { owner.dpsPose.Add((from, to, spot)); if(kind != 0) owner.dpsPoseKinds[(from, to, spot)] = kind; }
+    }
+    private sealed class StoreStub { internal void Flush() { } }
+    private readonly ProfilesStub profiles = new();
+    private readonly ActorsStub dpsActors = new();
+    private readonly StoreStub store = new();
+    private PosedStub posedDps => new(this);
+    private static class Log {
+        public static void Warning(string text) => throw new InvalidOperationException();
+        public static void Trace(string tag, string text) { }
+        public static void Event(string tag, string text) { }
+    }
     private static class Client { public static bool IsGPosing => true; }
-    private static (nint, string)[] DpsPoseActors() => [(1, "A"), (2, "B")];
     public readonly List<(nint, nint, int)> dpsPose = new();
     public readonly Dictionary<(nint, nint, int), int> dpsPoseKinds = new();
-    private void DpsPoseAdd(nint from, nint to, int spot) => dpsPose.Add((from, to, spot));
     private static void Say(string text) { }
     private static void Save() { }
-    private static void ClearPairAudio() { }
-    public string Preset() => DpsPresetSave();
-    public void Apply(DpsPreset preset) => DpsPresetLoad(preset);
+    private static void save() { }
+    private static void clearSounds() { }
+    public string Preset() => DpsPresetSave(mainConfig);
+    public void Apply(DpsPreset preset) => DpsPresetLoad(preset, mainConfig);
     public void Migrate() {
         Settings.CodesApart = false;
         var config = mainConfig;''',
-        one(r'^        if\(config\.PenisDefaults < 8\) [^\n]+\n(?: *//[^\n]*\n)*        if\(config\.PenisDefaults < 9\) [^\n]+', 'Plugin.cs'),
+        one(r'^        if\(config\.PenisDefaults < 8\) [^\n]+\n(?: *//[^\n]*\n)*        if\(config\.PenisDefaults < 9\) [^\n]+', 'Migrations.cs'),
         '    }',
         one(r'^    internal static readonly Settings SettingsDefaults = [^\n]+;', 'DpsReset.cs'),
         one(r'^    private static readonly Dictionary<\(Type, string\), FieldInfo\?> resetFieldCache = [^\n]+;', 'DpsReset.cs'),
-        one(r'^    private static FieldInfo\? ResetField\(.*?^    \}', 'DpsReset.cs'),
-        one(r'^    private static bool ResetRead\(.*?^    \}', 'DpsReset.cs'),
-        one(r'^    private static void ResetPut\(.*?^    \}', 'DpsReset.cs'),
-        one(r'^    private static readonly string\[\] DpsPresetFields = .*?^    private static readonly JsonSerializerOptions DpsPresetJson = [^\n]+;', 'DpsPresets.cs'),
-        one(r'^    private string DpsPresetSave\(\) \{.*?^    \}', 'DpsPresets.cs'),
-        one(r'^    private void DpsPresetLoad\(DpsPreset preset\) \{.*?^    \}', 'DpsPresets.cs')])
+        one(r'^    internal static FieldInfo\? ResetField\(.*?^    \}', 'DpsReset.cs'),
+        one(r'^    internal static bool ResetRead\(.*?^    \}', 'DpsReset.cs'),
+        one(r'^    internal static void ResetPut\(.*?^    \}', 'DpsReset.cs'),
+        one(r'^    private static string DpsPresetSave\(Settings source\) \{.*?^    \}', 'DpsPresets.cs'),
+        one(r'^    private void DpsPresetLoad\(DpsPreset preset, Settings target\) \{.*?^    \}', 'DpsPresets.cs')])
     if src == UI and not simulate_normal:
         declarations.extend(['''    private string? gposeMineBefore;
     internal void Enter() => gposeMineBefore = GposeMineSnapshot();
-    internal Settings Saving() => PersistentSettings();
-    internal void Switch(ulong id, CharacterSync? row) => SwitchSyncCharacter(id, row);''',
-            one(r'^    private static readonly string\[\] GposeOnlyFields = .*?^    private Settings PersistentSettings\(\) \{.*?^    \}', 'GposeProfiles.cs'),
-            one(r'^    private void SwitchSyncCharacter\(.*?^    private static readonly JsonSerializerOptions PairJson = [^\n]+;', 'Sync.cs')])
+    internal Settings Saving() => ToSave();
+    internal void Switch(ulong id, CharacterSync? row) {
+        if(row != null) config.CharacterSyncs[id.ToString()] = row;
+        SwitchSyncCharacter(id);
+    }''',
+            one(r'^    private static readonly string\[\] GposeOnlyFields = .*?^    internal Settings ToSave\(\) \{.*?^    \}', 'GposeProfiles.cs'),
+            one(r'^    internal static Settings CopyOf\(Settings settings\) =>\n[^\n]+;', 'GposeProfiles.cs'),
+            one(r'^    internal bool SwitchSyncCharacter\(ulong character\) \{.*?^    \}', 'Sync.cs')])
     declarations.append('}')
     text = '\n'.join(declarations)
     if 'partial class Plugin' in text or 'class SyncClient' in text:

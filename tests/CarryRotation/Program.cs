@@ -15,60 +15,60 @@ public sealed partial class Plugin {
     private readonly Config config = new();
     private int saves;
     private void Save() => saves++;
-    private sealed class RemotePlayer {
+    internal sealed class RemotePlayer {
         public readonly CarrySide Carry = new();
         public nint Owner;
         public string Uid = "peer";
     }
     private readonly Dictionary<string, RemotePlayer> remotes = new();
-    private readonly Dictionary<string, DateTime> carryDenied = new();
     private sealed class Actor { public nint Address; }
     private static class Objects { public static Actor? LocalPlayer => null; }
+    private static class Presence { public static string MyIdent() => "self"; }
+    private sealed class PairsStub { public string IdentOf(nint owner) => "peer"; }
+    private sealed class PeopleStub { public readonly PairsStub Pairs = new(); }
+    private readonly PeopleStub people = new();
+    private sealed class ConsentsStub {
+        public bool CarryAccepted(string uid) => false;
+        public bool TailDragAccepted(string uid) => false;
+        public bool CarryToldNo(string uid, DateTime now) => false;
+        public bool LewdOk(string uid) => true;
+    }
+    private readonly ConsentsStub consents = new();
     private static bool DragsMyTail(RemotePlayer remote, nint self, bool check) => false;
-    private static bool TailDragAccepted(string uid) => false;
-    private static string MyIdent() => "self";
-    private static string IdentOf(nint owner) => "peer";
-    private static bool CarryAccepted(string uid) => false;
-    private static bool LewdOk(string uid) => true;
     private static CarryOne? CarryOf(nint owner) => null;
+    private static (string Joint, Vector3 At) CarryNominal(int kind, int spot, bool near, float t) => ("joint", default);
     private static Vector3 SafeNormal(Vector3 v, Vector3 fallback) => v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : fallback;
 
-    // Record slider extents and simulate edit / reset without an ImGui context.
+    // Record drag extents and simulate edit / reset without an ImGui context.
     private const float UiScale = 1;
-    private static class Dalamud { public static class Interface { public enum FontAwesomeIcon { Redo } } }
-    private enum ImGuiSliderFlags { AlwaysClamp }
-    private static class UiTheme {
-        public static float InnerAvailWidth;
-        public static Vector4 Highlight, TextSoft;
+    private enum FontAwesomeIcon { Redo, ArrowsAlt }
+    [Flags] private enum ImGuiTableFlags { SizingFixedFit = 1 }
+    private static class Look {
+        public static readonly Vector4 PanelAccent = Vector4.One;
         public static bool Reset;
-        public static IDisposable? Card(string id, bool dark, float pad) => null;
-        public static void Label(Vector2 pos, float width, string text, Vector4 color) { }
-        public static void Hint(string text) { }
-        public static bool SoftButton(string id, string label, Dalamud.Interface.FontAwesomeIcon icon, float w, float h) => Reset;
-        public static bool Segments(string id, string[] labels, ref int selected, float w) => false;
+        public static void PanelHeading(string label, FontAwesomeIcon icon, float full) { }
+        public static bool ToolButton(string label, FontAwesomeIcon icon, float full, Vector4 accent, string? hint = null) => Reset;
     }
     private static class ImGui {
         public sealed class IO { public bool KeyShift, KeyAlt; }
         public static IO GetIO() => new();
-        public static readonly Dictionary<string, (float X, float Width)> Sliders = new();
+        public static readonly Dictionary<string, (int Col, float Width)> Drags = new();
         public static string Edit = "";
-        private static float x, origin, width, right;
+        private static int col;
+        private static float width;
         private static bool changed;
-        public static float GetCursorPosX() => x;
-        public static Vector2 GetCursorScreenPos() => new(x, 0);
-        public static void SetCursorPosX(float left) => x = left;
-        public static float GetFrameHeight() => 24;
-        public static Vector2 CalcTextSize(string text) => new(text.Sum(c => c > 127 ? 16 : 8), 16);
-        public static void Spacing() => x = 0;
-        public static void BeginGroup() => origin = x;
-        public static void EndGroup() => x = 0;
-        public static void SameLine(float unused, float gap) => x = right + gap;
+        public static bool RadioButton(string label, bool active) => false;
+        public static void SameLine() { }
+        public static void NewLine() { }
+        public static bool BeginTable(string id, int cols, ImGuiTableFlags flags) { col = -1; return true; }
+        public static void EndTable() { }
+        public static void TableNextRow() { col = -1; }
+        public static void TableNextColumn() { col++; }
         public static void SetNextItemWidth(float w) => width = w;
-        public static void SliderFloat(string id, ref float val, float min, float max, string format, ImGuiSliderFlags flags) {
-            Sliders.Add(id, (x, width));
-            right = x + width;
-            x = origin;
-            changed = id == Edit;
+        public static void DragFloat(string id, ref float val, float speed, float min, float max, string format) {
+            var key = id.Contains("##") ? id[id.IndexOf("##", StringComparison.Ordinal)..] : id;
+            Drags.Add(key, (col, width));
+            changed = key == Edit;
             if(changed) val = max;
         }
         public static bool IsItemDeactivatedAfterEdit() => changed;
@@ -101,7 +101,9 @@ public sealed partial class Plugin {
         var invalid = new Plugin();
         invalid.config.CarryTurns = [1, float.NaN, 3, 4, 2, float.PositiveInfinity, 181, -250, 5, 12, 8];
         Check(invalid.CarryTurns[2] == new Vector3(180, -180, 5) && invalid.CarryTurns.Count(v => v != default) == 1, "invalid / truncated angles");
-        Check(ReadCarryNudges([float.NaN, 1, 2, -4, 0, 8])[1] == new Vector3(-2, 0, 2), "position limits");
+        var clamped = new Plugin();
+        clamped.config.CarryNudges = [float.NaN, 1, 2, -4, 0, 8];
+        Check(clamped.CarryNudges[1] == new Vector3(-2, 0, 2) && clamped.CarryNudges[0] == default, "position limits");
 
         var target = new CarryOne { Slot = 3, Kind = 14, Fit = new CarryFit { Kind = 14 }, On = true, To = "A" };
         carries.Add(target);
@@ -109,24 +111,24 @@ public sealed partial class Plugin {
         carryNudgeSlot = 3;
         CarryTurns[15] = new Vector3(99);
         CarryNudges[59] = new Vector3(0.5f);
-        foreach(var w in new[] { 320, 520 }) {
-            UiTheme.InnerAvailWidth = w;
-            ImGui.Sliders.Clear();
-            ImGui.Edit = w == 520 ? "##carryrotx" : "";
-            CarryDevDraw();
-            var sliders = ImGui.Sliders;
-            Check(sliders.Count == 6 && sliders.Values.All(s => s.Width >= 100 && s.X + s.Width <= w), "slider width");
-            Check((sliders["##carryrotx"].X > sliders["##carrydevx"].X + sliders["##carrydevx"].Width) == (w == 520), "responsive layout");
+        foreach(var w in new[] { 320f, 520f }) {
+            ImGui.Drags.Clear();
+            ImGui.Edit = w == 520f ? "##carryrotx" : "";
+            CarryDevDraw(w);
+            var drags = ImGui.Drags;
+            Check(drags.Count == 6 && drags.Values.All(s => s.Width >= 100), "drag control widths");
+            Check(drags["##carrydevx"].Col == 0 && drags["##carryrotx"].Col == 1, "two-column position/rotation layout");
         }
         UpdateFit(target);
         Check(saves == 1 && config.CarryNudges.Length == 180 && config.CarryTurns.Length == 180 && config.CarryTurns[177] == 180, "save after edit");
         Check(target.Fit.Turn.X == 180 && target.Fit.Nudge.X == 0.5f && CarryState().Contains("\"cyr\""), "edit reaches fit and wire");
-        ImGui.Sliders.Clear(); ImGui.Edit = ""; UiTheme.Reset = true;
-        CarryDevDraw();
+        ImGui.Drags.Clear(); ImGui.Edit = ""; Look.Reset = true;
+        CarryDevDraw(520f);
+        Look.Reset = false;
         UpdateFit(target);
         Check(saves == 2 && target.Fit.Turn == default && target.Fit.Nudge == default && !CarryState().Contains("\"cyr\""), "reset clears both and omits cyr");
         Check(config.CarryTurns[45] == 99 && config.CarryNudges[45] == old[27] && config.CarryTurns[177] == 0 && config.CarryNudges[177] == 0, "reset scope");
-        Console.WriteLine("PASS migration, finite limits, responsive widths, edit, reset and persistence");
+        Console.WriteLine("PASS migration, finite limits, table widths, edit, reset and persistence");
     }
 
     private void Wire() {

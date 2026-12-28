@@ -5,18 +5,16 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Gui.ContextMenu;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
-using Dalamud.IoC;
-using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    [PluginService] public static IContextMenu ContextMenu { get; private set; } = null!;
-    private PairPermissionsWindow pairPermissions = null!;
-
+/// <summary>Adds right-click player context menu entries and opens a window to edit one pair's permissions and mute state.</summary>
+internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRoster, PairList pairList, PairSounds pairSounds,
+    Consents consents, PairSettingsMenu menu, Func<ServerLink> link, Action Save)
+    : PanelWindow("权限###SlappyPairPermissions", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings) {
     // Keep only stable keys across menu clicks. A different target or a recycled
     // object address must never redirect an edit to another character.
-    private sealed record PairTarget(ulong Owner, string Name, string Ident, string Uid, bool Direct) {
+    internal sealed record PairTarget(ulong Owner, string Name, string Ident, string Uid, bool Direct) {
         public string AudioKey => Direct ? Uid : Ident;
     }
 
@@ -24,25 +22,25 @@ public sealed partial class Plugin {
         direct = null;
         auto = null;
         if(!config.Enabled || !config.SyncEnabled || config.SyncOwner != target.Owner ||
-           LocalCharacterId() != target.Owner || !mainConfig.CodePins.TryGetValue(target.Ident, out var pin) ||
-           pin.Uid != target.Uid || (DateTime.UtcNow - pin.Seen).TotalDays >= PinDays) return false;
+           LocalCharacterId() != target.Owner || !config.CodePins.TryGetValue(target.Ident, out var pin) ||
+           pin.Uid != target.Uid || (DateTime.UtcNow - pin.Seen).TotalDays >= KnownCodes.PinDays) return false;
 
-        syncPeers.TryGetValue(target.Uid, out var peer);
+        pairRoster.Peers.TryGetValue(target.Uid, out var peer);
         if(peer != null && peer.Ident.Length > 0 && peer.Ident != target.Ident) return false;
         direct = config.SyncPairs.FirstOrDefault(p => p.Uid == target.Uid);
         if(direct != null) return target.Direct;
         if(target.Direct || !config.AutoPair) return false;
-        auto = AutoPrefFor(target.Ident);
+        auto = pairList.AutoPrefFor(target.Ident);
         // Pausing an auto pair removes its presence, but retains the preference.
-        return auto?.Paused == true || (peer?.Ident == target.Ident && AutoOnly(target.Uid));
+        return auto?.Paused == true || (peer?.Ident == target.Ident && pairRoster.AutoOnly(target.Uid));
     }
 
-    private void OnPairMenuOpened(IMenuOpenedArgs args) {
+    internal void OnPairMenuOpened(IMenuOpenedArgs args) {
         if(args.Target is not MenuTargetDefault player || player.TargetName is not { Length: > 0 } name ||
            player.TargetHomeWorld.RowId == 0 || config.SyncOwner == 0) return;
         var ident = CharacterIdent(name, player.TargetHomeWorld.RowId);
-        if(ident == MyIdent() || !mainConfig.CodePins.TryGetValue(ident, out var pin) ||
-           !ValidSyncUid(pin.Uid) || pin.Uid == syncUid) return;
+        if(ident == Presence.MyIdent() || !config.CodePins.TryGetValue(ident, out var pin) ||
+           !ValidSyncUid(pin.Uid) || pin.Uid == pairRoster.Uid) return;
         var target = new PairTarget(config.SyncOwner, name, ident, pin.Uid, config.SyncPairs.Any(p => p.Uid == pin.Uid));
         if(!ResolvePair(target, out var direct, out var auto)) return;
         var paused = direct?.Paused ?? auto?.Paused ?? false;
@@ -52,200 +50,156 @@ public sealed partial class Plugin {
             OnClicked = _ => {
                 if(!ResolvePair(target, out var pair, out var pref) ||
                    (pair?.Paused ?? pref?.Paused ?? false) != paused) return;
-                if(pair != null) SetDirectPaused(pair, !paused);
-                else SetAutoPaused(AutoPrefMake(ident, name), !paused);
+                if(pair != null) link().SetDirectPaused(pair, !paused);
+                else link().SetAutoPaused(pairList.AutoPrefMake(ident, name), !paused);
                 Save();
             }
         });
         args.AddMenuItem(new() {
             Name = "Slappy - 修改权限",
             PrefixChar = 'S',
-            OnClicked = _ => pairPermissions.OpenFor(target)
+            OnClicked = _ => OpenFor(target)
         });
     }
 
-    private record struct PairChoices {
-        public Settings.EmotePolicy? PairEmotes, AnimSync;
-        public bool? Muted;
-        public bool Paused, Hands, Leash, Carry, Kiss, Undress, Dps, Touch;
-    }
-
-    private PairChoices ReadChoices(SyncPair? pair, AutoPairPref? pref) => new() {
-        PairEmotes = pair != null ? pair.PairEmotes : pref?.PairEmotes,
-        AnimSync = pair != null ? pair.AnimSync : pref?.AnimSync,
-        Paused = pair?.Paused ?? pref?.Paused ?? false,
-        Hands = pair?.HandsOk ?? pref?.HandsOk ?? config.DefHandsOk,
-        Leash = pair?.LeashOk ?? pref?.LeashOk ?? config.DefLeashOk,
-        Carry = pair?.CarryOk ?? pref?.CarryOk ?? config.DefCarryOk,
-        Kiss = pair?.KissOk ?? pref?.KissOk ?? config.DefKissOk,
-        Undress = pair?.UndressOk ?? pref?.UndressOk ?? config.DefUndressOk,
-        Dps = pair?.DpsOk ?? pref?.DpsOk ?? config.DefDpsOk,
-        Touch = pair?.TouchOk ?? pref?.TouchOk ?? config.DefTouchOk,
-    };
-
     private PairChoices ReadTargetChoices(PairTarget target, SyncPair? pair, AutoPairPref? pref) {
-        var choices = ReadChoices(pair, pref);
-        if(AudioPrefs.Overrides.TryGetValue(target.AudioKey, out var muted)) choices.Muted = muted;
+        // (saving any edit writes the whole draft, including the ticks you didn't touch)
+        var choices = consents.ReadChoices(pair, pref == null ? null : pairList.AutoPrefAs(pref, target.Uid));
+        choices.Muted = pairSounds.Override(target.AudioKey);
         return choices;
     }
 
-    private void SetPermissions(SyncPair pair, PairChoices value) {
-        if(pair.HandsOk && !value.Hands) handsUnticked[pair.Uid] = DateTime.UtcNow;
-        pair.HandsOk = value.Hands;
-        pair.LeashOk = value.Leash;
-        pair.CarryOk = value.Carry;
-        pair.KissOk = value.Kiss;
-        pair.PairEmotes = value.PairEmotes;
-        pair.AnimSync = value.AnimSync;
-        pair.UndressOk = value.Undress;
-        pair.DpsOk = value.Dps;
-        pair.TouchOk = value.Touch;
-        if(!value.Leash && !value.Carry) pair.LewdOk = false;
-    }
-
-    private static void SetPermissions(AutoPairPref pref, PairChoices value) {
-        // (what you've changed here is theirs from now on, whatever the Consent tab says later)
-        pref.Own = Math.Max(pref.Own, 0) | (pref.HandsOk != value.Hands ? OwnHands : 0) | (pref.LeashOk != value.Leash ? OwnLeash : 0) | (pref.CarryOk != value.Carry ? OwnCarry : 0) |
-            (pref.KissOk != value.Kiss ? OwnKiss : 0) | (pref.UndressOk != value.Undress ? OwnUndress : 0) | (pref.DpsOk != value.Dps ? OwnDps : 0) | (pref.TouchOk != value.Touch ? OwnTouch : 0);
-        pref.HandsOk = value.Hands;
-        pref.LeashOk = value.Leash;
-        pref.CarryOk = value.Carry;
-        pref.KissOk = value.Kiss;
-        pref.PairEmotes = value.PairEmotes;
-        pref.AnimSync = value.AnimSync;
-        pref.UndressOk = value.Undress;
-        pref.DpsOk = value.Dps;
-        pref.TouchOk = value.Touch;
-        if(!value.Leash && !value.Carry) pref.LewdOk = false;
-    }
-
     private void ApplyChoices(PairTarget target, SyncPair? pair, PairChoices value) {
-        if(pair != null) {
-            SetPermissions(pair, value);
-            SetDirectPaused(pair, value.Paused);
-        } else if(ReadChoices(null, AutoPrefShown(target.Ident)) != (value with { Muted = null })) {
-            var pref = AutoPrefMake(target.Ident, target.Name);
-            SetPermissions(pref, value);
-            SetAutoPaused(pref, value.Paused);
+        if(pair != null || consents.ReadChoices(null, pairList.AutoPrefShown(target.Ident)) != (value with { Muted = null })) {
+            var pref = consents.SetPermissions(pair, target.Ident, target.Name, value);
+            if(pair != null) link().SetDirectPaused(pair, value.Paused);
+            else if(pref != null) link().SetAutoPaused(pref, value.Paused);
         }
-        AudioPrefs.Set(target.AudioKey, value.Muted, target.Direct ? null : target.Name);
-        RefreshPairAudio();
+        pairSounds.SetOverride(target.AudioKey, value.Muted, target.Direct ? null : target.Name);
+        pairSounds.Refresh();
         Save();
     }
 
-    private static bool PermissionCheck(string label, FontAwesomeIcon icon, ref bool value) {
-        var at = ImGui.GetCursorScreenPos();
-        var height = ImGui.GetFrameHeight();
-        var gap = ImGui.GetStyle().ItemInnerSpacing;
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(height + 2 * gap.X, gap.Y));
-        var changed = ImGui.Checkbox(label, ref value);
-        ImGui.PopStyleVar();
-        var center = at + new Vector2(1.5f * height + gap.X, height / 2);
-        SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
-        return changed;
+    private PairTarget? target;
+    private PairChoices saved, draft;
+    private string title = string.Empty;
+
+    private void OpenFor(PairTarget selected) {
+        if(!ResolvePair(selected, out var pair, out var pref)) return;
+        target = selected;
+        saved = draft = ReadTargetChoices(selected, pair, pref);
+        title = $"权限 - {selected.Name} - {FormatUid(selected.Uid)}";
+        WindowName = title + "###SlappyPairPermissions";
+        ShowPanel();
+        BringToFront();
     }
 
-    private sealed class PairPermissionsWindow : PanelWindow {
-        private PairTarget? target;
-        private PairChoices saved, draft;
-        private string title = string.Empty;
+    // Reserve space inside the checkbox so the icon, label and box share one hit area.
+    private static void Option(string tipKey, string label, ref bool value) {
+        Look.PermissionCheck(label, Look.PermissionIcon(tipKey), ref value);
+        ConsentTip(tipKey);
+    }
 
-        public PairPermissionsWindow(Plugin plugin) : base(plugin, "权限###SlappyPairPermissions",
-            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse) {
+    private static float ActionWidth(string label) =>
+        ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(label).X + 2 * ImGui.GetStyle().FramePadding.X;
+
+    private static bool ActionButton(string id, string label, FontAwesomeIcon icon, float width) {
+        var at = ImGui.GetCursorScreenPos();
+        var height = ImGui.GetFrameHeight();
+        var clicked = ImGui.Button(id, new Vector2(width, height));
+        var draw = ImGui.GetWindowDrawList();
+        var style = ImGui.GetStyle();
+        var color = style.Colors[(int)ImGuiCol.Text];
+        at.X += style.FramePadding.X;
+        Look.IconText(draw, at + new Vector2(height / 2), icon, color, 0.8f);
+        draw.AddText(at + new Vector2(height + style.ItemInnerSpacing.X, style.FramePadding.Y),
+            ImGui.GetColorU32(color), label);
+        return clicked;
+    }
+
+    protected override void DrawPanel() {
+        PanelHeader(string.IsNullOrEmpty(title) ? "权限" : title, FontAwesomeIcon.UserShield);
+        UiTheme.PanelRule();
+        if(target == null || !ResolvePair(target, out var pair, out var pref)) {
+            IsOpen = false;
+            return;
         }
+        var s = UiScale;
+        var dark = UiHost.Dark;
+        var current = ReadTargetChoices(target, pair, pref);
+        if(saved == draft) saved = draft = current;
+        var conflict = current != saved;
+        var btnH = MathF.Round(28f * s);
+        var saveWidth = MathF.Round(ImGui.CalcTextSize("保存").X + 36f * s);
+        var revertWidth = MathF.Round(ImGui.CalcTextSize("还原").X + 36f * s);
+        var resetWidth = MathF.Round(ImGui.CalcTextSize("恢复默认").X + 36f * s);
+        var groupWidth = revertWidth + resetWidth + ImGui.GetStyle().ItemSpacing.X;
+        var footerWidth = saveWidth + 2 * ImGui.GetStyle().ItemSpacing.X + groupWidth;
+        var panelW = MathF.Max(footerWidth, MathF.Max(MathF.Round(320f * s), ImGui.CalcTextSize(title).X + 2 * ImGui.GetFrameHeight()));
+        ImGui.Dummy(new Vector2(panelW, 0));
+        ImGui.TextColored(UiTheme.Highlight, target.Direct ? "直接配对" : "自动配对");
+        ImGui.SameLine();
+        ImGui.TextColored(UiTheme.TextMuted, "将鼠标悬停在权限项上查看详情。");
+        ImGui.Spacing();
 
-        public void OpenFor(PairTarget selected) {
-            if(!plugin.ResolvePair(selected, out var pair, out var pref)) return;
-            target = selected;
-            saved = draft = plugin.ReadTargetChoices(selected, pair, pref);
-            title = $"权限 - {selected.Name} - {FormatUid(selected.Uid)}";
-            WindowName = title + "###SlappyPairPermissions";
-            ShowPanel();
-        }
-
-        // Reserve space inside the checkbox so the icon, label and box share one hit area.
-        private static void Option(string label, ref bool value) {
-            PermissionCheck($"{PermissionLabel(label)}##{label}", PermissionIcon(label), ref value);
-            ConsentTip(label);
-        }
-
-        private static float ActionWidth(string label) =>
-            ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(label).X + 2 * ImGui.GetStyle().FramePadding.X;
-
-        private static bool ActionButton(string id, string label, FontAwesomeIcon icon, float width) {
-            var at = ImGui.GetCursorScreenPos();
-            var height = ImGui.GetFrameHeight();
-            var clicked = ImGui.Button(id, new Vector2(width, height));
-            var draw = ImGui.GetWindowDrawList();
-            var style = ImGui.GetStyle();
-            var color = style.Colors[(int)ImGuiCol.Text];
-            at.X += style.FramePadding.X;
-            SettingsWindow.IconText(draw, at + new Vector2(height / 2), icon, color, 0.8f);
-            draw.AddText(at + new Vector2(height + style.ItemInnerSpacing.X, style.FramePadding.Y),
-                ImGui.GetColorU32(color), label);
-            return clicked;
-        }
-
-        protected override void DrawPanel() {
-            if(target == null || !plugin.ResolvePair(target, out var pair, out var pref)) {
-                IsOpen = false;
-                return;
-            }
-            PanelHeader(title.Length > 0 ? title : "权限", FontAwesomeIcon.UserShield);
-            UiTheme.PanelRule();
-            ImGui.Spacing();
-            var current = plugin.ReadTargetChoices(target, pair, pref);
-            if(saved == draft) saved = draft = current;
-            var conflict = current != saved;
-            var saveWidth = ActionWidth("保存");
-            var revertWidth = ActionWidth("还原");
-            var resetWidth = ActionWidth("恢复默认");
-            var groupWidth = revertWidth + resetWidth + ImGui.GetStyle().ItemSpacing.X;
-            var footerWidth = saveWidth + 2 * ImGui.GetStyle().ItemSpacing.X + groupWidth;
-            ImGui.Dummy(new Vector2(MathF.Max(footerWidth, ImGui.CalcTextSize(title).X + 2 * ImGui.GetFrameHeight()), 0));
-            ImGui.TextColored(SettingsWindow.Teal, target.Direct ? "直接配对" : "自动配对");
-            ImGui.SameLine();
-            ImGui.TextDisabled("将鼠标悬停在权限项上查看详情。");
-            ImGui.Separator();
-            PermissionCheck("暂停同步", FontAwesomeIcon.Pause, ref draft.Paused);
+        using(UiTheme.Card("pair_ctx_state", dark, 10f)) {
+            Look.PermissionCheck("暂停同步", FontAwesomeIcon.Pause, ref draft.Paused);
             if(ImGui.IsItemHovered()) PluginTip.Text("暂停与该配对的同步，但不会移除对方。");
-            var configured = (draft with { Muted = null, Paused = false }) != plugin.ReadChoices(null, null);
-            var muted = draft.Muted ?? plugin.AudioPrefs.Inherited(target.Direct, configured);
-            if(PermissionCheck("静音", FontAwesomeIcon.VolumeMute, ref muted)) draft.Muted = muted;
+            var configured = (draft with { Muted = null, Paused = false }) != consents.ReadChoices(null, null);
+            var muted = draft.Muted ?? pairSounds.Inherited(target.Direct, configured);
+            if(Look.PermissionCheck("静音", FontAwesomeIcon.VolumeMute, ref muted)) draft.Muted = muted;
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) draft.Muted = null;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "仅影响你自己的听觉。", (muted ? "取消静音" : "静音", "左键"), ("恢复默认", "右键"));
-            ImGui.Spacing();
-            ImGui.TextUnformatted("无需询问直接允许");
-            Option("Hands", ref draft.Hands);
-            Option("Leash", ref draft.Leash);
-            Option("Carry", ref draft.Carry);
-            Option("Kiss", ref draft.Kiss);
-            Option("Undress", ref draft.Undress);
-            Option("DPS", ref draft.Dps);
-            ImGui.Separator();
-            Option("Touch", ref draft.Touch);
-            ImGui.Separator();
-            plugin.PairEmoteOverride(ref draft.PairEmotes, footerWidth, "pairctx_emotes");
-            ImGui.Spacing();
-            plugin.AnimSyncOverride(target.Uid, ref draft.AnimSync, footerWidth, "pairctx_anim");
-            ImGui.Separator();
-            if(conflict) ImGui.TextColored(SettingsWindow.Coral, "设置已变更，请点击「还原」载入最新值。");
-            ImGui.BeginDisabled(conflict || draft == saved);
-            if(ActionButton("##Save", "保存", FontAwesomeIcon.Save, saveWidth)) {
-                plugin.ApplyChoices(target, pair, draft);
-                saved = draft;
+        }
+        ImGui.Spacing();
+
+        using(UiTheme.Card("pair_ctx_allow", dark, 10f)) {
+            ImGui.TextColored(UiTheme.TextMuted, "无需询问直接允许");
+            Option("Hands", "牵手", ref draft.Hands);
+            Option("Leash", "牵引绳", ref draft.Leash);
+            Option("Carry", "抱起", ref draft.Carry);
+            if(AdultOptions.AdultShown(config)) {
+                Look.PermissionCheck("始终允许 18+ 抱姿与牵引绳", FontAwesomeIcon.Link, ref draft.Lewd);
+                ConsentTip("18+");
             }
-            ImGui.EndDisabled();
-            ImGui.SameLine();
-            var space = ImGui.GetContentRegionAvail().X - groupWidth;
-            if(space > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + space);
-            if(ActionButton("##Revert", "还原", FontAwesomeIcon.Reply, revertWidth)) saved = draft = current;
-            ImGui.SameLine();
-            if(ActionButton("##Reset to Default", "恢复默认", FontAwesomeIcon.Undo, resetWidth)) {
-                var paused = draft.Paused;
-                draft = plugin.ReadChoices(null, null);
-                draft.Paused = paused;
+            Option("Kiss", "亲吻", ref draft.Kiss);
+            if(AdultOptions.AdultShown(config)) {
+                Option("Undress", "脱衣", ref draft.Undress);
+                Option("DPS", "DPS", ref draft.Dps);
             }
+            UiTheme.PanelRule();
+            Option("Touch", "触碰", ref draft.Touch);
+            Option("Thrown items", "投掷物", ref draft.Throws);
+            if(AdultOptions.AdultShown(config))
+                Option("18+ fluids", "18+ 液体", ref draft.Fluids);
+        }
+        ImGui.Spacing();
+
+        using(UiTheme.Card("pair_ctx_policy", dark, 10f)) {
+            var innerW = MathF.Floor(UiTheme.InnerAvailWidth);
+            menu.PairEmoteOverride(ref draft.PairEmotes, innerW, "ctx_em");
+            ImGui.Spacing();
+            menu.AnimSyncOverride(target.Uid, ref draft.AnimSync, innerW, "ctx_anim");
+        }
+        ImGui.Spacing();
+        UiTheme.PanelRule();
+
+        if(conflict) ImGui.TextColored(UiTheme.Danger, "设置已变更，请点击「还原」载入最新值。");
+        ImGui.BeginDisabled(conflict || draft == saved);
+        if(UiTheme.SoftButton("ctx_save", "保存", FontAwesomeIcon.Save, saveWidth, btnH, primary: true)) {
+            ApplyChoices(target, pair, draft);
+            saved = draft;
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        var space = ImGui.GetContentRegionAvail().X - groupWidth;
+        if(space > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + space);
+        if(UiTheme.SoftButton("ctx_revert", "还原", FontAwesomeIcon.Reply, revertWidth, btnH)) saved = draft = current;
+        ImGui.SameLine();
+        if(UiTheme.SoftButton("ctx_reset", "恢复默认", FontAwesomeIcon.Undo, resetWidth, btnH)) {
+            var paused = draft.Paused;
+            draft = consents.ReadChoices(null, null);
+            draft.Paused = paused;
         }
     }
 }

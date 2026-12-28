@@ -7,68 +7,85 @@ using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Utility;
+using static GrabbySlappy.NoteStyle;
 
 namespace GrabbySlappy;
 
+// The phone's aim note uses the same spacing and fonts.
+internal static class NoteStyle {
+    internal static float NoteEdge => 2 * UiScale;
+    internal static float NotePadX => 10 * UiScale;
+    internal static float NotePadY => 4 * UiScale;
+    internal static float TitlePx => 16 * UiScale;
+    internal static float HintPx => 14 * UiScale;
+    internal static float IconPx => 17 * UiScale;
+
+    internal static Vector2 Measure(ImFontPtr font, float px, string text) {
+        ImGui.PushFont(font);
+        try { return ImGui.CalcTextSize(text) * (px / ImGui.GetFontSize()); }
+        finally { ImGui.PopFont(); }
+    }
+}
+
 // Hand lock / Mirror hands status: on screen, as a toast, in the server info bar.
-public sealed partial class Plugin {
+internal sealed class StatusNotes(Settings config, Action Save, StatusNotes.ModeNote[] modeNotes) {
     private static readonly Vector4 LockColour = new(1f, 0.55f, 0.8f, 1f);
     private static readonly Vector4 MirrorColour = new(0.55f, 0.85f, 1f, 1f);
 
-    internal bool notesMoving;
+    private bool notesMoving;
 
-    private sealed record StatusNote(string Name, string Title, int Key, string After, string ToastText, FontAwesomeIcon Icon, Vector4 Colour,
-                                     string OffTitle, string OffText, FontAwesomeIcon OffIcon) {
+    internal void ToggleMove() => notesMoving = !notesMoving;
+
+    internal sealed record StatusNote(string Name, string Title, int Key, string After, string ToastText, FontAwesomeIcon Icon, Vector4 Colour,
+                                      string OffTitle, string OffText, FontAwesomeIcon OffIcon, SeIconChar BarIcon) {
         public string KeyText { get; } = ComboLabel(Key);
         public string Glyph { get; } = Icon.ToIconString();
     }
 
-    private StatusNote? lockNote, mirrorNote;
-
     // Toast texts: two lines each, each narrower than the toast, so every toast is the same height.
-    private StatusNote LockNote => lockNote?.Key == config.HandLockKey ? lockNote : lockNote = new(
-        "手部锁定", "手部锁定已开启", config.HandLockKey, "松手",
+    internal static StatusNote LockNote(int key) => new(
+        "手部锁定", "手部锁定已开启", key, "松手",
         "你的双手将保持抓握。\n按 [{0}] 松手。", FontAwesomeIcon.Lock, LockColour,
-        "手部锁定已关闭", "你的双手已松开。\n按 [{0}] 重新锁定。", FontAwesomeIcon.LockOpen);
-    private StatusNote MirrorNote => mirrorNote?.Key == config.UpDownMirrorKey ? mirrorNote : mirrorNote = new(
-        "镜像抓取", "镜像抓取已开启", config.UpDownMirrorKey, "关闭",
+        "手部锁定已关闭", "你的双手已松开。\n按 [{0}] 重新锁定。", FontAwesomeIcon.LockOpen, SeIconChar.BoxedLetterL);
+    internal static StatusNote MirrorNote(int key) => new(
+        "镜像抓取", "镜像抓取已开启", key, "关闭",
         "双手抓取：一侧向上、另一侧向下。\n按 [{0}] 关闭。", FontAwesomeIcon.ArrowsUpDown, MirrorColour,
-        "镜像抓取已关闭", "双手抓取：两侧恢复同向移动。\n按 [{0}] 重新开启。", FontAwesomeIcon.ArrowsUpDown);
+        "镜像抓取已关闭", "双手抓取：两侧恢复同向移动。\n按 [{0}] 重新开启。", FontAwesomeIcon.ArrowsUpDown, SeIconChar.BoxedLetterM);
 
-    private bool LockNoteWanted => config.Enabled && handLock && !config.HideLockNote && !Client.IsGPosing;
-    private bool MirrorNoteWanted => config.Enabled && upDownMirror && !config.HideMirrorNote;
     private bool NotesWay(Settings.NoteWays way) => (config.StatusNoteWays & way) != 0;
 
-    private void UpdateStatusNotes() {
-        UpdateNoteBars();
+    internal void UpdateStatusNotes() {
+        var bar = NotesWay(Settings.NoteWays.InfoBar);
+        foreach(var mode in modeNotes) mode.TakeClick(bar);
+        foreach(var mode in modeNotes) mode.Refresh(bar);
         var toasts = NotesWay(Settings.NoteWays.Toast);
         var sticky = config.StatusNoteWays == Settings.NoteWays.Toast;
-        lockToast.Update(LockNote, toasts && LockNoteWanted, handLock, sticky);
-        mirrorToast.Update(MirrorNote, toasts && MirrorNoteWanted, upDownMirror, sticky);
+        var count = 0;
+        foreach(var mode in modeNotes) {
+            mode.UpdateToast(toasts, sticky);
+            if(mode.Wanted) count++;
+        }
         if(notesMoving) { MoveNotes(); return; }
-        if(!NotesWay(Settings.NoteWays.OnScreen) || GameGui.GameUiHidden) return;
-        var showLock = LockNoteWanted;
-        var showMirror = MirrorNoteWanted;
-        if(!showLock && !showMirror) return;
-        if(config.NotesLocked) DrawNotes(ImGui.GetBackgroundDrawList(), NotesAnchor(), showLock, showMirror, NoteLayoutNow());
-        else DrawMovableNotes(showLock, showMirror, NoteLayoutNow());
+        if(!NotesWay(Settings.NoteWays.OnScreen) || GameGui.GameUiHidden || count == 0) return;
+        if(config.NotesLocked) DrawNotes(ImGui.GetBackgroundDrawList(), NotesAnchor(), NoteLayoutNow());
+        else DrawMovableNotes(count, NoteLayoutNow());
     }
 
     /// <summary>The notes as they are, in a window of their own with nothing round them: dragged, they move - kept where let go.</summary>
-    private void DrawMovableNotes(bool showLock, bool showMirror, NoteLayout layout) {
+    private void DrawMovableNotes(int count, NoteLayout layout) {
         var view = ImGuiHelpers.MainViewport;
-        var size = NotesSize(layout, (showLock ? 1 : 0) + (showMirror ? 1 : 0));
+        var size = NotesSize(layout, count);
         var anchor = NotesAnchor();
         ImGui.SetNextWindowPos(new Vector2(anchor.X - size.X / 2, anchor.Y));
         ImGui.SetNextWindowSize(size);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         UiTheme.PinToMainViewport();
+        using var theme = UiTheme.PushWindow(UiHost.Dark, floating: true);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings |
                                        ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove |
                                        ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoDocking;
-        using var theme = UiTheme.PushWindow(config.PurpleTheme, floating: true);
         try {
             if(!ImGui.Begin("##slappynotes", flags)) return;
             var at = ImGui.GetCursorScreenPos();
@@ -83,7 +100,7 @@ public sealed partial class Plugin {
                 config.NoteY = (top.Y - view.Pos.Y) / view.Size.Y;
             }
             if(ImGui.IsItemDeactivated()) Save();
-            DrawNotes(ImGui.GetWindowDrawList(), new Vector2(at.X + size.X / 2, at.Y), showLock, showMirror, layout);
+            DrawNotes(ImGui.GetWindowDrawList(), new Vector2(at.X + size.X / 2, at.Y), layout);
         } finally {
             ImGui.End();
             ImGui.PopStyleVar(3);
@@ -93,12 +110,6 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- on screen
 
     private static float NoteGap => 3 * UiScale;
-    private static float NoteEdge => 2 * UiScale;
-    private static float NotePadX => 10 * UiScale;
-    private static float NotePadY => 4 * UiScale;
-    private static float TitlePx => 16 * UiScale;
-    private static float HintPx => 14 * UiScale;
-    private static float IconPx => 17 * UiScale;
 
     // Columns sized from both notes, so every note has the same width and layout.
     private readonly record struct NoteLayout(float IconW, float TitleW, float CapW, float CapH, Vector2 Size);
@@ -118,8 +129,7 @@ public sealed partial class Plugin {
             afterW = MathF.Max(afterW, after.X);
             rowH = MathF.Max(rowH, MathF.Max(icon.Y, title.Y));
         }
-        Include(LockNote);
-        Include(MirrorNote);
+        foreach(var mode in modeNotes) Include(mode.Note);
         rowH = MathF.Max(rowH, capH);
         var width = NoteEdge + NotePadX * 2 + iconW + 6 * s + titleW + 12 * s + capW + 6 * s + afterW;
         return new NoteLayout(iconW, titleW, capW, capH, new Vector2(MathF.Ceiling(width), MathF.Ceiling(rowH + NotePadY * 2)));
@@ -128,23 +138,17 @@ public sealed partial class Plugin {
     private static Vector2 NotesSize(NoteLayout layout, int count) =>
         new(layout.Size.X, count * layout.Size.Y + (count - 1) * NoteGap);
 
-    private void DrawNotes(ImDrawListPtr draw, Vector2 topMiddle, bool showLock, bool showMirror, NoteLayout layout) {
-        if(showLock) {
-            DrawNote(draw, topMiddle, LockNote, layout);
+    private void DrawNotes(ImDrawListPtr draw, Vector2 topMiddle, NoteLayout layout) {
+        foreach(var mode in modeNotes) {
+            if(!notesMoving && !mode.Wanted) continue;
+            DrawNote(draw, topMiddle, mode.Note, layout);
             topMiddle.Y += layout.Size.Y + NoteGap;
         }
-        if(showMirror) DrawNote(draw, topMiddle, MirrorNote, layout);
     }
 
     private Vector2 NotesAnchor() {
         var view = ImGuiHelpers.MainViewport;
         return view.Pos + new Vector2(Math.Clamp(config.NoteX, 0f, 1f) * view.Size.X, Math.Clamp(config.NoteY, 0f, 1f) * view.Size.Y);
-    }
-
-    private static Vector2 Measure(ImFontPtr font, float px, string text) {
-        ImGui.PushFont(font);
-        try { return ImGui.CalcTextSize(text) * (px / ImGui.GetFontSize()); }
-        finally { ImGui.PopFont(); }
     }
 
     private void DrawNote(ImDrawListPtr draw, Vector2 topMiddle, StatusNote note, NoteLayout layout) {
@@ -157,8 +161,8 @@ public sealed partial class Plugin {
         var min = new Vector2(MathF.Round(topMiddle.X - layout.Size.X / 2), MathF.Round(topMiddle.Y));
         var max = min + layout.Size;
         var round = 6 * s;
-        draw.AddRectFilled(min, max, ImGui.GetColorU32(UiTheme.FloatingBg), round);
-        draw.AddRect(min, max, ImGui.GetColorU32(note.Colour with { W = 0.45f }), round, ImDrawFlags.None, s);
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(0.085f, 0.085f, 0.09f, 0.95f)), round);
+        draw.AddRect(min, max, ImGui.GetColorU32(note.Colour with { W = 0.35f }), round, ImDrawFlags.None, s);
         draw.AddRectFilled(min, new Vector2(min.X + NoteEdge, max.Y), ImGui.GetColorU32(note.Colour), round, ImDrawFlags.RoundCornersLeft);
 
         var mid = (min.Y + max.Y) / 2;
@@ -177,24 +181,24 @@ public sealed partial class Plugin {
         var keySize = Measure(hintFont, HintPx, key);
         var capSize = new Vector2(MathF.Max(keySize.X + 8 * s, layout.CapH), layout.CapH);
         var capMin = new Vector2(MathF.Round(x), MathF.Round(mid - capSize.Y / 2));
-        draw.AddRectFilled(capMin, capMin + capSize, ImGui.GetColorU32(UiTheme.TileBg), 3 * s);
-        draw.AddRect(capMin, capMin + capSize, ImGui.GetColorU32(UiTheme.BorderSubtle), 3 * s);
+        draw.AddRectFilled(capMin, capMin + capSize, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.14f)), 3 * s);
         var keyAt = capMin + (capSize - keySize) / 2;
-        draw.AddText(hintFont, HintPx, new Vector2(MathF.Round(keyAt.X), MathF.Round(keyAt.Y)), ImGui.GetColorU32(UiTheme.Text), key);
+        draw.AddText(hintFont, HintPx, new Vector2(MathF.Round(keyAt.X), MathF.Round(keyAt.Y)), ImGui.GetColorU32(Vector4.One), key);
         x += layout.CapW + 6 * s;
-        Text(hintFont, HintPx, x, ImGui.GetColorU32(UiTheme.TextSoft), note.After);
+        Text(hintFont, HintPx, x, ImGui.GetColorU32(new Vector4(0.85f, 0.85f, 0.85f, 1f)), note.After);
     }
 
     private void MoveNotes() {
         var s = UiScale;
         var view = ImGuiHelpers.MainViewport;
         var layout = NoteLayoutNow();
-        var size = NotesSize(layout, 2);
+        var size = NotesSize(layout, modeNotes.Length);
         var pad = 8 * s;
         var anchor = NotesAnchor();
-        UiTheme.PinToMainViewport();
         ImGui.SetNextWindowPos(new Vector2(anchor.X - size.X / 2 - pad, anchor.Y - pad));
-        using var theme = UiTheme.PushWindow(config.PurpleTheme, floating: true);
+        UiTheme.PinToMainViewport();
+        using var theme = UiTheme.PushWindow(UiHost.Dark, floating: true);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0.055f, 0.06f, 0.07f, 0.88f));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad, pad));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10 * s);
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings |
@@ -214,29 +218,28 @@ public sealed partial class Plugin {
             }
             if(ImGui.IsItemDeactivated()) Save();
             var draw = ImGui.GetWindowDrawList();
-            DrawNotes(draw, new Vector2(at.X + size.X / 2, at.Y), true, true, layout);
+            DrawNotes(draw, new Vector2(at.X + size.X / 2, at.Y), layout);
             var frameMin = ImGui.GetWindowPos();
-            draw.AddRect(frameMin, frameMin + ImGui.GetWindowSize(), ImGui.GetColorU32(UiTheme.BorderActive), 10 * s, ImDrawFlags.None, 1.5f * s);
+            draw.AddRect(frameMin, frameMin + ImGui.GetWindowSize(), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.6f)), 10 * s, ImDrawFlags.None, 1.5f * s);
             ImGui.TextDisabled("拖动预览框以移动状态提示");
             var button = new Vector2((size.X - ImGui.GetStyle().ItemSpacing.X) / 2, ImGui.GetFrameHeight());
-            if(SettingsWindow.ActionTile("notesdone", FontAwesomeIcon.Check, "完成", button, true, SettingsWindow.Teal, SettingsWindow.TealLit)) { notesMoving = false; Save(); }
+            if(Look.ActionTile("notesdone", FontAwesomeIcon.Check, "完成", button, true, Look.Teal, Look.TealLit)) { notesMoving = false; Save(); }
             ImGui.SameLine();
-            if(SettingsWindow.ActionTile("notesreset", FontAwesomeIcon.Undo, "重置位置", button, false, SettingsWindow.Sky, SettingsWindow.Sky)) { ResetNotesPosition(); Save(); }
+            if(Look.ActionTile("notesreset", FontAwesomeIcon.Undo, "重置位置", button, false, Look.Sky, Look.Sky)) { ResetNotesPosition(); Save(); }
         } finally {
             ImGui.End();
             ImGui.PopStyleVar(2);
+            ImGui.PopStyleColor();
         }
     }
 
-    internal void ResetNotesPosition() {
+    private void ResetNotesPosition() {
         var start = new Settings();
         config.NoteX = start.NoteX;
         config.NoteY = start.NoteY;
     }
 
     // ---------------------------------------------------------------- toasts
-
-    private readonly NoteToast lockToast = new(), mirrorToast = new();
 
     // Toast as the only way: stays while the mode is on. With another way: shown for a few seconds. One toast per mode,
     // changed in place between on and off so it doesn't move.
@@ -326,52 +329,52 @@ public sealed partial class Plugin {
         }
     }
 
-    private void CloseNoteToasts() {
-        lockToast.Close();
-        mirrorToast.Close();
+    internal void CloseNoteToasts() {
+        foreach(var mode in modeNotes) mode.CloseToast();
     }
 
     // ---------------------------------------------------------------- server info bar
 
-    private IDtrBarEntry? lockBar, mirrorBar;
-    private bool lockBarOn, mirrorBarOn;
-    private volatile bool lockBarClicked, mirrorBarClicked;
     private const ushort BarOffColour = 3;
 
-    private void UpdateNoteBars() {
-        var bar = NotesWay(Settings.NoteWays.InfoBar) && config.Enabled;
-        var showLock = bar && !config.HideLockNote && !Client.IsGPosing;
-        var showMirror = bar && !config.HideMirrorNote;
-        if(lockBarClicked) {
-            lockBarClicked = false;
-            if(showLock) {
-                if(handLock) UnlockGrabs();
-                else handLock = true;
+    internal sealed class ModeNote(Func<int, StatusNote> describe, Func<(bool On, int Key, bool Visible)> read, Action toggle) {
+        private readonly NoteToast toast = new();
+        private IDtrBarEntry? entry;
+        private volatile bool clicked;
+        private bool barOn, on;
+        internal StatusNote Note { get; private set; } = null!;
+        internal bool Wanted { get; private set; }
+
+        internal void TakeClick(bool bar) {
+            if(!clicked) return;
+            clicked = false;
+            if(bar && read().Visible) toggle();
+        }
+
+        internal void Refresh(bool bar) {
+            var state = read();
+            if(Note == null || Note.Key != state.Key) Note = describe(state.Key);
+            on = state.On;
+            Wanted = state.Visible && on;
+            if(!bar || !state.Visible) RemoveBar();
+            else if(entry == null || barOn != on) {
+                SetNoteBar(ref entry, Note, on, () => clicked = true);
+                barOn = on;
             }
         }
-        if(mirrorBarClicked) {
-            mirrorBarClicked = false;
-            if(showMirror) upDownMirror = !upDownMirror;
-        }
-        if(!showLock) RemoveNoteBar(ref lockBar);
-        else if(lockBar == null || lockBarOn != handLock) {
-            SetNoteBar(ref lockBar, LockNote, SeIconChar.BoxedLetterL, handLock, () => lockBarClicked = true);
-            lockBarOn = handLock;
-        }
-        if(!showMirror) RemoveNoteBar(ref mirrorBar);
-        else if(mirrorBar == null || mirrorBarOn != upDownMirror) {
-            SetNoteBar(ref mirrorBar, MirrorNote, SeIconChar.BoxedLetterM, upDownMirror, () => mirrorBarClicked = true);
-            mirrorBarOn = upDownMirror;
-        }
+
+        internal void UpdateToast(bool toasts, bool sticky) => toast.Update(Note, toasts && Wanted, on, sticky);
+        internal void CloseToast() => toast.Close();
+        internal void RemoveBar() => RemoveNoteBar(ref entry);
     }
 
-    private static void SetNoteBar(ref IDtrBarEntry? entry, StatusNote note, SeIconChar icon, bool on, Action clicked) {
+    private static void SetNoteBar(ref IDtrBarEntry? entry, StatusNote note, bool on, Action clicked) {
         if(entry == null) {
             entry = DtrBar.Get("Slappy & Grabby: " + note.Name);
             entry.OnClick = _ => clicked();
         }
         var tip = $"{note.Name}：{(on ? "已开启" : "已关闭")}。点击以{(on ? "关闭" : "开启")}。";
-        var glyph = ((char)icon).ToString();
+        var glyph = ((char)note.BarIcon).ToString();
         var text = new SeStringBuilder();
         if(on) text.AddText(glyph);
         else text.AddUiForeground(BarOffColour).AddText(glyph).AddUiForegroundOff();
@@ -386,8 +389,7 @@ public sealed partial class Plugin {
         entry = null;
     }
 
-    private void RemoveNoteBars() {
-        RemoveNoteBar(ref lockBar);
-        RemoveNoteBar(ref mirrorBar);
+    internal void RemoveNoteBars() {
+        foreach(var mode in modeNotes) mode.RemoveBar();
     }
 }
