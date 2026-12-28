@@ -144,7 +144,7 @@ internal sealed partial class CardTables {
     private void DrawCardWaits(ImDrawListPtr draw, GameRoom view, CardLive? playing, float k) {
         var now = RpClock; if(playing == null) { cardStay = 0; if(cardBackAsk.Length > 0) CardBackPanel(draw, view, k); return; } var g = playing.Game!; var me = CardMe; var keeps = playing.Care; CardWait? asks = null, waits = null; var names = string.Empty; var many = 0; var gone = playing.Keep == null && playing.LostAt > 0 && now - playing.LostAt > CardSide.Blink;
         if(gone && playing.Nobody(me, who => CardThere(who, playing.Key))) { (names, many) = (CardNamed(keeps?.Keeper is { Length: > 0 } by ? by : g.Host), 1); waits = cardAlone; cardAlone.Till = playing.LostAt + CardHeldOn - 2; }
-        else if(keeps != null) foreach(var w in keeps.Waits) { if(w.Who == me) continue; if(w.Asked) asks ??= w; else { many++; names += (names.Length > 0 ? " and " : string.Empty) + CardNamed(w.Who); if(waits == null || w.Till < waits.Till) waits = w; } }
+        else if(keeps != null) foreach(var w in keeps.Waits) { if(w.Who == me) continue; if(w.Asked) asks ??= w; else { many++; names += (names.Length > 0 ? "、" : string.Empty) + CardNamed(w.Who); if(waits == null || w.Till < waits.Till) waits = w; } }
         var on = asks != null || waits != null; cardStay += ((on ? 1 : 0) - cardStay) * (1 - MathF.Exp(-Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f) * 11)); if(!on) { cardTakes = false; return; } var a_ = cardIn * SmoothStep(cardStay); cardStayLow = 64; var top = view.Pos + new Vector2(view.Size.X / 2, view.Size.Y * .165f - (1 - cardStay) * 10 * k);
         if(asks == null) {
             // Waiting for Mira to come back   0:24

@@ -13,7 +13,7 @@ internal sealed class SwitchCommands(Settings config, DevKey devKey, Action save
     }
 
     internal static void Mark() {
-        Chat.Print(SupportLog.Now is { } log ? $"[Slappy & Grabby] mark {log.Mark()} is in the support log." : "[Slappy & Grabby] there's no support log right now.");
+        Chat.Print(SupportLog.Now is { } log ? $"[Slappy & Grabby] 已在支持日志中插入标记 #{log.Mark()}。" : "[Slappy & Grabby] 当前未开启支持日志。");
     }
 
     internal void Enabled(string arg) {

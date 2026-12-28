@@ -427,7 +427,7 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
     private void FireLooks() {
         if(!ImGui.BeginMenu("本机画面效果")) return;
         void On(string name, ref bool on) { if(ImGui.MenuItem(name, string.Empty, on)) { on ^= true; Save(); } }
-        On("Sparks", ref config.RpFire);
+        On("火花特效", ref config.RpFire);
         On("照亮周围环境", ref config.RpFireLight);
         On("柔和闪光", ref config.RpFireSoft);
         ImGui.EndMenu();
@@ -455,7 +455,7 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
 
     // ---- what they're called, their colours
     internal static readonly string[] RpSparkPoses = { "身前", "高举", "低垂" }, RpSparkTips = { "举在身前略偏一侧。", "高举过头顶。", "垂在身侧。" };
-    internal static readonly string[] RpSparkDyes = { "Wire", "Coating", "Handle", "Burnt" }, RpRocketDyes = { "Paper", "Print", "Tip", "Bottle" }, RpCakeDyes = { "Paper", "Print", "Star", "Top" };
+    internal static readonly string[] RpSparkDyes = { "铁丝", "药层", "手柄", "燃灰" }, RpRocketDyes = { "外纸", "印花", "弹头", "发射瓶" }, RpCakeDyes = { "外纸", "印花", "星纹", "顶面" };
     internal static readonly (string Name, string Dyes)[] RpSparkSets = {
         ("粉柄", "8f949ba7a39de2467c2b2725"), ("金柄", "8f949ba7a39dd9a4412b2725"), ("红柄", "8f949ba7a39dc1272d2b2725"), ("蓝柄", "8f949ba7a39d2f63b82b2725"), ("丁香紫柄", "8f949ba7a39d9a7fd12b2725"), ("黑柄", "5c6066746f6a1d1e222b2725"),
     };
@@ -463,7 +463,7 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
         ("红金", "c8202ff4d35e23408e2c4a34"), ("黑金", "18181cd9a441d9a4412c4a34"), ("樱花粉", "f58fb6fffffff4d35e6b3a2a"), ("蓝白", "23408ef2f2f0c8202f2c4a34"), ("丁香紫", "9a7fd1fff1b8f58fb62c4a34"), ("翠绿", "1f7a4df4d35ec8202f6b3a2a"), ("白银", "eef0f3a9b1bba9b1bb1d2430"),
     };
     internal static readonly (string Name, string Dyes)[] RpCakeSets = {
-        ("夜蓝", "1d2a6bf2f0eae8b23ac22a3a"), ("黑金", "17171bd9a441d9a44117171b"), ("Pink", "f07fabffffffffe08af7c3d6"), ("Purple", "4a2a78f2d9ffe8b23a2e1a4e"), ("Red", "b3202cffe6a8ffd23f1d2a6b"), ("白金", "f3efe6b88a34d9a441f3efe6"),
+        ("夜蓝", "1d2a6bf2f0eae8b23ac22a3a"), ("黑金", "17171bd9a441d9a44117171b"), ("樱花粉", "f07fabffffffffe08af7c3d6"), ("紫金", "4a2a78f2d9ffe8b23a2e1a4e"), ("红金", "b3202cffe6a8ffd23f1d2a6b"), ("白金", "f3efe6b88a34d9a441f3efe6"),
     };
     internal static (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? FireWords(string type) => type switch {
         "rp_sparkler" => (RpSparkPoses, RpSparkTips, RpSparkDyes, RpSparkSets), "rp_rocket" => (RpNoPoses, RpNoPoses, RpRocketDyes, RpRocketSets), "rp_cake" => (RpNoPoses, RpNoPoses, RpCakeDyes, RpCakeSets),

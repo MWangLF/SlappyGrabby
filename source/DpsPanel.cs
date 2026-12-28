@@ -461,7 +461,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                     if(ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel != 0) { config.GrabTitsSpeed = Math.Clamp(MathF.Round((speed + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f / 100f, 0.25f, 3f); save(); }
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.GrabTitsSpeed = 1f; save(); }
                     ImGui.PopStyleVar(2);
-                    if(ImGui.IsItemHovered()) PluginTip.Show("手部速度", null, ("恢复为 100%", "RMB"));
+                    if(ImGui.IsItemHovered()) PluginTip.Show("手部速度", null, ("恢复为 100%", "右键"));
                 }
             } else if(slide is { } sliding && metricRight - x > 44 * Scale) {
                 // (its speed, set right here - by you or the one it's with: both see it)

@@ -73,9 +73,9 @@ internal sealed partial class PoolTables {
     }
 
     private string PoolName(string who) {
-        if(who.Length == 0) return "Nobody"; if(who == PoolMe) return "You";
+        if(who.Length == 0) return "空位"; if(who == PoolMe) return "你";
         foreach(var remote in pairs.All) if(remote.Owner != 0 && PoolGame.Ident(remote.Ident) == who) { var name = pairs.NameOf(remote.Owner); var cut = name.IndexOf(' '); return cut > 0 ? name[..cut] : name; }
-        return "Someone";
+        return "某位玩家";
     }
 
     private void PoolBoard(ImDrawListPtr draw, GameRoom view, nint me, PoolLive live, RpItem on, float k) {
@@ -104,10 +104,10 @@ internal sealed partial class PoolTables {
         // under it: what just happened, whose shot it is
         var says = g.Winner >= 0 ? g.Winner == side ? "你获胜！" : PoolName(g.Who[g.Winner].Length > 0 ? g.Who[g.Winner] : g.Who[g.Winner + 2]) + " 获胜！" : live.Run != null || g.Shot != null ? string.Empty : g.Alone(side) && !g.Broken ? "等待他人加入，也可以先独自练习"
             : turnMine ? poolPlacing ? "请摆放母球" : poolRing != null ? config.RpPoolWalks ? "正在走向击球位" : "请走到光圈处" : poolHeld ? "松手出杆" : "轮到你击球" : "轮到 " + PoolName(g.Who[g.Turn]) + " 击球";
-        var news = PoolWords(g.News, turnMine); var line = RpClock - poolTugged < 3.5 ? "请点击关闭按钮退出台球桌" : news.Length > 0 && says.Length > 0 ? news + ".  " + says : news + says; if(line.Length > 0) GamePanels.KeyLine(draw, at + new Vector2(0, high / 2 + 19 * k), 14 * k, k, a, (string.Empty, line));
+        var news = PoolWords(g.News, turnMine); var line = RpClock - poolTugged < 3.5 ? "请点击关闭按钮退出台球桌" : news.Length > 0 && says.Length > 0 ? news + "。 " + says : news + says; if(line.Length > 0) GamePanels.KeyLine(draw, at + new Vector2(0, high / 2 + 19 * k), 14 * k, k, a, (string.Empty, line));
         // the little ones at its ends: how it's looked at, out of it. Once it's over: again
         var left = at - new Vector2(wide / 2 + 17 * k, 0); var right = at + new Vector2(wide / 2 + 17 * k, 0);
-        if(PoolSmall(draw, right, FontAwesomeIcon.Times, "Leave", k, a)) { PoolLeave(); return; }
+        if(PoolSmall(draw, right, FontAwesomeIcon.Times, "离开", k, a)) { PoolLeave(); return; }
         if(g.Winner >= 0) { if(PoolSmall(draw, left, FontAwesomeIcon.Redo, "再来一局", k, a)) PoolPut(live, g.Again()); }
         else if(PoolSmall(draw, left, poolEye switch { PoolEye.Cue => FontAwesomeIcon.Eye, PoolEye.Above => FontAwesomeIcon.ArrowDown, _ => FontAwesomeIcon.Map }, poolEye switch { PoolEye.Cue => "球杆视角（点击切换视角）", PoolEye.Above => "俯视视角（点击切换视角）", _ => "平面俯视图（点击切换视角）" }, k, a)) { var next = (PoolEye)(((int)poolEye + 1) % 3); config.RpPoolEye = next == PoolEye.Plan ? 3 : (int)next; Save(); PoolLook(next); }
         if(PoolSmall(draw, left - new Vector2(28 * k, 0), FontAwesomeIcon.Question, config.RpGameHelp ? "隐藏规则" : "显示规则", k, a)) { config.RpGameHelp ^= true; Save(); }

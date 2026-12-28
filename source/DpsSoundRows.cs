@@ -58,7 +58,7 @@ internal sealed class DpsSoundRows(Settings yours, VoiceTakes takes, Sounds soun
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { far = otherwise; changed = true; }
         // (yours alone: put back in your own settings - written there by the caller's ref too, so read back after)
         if(ResetIcon(yours, field)) { far = (float)typeof(Settings).GetField(field)!.GetValue(yours)!; changed = true; }
-        if(ImGui.IsItemHovered()) PluginTip.Show(null, "音量随与镜头的距离衰减。仅影响你自己的听觉。", ($"恢复为 {otherwise:0} 米", "RMB"));
+        if(ImGui.IsItemHovered()) PluginTip.Show(null, "音量随与镜头的距离衰减。仅影响你自己的听觉。", ($"恢复为 {otherwise:0} 米", "右键"));
         return changed;
     }
 

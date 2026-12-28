@@ -44,9 +44,9 @@ internal sealed partial class CardTables {
 
     internal readonly Dictionary<string, string> cardKnown = new();   // (whoever's been at a table with you: only here, for as long as the game's open)
     internal string CardName(string who, bool whole = false) {
-        if(who.Length == 0) return "Nobody"; if(who == CardMe) return "You"; foreach(var r in pairs.All) if(r.Owner != 0 && CardLetters.Ident(r.Ident) == who && pairs.NameOf(r.Owner) is { Length: > 0 } theirs and not "Someone") return Short(theirs);
+        if(who.Length == 0) return "空位"; if(who == CardMe) return "你"; foreach(var r in pairs.All) if(r.Owner != 0 && CardLetters.Ident(r.Ident) == who && pairs.NameOf(r.Owner) is { Length: > 0 } theirs and not "Someone" and not "某位玩家") return Short(theirs);
         // (not a pair of yours, but at the same table: whoever's near and goes by that. Gone since: as they were called)
-        foreach(var obj in Objects) if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && CardLetters.Ident(IdentOf(obj.Address)) == who) return Short(obj.Name.TextValue); return cardKnown.TryGetValue(who, out var was) ? Short(was) : "Someone";
+        foreach(var obj in Objects) if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && CardLetters.Ident(IdentOf(obj.Address)) == who) return Short(obj.Name.TextValue); return cardKnown.TryGetValue(who, out var was) ? Short(was) : "某位玩家";
         string Short(string name) { if(name.Length > 0) { if(cardKnown.Count > 60) cardKnown.Clear(); cardKnown[who] = name; } var cut = name.IndexOf(' '); return !whole && cut > 0 ? name[..cut] : name; }
     }
     private readonly Dictionary<string, (string Name, double At)> cardNames = new();
@@ -116,7 +116,7 @@ internal sealed partial class CardTables {
         GamePanels.Text(draw, minimum, new(divider - 10 * k, top), 13 * k, GamePanels.White, a, 1);
         draw.AddLine(new(min.X + 12 * k, on.Y), new(right, on.Y), GamePanels.Ink(GamePanels.Edge, a));
         var x = min.X + 12 * k;
-        if(join) x += GamePanels.Keys(draw, "LMB", new(x, bottom), 13 * k, a) + 8 * k;
+        if(join) x += GamePanels.Keys(draw, "左键", new(x, bottom), 13 * k, a) + 8 * k;
         GamePanels.Text(draw, hint, new(x, bottom), 13 * k, join ? GamePanels.White : GamePanels.Dim, a, -1);
         if(pressed) (cardAsks, cardOpens, cardPlace, cardMoney, cardTyped, cardAcceptAt) = (live.Key, false, -1, 0, string.Empty, RpClock);
         if(edit && CardSmall(draw, new(min.X + width + 16 * k, on.Y), FontAwesomeIcon.Cog, "牌桌设置", k, a)) {
@@ -148,7 +148,7 @@ internal sealed partial class CardTables {
         }
         if(cardPlayersView.Pulled(draw, views, view.Pos, view.Size, whole, min, by, true, k0, a, out var over)) Save(); cardOver |= over;
     }
-    private static string CardUp(long up) => up == 0 ? "even" : (up > 0 ? "+" : "-") + CardRules.Short(Math.Abs(up));
+    private static string CardUp(long up) => up == 0 ? "持平" : (up > 0 ? "+" : "-") + CardRules.Short(Math.Abs(up));
     private static Vector4 CardUpInk(long up) => up > 0 ? CardGood : up < 0 ? CardBad : GamePanels.Dim;
     /// <summary>Whoever deals or has the bank, then everybody by their seats.</summary>
     internal List<CardPlayerRow> CardPlayerRows(CardGame g) {
@@ -160,7 +160,7 @@ internal sealed partial class CardTables {
                 var shown = s.Plays && g.Stage is CardStage.Show or CardStage.Pay && s.Hands[0].Count == 2 && s.Hands[0].TrueForAll(c => c >= 0); if(shown && s.Plays) cards = s.Hands[0]; var hand = cards != null && g.Table.Count >= 3 ? CardRules.KindName(CardNow([cards[0], cards[1]], g.Table)) : string.Empty;
                 if(pays && s.Did == CardAct.Won) (says, ink) = ((hand.Length > 0 ? hand + "，赢 " : "赢 ") + CardRules.Short(s.DidFor), CardGood); else if(hand.Length > 0) (says, ink) = (hand, CardWhite); else if(turn) (says, ink) = ("思考中", CardWarm); else if(s.Folded) says = "已弃牌"; else if(s.In && !pays) (says, ink) = (CardDid(s.Did, s.DidFor), CardWhite); else if(!s.Away) says = g.Taken < 2 ? "等待对手" : "下局入场";
             } else {
-                var bet = s.Bets[0]; if(g.Stage == CardStage.Bets && s.Who == CardMe && cardMe is { } me) { bet = 0; foreach(var b in me.Lays) bet += b.Much; } if(pays && s.In) (says, ink) = s.Did switch { CardAct.Won => ("Wins " + CardRules.Short(s.DidFor), CardGood), CardAct.Lost => ("Loses " + CardRules.Short(s.DidFor), CardBad), CardAct.Even => ("Even", CardWhite), _ => (string.Empty, ink) };
+                var bet = s.Bets[0]; if(g.Stage == CardStage.Bets && s.Who == CardMe && cardMe is { } me) { bet = 0; foreach(var b in me.Lays) bet += b.Much; } if(pays && s.In) (says, ink) = s.Did switch { CardAct.Won => ("赢 " + CardRules.Short(s.DidFor), CardGood), CardAct.Lost => ("输 " + CardRules.Short(s.DidFor), CardBad), CardAct.Even => ("平局", CardWhite), _ => (string.Empty, ink) };
                 else if(bet > 0) (says, ink) = ("下注 " + CardRules.Short(bet) + (g.Stage == CardStage.Bets && s.Done[0] ? "（已就绪）" : string.Empty), CardWhite); else says = g.Stage == CardStage.Bets ? "尚未下注" : "未下注";
             }
             if(s.Gone) (says, ink) = ("座位保留中", CardWarm); else if(s.Leaves) says = "本局后离桌"; else if(s.Away && !s.In) says = "暂离";
@@ -201,7 +201,7 @@ internal sealed partial class CardTables {
             }
         }
         // (how long whoever's turn it is still has: gone by, and it's done for them)
-        if(timed) { var share = Math.Clamp(left / g.Secs, 0, 1); var ink = share < .25f ? CardBad : CardWarm; GamePanels.Text(draw, who == CardMe ? "轮到你行动" : who.Length == 0 ? "下注截止" : CardNamed(who) + " 思考中", new(x, y + 9 * k), 12.5f * k, GamePanels.White, a, -1); GamePanels.Text(draw, $"{Math.Max(0, (int)MathF.Ceiling(left))} s", new(end, y + 9 * k), 13.5f * k, ink, a, 1); draw.AddRectFilled(new(x, y + 19 * k), new(end, y + 22 * k), ImGui.GetColorU32(new Vector4(1, 1, 1, .12f * a)), 2 * k); draw.AddRectFilled(new(x, y + 19 * k), new(x + (end - x) * share, y + 22 * k), ImGui.GetColorU32(ink with { W = a }), 2 * k); }
+        if(timed) { var share = Math.Clamp(left / g.Secs, 0, 1); var ink = share < .25f ? CardBad : CardWarm; GamePanels.Text(draw, who == CardMe ? "轮到你行动" : who.Length == 0 ? "下注截止" : CardNamed(who) + " 思考中", new(x, y + 9 * k), 12.5f * k, GamePanels.White, a, -1); GamePanels.Text(draw, $"{Math.Max(0, (int)MathF.Ceiling(left))} 秒", new(end, y + 9 * k), 13.5f * k, ink, a, 1); draw.AddRectFilled(new(x, y + 19 * k), new(end, y + 22 * k), ImGui.GetColorU32(new Vector4(1, 1, 1, .12f * a)), 2 * k); draw.AddRectFilled(new(x, y + 19 * k), new(x + (end - x) * share, y + 22 * k), ImGui.GetColorU32(ink with { W = a }), 2 * k); }
         if(cardPanelView.Pulled(draw, views, view.Pos, view.Size, whole, min, by, true, k0, a, out var over)) Save(); cardOver |= over; if(cardHands && !jack) CardHandsShown(draw, view, mine != null && !g.Seats[seat].Folded ? CardNow(mine, g.Table) : null, k0, a);
     }
     private bool CardThinks(CardGame g, out string who, out float left) {
@@ -253,7 +253,7 @@ internal sealed partial class CardTables {
         var g = live.Game!; var a = cardIn; var table = CardFrameOf(item.P); var now = RpClock;
         for(var i = g.Hosted ? -1 : 0; i < g.Seats.Length; i++) {
             var s = i < 0 ? null : g.Seats[i]; if(i >= 0 && !s!.There) continue; var who = i < 0 ? g.Host : s!.Who; var mine = who == CardMe; if(mine && cardEye) continue; CardSitter? sits = null; foreach(var o in cardSits.Values) if(o.Key == live.Key && o.Seat == i) sits = o; var place = CardTable.At(g.Kind, g.Hosted, i);
-            var over = sits is { Eye: var eye, W: > .5f } && eye != default ? eye + Vector3.UnitY * (.20f * sits.Body.Hips + .04f) : table.World(place.Seat, .75f); if(!GameGui.WorldToScreen(over, out var on)) continue; on.Y -= 12 * k; var turn = i >= 0 && g.Turn == i; var name = CardNamed(who); var holds = i < 0 ? g.Kind == CardKind.Blackjack ? CardRules.Short(g.Bank) : "Dealer" : CardRules.Short(s!.Money);
+            var over = sits is { Eye: var eye, W: > .5f } && eye != default ? eye + Vector3.UnitY * (.20f * sits.Body.Hips + .04f) : table.World(place.Seat, .75f); if(!GameGui.WorldToScreen(over, out var on)) continue; on.Y -= 12 * k; var turn = i >= 0 && g.Turn == i; var name = CardNamed(who); var holds = i < 0 ? g.Kind == CardKind.Blackjack ? CardRules.Short(g.Bank) : "荷官" : CardRules.Short(s!.Money);
             var gone = live.Care?.Of(who);
             var away = s is { Gone: true } || gone != null;
             var dim = away ? .55f : s is { In: false } && g.Stage is > CardStage.Shuffle and not CardStage.Bets || s is { Folded: true } ? .60f : 1;

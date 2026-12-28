@@ -85,7 +85,7 @@ internal sealed partial class PropOffers {
     private RpTheirsAct RpFedAct(RpItem item, bool accepted) {
         var name = RpName(item.P.Type);
         return accepted ? new(name, string.Empty, new[] { ("够了", "右键") }, () => { }, null, () => propSharing.RpNoThanks(item))
-            : new(name, string.Empty, new[] { (item.P.Rig.Kind == "drink" ? "喝一口" : "吸一口", "LMB"), ("不用了", "RMB") }, () => propSharing.RpYesPlease(item), null, () => propSharing.RpNoThanks(item));
+            : new(name, string.Empty, new[] { (item.P.Rig.Kind == "drink" ? "喝一口" : "吸一口", "左键"), ("不用了", "右键") }, () => propSharing.RpYesPlease(item), null, () => propSharing.RpNoThanks(item));
     }
 }
 

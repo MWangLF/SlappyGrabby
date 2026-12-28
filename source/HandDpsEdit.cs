@@ -117,7 +117,7 @@ internal sealed partial class HandDpsEdit(Settings mine, Holds holds, HandPoser 
             held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
             if(hovered || held) {
                 mouseOwner.BlockGrab();
-                PluginTip.Text("Drag: swing elbow  |  Ctrl: mirror other arm");
+                PluginTip.Text("拖动：摆动手肘  |  Ctrl：镜像另一只手臂");
             }
             if(held && io.MouseDelta != Vector2.Zero && handleScreen.ScreenMove(elbow, io.MouseDelta, out var move)) {
                 var axis = wrist - shoulder;

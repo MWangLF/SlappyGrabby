@@ -142,7 +142,7 @@ internal sealed class ActorsPanel(Actors ownActors, Crouching crouching, DpsActo
                 if(chosen) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.6f, 0.85f, 1f));
                 if(ImGui.Selectable($"{name}##actorrowg{address}", chosen, ImGuiSelectableFlags.None, size)) ownActors.ClickInGpose(address, chosen);
                 if(chosen) ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) PluginTip.Show(null, chosen ? "当前以该演员的身份进行抓取、亲吻、摆姿与设置。" : null, (chosen ? "切回你自己" : "扮演该演员", "LMB"));
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, chosen ? "当前以该演员的身份进行抓取、亲吻、摆姿与设置。" : null, (chosen ? "切回你自己" : "扮演该演员", "左键"));
                 ImGui.SameLine(closeAt);
                 if(ImGui.Button($"x##actorgoneg{address}")) gone = address;
             }
@@ -219,7 +219,7 @@ internal sealed class ActorsPanel(Actors ownActors, Crouching crouching, DpsActo
         // (only when moved here: risen on the knees - the wheel's - is past the slider's end, and stays as it is)
         var crouchMoved = ImGui.SliderFloat("下蹲##actorcrouch", ref down, 0f, 100f, "%.0f%%");
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { down = 0f; crouchMoved = true; }
-        if(ImGui.IsItemHovered()) PluginTip.Action("恢复站立", "RMB");
+        if(ImGui.IsItemHovered()) PluginTip.Action("恢复站立", "右键");
         if(!ledNow) {
             if(crouchMoved) crouching.Set(picked.Address, Math.Clamp(down, 0f, 100f) / 100f * Crouching.Most);
             ownActors.SetOffset(picked, by, turn);

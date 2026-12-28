@@ -464,7 +464,7 @@ internal sealed class PairListView(Settings config, PairRoster pairRoster, PairL
             if(ImGui.IsItemHovered())
                 PluginTip.Show(isDirect ? "直接配对" : "可见配对", isDirect ? "单人音效设置优先级更高。" :
                     "仅修改当前列表中玩家的个人音效设置，会受搜索筛选影响。",
-                    (muted ? "取消分组静音" : "静音该分组", "LMB"));
+                    (muted ? "取消分组静音" : "静音该分组", "左键"));
         }
         ImGui.SetCursorScreenPos(at + new Vector2(width - button, 0));
         if(ImGui.InvisibleButton("##fold", new Vector2(button, height))) open = !open;

@@ -115,7 +115,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
 
     internal bool PlayControls(bool dart, bool shoot, string title, string? why, float scale) {
         GamePanels.Controls(ImGui.GetBackgroundDrawList(), dart ? dartHelp : ballHelp, config, Save, GameRoom.Now,
-            title, scale, 1, why ?? "", ("左键", shoot ? "投篮" : "投掷"), ("右键", "Cancel"));
+            title, scale, 1, why ?? "", ("左键", shoot ? "投篮" : "投掷"), ("右键", "取消"));
         return GamePanels.ControlsOver;
     }
 

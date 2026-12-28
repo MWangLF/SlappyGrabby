@@ -657,7 +657,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
 
         // How it's gone to your head: by what you drink and smoke.
         void Feeling() {
-            if(!Section("Drunk and high", FontAwesomeIcon.Dizzy, width, true)) return;
+            if(!Section("Drunk and high", FontAwesomeIcon.Dizzy, width, true, "微醺与迷离")) return;
             ImGui.TextDisabled(tipsiness.Feels());
             if(Look.ToolButton("解酒", FontAwesomeIcon.Tint, half, Look.PanelAccent, hint: "拿一瓶矿泉水，喝几口即可快速醒酒。")) SoberUp();
             Look.PanelOutline(false);

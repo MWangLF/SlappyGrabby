@@ -26,7 +26,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     internal override bool Played(RpItem item) => RacePlayed(item);
     internal override bool MineIs(RpItem item) => RaceMineIs(item);
     internal override Part[]? Parts(RpItem item) => RaceParts(item);
-    internal override (string Name, Action Does)? First(RpItem item, int free) => raceMine == PoolKey(item) ? null : ("Race", () => RaceJoin(PoolKey(item)));
+    internal override (string Name, Action Does)? First(RpItem item, int free) => raceMine == PoolKey(item) ? null : ("加入赛车", () => RaceJoin(PoolKey(item)));
     internal override void Menu(RpItem item, nint me) => RaceMenu(item);
     internal override void MenuOfYours(RpItem item, nint me) {
         var p = item.P;
@@ -120,7 +120,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
 
     // ---- the model: where everything on it is as it's made (race.py)
     internal static readonly string[] RpRacePoses = { "地面摆放" }, RpRaceDyes = { "底盘", "路面", "路肩", "护栏" }; internal static readonly string[] RpRaceTips = { "8 辆卡丁车，上车后角色会自动缩小适配赛车。" };
-    internal static readonly (string Name, string Dyes)[] RpRaceSets = { ("冰淇淋", "ffc2d67a4a35ee3f7858cdb4"), ("Seaside", "2fb8d8c98a50e8412f2868d8"), ("Arcade", "2a1f733b478fff2f9e2fe3ff"), ("Garden", "86c85a5c5f68e8402ff2b632"), ("Snow", "eef3f86d7f953f9fd8e8412f"), ("Desert", "e6c98d9a6a4a2f7fc0e2571e"), ("Night", "1b1f4a2c314af2b63258cdb4"), ("Pumpkin", "3a2a524a3b3bff7a1a7ed957") };
+    internal static readonly (string Name, string Dyes)[] RpRaceSets = { ("冰淇淋", "ffc2d67a4a35ee3f7858cdb4"), ("海滨", "2fb8d8c98a50e8412f2868d8"), ("街机", "2a1f733b478fff2f9e2fe3ff"), ("花园", "86c85a5c5f68e8402ff2b632"), ("雪地", "eef3f86d7f953f9fd8e8412f"), ("沙漠", "e6c98d9a6a4a2f7fc0e2571e"), ("夜晚", "1b1f4a2c314af2b63258cdb4"), ("南瓜", "3a2a524a3b3bff7a1a7ed957") };
     internal const int RaceBones = 221, RaceMore = 155, RaceTurn0 = 189, RaceMovers = 16, RaceStar0 = 205, RaceStars = 15, RaceStand = 220, RaceKart = 2 /* (sixteen of them on the model: the last eight are never shown) */, RaceCaps = 98, RaceSoap = 114, RaceCork = 122, RaceUmbrella = 128, RacePuff = 134, RaceLamp = 150, RaceCup = 154;
     /// <summary>Something on the road, as those who drive have it: on the model it's a third as big.</summary>
     internal static Part RacePart(Vector3 rest, Vector3 at, Quaternion turn, Vector3 size) => Part.Map(rest, at / RaceTrack.Big, turn, size / RaceTrack.Big);

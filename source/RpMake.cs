@@ -158,7 +158,7 @@ internal sealed class PropMenus(Props props, PropDoings propDoings, PropOwners p
         var shut = p.Rig.Cap.Length > 0 || p.Rig.Tab.Length > 0;
         if(shut && !p.Uncapped) Line("打开", true, () => { if(propOwners.RpAdopt(item)) props.Scene?.SetCap(p.Id, true); });
         if(p.Rig.Spout.Length == 0) {
-            Line("Sip", free && BarSips.RpSips(p), () => propDoings.Sips.RpBarSip(item));
+            Line("小酌一口", free && BarSips.RpSips(p), () => propDoings.Sips.RpBarSip(item));
             if(propDoings.Sips.RpBarAt(p.Id) is { Goes: true }) Line("停止持续小酌", true, () => propDoings.Sips.RpStopSipping(p.Id));
             else Line("持续小酌", free && BarSips.RpSips(p), () => propDoings.Sips.RpBarSip(item, true));
         }

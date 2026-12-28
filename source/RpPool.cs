@@ -385,9 +385,9 @@ internal sealed partial class PoolTables(GameParts parts) : Game(parts) {
 
     internal static readonly string[] RpPoolPoses = { "完整台球桌", "仅桌面" };
     internal static readonly string[] RpPoolTips = { "自带桌腿，独立摆放。", "可叠放在已有桌面上。" };
-    internal static readonly string[] RpPoolDyes = { "Cloth", "Wood", "Underneath", "Metal" };
+    internal static readonly string[] RpPoolDyes = { "台呢", "木框", "底座", "金属" };
     internal static readonly (string Name, string Dyes)[] RpPoolSets = {
-        ("Green", "1d65464a26161b1a1cc9a562"), ("Blue", "1f4f8f2b1d1818181bb9bec6"), ("Wine", "7a1f2e3a22161b1a1cc9a562"), ("Pink", "e985adf1ece8f7b7cdd9a441"), ("Lilac", "7f5fc02a2140171420c3b1ea"), ("Black", "1d1e2217171a101012c9a562"), ("Sand", "b79a66f1e6d2b98a56b9bec6"),
+        ("经典绿", "1d65464a26161b1a1cc9a562"), ("皇家蓝", "1f4f8f2b1d1818181bb9bec6"), ("酒红", "7a1f2e3a22161b1a1cc9a562"), ("樱花粉", "e985adf1ece8f7b7cdd9a441"), ("丁香紫", "7f5fc02a2140171420c3b1ea"), ("曜石黑", "1d1e2217171a101012c9a562"), ("沙金", "b79a66f1e6d2b98a56b9bec6"),
     };
     /// <summary>What's to stand on what's under the mouse: on the floor it's a whole table, on something higher only its top.</summary>
     private void PoolStands(PropScene scene, RpItem item, Vector3 spot, float yaw, bool own) {
