@@ -1,2 +1,11 @@
-source/bin/
-source/obj/
+# What a build makes
+bin/
+obj/
+
+# Notes and settings of your own
+docs/plans/
+.claude/worktrees/
+.claude/settings.local.json
+
+# What ImGui leaves where it ran
+imgui.ini

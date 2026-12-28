@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> 当前版本 **0.1.1933**，与上游版本号保持一致。
+> 当前版本 **0.2.13.0**，与上游版本号保持一致。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -44,6 +44,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 乳交 / 舔穴（阴部�
 - **RP 道具、手持玩具箱、实时手部预览与群像选人**：新增 RP 道具窗口（`/slappy props`，含威士忌/红酒等饮品与倒酒、香烟/手卷烟/电子烟/打火机及自动抽吸、多种持烟姿势与嘴唇位置调节、烟雾与音效）；DPS 新增手持玩具箱（假阳具 / 双头阳具 / 触手 / 兽形阳具 / 飞机杯 / 按摩棒，支持双色自定义、长粗调节、7 种抽插节奏、深度范围、快捷键与实体玩具联动）；抓取设置新增 3D 实时手部预览与姿势调整高亮预览、独立手肘拖动；手机工具条升级为单钮镜头切换、带搜人/手势/表情的「群像」面板以及带搜索和微调的手势/表情下拉框；待机表情支持导出 `.pose` 文件供 Brio / Anamnesis 载入；遥控玩具支持位置与旋转微调；配对同步码变更时改为显式弹窗确认。
 - **快捷栏、动画同步、RP 道具调酒微醺气泡、手搭物体与关联插件**：新增悬浮快捷栏（`/slappy bar`，支持从主窗/手势/道具拖拽添加动作、双行/竖排、缩放与空闲透明度）；新增 Plappy 动画同步（支持逐配对权限与联机 DPS 联动）；RP 道具扩充为 5 标签 14 组道具，支持 10 类饮品配方与分层调制、配料与自定义色板、微醺/醉酒/抽嗨及喝水醒酒效果、悬浮道具气泡、已放下道具滑动/吧台小酌与配对共享；新增手搭物体表面与脚部/膝盖独立摆姿、体型自动适配，以及「其他插件」关联管理页。
 - **RP 道具零食/运动/投掷打碎/递交喂食、咖啡因与听觉晕倒、名牌状态与 Honorific 联动**：RP 道具新增「零食」标签（餐食/甜点/分享零食）、清酒、可燃尽烟具与弹丢、运动与游戏（篮球/篮筐/排球/飞镖/飞镖靶）、健身道具、折扇/肥皂泡泡/手枪及 4 区自定义染色；支持道具投掷、传球、玻璃打碎与弹丢（`/slappy throw`、`/slappy drop`）、递交道具/帮点烟/帮倒酒/亲手喂酒与喂烟；新增咖啡因系统（`/slappy caffeine`，含 6 种画面细分效果与手抖抖腿）、醉酒/抽嗨听觉滤镜及过量醉酒自动晕倒起身；新增角色名牌上方状态（`/slappy status`）与 Honorific 统计称号联动，并重构授权规则与手部预览兼容性。
+- **小游戏中心、烟花、演员预设与 18+ 显隐开关**：新增小游戏窗口（`/slappy games`），内置弹珠峡谷卡丁车赛车（最多 8 人、道具箱、漂移氮气与领奖台）、8 球台球（单打/双打与自由击球）、德州扑克、21 点、欧式轮盘、国际象棋与跳棋（含计时、悔棋、和棋、平面棋盘与玩家互信记账结算），游玩时支持自动隐藏游戏界面栏；RP 道具新增烟花（仙女棒 / 冲天炮 / 礼花筒，可调配色/造型/高度/包装纸并支持亲手或远程燃放）；本地演员新增预设系统（可关联 Penumbra 合集、Glamourer 外观与 Customize+ 配置）；新增「显示 18+ 选项」全局开关、投掷物与 18+ 液体独立权限、DPS 空闲手搭放，以及诊断信息与支持日志（`/slappy mark`）。
 - **授权提示**：授权请求可选择 Dalamud 桌面弹出提示或居中窗口。
 - **本地演员**：DPS 窗口侧边的演员面板可生成你的克隆体，或从 MCDF 文件载入外观（需要对应插件支持），支持演员控制、动画复制、注视、偏移及 DPS 场景编排；仅在本地屏幕生效。
 - **统计**：分 SFW / NSFW 两页，记录拍打、牵手、牵引绳、亲吻、拥抱、打斗、撞击、吮吸、撸动、脱衣、射精与高潮次数（仅本机统计）。
@@ -65,7 +66,8 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 乳交 / 舔穴（阴部�
 | `/slappy face <名称>` | 按名称切换待机表情（输入 `none` / `off` / `clear` / `无` 可清除） |
 | `/slappy signs`（或 `signs off`） | 打开手势与双人动作面板（单手 / 双手 / 挑逗手势、双人动作，支持拖动位置与角度）；`signs off` 放下手势 |
 | `/slappy sign <名称>`（或 `pose` / `emote`） | 按名称做出手势（输入 `none` / `off` / `clear` / `stop` / `无` 可放下） |
-| `/slappy props` | 打开 RP 道具窗口（酒吧/咖啡馆/零食/烟具/更多，支持饮品调制、4 区染色、投掷打碎、递交喂食、微醺与咖啡因效果、悬浮气泡与放置共享） |
+| `/slappy props` | 打开 RP 道具窗口（酒吧/咖啡馆/零食/烟具/烟花/更多，支持饮品调制、4 区染色、投掷打碎、递交喂食、微醺与咖啡因效果、悬浮气泡与放置共享） |
+| `/slappy games` | 打开小游戏窗口（弹珠峡谷赛车、台球、德州扑克、21 点、轮盘、国际象棋、跳棋、球类/飞镖与打斗） |
 | `/slappy throw [target]` | 瞄准投掷手中道具（带 `target` 时直接投向目标） |
 | `/slappy drop` | 丢下手中拿着的道具 |
 | `/slappy caffeine [毫克\|off]` | 设定或清除当前咖啡因含量（一杯咖啡约 100 毫克） |
@@ -118,6 +120,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 乳交 / 舔穴（阴部�
 | `/slappy animsync`（或 `sync` / `animationsync`） | 让 DPS 中所有人的动画同步（需要 SimpleHeels 才能对齐） |
 | `/slappy stop`（或 `letgo` / `let go` / `let go all` / `letgoall`） | 松开一切：手、牵引绳、与任何人的同行，并从别人的牵引绳上脱离 |
 | `/slappy debug` | 开关调试日志（反馈 bug 用） |
+| `/slappy mark [备注]` | 在支持日志中写入时间戳标记（可在「设置 → 诊断信息」中保存日志） |
 
 开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`perf`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`face capture`、`hand demo`、`prop dev`、`prop count`、`prop test`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`、`cumactors`、`sticks`、`bend log [秒数]`。
 
@@ -139,7 +142,7 @@ set DALAMUD_HOME=%APPDATA%\XIVLauncherCN\addon\Hooks\dev
 dotnet build source\GrabbySlappy.csproj -c Release
 ```
 
-`source/Sounds/`、`source/LeashFiles/`、`source/PropUi/`、`source/HeartUi/` 为嵌入 DLL 的音效、模型与界面图标资源，`source/RpProps/RpProps.zip` 与 `source/Ears/SlappyEars.dll` 随发布包旁路分发，仓库可独立构建。
+`source/Sounds/`、`source/LeashFiles/`、`source/PropUi/`、`source/HeartUi/` 为嵌入 DLL 的音效、模型与界面图标资源，`source/RpProps/RpProps.pack` 与 `source/Ears/SlappyEars.dll` 随发布包旁路分发，仓库可独立构建。
 
 ## 致谢
 

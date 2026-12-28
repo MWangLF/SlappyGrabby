@@ -8,35 +8,38 @@ namespace GrabbySlappy;
 // A knot on the shaft (its owner's setting - sent to pairs): this far from the base. Reaching the opening it's held there
 // - the shaft before it squeezing up, only creeping on - until it's pushed past by as much as set, then it pops in, all at
 // once. Pulled back out past it: out again.
-public sealed partial class Plugin {
+internal sealed class Knots(ActorSettings whose) {
     private sealed class KnotHold { public bool In; public float Hold; }
-    private readonly Dictionary<(nint From, nint On), KnotHold> knots = new();
+    private readonly Dictionary<(nint From, nint On), KnotHold> knots = ByAddress.Map<(nint From, nint On), KnotHold>(k => k.From, k => k.On);
     private const float KnotPopSeconds = 0.12f;   // (the pop: this quick)
     private const float KnotCreep = 0.25f;        // (held: it still goes on this much of what it's pushed)
 
     private (bool On, float At, float Give) KnotSettingsOf(nint shaft) {
-        if(MineFor(shaft)) return (config.KnotOn, config.KnotAtCm, config.KnotGiveCm);
-        return StyleFor(shaft)?.Knot ?? (false, 0f, 0f);
+        if(whose.Mine(shaft)) {
+            var config = whose.Yours();
+            return (config.KnotOn, config.KnotAtCm, config.KnotGiveCm);
+        }
+        return whose.StyleOf(shaft)?.Soft.Knot ?? (false, 0f, 0f);
     }
 
-    private string KnotState() => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
+    internal static string KnotState(Settings config) => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
         FormattableString.Invariant($",\"kn\":[{Math.Clamp(config.KnotAtCm, 0f, 40f):0.#},{Math.Clamp(config.KnotGiveCm, 0.5f, 10f):0.#}]");
 
-    private static void ReceiveKnot(RemotePlayer remote, JsonElement d) {
-        remote.Knot = null;
+    internal static void ReceiveKnot(RemotePlayer remote, JsonElement d) {
+        remote.Soft.Knot = null;
         if(!d.TryGetProperty("kn", out var k) || k.ValueKind != JsonValueKind.Array || k.GetArrayLength() != 2) return;
         if(k[0].ValueKind != JsonValueKind.Number || !k[0].TryGetSingle(out var at) || !float.IsFinite(at) ||
            k[1].ValueKind != JsonValueKind.Number || !k[1].TryGetSingle(out var give) || !float.IsFinite(give)) return;
-        remote.Knot = (true, Math.Clamp(at, 0f, 40f), Math.Clamp(give, 0.5f, 10f));
+        remote.Soft.Knot = (true, Math.Clamp(at, 0f, 40f), Math.Clamp(give, 0.5f, 10f));
     }
 
     /// <summary>A shaft's knot this frame (its body's own space): where along it, how much it's held at the opening (0 to
     /// 1), and how far on it's crept while held. None: 0s.</summary>
-    private (float At, float Hold, float Creep) DpsKnot(nint from, nint on, float far, float size, float weight) {
+    internal (float At, float Hold, float Creep) DpsKnot(nint from, nint on, float far, float size, float weight) {
         var (enabled, atCm, giveCm) = KnotSettingsOf(from);
         if(!enabled || atCm <= 0.05f || weight < 0.3f) { knots.Remove((from, on)); return (0f, 0f, 0f); }
         if(!knots.TryGetValue((from, on), out var s)) {
-            if(knots.Count > 32) knots.Clear();
+            ByAddress.MakeRoom(knots, 32, (from, on));
             // (already past it when it starts: in)
             knots[(from, on)] = s = new KnotHold { In = far < atCm / 100f / size };
         }
@@ -48,25 +51,28 @@ public sealed partial class Plugin {
         s.Hold = !s.In && far < at ? 1f : MathF.Max(0f, s.Hold - dt / KnotPopSeconds);
         return (at, s.Hold, Math.Clamp(at - far, 0f, give) * KnotCreep);
     }
+}
 
+/// <summary>Draws the experimental knot toggle, position, and pop-in resistance sliders in the DPS window.</summary>
+internal static class KnotRows {
     /// <summary>The DPS window's Knot section.</summary>
-    internal bool DrawKnot() {
+    internal static bool DrawKnot(Settings config) {
         var changed = false;
         var scale = UiScale;
         changed |= UiToggle("卡点位置##knot", ref config.KnotOn);
-        if(ImGui.IsItemHovered()) PluginTip.Text("插入时，卡点先卡在入口、缓慢挤入，再一下子通过。\n配对玩家也能在你身上看到。");
-        changed |= ResetIcon("KnotOn");
+        if(ImGui.IsItemHovered()) PluginTip.Text("在入口处短暂卡住后再顶入。\n配对玩家可见。");
+        changed |= ResetIcon(config, nameof(Settings.KnotOn));
         ImGui.SameLine();
         ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "（实验性）");
         if(!config.KnotOn) ImGui.BeginDisabled();
         ImGui.SetNextItemWidth(160 * scale);
-        changed |= ImGui.SliderFloat("卡点位置##knotat", ref config.KnotAtCm, 0f, 40f, "%.1f 厘米");
+        changed |= ImGui.SliderFloat("距根部距离##knotat", ref config.KnotAtCm, 0f, 40f, "%.1f 厘米");
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("卡点距根部的长度。");
-        changed |= ResetIcon("KnotAtCm");
+        changed |= ResetIcon(config, nameof(Settings.KnotAtCm));
         ImGui.SetNextItemWidth(160 * scale);
         changed |= ImGui.SliderFloat("需再推进##knotgive", ref config.KnotGiveCm, 0.5f, 10f, "%.1f 厘米");
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("卡在入口后，还要再推进多少才会通过——数值越大，卡得越久。");
-        changed |= ResetIcon("KnotGiveCm");
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("越过入口后需要再推进多远才会顶入，数值越高卡住时间越长。");
+        changed |= ResetIcon(config, nameof(Settings.KnotGiveCm));
         if(!config.KnotOn) ImGui.EndDisabled();
         return changed;
     }

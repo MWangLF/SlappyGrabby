@@ -12,19 +12,7 @@ namespace GrabbySlappy;
 // A line's all it takes to add one.
 internal static class RpRecipes {
     internal enum Shelf { Cocktails, Shots, WineAndBeer, Coffee, Tea, Chocolate, Milkshakes, Sodas, Fresh, House }
-    internal static string Name(Shelf s) => s switch {
-        Shelf.Cocktails => "鸡尾酒",
-        Shelf.Shots => "烈酒一口杯",
-        Shelf.WineAndBeer => "红酒与啤酒",
-        Shelf.Coffee => "咖啡",
-        Shelf.Tea => "茶饮",
-        Shelf.Chocolate => "热可可",
-        Shelf.Milkshakes => "奶昔",
-        Shelf.Sodas => "汽水",
-        Shelf.Fresh => "无酒精",
-        Shelf.House => "本店特调",
-        _ => s.ToString(),
-    };
+    internal static string Name(Shelf s) => s switch { Shelf.WineAndBeer => "红酒与啤酒", Shelf.Chocolate => "热巧克力", Shelf.Fresh => "无酒精", Shelf.House => "招牌特调", _ => s.ToString() };
 
     /// <summary>Something to pour in: how a full glass of it looks (sRGB), how cloudy, how fizzy, how much alcohol, and whether it sinks (over 0) or floats.</summary>
     internal readonly record struct Thing(string Name, Vector3 Colour, float Cloud = 0, float Fizz = 0, float Strength = 0, float Heavy = 0) {
@@ -43,7 +31,7 @@ internal static class RpRecipes {
         // wine, beer
         ["redwine"] = new("红葡萄酒", C("5A0A1C"), 0, 0, .135f), ["whitewine"] = new("白葡萄酒", C("EFE3A2"), 0, 0, .12f), ["rose"] = new("桃红葡萄酒", C("F2A79A"), 0, 0, .12f), ["champagne"] = new("香槟", C("EFDC9A"), 0, .9f, .12f), ["sake"] = new("清酒", C("ECE8D0"), .02f, 0, .15f), ["beer"] = new("啤酒", C("E3A32A"), .03f, .6f, .05f), ["stout"] = new("世涛黑啤", C("1C0C06"), .02f, .3f, .05f), ["cider"] = new("苹果酒", C("E6B450"), 0, .6f, .05f),
         // coffee, tea, cocoa
-        ["espresso"] = new("浓缩咖啡", C("2B1208"), .10f, 0, 0, -.2f), ["coffee"] = new("咖啡", C("3A1A0A"), .03f), ["coldbrew"] = new("冷萃咖啡", C("30150A"), 0),
+        ["espresso"] = new("意式浓缩", C("2B1208"), .10f, 0, 0, -.2f), ["coffee"] = new("咖啡奶昔", C("3A1A0A"), .03f), ["coldbrew"] = new("冷萃咖啡", C("30150A"), 0),
         ["blacktea"] = new("红茶", C("B24A12"), 0), ["greentea"] = new("绿茶", C("CBC668"), .03f), ["herbtea"] = new("花草茶", C("E2B64A"), 0), ["fruittea"] = new("水果茶", C("C01C38"), 0), ["mintea"] = new("薄荷茶", C("C7C56E"), 0),
         ["matcha"] = new("抹茶", C("6E9A34"), .55f, 0, 0, -.2f), ["chai"] = new("印度香料茶", C("A2521E"), .10f), ["taro"] = new("香芋", C("A98BC6"), .85f), ["cocoa"] = new("可可", C("5A2A14"), .55f), ["whitecocoa"] = new("白巧克力", C("F2E2BC"), .95f),
         // milk and what's sweet
@@ -51,9 +39,9 @@ internal static class RpRecipes {
         ["icecream"] = new("香草冰淇淋", C("F6E7BE"), 1), ["chocsyrup"] = new("巧克力糖浆", C("2E1208"), .35f, 0, 0, 1), ["caramel"] = new("焦糖", C("B5651A"), .25f, 0, 0, 1), ["vanilla"] = new("香草糖浆", C("E9CC8E"), 0, 0, 0, .9f), ["cookie"] = new("曲奇碎", C("463630"), .8f), ["honey"] = new("蜂蜜", C("E0980E"), 0, 0, 0, 1), ["mintsyrup"] = new("薄荷糖浆", C("0A8A54"), 0, 0, 0, .9f), ["melonsyrup"] = new("蜜瓜糖浆", C("1CB01C"), 0, 0, 0, .9f), ["sugar"] = new("蔗糖浆", C("F2EEDC"), 0, 0, 0, .9f),
         // fruit
         ["lime"] = new("青柠汁", C("D3E49A"), .25f), ["lemon"] = new("柠檬汁", C("F0EBA0"), .28f), ["orange"] = new("橙汁", C("F79A16"), .55f), ["cranberry"] = new("蔓越莓汁", C("C2142C"), .03f), ["pineapple"] = new("菠萝汁", C("F6D64A"), .45f), ["tomato"] = new("番茄汁", C("C4261A"), .92f), ["apple"] = new("苹果汁", C("E6B24A"), .02f), ["peach"] = new("蜜桃汁", C("F6AE5E"), .5f), ["passion"] = new("百香果汁", C("F2A416"), .45f), ["mango"] = new("芒果汁", C("F59A1C"), .8f), ["grapefruit"] = new("西柚汁", C("F28A72"), .4f), ["watermelon"] = new("西瓜汁", C("EE4A52"), .35f),
-        ["strawberry"] = new("草莓泥", C("DE2440"), .6f, 0, 0, .5f), ["banana"] = new("香蕉泥", C("F3DC8C"), .95f), ["blueberry"] = new("蓝莓泥", C("3D2A78"), .5f), ["raspberry"] = new("树莓泥", C("C8143C"), .4f), ["cherry"] = new("樱桃汁", C("9C0A24"), .2f), ["grenadine"] = new("红石榴糖浆", C("B80A1C"), 0, 0, 0, 1), ["bluerasp"] = new("蓝树莓糖浆", C("0062E0"), 0, 0, 0, .9f), ["cucumber"] = new("黄瓜汁", C("B6D890"), .15f),
+        ["strawberry"] = new("草莓奶昔", C("DE2440"), .6f, 0, 0, .5f), ["banana"] = new("香蕉奶昔", C("F3DC8C"), .95f), ["blueberry"] = new("蓝莓奶昔", C("3D2A78"), .5f), ["raspberry"] = new("树莓泥", C("C8143C"), .4f), ["cherry"] = new("樱桃汁", C("9C0A24"), .2f), ["grenadine"] = new("红石榴糖浆", C("B80A1C"), 0, 0, 0, 1), ["bluerasp"] = new("蓝树莓糖浆", C("0062E0"), 0, 0, 0, .9f), ["cucumber"] = new("黄瓜汁", C("B6D890"), .15f),
         // fizz and water
-        ["soda"] = new("苏打水", C("E9F1F3"), 0, 1), ["tonic"] = new("汤力水", C("E6EFF2"), 0, .9f), ["cola"] = new("可乐", C("2C0E06"), 0, .9f), ["lemonade"] = new("柠檬汽水", C("F3EDB4"), .15f, .5f), ["gingerale"] = new("姜汁汽水", C("EAC97E"), 0, .9f), ["orangesoda"] = new("橙味汽水", C("FF8410"), .06f, .9f), ["creamsoda"] = new("奶油汽水", C("E7A948"), 0, .8f), ["energy"] = new("能量饮料", C("DCE038"), 0, .9f), ["water"] = new("清水", C("E4EEF2")), ["hotwater"] = new("热水", C("E4EEF2")),
+        ["soda"] = new("苏打水", C("E9F1F3"), 0, 1), ["tonic"] = new("汤力水", C("E6EFF2"), 0, .9f), ["cola"] = new("可乐", C("2C0E06"), 0, .9f), ["lemonade"] = new("柠檬汽水", C("F3EDB4"), .15f, .5f), ["gingerale"] = new("姜汁汽水", C("EAC97E"), 0, .9f), ["orangesoda"] = new("橙味汽水", C("FF8410"), .06f, .9f), ["creamsoda"] = new("奶油汽水", C("E7A948"), 0, .8f), ["energy"] = new("能量饮料", C("DCE038"), 0, .9f), ["water"] = new("冰水", C("E4EEF2")), ["hotwater"] = new("热水", C("E4EEF2")),
     };
 
     /// <summary>Pour: 0 let down slowly, so it stays in layers; 1 all stirred together. Froth: millimetres on top, in Foam's colour. Ice shows when Tops has it.</summary>
