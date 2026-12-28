@@ -57,7 +57,8 @@ public sealed partial class Plugin {
             if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) { Say("[Slappy & Grabby] 请先选中一名目标——或不选目标来对自己使用。"); return; }
             if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !IsPair(who) && !LocalOne(who) && !StrangersTest) { Say("[Slappy & Grabby] 仅支持你的配对对象（及本地测试角色）。"); return; }
         }
-        if(DrawnLalafell(who)) return;
+        if(LalaGuard(who)) return;
+        if(TouchRefused(who)) { Say($"[Slappy & Grabby] {NameOf(who)} 已对你关闭「触碰」权限——你的手不会落到对方身上。"); return; }
         // (your own, between them for a titjob: that first)
         if(who == me.Address && Array.Exists(dpsNow, d => d.Which == DpsTits && d.On == who)) { Say("[Slappy & Grabby] 你的胸部正在乳交中。"); return; }
         if(GrabTitsZone(0) < 0 || !TargetFor(who, GrabTitsZone(0), out _) || !TargetFor(who, GrabTitsZone(1), out _)) {
@@ -337,6 +338,8 @@ public sealed partial class Plugin {
     private void UpdateGrabTitsEveryone() {
         var me = SelfActor()?.Address ?? 0;
         var list = new List<(nint, nint)>();
+        // (their Touch off for you since, or passed out: over)
+        if(grabTitsOf != 0 && (TouchRefused(grabTitsOf) || PassedOut(grabTitsOf))) StopGrabTits(TouchRefused(grabTitsOf) ? "对方已对你关闭「触碰」权限。" : "对方已晕倒。");
         if(grabTitsOf != 0 && me != 0 && (grabTitsHad[0] || grabTitsHad[1])) list.Add((me, grabTitsOf));
         foreach(var remote in remotes.Values) remote.DpsOkNow = DpsOkFrom(remote);   // (for the bone update: milking by hand)
         var dpsOn = config.Enabled && config.DpsOn;
@@ -349,6 +352,7 @@ public sealed partial class Plugin {
             if(on == 0 || DrawnLalafell(on)) continue;
             // (on you with their Touch not allowed: not on you at all - as their grabs aren't, RemoteHands.cs)
             if(on == me && !PairTouchAllowed(remote.Uid)) continue;
+            if(PassedOut(on) || (on != me && on != remote.Owner && RemoteFor(on) is { } touched && IdentOf(remote.Owner) is { Length: > 0 } by && touched.Refuses(by))) continue;
             list.Add((remote.Owner, on));
             // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
             if(heart) {

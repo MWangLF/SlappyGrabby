@@ -22,6 +22,7 @@ public sealed partial class Plugin {
         ("CustomizePlus", "Customize+", "在复制体上保留你的体型参数。"),
         ("SimpleHeels", "Simple Heels", "在 DPS 开始前自动将你与伙伴对齐位置。"),
         (Plappy, "Plappy", "双人动画库：可按你的「动画同步」权限与配对玩家一起播放动画。"),
+        (Honorific, "Honorific", "将你的统计数据显示为名字上方的称号。可在「基础 → Honorific」中设置。"),
     };
 
     private readonly Dictionary<string, (PluginState State, string Version, bool Opens)> pluginsHere = new();

@@ -5,13 +5,14 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     private sealed partial class OptionsWindow {
-        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
+        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Honorific, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
         private static readonly (Page Page, string Chapter, string Label, FontAwesomeIcon Icon)[] Pages = {
             (Page.Favorites, "", "收藏", FontAwesomeIcon.Star),
             (Page.General, "General", "通用", FontAwesomeIcon.Cog),
             (Page.Interface, "General", "界面", FontAwesomeIcon.Desktop),
             (Page.Notifications, "General", "通知", FontAwesomeIcon.Bell),
             (Page.Keybinds, "General", "按键", FontAwesomeIcon.Keyboard),
+            (Page.Honorific, "General", "Honorific", FontAwesomeIcon.IdBadge),
             (Page.Grab, "Interactions", "抓取", FontAwesomeIcon.HandPointer),
             (Page.Walking, "Interactions", "行走", FontAwesomeIcon.Walking),
             (Page.Consent, "Interactions", "授权", FontAwesomeIcon.UserShield),
@@ -29,6 +30,7 @@ public sealed partial class Plugin {
             Page.Interface => "界面",
             Page.Notifications => "通知",
             Page.Keybinds => "按键",
+            Page.Honorific => "Honorific",
             Page.Grab => "抓取",
             Page.Walking => "行走",
             Page.Consent => "授权",
@@ -53,7 +55,7 @@ public sealed partial class Plugin {
         private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
             Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
             float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null, string[]? Choices = null) {
+            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null, string[]? Choices = null, Func<Settings, bool>? Shown = null) {
             internal readonly string Index = $"{Page} {PageLabel(Page)} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
             internal readonly string Heading = $"{PageLabel(Page)}  /  {Group}";
         }
@@ -234,7 +236,7 @@ public sealed partial class Plugin {
             new(Page.Toys,"设备","Devices","玩具连接与路由","需要在本机运行 Intiface Central。", "device connection routing address server connect remote maximum intensity vibration strength depth slaps impact 遥控 伸缩器",Kind:Control.Editor),
             Toggle(Page.Sound,"音效开关","SoundLeash","牵引绳与链条","", "leash chain audio mute",c=>ref c.SoundLeash),
             Toggle(Page.Sound,"音效开关","SoundSlaps","拍打","", "slaps audio mute",c=>ref c.SoundSlaps),
-            Toggle(Page.Sound,"音效开关","RpSounds","RP 道具","打火机声、吐烟声。", "smoke lighter cigarette rp audio mute 抽烟 打火机 道具",c=>ref c.RpSounds),
+            Toggle(Page.Sound,"音效开关","RpSounds","RP 道具","打火机、开瓶、倒酒、进食、球类与飞镖等音效。", "smoke lighter cigarette bottle can pour bite vape straw dart ball glass rp audio mute 抽烟 打火机 道具",c=>ref c.RpSounds),
             Toggle(Page.Sound,"音效开关","SoundKiss","亲吻","", "kisses audio mute",c=>ref c.SoundKiss),
             Toggle(Page.Sound,"音效开关","SoundDps","DPS 音效","播放 DPS 互动音效。", "dps sounds audio mute moan impacts",c=>ref c.SoundDps),
             Toggle(Page.Sound,"音效开关","SoundDpsOthers","其他配对的音效","听到附近与你无关的其他配对之间的 DPS 音效。", "other pairs audio mute",c=>ref c.SoundDpsOthers,requires:SoundRequired),
@@ -246,8 +248,32 @@ public sealed partial class Plugin {
             Toggle(Page.Stats,"记录","StatsOn","记录统计数据","仅在本机保存统计计数。", "track statistics history counters stats",c=>ref c.StatsOn,
                 "关闭后停止计数，并保留已有统计数据。"),
             new(Page.Stats,"活动","Stats","互动统计","","interaction counts history counters reset stats statistics sfw nsfw",Kind:Control.Editor),
+            Toggle(Page.Honorific,"称号","HonorificOn","将统计显示为称号","通过 Honorific 在你的名牌上显示你勾选的统计数据。", "honorific nameplate stats statistics counter 称号 名牌 统计",c=>ref c.HonorificOn,
+                "", "任何同步插件中与你同步的玩家都能看到，即使对方未安装 Slappy & Grabby。显示期间会临时替换你原本的 Honorific 称号。", HonorificRequired),
+            new(Page.Honorific,"称号","HonorificAlways","显示时机","选择「始终轮播」时，每项统计轮流显示 10 秒。","honorific title trigger always rotate counter 显示 轮播",c=>c.HonorificAlways ? 1 : 0,(c,v)=>c.HonorificAlways=v!=0,
+                Control.Choice,Requires:TitleRequired,Choices:new[]{"计数增加时显示","始终依次轮播"}),
+            new(Page.Honorific,"称号","HonorificSeconds","显示时长","从最后一次计数增加时开始计时。","honorific title trigger seconds time duration 时长 秒",c=>c.HonorificSeconds,(c,v)=>c.HonorificSeconds=(int)MathF.Round(v),
+                Control.Slider,1,5,"%.0f 秒",Requires:TitleRequired,Tip:"显示时间过短时，配对玩家可能来不及同步看到。",Shown:c=>!c.HonorificAlways),
+            new(Page.Honorific,"称号","HonorificStats","统计项与文案","开启想显示的统计项，并可自定义每项的显示文案。","honorific nameplate stats statistics counter text 文案",Kind:Control.Editor,Requires:TitleRequired),
+            new(Page.Honorific,"样式","HonorificUnder","位置","","honorific title nameplate prefix suffix 位置 上方 下方",c=>c.HonorificUnder ? 1 : 0,(c,v)=>c.HonorificUnder=v!=0,
+                Control.Choice,Requires:TitleRequired,Choices:new[]{"名字上方","名字下方"}),
+            Toggle(Page.Honorific,"样式","HonorificColourOn","自定义文字颜色","关闭时使用游戏默认称号颜色。", "honorific title nameplate color 颜色",c=>ref c.HonorificColourOn,requires:TitleRequired),
+            new(Page.Honorific,"样式","HonorificColour","文字颜色","","honorific title nameplate color 颜色",Kind:Control.Colour,Requires:TitleRequired,Colour:c=>ref c.HonorificColour,
+                Shown:c=>c.HonorificColourOn),
+            new(Page.Honorific,"样式","HonorificGlowKind","描边发光","","honorific title nameplate outline gradient rainbow 发光 描边 渐变",c=>c.HonorificGlowKind,(c,v)=>c.HonorificGlowKind=(int)v,
+                Control.Choice,Requires:TitleRequired,Choices:new[]{"无","单色","渐变"}),
+            Toggle(Page.Honorific,"样式","HonorificSupporter","Honorific 赞助者","渐变效果仅对在 Ko-fi 赞助 Honorific 作者的用户开放（与 Honorific 自身规则一致）。", "gradient rainbow kofi 赞助",c=>ref c.HonorificSupporter,
+                requires:TitleRequired) with { Shown = ShowsGradient },
+            new(Page.Honorific,"样式","HonorificGradient","渐变样式","","honorific title glow rainbow pride two colours 渐变",c=>c.HonorificGradient+1,(c,v)=>c.HonorificGradient=(int)v-1,
+                Control.Choice,Requires:GradientRequired,Choices:StatTitle.GradientNames,Shown:ShowsGradient),
+            new(Page.Honorific,"样式","HonorificMotion","动画效果","","honorific title glow gradient wave pulse static 动画",c=>c.HonorificMotion,(c,v)=>c.HonorificMotion=(int)v,
+                Control.Choice,Requires:GradientRequired,Choices:StatTitle.Motions,Shown:ShowsGradient),
+            new(Page.Honorific,"样式","HonorificGlow","发光颜色","","honorific title nameplate outline color 发光颜色",Kind:Control.Colour,Requires:TitleRequired,Colour:c=>ref c.HonorificGlow,
+                Shown:c=>c.HonorificGlowKind==GlowOne || ShowsTwoColours(c)),
+            new(Page.Honorific,"样式","HonorificGlow2","第二发光颜色","","honorific title nameplate outline color gradient 第二发光颜色",Kind:Control.Colour,Requires:GradientRequired,Colour:c=>ref c.HonorificGlow2,
+                Shown:ShowsTwoColours),
             new(Page.Dependencies,"其他插件","Dependencies","Slappy 联动插件","每项均为可选，未安装时仅缺少对应功能。",
-                "installed plappy penumbra glamourer customize+ simple heels simpleheels 关联 插件 依赖",Kind:Control.Editor),
+                "installed plappy penumbra glamourer customize+ simple heels simpleheels honorific 关联 插件 依赖",Kind:Control.Editor),
         };
     }
 }

@@ -3,7 +3,7 @@
 一款 Dalamud 插件。仅限 18+ 用户。
 
 > 本仓库是 [CandyAppleUwU/SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 的中文翻译分支（fork），
-> 当前版本 **0.1.1885**，与上游版本号保持一致。
+> 当前版本 **0.1.1933**，与上游版本号保持一致。
 > 界面、提示与插件说明已翻译为简体中文；代码注释与开发者专用窗口保持英文。
 > 英文原文：[README.en.md](README.en.md)　协议：GPL-3.0（与上游一致）。
 > 同步上游与翻译流程：[TRANSLATION.md](TRANSLATION.md)。
@@ -43,6 +43,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 乳交 / 舔穴（阴部�
 - **手机拍照、画面比例与文字、周围注视及玩具深度扩展**：手机新增拍照功能（点击「拍照」、按住空格键或输入 `/slappy photo`，自动去 UI 拍照并保存至“图片/SlappyGrabby”与剪贴板，带快门音效）、10 种画面比例（全屏 / 16:9 / 3:2 / 4:3 / 5:4 / 1:1 / 9:16 / 2:3 / 3:4 / 4:5）、可拖动高度与位置的画面文字条、让周围角色看向镜头（1–25 米范围，仅本地可见），以及后置滚轮变焦、行走抖动调节、蹲姿与防穿墙改进；玩具「深度」新增口部 / 胸部 / 手部选项，伸缩器支持全行程自适应追踪。
 - **RP 道具、手持玩具箱、实时手部预览与群像选人**：新增 RP 道具窗口（`/slappy props`，含威士忌/红酒等饮品与倒酒、香烟/手卷烟/电子烟/打火机及自动抽吸、多种持烟姿势与嘴唇位置调节、烟雾与音效）；DPS 新增手持玩具箱（假阳具 / 双头阳具 / 触手 / 兽形阳具 / 飞机杯 / 按摩棒，支持双色自定义、长粗调节、7 种抽插节奏、深度范围、快捷键与实体玩具联动）；抓取设置新增 3D 实时手部预览与姿势调整高亮预览、独立手肘拖动；手机工具条升级为单钮镜头切换、带搜人/手势/表情的「群像」面板以及带搜索和微调的手势/表情下拉框；待机表情支持导出 `.pose` 文件供 Brio / Anamnesis 载入；遥控玩具支持位置与旋转微调；配对同步码变更时改为显式弹窗确认。
 - **快捷栏、动画同步、RP 道具调酒微醺气泡、手搭物体与关联插件**：新增悬浮快捷栏（`/slappy bar`，支持从主窗/手势/道具拖拽添加动作、双行/竖排、缩放与空闲透明度）；新增 Plappy 动画同步（支持逐配对权限与联机 DPS 联动）；RP 道具扩充为 5 标签 14 组道具，支持 10 类饮品配方与分层调制、配料与自定义色板、微醺/醉酒/抽嗨及喝水醒酒效果、悬浮道具气泡、已放下道具滑动/吧台小酌与配对共享；新增手搭物体表面与脚部/膝盖独立摆姿、体型自动适配，以及「其他插件」关联管理页。
+- **RP 道具零食/运动/投掷打碎/递交喂食、咖啡因与听觉晕倒、名牌状态与 Honorific 联动**：RP 道具新增「零食」标签（餐食/甜点/分享零食）、清酒、可燃尽烟具与弹丢、运动与游戏（篮球/篮筐/排球/飞镖/飞镖靶）、健身道具、折扇/肥皂泡泡/手枪及 4 区自定义染色；支持道具投掷、传球、玻璃打碎与弹丢（`/slappy throw`、`/slappy drop`）、递交道具/帮点烟/帮倒酒/亲手喂酒与喂烟；新增咖啡因系统（`/slappy caffeine`，含 6 种画面细分效果与手抖抖腿）、醉酒/抽嗨听觉滤镜及过量醉酒自动晕倒起身；新增角色名牌上方状态（`/slappy status`）与 Honorific 统计称号联动，并重构授权规则与手部预览兼容性。
 - **授权提示**：授权请求可选择 Dalamud 桌面弹出提示或居中窗口。
 - **本地演员**：DPS 窗口侧边的演员面板可生成你的克隆体，或从 MCDF 文件载入外观（需要对应插件支持），支持演员控制、动画复制、注视、偏移及 DPS 场景编排；仅在本地屏幕生效。
 - **统计**：分 SFW / NSFW 两页，记录拍打、牵手、牵引绳、亲吻、拥抱、打斗、撞击、吮吸、撸动、脱衣、射精与高潮次数（仅本机统计）。
@@ -64,7 +65,12 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 乳交 / 舔穴（阴部�
 | `/slappy face <名称>` | 按名称切换待机表情（输入 `none` / `off` / `clear` / `无` 可清除） |
 | `/slappy signs`（或 `signs off`） | 打开手势与双人动作面板（单手 / 双手 / 挑逗手势、双人动作，支持拖动位置与角度）；`signs off` 放下手势 |
 | `/slappy sign <名称>`（或 `pose` / `emote`） | 按名称做出手势（输入 `none` / `off` / `clear` / `stop` / `无` 可放下） |
-| `/slappy props` | 打开 RP 道具窗口（酒吧/咖啡馆/烟具/礼物等，支持饮品调制、配料、微醺效果、悬浮气泡与放置共享） |
+| `/slappy props` | 打开 RP 道具窗口（酒吧/咖啡馆/零食/烟具/更多，支持饮品调制、4 区染色、投掷打碎、递交喂食、微醺与咖啡因效果、悬浮气泡与放置共享） |
+| `/slappy throw [target]` | 瞄准投掷手中道具（带 `target` 时直接投向目标） |
+| `/slappy drop` | 丢下手中拿着的道具 |
+| `/slappy caffeine [毫克\|off]` | 设定或清除当前咖啡因含量（一杯咖啡约 100 毫克） |
+| `/slappy status` | 打开角色名牌上方状态选择窗（附近配对玩家可见） |
+| `/slappy status <名称>` | 按名称设置名牌状态（输入 `none` / `off` / `clear` / `stop` / `无` 可清除） |
 | `/slappy bar` | 显示或隐藏悬浮快捷栏 |
 | `/slappy bar settings` | 打开快捷栏设置窗口 |
 | `/slappy gpose` | 打开 DPS 窗口并展开集体动作设置：选角色、松手、导出姿势 |
@@ -113,7 +119,7 @@ DPS（含预设 / 晃动 / 音效 / 叫声 / 口交 / 乳交 / 舔穴（阴部�
 | `/slappy stop`（或 `letgo` / `let go` / `let go all` / `letgoall`） | 松开一切：手、牵引绳、与任何人的同行，并从别人的牵引绳上脱离 |
 | `/slappy debug` | 开关调试日志（反馈 bug 用） |
 
-开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`perf`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`prop dev`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`、`cumactors`、`sticks`、`bend log [秒数]`。
+开发者 / 诊断专用命令（普通使用用不到）：`dev`、`devkey`、`tuning`、`perf`、`floor`、`freeze`、`timeline`、`capture`、`skeletons`、`emote record`、`face record`、`face capture`、`hand demo`、`prop dev`、`prop count`、`prop test`、`test floor`、`test gpose`、`test gape`、`test belly`、`test pushout`、`climax test`、`cumactors`、`sticks`、`bend log [秒数]`。
 
 命令别名（完全等价）：`/grabby`、`/slappygrabby`、`/slappyandgrabby`、`/slappy&grabby`。
 
@@ -133,7 +139,7 @@ set DALAMUD_HOME=%APPDATA%\XIVLauncherCN\addon\Hooks\dev
 dotnet build source\GrabbySlappy.csproj -c Release
 ```
 
-`source/Sounds/`、`source/LeashFiles/`、`source/PropUi/`、`source/HeartUi/` 为嵌入 DLL 的音效、模型与界面图标资源，`source/RpProps/RpProps.zip` 随发布包旁路分发，仓库可独立构建。
+`source/Sounds/`、`source/LeashFiles/`、`source/PropUi/`、`source/HeartUi/` 为嵌入 DLL 的音效、模型与界面图标资源，`source/RpProps/RpProps.zip` 与 `source/Ears/SlappyEars.dll` 随发布包旁路分发，仓库可独立构建。
 
 ## 致谢
 
