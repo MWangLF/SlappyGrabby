@@ -28,6 +28,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool PerfLog;                        // (dev) the time each step takes, logged every few seconds
     public bool LegacyWasOn;                    // (legacy movement switched to standard while following - to put back)
     public List<ulong> LegacyWasOnOf = new();   // (...whose: each character's content id. Empty with it on: an older version's, it didn't say)
+    public Dictionary<ulong, uint> CameraFollowWas = new();   // ("Standard Type Camera Auto-adjustment" on Never while we move you - yours, to put back, by character)
     public bool LeadStrangersTest;             // (test, dev only) another player who isn't synced: led / leashed on your screen too, held and placed like a real pair
     public bool RealPairs = true;               // a pair walking with you: their real character held and placed by us (else a copy)
     public bool HoldHandsToggle;                // the hold hands key: pressed once on / once off (else held)
@@ -94,7 +95,10 @@ public sealed class Settings : IPluginConfiguration {
     public bool RpPoolWalks = true, RpPoolLeft;   // (...round the table to your shot by itself; left-handed)
     public System.Numerics.Vector2 RpPoolAt = new(-1, -1);
     public bool RpCardHosted, RpWheelHosted, RpCardEye, RpCardAbove, RpCardWalks = true, RpCardPlayers = true;   // (card tables: you deal at poker; through your own eyes; to your seat by itself)
+    public float RpCardSize = 1, RpBoardSize = 1;   // (how big a card table or a wheel, a board of yours comes: 1 to 2, TableSizing.cs)
     public long RpCardMin = 1_000_000, RpCardMost, RpCardBig, RpCardBank;
+    public int RpCardSecs;                        // (how long a turn or the betting may take; 0: as long as that game usually gives, over 45: no limit)
+    public int RpCardPace, RpCardPlays; public List<string>? RpCardDares; public bool RpJackSurrender, RpJackInsure;   // (how fast it goes on: CardPace; for gil, for dares, for both; the dares, none yet: the usual ones; blackjack's rules that not every table has)
     public System.Numerics.Vector2 RpCardAt = new(-1, -1);
     public List<Plugin.CardOwe>? RpCardOwed;      // (what's still to be paid: only here)
     public int RpBoardGame, RpBoardRules, RpBoardMinutes, RpBoardPlus; public long RpBoardStake; public bool RpBoardFlat = true, RpBoardEye, RpBoardAbove, RpBoardMustTake;   // (chess, checkers: which, by what rules, the clock, what for; the board on the screen, where)

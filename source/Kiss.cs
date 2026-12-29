@@ -411,6 +411,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
                 if(!people.Pairs.IsPlayer(mineNow.Actor) || people.LocalOne(mineNow.Actor) || people.DevKey.StrangersTest || Client.IsGPosing) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, myLips.Tilt, KissHow));
             } else if(theirs.Kiss.KissDenies.Contains(mine)) {
                 kissNoFrom[theirs.Uid] = now.AddSeconds(20);
+                Log.Act("kiss", $"{people.Names.Who(mineNow.Actor)} said no to your kiss");
                 End();
                 Say($"[Slappy & Grabby] {people.Pairs.NameOf(mineNow.Actor)} 拒绝了亲吻。");
             } else if(theirs.Kiss.KissAccepts.Contains(mine)) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, myLips.Tilt, KissHow));

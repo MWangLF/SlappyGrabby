@@ -180,8 +180,9 @@ def extract_new_ui(work):
     for struct_name in ('HoldingSide', 'ConsentSide', 'KissSide', 'SpeedSide', 'MouthSide', 'BodySide',
                         'BreastsSide', 'SoftSide', 'ClimaxSide', 'LiquidsSide', 'JigglesSide'):
         sides.append(one(hands, rf'^    internal struct {struct_name} \{{.*?^    \}}')[0])
-    # RefusedBy is referenced inside ConsentSide
-    sides.insert(0, one(hands, r'^internal sealed record RefusedBy\(.*?^\}')[0])
+    # RefusedBy is referenced inside ConsentSide (moved to source/RefusedBy.cs in 0.2.25.0)
+    refused_by = source(None, 'RefusedBy')
+    sides.insert(0, one(refused_by, r'^internal sealed record RefusedBy\(.*?^\}')[0])
     # Stub fields inside RemotePlayer matching RemoteHands.cs
     sides.append('''
         internal HoldingSide Holding = new();

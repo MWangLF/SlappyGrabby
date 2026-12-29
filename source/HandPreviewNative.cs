@@ -30,7 +30,7 @@ internal sealed class GhostPicture(Settings mainConfig, OverlayGate picture, Ove
 
     // (from the bone update: the UI counts the failures and tells you)
     internal void OverlayFollowFailed(Exception ex) {
-        picture.Report($"the game's picture changed, and its drawing couldn't follow ({ex.Message})");
+        picture.Report($"游戏画面发生变化，叠加绘制未能跟上（{ex.Message}）");
         Log.Warning(ex, "[overlay] couldn't follow the game's picture");
     }
 
@@ -43,22 +43,30 @@ internal sealed class GhostPicture(Settings mainConfig, OverlayGate picture, Ove
         if(ex != null) why = $"{why} ({ex.Message}).";
         var off = picture.Trouble(why, now, forGood);
         Log.Warning($"[overlay] trouble, {picture.Troubles} of {OverlayGate.TroublesMost}: {what} {ex}{(off ? " Off till the next start." : string.Empty)}");
-        if(off) Chat.Print($"[Slappy & Grabby] 由于绘制失败，手部预览、烟雾与倒酒液流已在下次启动前暂时禁用：{why}。可在设置中点击重试。");
+        if(off) Chat.Print($"[Slappy & Grabby] 由于绘制失败，烟雾、烟花与手部预览已在下次启动前暂时关闭：{why} 你可以在插件窗口中重新开启。");
     }
 
-    /// <summary>(In the settings) that it's off, why, and a button to try again.</summary>
-    internal void PictureOffNotice() {
+    /// <summary>That's off since a crash: said here, so what the crash note has of it needs no lines of its own.</summary>
+    internal bool OffAfterCrash => picture.AfterCrash && mainConfig.DrawInPicture;
+
+    /// <summary>(Slappy's window, the settings) that it's off, till when, and a button to have it on now. Why: on hovering.</summary>
+    internal void PictureOffNotice(Action<string> tip) {
         if(picture.Off is not { } why || !mainConfig.DrawInPicture) return;
-        ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
-        ImGui.TextWrapped($"手部预览、烟雾、倒酒液流及醉酒/抽嗨画面在下次启动前已暂时关闭：{why}");
+        var crashed = picture.AfterCrash;
+        ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.Warning);
+        ImGui.TextWrapped(crashed ? CrashedNote : TroubleNote);
         ImGui.PopStyleColor();
-        if(ImGui.Button("重试##picture")) {
+        if(ImGui.IsItemHovered()) tip(crashed && CrashNote.Now is { Closed.Length: > 0 } crash ? $"{crash.Closed}\n\n反馈崩溃时请提供以上信息。" : $"原因：{why}");
+        if(ImGui.Button("立即开启##picture")) {
             Log.Information("[overlay] tried again");
             picture.TryAgain();
+            if(crashed && CrashNote.Now is { } told) told.Closed = string.Empty;   // (read, or not wanted)
         }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("若再次出错，请在「抓取」设置中关闭「在游戏画面中绘制」。");
+        if(ImGui.IsItemHovered()) tip("若再次出错，请在「抓取」设置中关闭「在游戏画面中绘制」。");
         ImGui.Spacing();
     }
+    private const string CrashedNote = "由于此前发生崩溃，烟雾、烟花与手部预览已暂时关闭，下次打开游戏时会自动恢复。",
+        TroubleNote = "烟雾、烟花与手部预览绘制失败，已暂时关闭，下次打开游戏时会自动恢复。";
 
     /// <summary>The drawing in place, or put there. False: not for that, not now - or it's gone wrong, and that's been said.</summary>
     internal bool GhostHostReady(long now, PictureFor who) {
@@ -68,7 +76,7 @@ internal sealed class GhostPicture(Settings mainConfig, OverlayGate picture, Ove
         try {
             if(overlay.Start()) { Log.Information($"[overlay] drawing hooks made, for: {who}"); return true; }
             picture.RestTill(now + 1000);   // (the game's own not ready yet)
-        } catch(Exception ex) { GhostTrouble("failed to initialize renderer", now, ex: ex); }
+        } catch(Exception ex) { GhostTrouble("渲染器初始化失败", now, ex: ex, sent: "failed to initialize renderer"); }
         return false;
     }
 
@@ -116,7 +124,7 @@ internal sealed partial class HandPreview {
                 if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == nativeGhostGeneration)
                     nativeGhostGeometry = geometry;
             } catch(Exception ex) {
-                ghostPicture.GhostTrouble("failed to prepare hand mesh", now, ex: ex);
+                ghostPicture.GhostTrouble("手部预览网格准备失败", now, ex: ex, sent: "failed to prepare hand mesh");
                 return;
             }
         }
@@ -135,7 +143,7 @@ internal sealed partial class HandPreview {
         if(now - overlay.LastDraw < 150) picture.Drawn();
         // (the moment to draw it came, but there was nothing to see - off the screen: no trouble)
         if(ghostPicture.NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached))) {
-            ghostPicture.GhostTrouble("the render pass was never reached (another overlay may be interfering).", now);
+            ghostPicture.GhostTrouble("未进入渲染通道（可能被其他画面叠加层拦截）。", now, sent: "the render pass was never reached (another overlay may be interfering).");
             return;
         }
         ghostPicture.ShowGhost(OverlayLayer.Preview, current, handPreviewAnchor, PreviewTint(current.OutOfReach, now), now);

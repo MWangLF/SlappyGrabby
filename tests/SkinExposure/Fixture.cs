@@ -200,7 +200,7 @@ public sealed partial class Plugin {
     private bool KeepSkinBlob(ShotPiece p) => throw new NotSupportedException();
     private readonly Random dripRandom = new(44);
     private bool LoggingOn => false;
-    private static class Log { public static void Trace(string tag, string line) { } }
+    private static class Log { public static void Trace(string tag, string line) { } public static void Act(string tag, string line) { } }
     private static class store { public static void Shorten(nint shooter, double least, double now) { } }
     private const double ForeignLeast = 10;
 
@@ -307,6 +307,8 @@ public sealed partial class Plugin {
     private Plugin jets => this;
     private Plugin tits => this;
     private Plugin others => this;
+    private Plugin Names => this;
+    private string Who(nint actor) => IdentOf(actor);
     private Plugin DpsFingers => this;
     private Plugin dpsFingers => this;
     private Plugin StatCounts => this;

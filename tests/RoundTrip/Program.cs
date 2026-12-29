@@ -142,6 +142,17 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     private static readonly string[] Added0213 = [.. Added0213Bool, .. Added0213Int,
         nameof(Settings.DefThrowOk), nameof(Settings.DefFluidsOk), nameof(Settings.RpCardOwed),
         nameof(Settings.ActorPresets), nameof(Settings.ActorAssignments)];
+    private static readonly string[] Added0225Bool = [
+        nameof(Settings.RpJackSurrender), nameof(Settings.RpJackInsure)
+    ];
+    private static readonly string[] Added0225Int = [
+        nameof(Settings.RpCardSecs), nameof(Settings.RpCardPace), nameof(Settings.RpCardPlays)
+    ];
+    private static readonly string[] Added0225Float = [
+        nameof(Settings.RpCardSize), nameof(Settings.RpBoardSize)
+    ];
+    private static readonly string[] Added0225 = [.. Added0225Bool, .. Added0225Int, .. Added0225Float,
+        nameof(Settings.CameraFollowWas), nameof(Settings.RpCardDares)];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -207,7 +218,12 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             ShowNsfwOptions = false, RpGameHidesHud = false, DrawInPicture = false,
             DpsRestHands = 2, DefThrowOk = false, DefFluidsOk = false,
             RpBoardFlat = false, RpBoardMinutes = 5, RpRaceLaps = 5, RpRaceThings = false, RpGameHelp = false,
-            RpCardOwed = [new() { Who = "peer", Uid = "keep", Name = "样本对手", Much = 1500, Mine = true, Sent = true }],
+            CameraFollowWas = new() { [Owner] = 2u },
+            RpCardSize = 1.5f, RpBoardSize = 1.35f,
+            RpCardSecs = 25, RpCardPace = 1, RpCardPlays = 2,
+            RpCardDares = ["样本大冒险一", "样本大冒险二"],
+            RpJackSurrender = true, RpJackInsure = true,
+            RpCardOwed = [new() { Who = "peer", Uid = "keep", Name = "样本对手", Table = "board", Much = 1500, Mine = true, Sent = true }],
             ActorPresets = [new() { Id = Guid.Parse("11111111-2222-3333-4444-555555555555"), Name = "样本演员", Collection = new() { Id = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), Name = "样本合集" } }],
             ActorAssignments = [new() { Name = "样本演员", World = 10, Assigned = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee") }],
             RpPassOut = false, RpSleepFor = 30f, RpScreenOut = 0.5f, RpCaffeineBody = false,
@@ -301,14 +317,14 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         Check(Extras.All(field => !main.ContainsKey(field) && !side.ContainsKey(field)));
         Check(File.Exists(Legacy) == legacy);
         var data = JObject.Parse(File.ReadAllText(Extra));
-        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat(Added1885).Concat(Added1933).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
+        foreach(var name in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606).Concat(Added1660).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat(Added1885).Concat(Added1933).Concat(Added0213).Concat(Added0225).Concat([nameof(Settings.CumOn), nameof(Settings.PenisPermaSoft),
                                                                nameof(Settings.CumAmount), nameof(Settings.DpsSpeed)]))
             Check(main.ContainsKey(name) && !data.ContainsKey(name) && !side.ContainsKey(name));
-        foreach(var name in Added1606Bool.Concat(Added1660Bool).Concat(Added1716Bool).Concat(Added1746Bool).Concat(Added1824Bool).Concat(Added1885Bool).Concat(Added1933Bool))
+        foreach(var name in Added1606Bool.Concat(Added1660Bool).Concat(Added1716Bool).Concat(Added1746Bool).Concat(Added1824Bool).Concat(Added1885Bool).Concat(Added1933Bool).Concat(Added0213Bool).Concat(Added0225Bool))
             Check(main[name]?.Type == JTokenType.Boolean && (bool)main[name]! == (bool)typeof(Settings).GetField(name)!.GetValue(ui)!);
-        foreach(var name in Added1606Int.Concat(Added1660Int).Concat(Added1716Int).Concat(Added1824Int).Concat(Added1885Int).Concat(Added1933Int))
+        foreach(var name in Added1606Int.Concat(Added1660Int).Concat(Added1716Int).Concat(Added1824Int).Concat(Added1885Int).Concat(Added1933Int).Concat(Added0213Int).Concat(Added0225Int))
             Check(main[name]?.Type == JTokenType.Integer && (int)main[name]! == (int)typeof(Settings).GetField(name)!.GetValue(ui)!);
-        foreach(var name in Added1660Float.Concat(Added1716Float).Concat(Added1746Float).Concat(Added1824Float).Concat(Added1885Float).Concat(Added1933Float))
+        foreach(var name in Added1660Float.Concat(Added1716Float).Concat(Added1746Float).Concat(Added1824Float).Concat(Added1885Float).Concat(Added1933Float).Concat(Added0225Float))
             Check(main[name]?.Type == JTokenType.Float && (float)main[name]! == (float)typeof(Settings).GetField(name)!.GetValue(ui)!);
         Check(main[nameof(Settings.PhoneShape)]?.Type == JTokenType.String && (string?)main[nameof(Settings.PhoneShape)] == ui.PhoneShape);
         Check(main[nameof(Settings.PairEmotes)]?.Type == JTokenType.Integer && (int)main[nameof(Settings.PairEmotes)]! == (int)ui.PairEmotes);
@@ -376,6 +392,8 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
                             PhoneCamUp: 0f, PhoneCamSide: 0f, PhoneSelfieLeft: 190f, PhoneSelfieRight: 170f,
                             PhoneSelfieUp: 84f, PhoneSelfieDown: 82f,
                             ToysDepthMouth: true, ToysDepthTits: true, ToysDepthHands: true,
+                            RpCardSize: 1f, RpBoardSize: 1f, RpCardSecs: 0, RpCardPace: 0, RpCardPlays: 0,
+                            RpJackSurrender: false, RpJackInsure: false,
                             TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f, TitsMirror: false, DpsSpeed: 1f });
         Check(defaults.HandPreviewColor == new System.Numerics.Vector3(0.28f, 0.65f, 0.88f) &&
               defaults.HandPreviewFarColor == new System.Numerics.Vector3(0.95f, 0.24f, 0.2f));
@@ -789,7 +807,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             p => p.MissingSettings(false, true, missing: Added1356, version: 1297), TypeNameAssemblyFormatHandling.Full);
         Run("1298 legacy UI missing 1356 fields", TypeNameHandling.Auto,
             p => p.MissingSettings(false, true, legacy: true, missing: Added1356));
-        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat(Added1885).Concat(Added1933).Concat(Added0213).Append(nameof(Settings.CumAmount)))
+        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat(Added1885).Concat(Added1933).Concat(Added0213).Concat(Added0225).Append(nameof(Settings.CumAmount)))
             Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing: [field]));
         foreach(var (revision, amount, expected) in new[] { (7, 1f, 2f), (7, .75f, .75f), (8, 1.0005f, 2f),
                                                            (8, 1.002f, 1.002f), (9, 1f, 1f), (10, 1f, 1f) })

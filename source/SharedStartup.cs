@@ -176,7 +176,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     /// <summary>What's still to be paid after a card table: saved by this name too.</summary>
-    public sealed class CardOwe { public string Who = string.Empty, Uid = string.Empty, Name = string.Empty; public long Much, GilThen; public bool Mine, Sent, Apart, Theirs; public DateTime When; }
+    public sealed class CardOwe { public string Who = string.Empty, Uid = string.Empty, Name = string.Empty, Table = string.Empty; public long Much, GilThen; public bool Mine, Sent, Apart, Theirs; public DateTime When; }
 
     /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
     public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }

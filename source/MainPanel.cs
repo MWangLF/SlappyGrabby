@@ -108,6 +108,15 @@ internal sealed partial class MainPanel(Settings config, KeyBindings bindings, M
             layoutLeft = ImGui.GetCursorPosX();
             if(!string.IsNullOrEmpty(resting)) ImGui.TextColored(UiTheme.Warning, resting);
             if(!string.IsNullOrEmpty(hookProblem)) ImGui.TextColored(UiTheme.Danger, hookProblem);
+            if(CrashNote.Now is { Closed.Length: > 0 } crash && !ghosts.OffAfterCrash) {
+                ImGui.PushStyleColor(ImGuiCol.Text, UiTheme.Warning);
+                ImGui.TextWrapped(crash.Closed);
+                ImGui.PopStyleColor();
+                if(ImGui.IsItemHovered()) PluginTip.Text("点击关闭");
+                if(ImGui.IsItemClicked()) crash.Closed = string.Empty;
+                ImGui.Spacing();
+            }
+            ghosts.PictureOffNotice(PluginTip.Text);
             ImGui.BeginDisabled(!config.Enabled);
             switch(activeTab) {
                 case MainTab.Interact: DrawInteractTab(innerW); break;

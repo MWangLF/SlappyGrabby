@@ -263,8 +263,6 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
     private static readonly string[] RpPoseTips = { "两指低夹。", "举在脸侧。", "拇指与指尖轻捏。", "深夹指间，抽烟时手掌轻拢嘴边。", "举在肩旁，点燃端朝下捏持。" };
 
     /// <summary>The window, at what's in that hand (2: the lips).</summary>
-    /// <summary>What colours a sparkler has, to pick from (RpFireworks.cs).</summary>
-    internal Action<Prop> SparkHues { get; init; } = static _ => { };
     internal void Show(int which) { hand = which; seek = true; IsOpen = true; }
     private bool seek = true;                              // (its tab: that of what's in the hand picked)
 
@@ -843,7 +841,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                 if(prop.Rig.Kind == "pistol") Pistol(held);
                 if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
                 if((PropScene.Gym(prop) || prop.Type == "rp_lolly") && prop.Rig.Kind != "sparkler") Gym(held);
-                if(prop.Rig.Kind == "sparkler") { Gap(); PanelLabel("火花配色"); SparkHues(prop); }
+                if(prop.Rig.Kind == "sparkler") { Gap(); PanelLabel("火花配色"); allProps.Games.Of(held)?.Hues(held); }
                 if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }
                 if(PropScene.BurnsDown(prop) && !prop.Mouth) {
                     Next();

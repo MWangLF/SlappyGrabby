@@ -71,7 +71,7 @@ internal sealed partial class PhoneToolbar {
         if(hovered) {
             if(rests) PluginTip.Text("补光灯暂不可用，稍后将自动重试。");
             else PluginTip.Show("补光灯", "仅在自拍与后置模式下于你自己的屏幕上可见。",
-                (on ? "关闭" : "开启", "LMB"), ("亮度、距离与颜色", "RMB"));
+                (on ? "关闭" : "开启", "左键"), ("亮度、距离与颜色", "右键"));
         }
         if(PluginTip.BeginPopup("##phonelightset")) {
             var changed = false;

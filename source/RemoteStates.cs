@@ -28,6 +28,7 @@ internal sealed class RemoteStates(Pairs pairs, StateIn stateIn, Consents consen
     /// <summary>A pair left, unpaired or went elsewhere: their hands let go.</summary>
     internal void Drop(string uid) {
         if(!pairs.ByCode.Remove(uid, out var remote)) return;
+        Log.Event("sync", $"{APair(uid)} dropped: their holds let go");
         replayOrigin.Remove(remote);
         consents.DropConsent(uid, remote);
         remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)

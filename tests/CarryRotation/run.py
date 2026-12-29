@@ -27,7 +27,7 @@ def extract():
         between(carry, 'using System;', 'using Dalamud.'),
         'namespace GrabbySlappy;',
         between(carry, 'internal sealed class CarryFit {', '/// <summary>Published frame snapshot'),
-        between(hands, 'internal sealed class CarrySide {', '/// <summary>Whose something'),
+        between(hands, 'internal sealed class CarrySide {', '/// <summary>Synced state container'),
         'public sealed partial class Plugin {',
         between(carry, '    internal sealed class CarryOne {', '    private nint carriedByOwner'),
         between(carry, '    private Vector3[]? carryNudges', '    // ---------------------------------------------------------------- GPose'),

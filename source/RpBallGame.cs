@@ -45,7 +45,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         else propDoings.Say(game?.PutUpSays(type) ?? (type == "rp_hoop" ? "按住 Shift 拖动可移动位置，右键可调整高度。" : "按住 Shift 拖动可移动位置，靠近墙面会自动挂上。"));
     }
     /// <summary>A game you've put up yourself. (Not a card table you only mind for somebody who's gone; fireworks are none.)</summary>
-    private bool YourGame(RpItem item) => item.From.Length == 0 && item.Minds.Length == 0 && !item.Test && !item.Going && item.P.Placed && PropScene.Fixture(item.P.Rig.Kind) && props.Games.Of(item)?.Several != true;
+    private bool YourGame(RpItem item) => item.From.Length == 0 && item.Whose.Minds.Length == 0 && !item.Test && !item.Going && item.P.Placed && PropScene.Fixture(item.P.Rig.Kind) && props.Games.Of(item)?.Several != true;
     private string NotNow(RpItem had, bool same) => (props.Games.Played(had), same) switch {
         (true, true) => "你的桌子上正有游戏在进行。",
         (true, false) => $"同时只能摆放一个小游戏：你的「{RpName(had.P)}」正有游戏在进行。",
@@ -111,13 +111,6 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         }
     }
 
-    private readonly GameView dartHelp = new("darthelp"), ballHelp = new("ballhelp");
-
-    internal bool PlayControls(bool dart, bool shoot, string title, string? why, float scale) {
-        GamePanels.Controls(ImGui.GetBackgroundDrawList(), dart ? dartHelp : ballHelp, config, Save, GameRoom.Now,
-            title, scale, 1, why ?? "", ("左键", shoot ? "投篮" : "投掷"), ("右键", "取消"));
-        return GamePanels.ControlsOver;
-    }
 
     // ---- where to
     internal enum RpAt { Spot, Hoop, Board }

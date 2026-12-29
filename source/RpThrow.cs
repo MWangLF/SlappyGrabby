@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // next one's in your hand. How it flies and falls: Tumble.cs. Glass that breaks: RpBreaking.cs. The arm itself: RpWindUp.cs.
 internal sealed partial class Throwing(Settings config, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
     PropSharing propSharing, PropMessages propMessages, PropFaces propFaces, PlacedProps placedProps, PropGhost propGhost,
-    MouseOwner mouseOwner, Sounds soundPlayer, Tumbling tumbling, BallGame ballGame, Wrecks wrecks, PropPack propPack,
+    MouseOwner mouseOwner, Sounds soundPlayer, Tumbling tumbling, BallGame ballGame, BallKeys ballKeys, Wrecks wrecks, PropPack propPack,
     PropEffects propEffects, Companions companions, IPropConsent consent, Consents.Participants participants, TumbleMap map) {
     private const float ThrowFar = 18;
     private long rpAimsAt_; private double rpAimsSince, rpAimsFrom; private (float Out, float Up) rpAimWay; private int rpAimSaid;
@@ -118,7 +118,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         var why = fits ? null : far <= .6f ? "距离太近。" : !hit ? "那里没有可命中的目标。" : "目标在你身后。";
         if(plays) {
             var title = goal.What == RpAt.Spot && them.Hit != 0 ? $"向 {propSharing.RpFirstName(them.Hit)} 投掷{RpName(p.Type)}" : RpName(p.Type);
-            if(ballGame.PlayControls(p.Rig.Kind == "dart", goal.What == RpAt.Hoop, title, why, UiScale)) return true;
+            if(ballKeys.Draw(p.Rig.Kind == "dart", goal.What == RpAt.Hoop, title, why, UiScale)) return true;
         } else PluginTip.Show(whom != 0 ? $"向 {propSharing.RpFirstName(whom)} 投掷{RpName(p.Type)}" : RpName(p.Type), why, ("投掷", "左键"), ("投掷并再拿一个", "Shift + 左键"), ("取消", "右键"));
         propFaces.Heads.LookAt(me.Address, lands, .2f);
         if(fits && RpClock - rpAimsSince > .15 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) RpThrowTo(item, to, 0, plays ? p.Rig.Kind == "dart" : io.KeyShift, whom, goal);

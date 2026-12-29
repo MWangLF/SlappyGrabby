@@ -115,6 +115,9 @@
   - **全局 18+ 选项显隐开关与投掷物 / 18+ 液体独立权限（`AdultOptions.cs`、`ShowNsfwOptions`、`DefThrowOk` / `DefFluidsOk`、`ThrowOk` / `FluidsOk`、`Consents.Touch.PairFluidsAllowed`）**：`ShowNsfwOptions` 仅控制界面 18+ 入口与设置项可见性；`ThrowOk` 属纯道具投掷权限；`PairFluidsAllowed` 已接入既有 `CorruptionLink.ObserveRemoteClimax` 的远端射精暴露授权守卫，在完全维持 Exposure v1 冻结契约（`ApiVersion = 2`、`ExposureApiVersion = 1`、9 字段 JSON、`kind` 仅限 `layer | creampie | drip-end | clean | reset`）与 `cl`/`cx` 真实命中边界的前提下收窄液体暴露范围，不新增契约字段或独立联动开关。
   - **DPS 空闲手自动搭放（`DpsRestHands`、`RestingHands.cs`）**：纯 DPS 期间空闲手臂自然贴合姿态优化，不改变既有 DPS 兴奋度、高潮或受孕判定门槛。
   - **同步码静默接管、诊断信息与支持日志、游戏画面绘制总开关与 Honorific 统计称号完善（`CodeTrust.cs`、`SupportLog.cs`、`SupportSettings.cs`、`SettingsConnection.cs`、`/slappy mark`、`DrawInPicture`、`HonorificTitle.cs`）**：纯配对重连、白名单脱敏诊断导出（`SupportSettings.May` 排除密钥、同步码与角色名）、画面绘制隔离与单向名牌展示；本轮六层模块化重构经 `ExposureContract` / `WireExposure` / `SkinExposure` / `Link` 回归验证未触碰 Exposure v1 冻结契约。
+- `0.2.25.0`（`UI-0.2.26.0`）：经评估本轮新增功能均不构成新的 Corruption 联动候选，全部归档如下：
+  - **小游戏模块全面重构与增强（`GameHub.cs`、`FitWindow.cs`、`GameWindowTools.cs`、`Card*.cs`、`Board*.cs`、`Pool*.cs`、`Race*.cs`、`Fire*.cs`、`Owed*.cs`、`Table*.cs`、`BallKeys.cs`）**：牌桌新增中场休息保留座位与筹码、大冒险彩头（支持无金币局，纯社交/自愿文字任务，任何人可拒绝，不具自动生理/暴露语义）、牌桌节奏、21 点投降与保险、桌中随时修改规则、按桌分记账目、牌桌/棋盘最高 2 倍缩放与落座适配，以及台球近距实时旁观同步；均为纯 SFW 社交与桌游玩法，不涉及高潮、精液、受孕或 Exposure 事件。
+  - **底层运动/镜头/渲染稳定性与日志增强（`Ape` `1f8bd377` `GlideStance`、`StillCamera.cs`、`LentSetting.cs`、`BorrowedCamera.cs`、`PovHead.cs`、`Overlay.cs`、`OverlayGate.cs`、`CrashNote.cs`、`RpBurning.cs`、`BoxedGlass.cs`、`Climax.cs` / `Grabbing.cs` / `Kiss.cs` / `PairPermissions.cs` / `QuickBar.cs` / `RemoteStates.cs` 日志）**：纯滚轮下蹲腿部平滑、牵手/小游戏期间镜头自动回正恢复、第一人称头部恢复、烟花着色器后台预编译、方瓶液体渲染与操作诊断日志；未新增任何同步网络 Exposure 字段，不触碰 Exposure v1 冻结契约与授权边界。
 
 ---
 
