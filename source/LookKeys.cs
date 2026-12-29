@@ -50,24 +50,24 @@ internal static class LookKeys {
     // ---- skins: the leash's material, one per skin (the metal: shiny - metalness from the colour table, as gold rings'
     // in [Hanzo] Rings and Nails - on the Dawntrail character shader); each skin its own Penumbra collection
     internal static readonly (string Id, string Name, Vector3 Swatch)[] LeashSkins = {
-        ("steel", "Steel", new(0.62f, 0.63f, 0.66f)),
-        ("silver", "Silver", new(0.95f, 0.95f, 0.97f)),
-        ("gold", "Gold", new(0.878f, 0.482f, 0.103f)),
+        ("steel", "钢", new(0.62f, 0.63f, 0.66f)),
+        ("silver", "银", new(0.95f, 0.95f, 0.97f)),
+        ("gold", "金", new(0.878f, 0.482f, 0.103f)),
         ("rosegold", "玫瑰金", new(0.90f, 0.50f, 0.40f)),
-        ("copper", "Copper", new(0.85f, 0.42f, 0.25f)),
-        ("black", "Black", new(0.10f, 0.10f, 0.11f)),
-        (LeashSkinClassic, "Default", new(0.30f, 0.30f, 0.32f)),
+        ("copper", "铜", new(0.85f, 0.42f, 0.25f)),
+        ("black", "黑", new(0.10f, 0.10f, 0.11f)),
+        (LeashSkinClassic, "默认", new(0.30f, 0.30f, 0.32f)),
     };
 
     // ---- types: the leash's model (each its own .mdl on the same skeleton - LeashFiles/m8146b0001_<type>.mdl)
     internal static readonly (string Id, string Name)[] LeashTypes = {
-        (LeashTypeChain, "Chain"),
+        (LeashTypeChain, "铁链"),
         ("thin", "细链"),
-        ("leather", "Leather"),
-        ("retract", "Retractable"),
+        ("leather", "皮绳"),
+        ("retract", "伸缩绳"),
         ("nipple", "乳链"),
-        ("plug", "Plug"),
-        ("cuffs", "Handcuffs"),
+        ("plug", "肛塞链"),
+        ("cuffs", "手铐"),
         ("cockring", "阴茎环"),
     };
 

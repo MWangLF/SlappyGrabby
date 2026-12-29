@@ -151,12 +151,12 @@ internal sealed partial class OptionsWindow {
                 ImGui.Spacing();
                 var closed = c.ClosedSettingsChapters.Contains(last);
                 var symbol = last switch {
-                    "General" => FontAwesomeIcon.SlidersH,
+                    "通用" => FontAwesomeIcon.SlidersH,
                     "互动" => FontAwesomeIcon.Users,
                     "进阶" => FontAwesomeIcon.Bolt,
                     _ => FontAwesomeIcon.Desktop
                 };
-                if(NavItem(last == "General" ? "Basics" : last, symbol, false, true, PageColour(p.Page), closed)) {
+                if(NavItem(last == "通用" ? "基础" : last, symbol, false, true, PageColour(p.Page), closed)) {
                     if(closed) c.ClosedSettingsChapters.Remove(last);
                     else c.ClosedSettingsChapters.Add(last);
                     changed = true;
@@ -204,7 +204,7 @@ internal sealed partial class OptionsWindow {
             var fill = Theme(over ? ImGuiCol.HeaderHovered : active ? ImGuiCol.Header : ImGuiCol.FrameBg);
             draw.AddRectFilled(top,top + size,ImGui.GetColorU32(fill),Em * 0.3f);
         }
-        var nested = !chapter && label != "Favorites";
+        var nested = !chapter && label != "收藏";
         if(nested) draw.AddLine(top + new Vector2(0.55f*Em,-ImGui.GetStyle().ItemSpacing.Y),
             top + new Vector2(0.55f*Em,size.Y),ImGui.GetColorU32(active ? colour : Theme(ImGuiCol.Separator)),active ? 3 : 1);
         if(chapter) Look.IconText(draw,top + new Vector2(size.X - Em,size.Y/2),
@@ -270,7 +270,7 @@ internal sealed partial class OptionsWindow {
             }
             if(cancel) resetPage = null;
         }
-        if(page == Page.Grab && !results) ghosts.PictureOffNotice();
+        if(page == Page.Grab && !results) ghosts.PictureOffNotice(PluginTip.Text);
         if(page == Page.Consent && !results) ImGui.TextWrapped("未单独设置权限的玩家将使用以下默认值。「拒绝」会静默拒绝请求。");
         FindVisible(page,c);
         if(visible.Count == 0) ImGui.TextDisabled(page == Page.Favorites && !searching && !modified ?

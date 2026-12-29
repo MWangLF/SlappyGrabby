@@ -133,6 +133,7 @@ internal sealed partial class OptionsWindow {
             if(SupportLog.Now is not { } log) supportSaved = "当前没有可保存的支持日志。";
             else log.Save(connection.Value.SupportHeader(Summary(c)),(path,ex) => {
                 supportSaved = path == null ? $"保存失败：{ex?.Message}" : $"已保存为 {System.IO.Path.GetFileName(path)}。";
+                if(ex != null) Log.Error(ex, "[log] the support log couldn't be saved");
                 if(path != null) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe",$"/select,\"{path}\""));
             });
         }
