@@ -616,7 +616,7 @@ internal sealed partial class MainPanel(Settings config, KeyBindings bindings, M
             interactionStop.StopAll("settings button");
             Say("[Slappy & Grabby] 已全部停止。");
         }
-        UiTheme.Hint("松开所有手、牵引绳和拥抱，收起手机与道具并退出打斗。\n未开启「保持布娃娃」时也会解除布娃娃效果。");
+        UiTheme.Hint("松开所有手、牵引绳和拥抱，结束他人的亲吻，收起手机与道具并退出打斗。\n未开启「保持布娃娃」时也会解除布娃娃效果。");
     }
 
     // ------------------------------------------------------------------ Foreground morphing Bind Context Menu

@@ -491,13 +491,10 @@ internal sealed class GposeWindow : PanelWindow {
     internal void OpenGposeDrawer() => gposeDrawerOpen = true;
 
     // (up before: still up coming out. Brought up for GPose: away again)
-    internal void GposeWindowsEnter(Window dpsWindow, ClimaxHearts hearts, ActorsPanel actorsPanel) {
+    internal void GposeWindowsEnter(DpsWindow dpsWindow, ClimaxHearts hearts, ActorsPanel actorsPanel) {
         gposeOpenedDps = !dpsWindow.IsOpen;
         gposeHeartWas = hearts.HeartForced;
-        if(config.GposeAutoOpen) {
-            if(dpsWindow is PanelWindow p) p.OpenIfClosed();
-            else dpsWindow.IsOpen = true;
-        }
+        if(config.GposeAutoOpen) dpsWindow.AutoOpen();
         OpenGposeDrawer();
         actorsPanel.Open();
     }

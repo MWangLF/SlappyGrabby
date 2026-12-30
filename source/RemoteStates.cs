@@ -23,7 +23,10 @@ internal sealed class RemoteStates(Pairs pairs, StateIn stateIn, Consents consen
     }
 
     /// <summary>They've started again: they have nothing of yours any more, the props neither.</summary>
-    internal void Restarted(string uid) => propWords.NewSession(uid);
+    internal void Restarted(string uid) {
+        consents.EndKiss(uid);
+        propWords.NewSession(uid);
+    }
 
     /// <summary>A pair left, unpaired or went elsewhere: their hands let go.</summary>
     internal void Drop(string uid) {
@@ -32,6 +35,7 @@ internal sealed class RemoteStates(Pairs pairs, StateIn stateIn, Consents consen
         replayOrigin.Remove(remote);
         consents.DropConsent(uid, remote);
         remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
+        remote.Soft.PenisSoftBend = 0;
         keptFluidSync.Forget(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
         following.Forget(uid);
         foreach(var item in props.All) item.Refused?.Remove(uid);

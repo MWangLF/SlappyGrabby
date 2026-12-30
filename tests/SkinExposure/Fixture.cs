@@ -348,6 +348,10 @@ public sealed partial class Plugin {
     private void DropLeftOut() { }
     private int Groups => keptGroups.Count;
     private int CageSquirtMode(nint actor) => 0;
+#pragma warning disable 0067
+    internal event Action<double, double>? PanelFrame;
+    internal event Action<nint, float>? Pulse;
+#pragma warning restore 0067
 
     // Forwarders matching unmodified Program.cs API
     private CorruptionLink Link { get; }

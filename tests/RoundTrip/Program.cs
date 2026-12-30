@@ -153,6 +153,17 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     ];
     private static readonly string[] Added0225 = [.. Added0225Bool, .. Added0225Int, .. Added0225Float,
         nameof(Settings.CameraFollowWas), nameof(Settings.RpCardDares)];
+    private static readonly string[] Added0236Bool = [
+        nameof(Settings.FetchPropsAhead), nameof(Settings.FetchBubble), nameof(Settings.FollowThroughDoors)
+    ];
+    private static readonly string[] Added0236Int = [
+        nameof(Settings.RpSitPose), nameof(Settings.RpGameKeyboard), nameof(Settings.PenisSoftBend)
+    ];
+    private static readonly string[] Added0236Float = [
+        nameof(Settings.RpCuffUp), nameof(Settings.RpCuffOut), nameof(Settings.RpCuffApart)
+    ];
+    private static readonly string[] Added0236 = [.. Added0236Bool, .. Added0236Int, .. Added0236Float,
+        nameof(Settings.FetchBubbleAt)];
     private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
     private static void SetFlags(Settings s, bool[] flags) {
         (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
@@ -224,6 +235,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             RpCardDares = ["样本大冒险一", "样本大冒险二"],
             RpJackSurrender = true, RpJackInsure = true,
             RpCardOwed = [new() { Who = "peer", Uid = "keep", Name = "样本对手", Table = "board", Much = 1500, Mine = true, Sent = true }],
+            RpCuffUp = 0.35f, RpCuffOut = -0.25f, RpCuffApart = 0.6f,
+            RpSitPose = 2, RpGameKeyboard = 2,
+            FetchPropsAhead = false, FetchBubble = false, FetchBubbleAt = new(512f, 320f),
+            FollowThroughDoors = true, PenisSoftBend = 45,
             ActorPresets = [new() { Id = Guid.Parse("11111111-2222-3333-4444-555555555555"), Name = "样本演员", Collection = new() { Id = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), Name = "样本合集" } }],
             ActorAssignments = [new() { Name = "样本演员", World = 10, Assigned = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee") }],
             RpPassOut = false, RpSleepFor = 30f, RpScreenOut = 0.5f, RpCaffeineBody = false,
@@ -394,7 +409,10 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
                             ToysDepthMouth: true, ToysDepthTits: true, ToysDepthHands: true,
                             RpCardSize: 1f, RpBoardSize: 1f, RpCardSecs: 0, RpCardPace: 0, RpCardPlays: 0,
                             RpJackSurrender: false, RpJackInsure: false,
+                            RpCuffUp: 0f, RpCuffOut: 0f, RpCuffApart: 0f, RpSitPose: 0, RpGameKeyboard: 0,
+                            FetchPropsAhead: true, FetchBubble: true, FollowThroughDoors: false, PenisSoftBend: 0,
                             TitsMove: .5f, TitsBob: .25f, TitsDepth: 0f, TitsMirror: false, DpsSpeed: 1f });
+        Check(defaults.FetchBubbleAt == new System.Numerics.Vector2(-1f, -1f));
         Check(defaults.HandPreviewColor == new System.Numerics.Vector3(0.28f, 0.65f, 0.88f) &&
               defaults.HandPreviewFarColor == new System.Numerics.Vector3(0.95f, 0.24f, 0.2f));
         Same(defaults, new Settings());
@@ -807,7 +825,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
             p => p.MissingSettings(false, true, missing: Added1356, version: 1297), TypeNameAssemblyFormatHandling.Full);
         Run("1298 legacy UI missing 1356 fields", TypeNameHandling.Auto,
             p => p.MissingSettings(false, true, legacy: true, missing: Added1356));
-        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat(Added1885).Concat(Added1933).Concat(Added0213).Concat(Added0225).Append(nameof(Settings.CumAmount)))
+        foreach(var field in Added1297.Concat(Added1356).Concat(Added1519).Concat(Added1606Bool).Concat(Added1606Int).Concat(Added1716).Concat(Added1746).Concat(Added1824).Concat(Added1885).Concat(Added1933).Concat(Added0213).Concat(Added0225).Concat(Added0236).Append(nameof(Settings.CumAmount)))
             Run($"Missing {field} only", TypeNameHandling.Auto, p => p.MissingSettings(false, true, missing: [field]));
         foreach(var (revision, amount, expected) in new[] { (7, 1f, 2f), (7, .75f, .75f), (8, 1.0005f, 2f),
                                                            (8, 1.002f, 1.002f), (9, 1f, 1f), (10, 1f, 1f) })

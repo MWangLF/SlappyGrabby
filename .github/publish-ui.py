@@ -47,8 +47,15 @@ def prepare(listing):
         raise ValueError('UI project and version.txt disagree')
     with zipfile.ZipFile(PACKAGE) as archive:
         names = archive.namelist()
+        bad_path = any(
+            not name or name.startswith('/') or '\\' in name or '..' in Path(name).parts
+            or not (len(Path(name).parts) == 1 or (len(Path(name).parts) == 2 and Path(name).parts[0] == 'Props'))
+            for name in names
+        )
         if (len(set(names)) != len(names) or PLUGIN + '.dll' not in names or 'GrabbySlappy.dll' in names
-                or any(Path(name).name != name for name in names) or archive.testzip()):
+                or 'Props/catalog.json' not in names or 'Props/props.list' not in names
+                or any(name.endswith('.prop') for name in names)
+                or bad_path or archive.testzip()):
             raise ValueError('Invalid UI package')
         manifest = json.loads(archive.read(PLUGIN + '.json'))
     if manifest['InternalName'] != PLUGIN or manifest['AssemblyVersion'] != version:

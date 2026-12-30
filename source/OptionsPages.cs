@@ -47,7 +47,7 @@ internal sealed partial class OptionsWindow : PanelWindow {
         new(14, "高潮 climax heart sequence 心形"),
         new(18, "液体 liquids milk squirt 喷液 乳汁 滴奶"),
         new(12, "射精 cum drip test 颜色 丝束 液滴"),
-        new(13, "柱体 shaft cage chastity soft customize+ spacing 贞操锁"),
+        new(13, "柱体 shaft cage chastity soft customize+ spacing resting bend curve 弯曲 贞操锁"),
         new(11, "布娃娃 dangling limbs dangle 松垂"),
         new(17, "音效 sounds audio volume moan echo impact slap gag distance range pitch voice mute 撞击 叫声 混响"),
     };
@@ -407,6 +407,21 @@ internal sealed partial class OptionsWindow : PanelWindow {
             Rule();
             changed |= UiTheme.SwitchRow("显示 18+ 选项", ref config.ShowNsfwOptions, "在窗口与菜单中显示 DPS、脱衣与玩具选项；关闭时来自他人的 18+ 请求也会自动拒绝。");
             Rule();
+            {
+                var kb = config.RpGameKeyboard is 1 or 2 ? config.RpGameKeyboard : 0;
+                var kbNames = new[] { "自动", "QWERTY", "AZERTY" };
+                var start = ImGui.GetCursorPosX();
+                var labelW = MathF.Min(MathF.Floor(UiTheme.InnerAvailWidth * 0.45f), ImGui.CalcTextSize("小游戏键盘布局").X + 12f * s);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("小游戏键盘布局");
+                ImGui.SameLine(start + labelW);
+                if(UiTheme.Combo("##rpgamekeyboard", ref kb, kbNames, MathF.Max(110f * s, UiTheme.InnerAvailWidth - labelW))) {
+                    config.RpGameKeyboard = kb;
+                    changed = true;
+                }
+                Tip("「自动」跟随 Windows 设置。也可选择 QWERTY（WASD）或 AZERTY（ZQSD）以修正赛车操控与键位提示。");
+            }
+            Rule();
             changed |= UiTheme.SwitchRow("游玩小游戏时隐藏界面栏", ref config.RpGameHidesHud, "赛车或坐上牌桌/棋桌/台球桌时自动隐藏血条、目标栏和热键栏，不会隐藏聊天框。");
             Rule();
             changed |= UiTheme.SwitchRow("动态插入系统（18+）", ref config.DpsOn);
@@ -449,6 +464,10 @@ internal sealed partial class OptionsWindow : PanelWindow {
             }
             Rule();
             changed |= UiTheme.SwitchRow("轻量模型", ref config.RpLoose, "用于道具、手机、玩具、牵引绳和液体，可同时容纳更多物体。若不显示请关闭此项。");
+            Rule();
+            changed |= UiTheme.SwitchRow("提前下载道具模型", ref config.FetchPropsAhead, "关闭后，仅在你或附近玩家首次使用某个道具时才下载。");
+            Rule();
+            changed |= UiTheme.SwitchRow("下载进度气泡", ref config.FetchBubble, "下载道具时在屏幕上显示进度气泡，可拖动移动位置。");
         }
 
         var corr = extras.Corruption();
@@ -711,11 +730,18 @@ internal sealed partial class OptionsWindow : PanelWindow {
     // ------------------------------------------------------------------ Walking
 
     private static bool Walking(Settings config) {
-        Title("跟随行走", "仅在牵手时生效，不含牵引绳");
-        bool changed;
+        Title("跟随行走", "穿门跨区与牵手跟随行为");
+        var changed = false;
         var late = Math.Clamp(config.DelayedFollowSeconds, 0.05f, 1f);
         using(UiTheme.Card("opt_walking", config.PurpleTheme, 12f)) {
-            changed = UiTheme.SwitchRow("延迟随机跟随（实验性）", ref config.DelayedFollowing, "跟随对方起步、转向和停下时，加入轻微的随机延迟。");
+            ImGui.BeginDisabled(!config.WalkWithPair);
+            changed |= UiTheme.SwitchRow("跟随穿门与跨区", ref config.FollowThroughDoors, "当领路人穿过门、切换区域或使用以太之光时，自动跟随前往。");
+            ImGui.EndDisabled();
+            Tip(config.WalkWithPair
+                ? "角色会自动走过去并在游戏菜单中选择对应路线，仅使用免费路线；手动移动或按 Esc 可随时停止。\n需要双方均开启此项。被你领路的伙伴会收到你的去向。"
+                : "请先在主窗「同步」菜单启用「与牵我手的配对玩家一起走」。");
+            Rule();
+            changed |= UiTheme.SwitchRow("延迟随机跟随（实验性）", ref config.DelayedFollowing, "跟随对方起步、转向和停下时，加入轻微的随机延迟。");
             Tip("只影响自己的跟随方式，对方无需开启。双方行走路线和停下的位置保持一致。");
             Rule();
             ImGui.BeginDisabled(!config.DelayedFollowing);

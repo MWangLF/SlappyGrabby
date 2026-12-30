@@ -309,6 +309,7 @@ internal sealed class InteractionStop(Settings config, Consents consents, PropDo
     internal void StopAll(string why) {
         letGo(why);
         consents.EndOneTimePermissions();
+        consents.StopIncomingKisses();
         phone.PutAway();
         propDoings.PutPropsAway();
         if(!config.PreserveSign) signs.LowerSign();

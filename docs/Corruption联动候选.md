@@ -24,6 +24,7 @@
 | C-10 | **RP 饮品微醺/醉酒与手卷烟抽嗨状态** | `0.1.1885` (`UI-0.1.1886`) | `RpDrunk.cs`、`RpMood.cs`、`RpTipsy.cs`、`RpTipsyBody.cs`、`RpTipsyWalk.cs`、`RpScreen.cs` (`rpt`、`RpHead` / `RpWears` / `RpTipsyBody` / `RpTipsyWalk` / `RpScreenDrunk` / `RpScreenHigh`) | 饮用含酒精饮品或吸食手卷烟后累计微醺/抽嗨值，表现为身体摇晃、醉酒步态、厚重眼皮与本机屏幕滤镜，并同步视觉摇晃给配对玩家；当前纯角色扮演表现，不上报 Corr | 若未来 Corruption 侧新增微醺/醉酒/迷离状态联动兴奋度或易受影响度，可作为独立默认关闭开关的候选评估；须明确区分纯本地饮酒与配对互动来源，绝不复用精液 `layer` / `creampie` |
 | C-11 | **过量醉酒自动晕倒（Pass Out）** | `0.1.1933` (`UI-0.1.1934`) | `RpPassOut.cs`、`RpSleepy.cs`、`RpOutPose.cs`、`RpOutBubble.cs`、`Bodies.cs` (`out` / `outCold` / `outColdMe` / `RpPassOut` / `RpScreenOut`) | 饮酒过量触发倒地晕倒 1 分钟（同步晕倒姿态，需玩家主动点击气泡起身），晕倒期间已由 `LalaGuard` 强制屏蔽全部 18+ 互动并拒绝请求，当前不上报 Corr | 若未来 Corruption 侧考虑引入「醉酒昏迷 / 失能」状态联动，可作为独立默认关闭开关的候选评估；**严禁削弱晕倒期间屏蔽 18+ 互动与拒绝请求的保护屏障**，绝不放宽授权门槛或复用 `layer` / `creampie` |
 | C-12 | **RP 亲手喂酒/喂烟与咖啡因过量状态** | `0.1.1933` (`UI-0.1.1934`) | `RpFeed.cs`、`RpFeeding.cs`、`RpCaffeine.cs`、`RpJittery.cs` (`rph` / `RpFed` / `RpScreenCaffeine` / `RpCaffeineBody`) | 配对玩家经对方允许后举杯/举烟亲手喂喝或喂抽，酒精度/咖啡因作用于被喂方自身（咖啡因另带手抖、抖腿与画面效果）；当前纯角色扮演与视觉表现，不上报 Corr | 可与 C-10 一并评估为角色扮演生理/迷离状态扩展；须使用独立默认关闭开关并区分本人自饮与配对亲手喂食来源，绝不复用精液 `layer` / `creampie` |
+| C-13 | **RP 手铐束缚（Handcuffs，预览门控中）** | `0.2.36.0` (`UI-0.2.37.0`) | `Cuffs.cs`、`Around.cs`、`AroundHud.cs`、`Settings.RpCuffUp/Out/Apart` (`cuff`) | 玩家可将手铐戴在自己身前或身后并占满双手（拉拉菲尔不可用），当前仍受 `PropNames.RpNotReady` (`RpDevOnly`) 门控且仅限本人自戴、纯角色扮演束缚表现，不上报 Corr | 待上游正式开放后，若未来 Corruption 侧新增「被束缚 / 戴手铐」情绪或易受影响度状态，可作为独立默认关闭开关候选评估；须明确区分本人自戴与未来可能出现的他人施戴，绝不复用 `layer` / `creampie` / `Breed` |
 
 ---
 
@@ -118,6 +119,11 @@
 - `0.2.25.0`（`UI-0.2.26.0`）：经评估本轮新增功能均不构成新的 Corruption 联动候选，全部归档如下：
   - **小游戏模块全面重构与增强（`GameHub.cs`、`FitWindow.cs`、`GameWindowTools.cs`、`Card*.cs`、`Board*.cs`、`Pool*.cs`、`Race*.cs`、`Fire*.cs`、`Owed*.cs`、`Table*.cs`、`BallKeys.cs`）**：牌桌新增中场休息保留座位与筹码、大冒险彩头（支持无金币局，纯社交/自愿文字任务，任何人可拒绝，不具自动生理/暴露语义）、牌桌节奏、21 点投降与保险、桌中随时修改规则、按桌分记账目、牌桌/棋盘最高 2 倍缩放与落座适配，以及台球近距实时旁观同步；均为纯 SFW 社交与桌游玩法，不涉及高潮、精液、受孕或 Exposure 事件。
   - **底层运动/镜头/渲染稳定性与日志增强（`Ape` `1f8bd377` `GlideStance`、`StillCamera.cs`、`LentSetting.cs`、`BorrowedCamera.cs`、`PovHead.cs`、`Overlay.cs`、`OverlayGate.cs`、`CrashNote.cs`、`RpBurning.cs`、`BoxedGlass.cs`、`Climax.cs` / `Grabbing.cs` / `Kiss.cs` / `PairPermissions.cs` / `QuickBar.cs` / `RemoteStates.cs` 日志）**：纯滚轮下蹲腿部平滑、牵手/小游戏期间镜头自动回正恢复、第一人称头部恢复、烟花着色器后台预编译、方瓶液体渲染与操作诊断日志；未新增任何同步网络 Exposure 字段，不触碰 Exposure v1 冻结契约与授权边界。
+- `0.2.36.0`（`UI-0.2.37.0`）：除上方 C-13 单独登记的手铐预览功能外，其余新增内容经审计均归档如下：
+  - **RP 道具按需/后台下载框架（`PropShelf.cs`、`PropFetch.cs`、`PropDownload.cs`、`PropWishes.cs`、`PropPiece.cs`、`FetchBubble.cs`、`FetchMarks.cs`、`source/Props/*`）**：将 62 MB 道具包改为按需/后台从上游 Release 拉取并提供进度条与进度气泡，纯资源获取与本地缓存管理。
+  - **新派对/餐饮/户外/办公/浪漫道具、4 区染色、坐姿切换与家具替换台球桌/悬墙摆放（`Party*.cs`、`Dining.cs`、`PotBail.cs`、`SoupKitchen.cs`、`Trays.cs`、`Grills.cs`、`Flames.cs`、`Splats.cs`、`Laptops.cs`、`Seats.cs`、`Rides.cs`、`SitPoses.cs`、`Around*.cs`、`HouseTables.cs`、`PoolPlace.cs`、`OnWalls.cs`、`PlacedProps.cs`）**：均为纯 SFW 角色扮演道具、桌椅骑乘姿态与场景摆放交互，不涉及高潮、精液、受孕或 Exposure 事件。
+  - **跟随穿门与跨区（`Trip*.cs`、`OnceAlong.cs`、`HereSaid.cs`、`FollowThroughDoors`）与小游戏键盘布局（`GameKeyboard.cs`、`RpGameKeyboard`）**：纯牵手/牵引绳跟随路线辅助与键位映射设置。
+  - **Plappy 高潮飞溅 IPC 与接管避让（`HeartSplashes.cs`、`Heart.Splash`、`AnimSync.HoldsYou`）、DPS 软态自然弯曲度（`PenisSoftBend` / `psb`）、YAS 腹部骨骼隆起（`BellyBone.cs` / `Jiggle.cs`）、滴落拉丝锚点（`DripAnchor.cs`）与全部停止结束他人亲吻（`StopIncomingKisses`）**：`Heart.Splash` 仅在 Plappy 接管且允许成人项时对外发出 `(cum, squirt)` 视觉动效强度通知；其余属骨骼形态、视觉拉丝与 UI 避让优化。经源码审计与 `ExposureContract` / `WireExposure` / `SkinExposure` / `Link` 回归验证，未触碰 Exposure v1 冻结契约与 `cl`/`cx` 真实命中边界。
 
 ---
 
