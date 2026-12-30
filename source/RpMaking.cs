@@ -11,10 +11,11 @@ namespace GrabbySlappy;
 // the other - then what goes on top.
 internal sealed partial class Bartending(PropDoings propDoings, Props props, Toybox toybox, PropWaits propWaits, PropDoings.Placed placed) {
     internal static (Top Top, string Word, FontAwesomeIcon Sign)[] RpTopNames { get; } = [
-        (Top.Ice, "Ice", FontAwesomeIcon.Cubes), (Top.Fluff, "Marshmallows", FontAwesomeIcon.Cloud),
-        (Top.Straw, "Straw", FontAwesomeIcon.GripLinesVertical), (Top.Cream, "鲜奶油", FontAwesomeIcon.IceCream), (Top.Cherry, "Cherry", FontAwesomeIcon.AppleAlt), (Top.Mint, "Mint", FontAwesomeIcon.Leaf),
-        (Top.Slices, "杯中果片", FontAwesomeIcon.Lemon), (Top.Garnish, "杯沿装饰", FontAwesomeIcon.Lemon), (Top.Umbrella, "Umbrella", FontAwesomeIcon.UmbrellaBeach), (Top.Salt, "盐边", FontAwesomeIcon.Snowflake),
-        (Top.Stick, "Cinnamon", FontAwesomeIcon.Mitten), (Top.Pearls, "Pearls", FontAwesomeIcon.EllipsisH), (Top.Lid, "Lid", FontAwesomeIcon.HatCowboy),
+        (Top.Ice, "冰块", FontAwesomeIcon.Cubes), (Top.Fluff, "棉花糖", FontAwesomeIcon.Cloud),
+        (Top.Straw, "吸管", FontAwesomeIcon.GripLinesVertical), (Top.Cream, "鲜奶油", FontAwesomeIcon.IceCream), (Top.Cherry, "樱桃", FontAwesomeIcon.AppleAlt), (Top.Mint, "薄荷", FontAwesomeIcon.Leaf),
+        (Top.Slices, "杯中果片", FontAwesomeIcon.Lemon), (Top.Garnish, "杯沿装饰", FontAwesomeIcon.Lemon), (Top.Umbrella, "装饰小伞", FontAwesomeIcon.UmbrellaBeach), (Top.Salt, "盐边", FontAwesomeIcon.Snowflake),
+        (Top.Stick, "肉桂棒", FontAwesomeIcon.Mitten), (Top.Pearls, "珍珠", FontAwesomeIcon.EllipsisH), (Top.Lid, "杯盖", FontAwesomeIcon.HatCowboy),
+        (Top.Veg, "蔬菜", FontAwesomeIcon.Carrot), (Top.Croutons, "面包丁", FontAwesomeIcon.BreadSlice), (Top.Noodles, "面条", FontAwesomeIcon.Water), (Top.Herbs, "香草", FontAwesomeIcon.Seedling), (Top.Hoops, "麦片圈", FontAwesomeIcon.CircleNotch),
     ];
 
     internal enum RpMakeHow { InHand, Placed, Ready }
@@ -30,8 +31,9 @@ internal sealed partial class Bartending(PropDoings propDoings, Props props, Toy
         public string Doing = string.Empty;
     }
     private RpMaking? rpMaking;
-    internal bool RpMakingDrink => rpMaking != null;
-    internal bool RpMakingFor(long id) => rpMaking?.Glass == id;
+    private readonly SoupKitchen soup = new(propDoings, props, placed.Props);
+    internal bool RpMakingDrink => rpMaking != null || soup.On;
+    internal bool RpMakingFor(long id) => rpMaking?.Glass == id || soup.For(id);
     internal bool RpDrinkNeedsHand => RpMakingDrink || rpAdds.Count > 0;
 
     /// <summary>Picked off the menu: a glass for it - in the hand it is, or the same kind that's there - and off it goes.</summary>
@@ -40,7 +42,7 @@ internal sealed partial class Bartending(PropDoings propDoings, Props props, Toy
         propDoings.Say(string.Empty);
         if(how == RpMakeHow.InHand && !propDoings.FreeHand(who, 1 - hand)) { propDoings.Say("另一只手必须空着才能倒原料。"); return; }
         var glass = props.Has(who, hand);
-        if(glass != null && (glass.P.Type != r.Glass || glass.P.Busy)) { props.Remove(glass.P.Id); glass = null; }
+        if(glass != null && (!r.Fits(glass.P.Type) || glass.P.Busy)) { props.Remove(glass.P.Id); glass = null; }
         toybox.PutAway(hand);
         glass ??= propDoings.Equip(who, hand, r.Glass, 0);
         if(glass == null) return;
@@ -53,7 +55,7 @@ internal sealed partial class Bartending(PropDoings propDoings, Props props, Toy
         propDoings.Say(string.Empty);
         if(props.Scene is not { } scene) return;
         if(props.Has(who, hand) is { } had) {
-            if(had.P.Type == r.Glass) { if(!scene.Make(who, had.P.Id, r)) propDoings.Say("请先结束当前对它的动作。"); return; }
+            if(r.Fits(had.P.Type)) { if(!scene.Make(who, had.P.Id, r)) propDoings.Say("请先结束当前对它的动作。"); return; }
             props.Remove(had.P.Id);
         }
         toybox.PutAway(hand);
@@ -63,8 +65,11 @@ internal sealed partial class Bartending(PropDoings propDoings, Props props, Toy
     /// <summary>Made in a glass there is: emptied first. place: once it's been put down.</summary>
     internal void RpMakeIn(RpItem glass, RpRecipes.Recipe r, bool place = false) {
         RpMakingEnd();
-        if(props.Scene is not { } scene || SelfActor() is not { } me || glass.P.Type != r.Glass || glass.P.Busy || glass.P.Placed && !placed.Adopt(glass)) { propDoings.Say("请先结束当前对它的动作。"); return; }
+        if(props.Scene is not { } scene || SelfActor() is not { } me || !r.Fits(glass.P.Type) || glass.P.Busy || glass.P.Placed && !placed.Adopt(glass)) { propDoings.Say("请先结束当前对它的动作。"); return; }
         var p = glass.P;
+        // (a pot of it: it's been on the stove. A bowl of it: out of a pot, not out of bottles)
+        if(p.Rig.Bail.Length > 0) { scene.Make(me.Address, p.Id, r); return; }
+        if(r.Fits("rp_pot")) { soup.Serve(glass, r); return; }
         var made = RpRecipes.Make(r, p.Rig, p.Capacity);
         scene.Stock(me.Address, p.Id, 0, RpRecipes.Middle(made.Mix));
         p.IceOn = false;
@@ -81,6 +86,7 @@ internal sealed partial class Bartending(PropDoings propDoings, Props props, Toy
 
     /// <summary>Not gone on with: what's in it so far stays.</summary>
     internal void RpMakingEnd() {
+        soup.End();
         if(rpMaking == null) return;
         var glass = rpMaking.Glass;
         rpMaking = null;
@@ -90,10 +96,11 @@ internal sealed partial class Bartending(PropDoings propDoings, Props props, Toy
     }
 
     /// <summary>How it's getting on: "Mojito: white rum".</summary>
-    internal string RpMakingSays => rpMaking is not { } m ? string.Empty : m.Placed && m.Stage == 0 ? $"{m.R.Name}：点击放置杯子的位置。" : m.Doing.Length > 0 ? $"{m.R.Name}: {m.Doing.ToLowerInvariant()}" : m.R.Name;
+    internal string RpMakingSays => soup.On ? soup.Says : rpMaking is not { } m ? string.Empty : m.Placed && m.Stage == 0 ? $"{m.R.Name}：点击放置杯子的位置。" : m.Doing.Length > 0 ? $"{m.R.Name}: {m.Doing.ToLowerInvariant()}" : m.R.Name;
 
     /// <summary>(The UI, every frame) one thing after the other, each once the last's done.</summary>
     internal void RpMakingOn() {
+        soup.Step();
         if(rpMaking is not { } m) return;
         if(SelfActor() is not { } me || props.Scene is not { } scene || !props.Find(m.Glass, out var glass) || glass.Going || glass.From.Length > 0) { RpMakingEnd(); return; }
         var p = glass.P;

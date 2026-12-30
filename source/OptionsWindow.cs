@@ -1141,7 +1141,15 @@ internal sealed class DpsShaftPage(Settings mainConfig, ActorSettings actorSetti
                 changed |= UiToggle("保留 Customize+ 骨骼间距（实验性）##penissofttransfer", ref config.PenisSoftTransfer);
                 if(ImGui.IsItemHovered()) PluginTip.Text("如果你的 Customize+ 配置调整过柱体骨骼位置，变软时保留该形态，配对玩家也能看到。");
                 changed |= ResetIcon(config, nameof(Settings.PenisSoftTransfer));
-                if(config.PenisSoftTransfer) ImGui.TextWrapped(shafts.SoftSpacingSaid);
+                if(config.PenisSoftTransfer) {
+                    ImGui.Indent();
+                    ImGui.TextWrapped(shafts.SoftSpacingSaid);
+                    ImGui.SetNextItemWidth(220 * Scale);
+                    changed |= ImGui.SliderInt("自然弯曲度##penissoftbend", ref config.PenisSoftBend, 0, 100, "%d%%", ImGuiSliderFlags.AlwaysClamp);
+                    if(ImGui.IsItemHovered()) PluginTip.Text("如果柱体变软后垂得过直，可调高此项。\n如果穿模进大腿，可调低此项。");
+                    changed |= ResetIcon(config, nameof(Settings.PenisSoftBend));
+                    ImGui.Unindent();
+                }
             }
             ImGui.TreePop();
             }

@@ -17,7 +17,7 @@ internal sealed partial class Consents {
         ["Leash"] = "牵引绳。\n开：对方可直接把牵引绳拴在你身上，无需询问。\n关：每次都会先征求你的同意。",
         ["Carry"] = "抱起（与牵尾拖动）。\n开：对方可直接抱起你或牵你的尾巴，无需询问。\n关：每次都会先征求你的同意。",
         ["18+"] = "允许倒挂抱姿以及裆部、乳头、塞子与穿环牵引绳，无需二次确认。\n对方仍需先获得你的抱起或牵引绳权限；允许 DPS 时也会自动包含这些 18+ 选项。",
-        ["Kiss"] = "亲吻。\n开：对方可直接亲吻你，无需询问。\n关：每次都会先征求你的同意（仅此一次 / 始终允许 / 拒绝）。",
+        ["Kiss"] = "亲吻。\n开：对方可直接亲吻你，无需询问。\n关：每次都会先征求你的同意。「仅此一次」持续至对方松开或切换目标。",
         ["Undress"] = "脱衣。\n开：对方抓住你时按脱衣键可直接脱掉该部位衣物，无需询问。\n关：每次都会先征求你的同意。\n仅通过 Glamourer 在本地生效；输入 /slappy redress 可全部穿回。",
         ["DPS"] = "DPS。\n开：对方可直接与你开始 DPS 互动，无需询问。\n关：每次都会先征求你的同意。",
         ["Touch"] = "触碰。\n开：对方的抓取与拍打可以作用在你身上。\n关：对方完全无法抓取或拍打你（在任何人的屏幕上都不生效）。\n牵手、亲吻、投掷物和 18+ 液体各有独立设置。",
@@ -47,7 +47,7 @@ internal sealed partial class Consents {
     internal void TrackHands(string uid, bool together, bool requested, DateTime now, ref string? asking) {
         if(together) handsJoinedAt[uid] = now;
         // (accepted once: over once the hands have been apart a couple of seconds)
-        else if(handsOnce.Contains(uid) && handsJoinedAt.TryGetValue(uid, out var joined) && (now - joined).TotalSeconds > 2)
+        else if(handsOnce.Contains(uid) && !around.Along.Keeps(uid, TripTie.Hand, true) && handsJoinedAt.TryGetValue(uid, out var joined) && (now - joined).TotalSeconds > 2)
             handsOnce.Remove(uid);
         if(!requested || IAcceptHands(uid) || HandsToldNo(uid, now)) return;
         if(asking == null || uid == handsAsking) asking = uid;   // (the one already asked about stays)

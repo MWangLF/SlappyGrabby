@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 internal static partial class PropNames {
     // (which of its tabs each is on: RpTabs)
     internal enum RpTab { Bar, Cafe, Snacks, Smokes, More = 5 }   // (4 was the gifts': the numbers are kept in the settings)
-    internal static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpGroups = {
+    internal static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpGroups = [
         (RpTab.Bar, "酒杯", FontAwesomeIcon.GlassMartini, new[] { ("rp_rocks", "威士忌"), ("rp_shot", "烈酒杯"), ("rp_highball", "高球杯"), ("rp_martini", "马提尼杯"), ("rp_coupe", "碟形香槟杯"), ("rp_wine", "红酒杯"), ("rp_soda", "长饮杯") }),
         (RpTab.Bar, "酒瓶", FontAwesomeIcon.WineBottle, new[] { ("rp_bottle", "波本威士忌"), ("rp_decanter", "醒酒器"), ("rp_vodka", "伏特加"), ("rp_whiskey", "威士忌"), ("rp_liqueur", "草本利口酒"), ("rp_winebottle", "红酒"), ("rp_champagne", "香槟"), ("rp_sake", "清酒"), ("rp_syrup", "糖浆"), ("rp_juice", "果汁"), ("rp_shaker", "调酒壶") }),
         (RpTab.Bar, "啤酒", FontAwesomeIcon.Beer, new[] { ("rp_beer_amber", "琥珀艾尔"), ("rp_beer_lager", "拉格啤酒"), ("rp_can_dry", "干啤罐"), ("rp_can_stout", "世涛罐"), ("rp_six_amber", "六瓶装艾尔"), ("rp_six_lager", "六瓶装拉格"), ("rp_six_dry", "六罐装干啤"), ("rp_six_stout", "六罐装世涛") }),
@@ -31,7 +31,14 @@ internal static partial class PropNames {
         (RpTab.More, "烟花", FontAwesomeIcon.Star, new[] { ("rp_sparkler", "仙女棒"), ("rp_rocket", "冲天炮"), ("rp_cake", "礼花筒") }),
         (RpTab.More, "健身", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "哑铃"), ("rp_towel", "毛巾") }),
         (RpTab.More, "小物件", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "口红"), ("rp_fan", "折扇"), ("rp_bubbles", "肥皂泡泡"), ("rp_pistol", "手枪") }),
-    };
+        (RpTab.Bar, "大酒杯", FontAwesomeIcon.Beer, [("rp_tankard", "锡制大酒杯"), ("rp_woodmug", "木制大酒杯")]),
+        (RpTab.Snacks, "餐桌与厨具", FontAwesomeIcon.Utensils, [("rp_pot", "汤锅"), ("rp_ladle", "汤勺"), ("rp_bowl", "碗"), ("rp_noodles", "杯面"), ("rp_cake_choc", "巧克力蛋糕"), ("rp_cake_berry", "莓果蛋糕"), ("rp_cake_lemon", "柠檬蛋糕"), ("rp_fork", "叉子"), ("rp_soupspoon", "勺子"), ("rp_chopsticks", "筷子"), ("rp_plate", "餐盘"), ("rp_tray_round", "银托盘"), ("rp_tray_wood", "木托盘")]),
+        (RpTab.Snacks, "果蔬与炸物", FontAwesomeIcon.Carrot, [("rp_tomato", "番茄"), ("rp_carrot", "胡萝卜"), ("rp_nuggets", "鸡块")]),
+        (RpTab.More, "户外", FontAwesomeIcon.Bicycle, [("rp_bike", "自行车"), ("rp_skateboard", "滑板"), ("rp_scooter", "电动滑板车"), ("rp_hottub", "温泉浴桶"), ("rp_grill", "烧烤架"), ("rp_spatula", "锅铲")]),
+        (RpTab.More, "投掷玩物", FontAwesomeIcon.Snowflake, [("rp_snowball", "雪球"), ("rp_tennisball", "网球")]),
+        (RpTab.More, "浪漫氛围", FontAwesomeIcon.Heart, [("rp_candle", "蜡烛"), ("rp_candles", "三支蜡烛"), ("rp_partyballoon", "派对气球"), ("rp_heartballoon", "爱心气球")]),
+        (RpTab.More, "办公与拍摄", FontAwesomeIcon.Laptop, [("rp_laptop", "笔记本电脑"), ("rp_phone", "智能手机"), ("rp_flipphone", "翻盖手机"), ("rp_handcuffs", "手铐"), ("rp_greenscreen", "绿幕")]),
+    ];
 
     // (blackjack's table is poker's, stood up another way: one model, a button of its own right after poker's)
     internal const string RpGamesGroup = "运动与游戏";           // (its props are in the Games window, not in the RP Props one: GamesWindow.cs)
@@ -42,8 +49,10 @@ internal static partial class PropNames {
     /// <summary>What a button puts up: the model, and which way.</summary>
     internal static (string Type, int Pose) RpOfMenu(string id) => id == RpJack ? ("rp_cardtable", 1) : id == RpCheckers ? ("rp_chess", 0) : (id, 0);
 
-    // (what only the dev would see till it's ready: nothing, just now)
-    internal static bool RpDevOnly(string type) => false;
+    // (what only the dev sees till it's ready)
+    private static readonly HashSet<string> RpNotReady = ["rp_bike", "rp_skateboard", "rp_scooter", "rp_flipphone", "rp_phone", "rp_laptop", "rp_handcuffs", "rp_partyballoon", "rp_heartballoon", "rp_grill", "rp_spatula", "rp_hottub",
+        "rp_pot", "rp_ladle", "rp_bowl", "rp_noodles", "rp_cake_choc", "rp_cake_berry", "rp_cake_lemon", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate"];
+    internal static bool RpDevOnly(string type) => RpNotReady.Contains(type);
     internal const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>
@@ -54,7 +63,7 @@ internal static partial class PropNames {
 
     internal static string RpName(string type) {
         foreach(var group in RpMenu) foreach(var (id, name) in group.Props) if(id == type) return name;
-        return type switch { "rp_match" => "火柴", "rp_spoon" => "吧勺", "rp_crisp" => "薯片", "rp_popcorn_bit" => "爆米花", "rp_fry" => "薯条", _ => type };
+        return type switch { "rp_match" => "火柴", "rp_spoon" => "吧勺", "rp_crisp" => "薯片", "rp_popcorn_bit" => "爆米花", "rp_fry" => "薯条", "rp_nugget" => "鸡块", "rp_flash" => "闪光灯", _ => type };
     }
     internal static string RpName(Prop p) => p.Type == "rp_chess" ? "棋盘" : RpName(p is { Type: "rp_cardtable", Pose: 1 } ? RpJack : p.Type);
 
@@ -71,7 +80,7 @@ internal static partial class PropNames {
         Use.TakeOut => ("从嘴里拿下", FontAwesomeIcon.HandHolding, "从嘴里取下到空闲的手中。"),
         Use.Flick => ("打火", FontAwesomeIcon.Fire, "拨开并保持火焰燃烧，直到手动停止。"),
         Use.TakeOne => ("抽出一根", FontAwesomeIcon.HandHolding, "从烟盒中抽出一根拿到另一只手。"),
-        Use.TakeFrom => ("抽出一根", FontAwesomeIcon.HandHolding, "从中取出一份拿到另一只手里。"),
+        Use.TakeFrom => ("取出一份", FontAwesomeIcon.HandHolding, "从中取出一份拿到另一只手里。"),
         Use.Snip => ("剪雪茄头", FontAwesomeIcon.Cut, "用另一只手拿着的雪茄剪剪开。"),
         Use.Strike => ("划火柴", FontAwesomeIcon.Fire, "在另一只手的火柴盒上划燃。"),
         Use.ShakeOut => ("甩灭", FontAwesomeIcon.Wind, string.Empty),
@@ -84,9 +93,16 @@ internal static partial class PropNames {
         Use.Bite => ("咬一口", FontAwesomeIcon.Utensils, "咬一口。"),
         Use.Eat => ("吃掉", FontAwesomeIcon.Hamburger, "一口接一口地吃，直到吃完或手动停止。"),
         Use.Play => ("玩耍", FontAwesomeIcon.Gamepad, "双手握持游玩，直到手动停止。"),
-        Use.Kindle => ("点燃", FontAwesomeIcon.Fire, "点燃触手可及处摆放的烟花。"),
+        Use.Kindle => ("点燃", FontAwesomeIcon.Fire, "点燃伸手可及处摆放的物品。"),
         Use.HangUp => ("挂回", FontAwesomeIcon.Undo, "挂回挂钩上。"),
         Use.Stir => ("搅拌", FontAwesomeIcon.UtensilSpoon, "搅拌另一只手拿着或伸手可及的饮品。"),
+        Use.Cuff => ("双手铐在身前", FontAwesomeIcon.Link, "铐在自己手腕上，在点击解开前双手都会被占用。"),
+        Use.CuffBack => ("双手铐在身后", FontAwesomeIcon.Link, "铐在自己手腕上并反绑于身后。"),
+        Use.Scroll => ("刷手机", FontAwesomeIcon.MobileAlt, "点击滑动屏幕，直到手动停止。"),
+        Use.Call => ("打电话", FontAwesomeIcon.Phone, "举到耳边通话，直到手动停止。"),
+        Use.Flip => ("翻面", FontAwesomeIcon.Undo, "给身前烧烤架上的食物翻面。"),
+        Use.Dine => ("进食", FontAwesomeIcon.Utensils, "用另一只手的餐具进食，直到吃完或手动停止。"),
+        Use.Ladle => ("盛汤", FontAwesomeIcon.FillDrip, "从放下的汤锅中盛汤，盛入另一只手拿着或锅旁的碗里。"),
         Use.PutDown => ("放下", FontAwesomeIcon.ChevronCircleDown, string.Empty),
         Use.Dribble => ("运球", FontAwesomeIcon.ArrowsAltV, "在地面拍球直到手动停止，可边走边运球。"),
         Use.Juggle => ("抛接", FontAwesomeIcon.ArrowUp, "向上抛起并接住，直到手动停止。"),
@@ -96,7 +112,7 @@ internal static partial class PropNames {
         Use.Leaf => ("下一页", FontAwesomeIcon.ChevronRight, string.Empty),
         Use.LeafBack => ("上一页", FontAwesomeIcon.ChevronLeft, string.Empty),
         Use.Blow => ("吹泡泡", FontAwesomeIcon.Soap, "配合另一只手吹泡泡，直到手动停止。"),
-        Use.Wave => ("挥舞", FontAwesomeIcon.Magic, "持续给自己扇风，直到手动停止。"),
+        Use.Wave => ("挥舞", FontAwesomeIcon.Magic, "持续挥舞，直到手动停止。"),
         Use.Draw => ("画爱心", FontAwesomeIcon.Heart, "在空中划出一颗光迹爱心，光芒会短暂停留。"),
         Use.Renew => ("换一根新的", FontAwesomeIcon.Undo, string.Empty),
         Use.Fan => ("扇风", FontAwesomeIcon.Fan, "持续给自己扇风，直到手动停止。"),
@@ -187,9 +203,14 @@ internal sealed partial class PropDoings {
         // (something a pair holds: up to them)
         if(!arrived && target != 0 && others.UpToThem(item, use, target, () => RpDo(item, use, target, side, fast, hold && RpMouseDown, ml, arrived: true))) return;
         // (something that stands there: up to it first, if it's further than an arm)
-        if(!arrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
+        if(!arrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle or Use.Dine && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
             RpUpTo(stands.Grip.At, RpSide(with), () => RpDo(item, use, target, side, fast, hold && (Drinks.RpAddingFrom(item.P.Id) || RpMouseDown), ml, arrived: true),
-                use == Use.Pour && propHands.RpTrack(me.Address) ? scene.PourReach(item.P.Id, target) : null);
+                use is Use.Pour or Use.Dine && propHands.RpTrack(me.Address) ? use == Use.Dine ? scene.Moves.Dishes.DineReach(item.P.Id, target) : scene.PourReach(item.P.Id, target) : null);
+            return;
+        }
+        // (ladled: up to the pot, the bowl's with them or stands by it)
+        if(!arrived && use == Use.Ladle && item.P.Side is { } dips && scene.Props.TryGetValue(target, out var fills) && scene.Moves.Dishes.PotFor(fills.Grip.At, 1) is { } pot) {
+            RpUpTo(pot.Grip.At, RpSide(dips), () => RpDo(item, use, target, side, fast, hold, ml, arrived: true), SceneDishes.LadleReach(pot));
             return;
         }
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
@@ -253,7 +274,7 @@ internal sealed partial class PropDoings {
 }
 
 // The RP Props window: a hand, what goes in it, what to do with it. Laid out as Signs and Toys are.
-internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack, Props allProps, PropDoings propDoings, HeldThings heldThings,
+internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes, Props allProps, PropDoings propDoings, HeldThings heldThings,
     PlacedProps placedProps, PropOffers propOffers, PropMenus menus, Toybox toybox, Tipsiness tipsiness, DevKey devKey, Action Save,
     Phone phone, QuickBar quickBar, BallGame ballGame, Throwing throwing, Tumbling tumbling)
     : CharacterListWindow("RP 道具（实验性）###GrabbySlappyRpProps") {
@@ -261,6 +282,8 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         (RpTab.Bar, "酒吧", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "咖啡馆", FontAwesomeIcon.Coffee), (RpTab.Snacks, "零食", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "烟具", FontAwesomeIcon.Smoking), (RpTab.More, "更多", FontAwesomeIcon.EllipsisH),
     };
     private static readonly string[] RpPoseTips = { "两指低夹。", "举在脸侧。", "拇指与指尖轻捏。", "深夹指间，抽烟时手掌轻拢嘴边。", "举在肩旁，点燃端朝下捏持。" };
+
+    private PropPack propPack => wishes.Pack;
 
     /// <summary>The window, at what's in that hand (2: the lips).</summary>
     internal void Show(int which) { hand = which; seek = true; IsOpen = true; }
@@ -335,6 +358,21 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         return open;
     }
 
+    /// <summary>One picked: into the hand that's chosen, or up on the ground - now, or as soon as its files are here.</summary>
+    private void Take(nint me, string type, float fill) {
+        if(ballGame.RpTooSoon()) return;
+        if(hand >= 2) hand = phone.IsOut ? 1 - phone.HandSide : allProps.Has(me, 1) == null ? 1 : 0;
+        var (into, stands) = (hand, propPack.StandsUp(type));
+        if(!wishes.Later(stands ? PropWishes.Ground : into, type, () => TakeNow(into, type, fill, stands))) TakeNow(into, type, fill, stands);
+    }
+
+    private void TakeNow(int into, string type, float fill, bool stands) {
+        if(SelfActor() is not { } me) return;
+        toybox.PutAway(into);   // (one thing in a hand)
+        if(type == "rp_cigarette" && fill > 0 && propDoings.RpTakeOne(me.Address, into)) return;
+        if(stands) ballGame.RpSetUp(type); else propDoings.Equip(me.Address, into, type, fill);
+    }
+
     private static void Gap() => ImGui.Dummy(new Vector2(0, .3f * ImGui.GetFontSize()));
 
     protected override void DrawBody() {
@@ -361,6 +399,8 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             if(phoneHand == hand) { hand = 1 - phoneHand; item = InIt(); }
             phoneWas = phoneHand;
         }
+
+        FetchMarks.Strip(propPack.Fetch, width);
 
         // ---- the hands
         var spots = 2 + (lips == null ? 0 : 1) + (worn == null ? 0 : 1);
@@ -450,12 +490,13 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                     var vessel = propPack.Rigs!.TryGetValue(type, out var rig) && PropScene.Open(rig);
                     ImGui.BeginDisabled(phoneHand == hand);
                     if(Look.ActionButton("##" + type, null, name, size, here || devOnly, accent, devOnly ? Vector4.Lerp(Look.ActionBackground, accent, here ? .42f : .16f) : Look.PanelSelection) && !quickBar.Dragging) {
-                        if(here) allProps.LetGo(item!.P.Id); else Take(type, vessel ? 0f : 1f);
+                        if(here) allProps.LetGo(item!.P.Id); else Take(me.Address, type, vessel ? 0f : 1f);
                     }
                     quickBar.DragFrom("prop:" + type);
                     Look.PanelOutline(here);
+                    if(!here) FetchMarks.Mark(propPack, type);
                     var packed = type == "rp_cigarette" && !here;
-                    if((vessel || packed) && ImGui.IsItemClicked(ImGuiMouseButton.Right)) Take(type, vessel ? 1f : 0f);
+                    if((vessel || packed) && ImGui.IsItemClicked(ImGuiMouseButton.Right)) Take(me.Address, type, vessel ? 1f : 0f);
                     ImGui.EndDisabled();
                     if(!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) continue;
                     if(phoneHand == hand) PluginTip.Text("这只手正拿着手机。");
@@ -727,15 +768,6 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             hand = to; propDoings.Say("喝下去吧，喝几口水就能醒酒。");
         }
 
-        void Take(string type, float fill) {
-            if(ballGame.RpTooSoon()) return;
-            if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : allProps.Has(me.Address, 1) == null ? 1 : 0;
-            toybox.PutAway(hand);   // (one thing in a hand)
-            if(type == "rp_cigarette" && fill > 0 && propDoings.RpTakeOne(me.Address, hand)) return;
-            if(propPack.StandsUp(type)) { ballGame.RpSetUp(type); return; }
-            propDoings.Equip(me.Address, hand, type, fill);
-        }
-
         // The button just drawn: at its right end, one of its own for puffing on by itself. True: the mouse is on that.
         bool Loop(RpItem held, bool pressed) {
             Vector2 low = ImGui.GetItemRectMin(), high = ImGui.GetItemRectMax();
@@ -840,6 +872,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                 if(prop.Rig.Kind == "purse") Bag(held);
                 if(prop.Rig.Kind == "pistol") Pistol(held);
                 if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
+                else if(prop.Rig.Zones.Length == 4 && PartyDyes.Words(prop.Type) is { } words) Dyes(held, words.Parts, words.Sets);
                 if((PropScene.Gym(prop) || prop.Type == "rp_lolly") && prop.Rig.Kind != "sparkler") Gym(held);
                 if(prop.Rig.Kind == "sparkler") { Gap(); PanelLabel("火花配色"); allProps.Games.Of(held)?.Hues(held); }
                 if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }

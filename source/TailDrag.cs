@@ -58,6 +58,12 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
         Start(self, who);
     }
 
+    /// <summary>Taken by the tail again, the other side of a door (TripTies.cs). They're asked, as ever.</summary>
+    internal bool Again(nint who) {
+        if(tailDrag == null && Objects.LocalPlayer is { } self) Start(self, who);
+        return Dragging(who);
+    }
+
     private void Start(IPlayerCharacter self, nint who) {
         if(tailDrag != null) { Say($"[Slappy & Grabby] 你已经在拽着 {tailDrag.Name} 的尾巴了，请先松手（选中对方输入 /slappy tail）。"); return; }
         if(!config.Enabled) { Say("[Slappy & Grabby] 插件当前已禁用。"); return; }

@@ -96,6 +96,11 @@ internal sealed partial class PropDoings {
                 if(RpHeldAs(me.Address, RpStirs, out var glass) || RpPlacedNear(me.Address, RpStirs) is { } there && (glass = there) != null) RpDo(held, use, glass.P.Id); else Say("请在另一只手拿一杯饮品。");
                 return true;
             case Use.Stir: RpStir(held); return true;
+            case Use.Cuff: props.Games.Cuff(held, false); return true;
+            case Use.CuffBack: props.Games.Cuff(held, true); return true;
+            case Use.Dine: Dining.Dine(held); return true;
+            case Use.Flip: if(!props.Games.Works(held)) Say("请站在放有食材的烧烤架旁。"); return true;
+            case Use.Ladle: Dining.Ladle(held); return true;
             default: return false;
         }
     }

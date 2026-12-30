@@ -454,7 +454,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
             interactionStop.StopAll("settings button");
             Say("[Slappy & Grabby] 已停止全部互动。");
         }
-        if(ImGui.IsItemHovered()) PluginTip.Show("全部停止", "结束当前所有互动，包括 DPS、牵引绳与打斗。（/slappy stop）", ("全部停止", "左键"));
+        if(ImGui.IsItemHovered()) PluginTip.Show("全部停止", "结束当前所有互动，包括他人的亲吻、DPS、牵引绳与打斗。（/slappy stop）", ("全部停止", "左键"));
         ImGui.SetCursorPosY(MathF.Max(rowsEnd, cardStartY + height + style.ItemSpacing.Y));
         EndCard(layout);
         return summary.Changed;
@@ -1096,6 +1096,7 @@ internal sealed class InteractionStop(Settings config, Consents consents, PropDo
     internal void StopAll(string why) {
         letGo(why);
         consents.EndOneTimePermissions();
+        consents.StopIncomingKisses();
         phone.PutAway();
         propDoings.PutPropsAway();
         // (your sign and your face too - unless they're set to be kept)

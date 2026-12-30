@@ -11,12 +11,12 @@ namespace GrabbySlappy;
 // anywhere - it's worked out from what's in it (RpMix.cs, RpStrength.cs), so a drink of your own is as good as one of these.
 // A line's all it takes to add one.
 internal static class RpRecipes {
-    internal enum Shelf { Cocktails, Shots, WineAndBeer, Coffee, Tea, Chocolate, Milkshakes, Sodas, Fresh, House }
+    internal enum Shelf { Cocktails, Shots, WineAndBeer, Coffee, Tea, Chocolate, Milkshakes, Sodas, Fresh, House, Soup }
     internal static string Name(Shelf s) => s switch {
         Shelf.Cocktails => "鸡尾酒", Shelf.Shots => "烈酒杯", Shelf.WineAndBeer => "红酒与啤酒",
         Shelf.Coffee => "咖啡", Shelf.Tea => "茶饮", Shelf.Chocolate => "热巧克力",
         Shelf.Milkshakes => "奶昔", Shelf.Sodas => "汽水", Shelf.Fresh => "无酒精",
-        Shelf.House => "招牌特调", _ => s.ToString()
+        Shelf.House => "招牌特调", Shelf.Soup => "汤与谷物", _ => s.ToString()
     };
 
     /// <summary>Something to pour in: how a full glass of it looks (sRGB), how cloudy, how fizzy, how much alcohol, and whether it sinks (over 0) or floats.</summary>
@@ -45,6 +45,8 @@ internal static class RpRecipes {
         // fruit
         ["lime"] = new("青柠汁", C("D3E49A"), .25f), ["lemon"] = new("柠檬汁", C("F0EBA0"), .28f), ["orange"] = new("橙汁", C("F79A16"), .55f), ["cranberry"] = new("蔓越莓汁", C("C2142C"), .03f), ["pineapple"] = new("菠萝汁", C("F6D64A"), .45f), ["tomato"] = new("番茄汁", C("C4261A"), .92f), ["apple"] = new("苹果汁", C("E6B24A"), .02f), ["peach"] = new("蜜桃汁", C("F6AE5E"), .5f), ["passion"] = new("百香果汁", C("F2A416"), .45f), ["mango"] = new("芒果汁", C("F59A1C"), .8f), ["grapefruit"] = new("西柚汁", C("F28A72"), .4f), ["watermelon"] = new("西瓜汁", C("EE4A52"), .35f),
         ["strawberry"] = new("草莓", C("DE2440"), .6f, 0, 0, .5f), ["banana"] = new("香蕉", C("F3DC8C"), .95f), ["blueberry"] = new("蓝莓", C("3D2A78"), .5f), ["raspberry"] = new("树莓泥", C("C8143C"), .4f), ["cherry"] = new("樱桃汁", C("9C0A24"), .2f), ["grenadine"] = new("红石榴糖浆", C("B80A1C"), 0, 0, 0, 1), ["bluerasp"] = new("蓝树莓糖浆", C("0062E0"), 0, 0, 0, .9f), ["cucumber"] = new("黄瓜汁", C("B6D890"), .15f),
+        // soup
+        ["tomatosoup"] = new("番茄汤", C("C4421C"), .96f), ["broth"] = new("鸡汤", C("D9A441"), .30f), ["pumpkin"] = new("南瓜汤", C("E08A1E"), .98f), ["mushroom"] = new("蘑菇汤", C("B79A74"), .97f), ["peasoup"] = new("豌豆汤", C("7E9A3A"), .97f),
         // fizz and water
         ["soda"] = new("苏打水", C("E9F1F3"), 0, 1), ["tonic"] = new("汤力水", C("E6EFF2"), 0, .9f), ["cola"] = new("可乐", C("2C0E06"), 0, .9f), ["lemonade"] = new("柠檬汽水", C("F3EDB4"), .15f, .5f), ["gingerale"] = new("姜汁汽水", C("EAC97E"), 0, .9f), ["orangesoda"] = new("橙味汽水", C("FF8410"), .06f, .9f), ["creamsoda"] = new("奶油汽水", C("E7A948"), 0, .8f), ["energy"] = new("能量饮料", C("DCE038"), 0, .9f), ["water"] = new("冰水", C("E4EEF2")), ["hotwater"] = new("热水", C("E4EEF2")),
     };
@@ -52,6 +54,12 @@ internal static class RpRecipes {
     /// <summary>Pour: 0 let down slowly, so it stays in layers; 1 all stirred together. Froth: millimetres on top, in Foam's colour. Ice shows when Tops has it.</summary>
     internal sealed record Recipe(string Id, string Name, Shelf Shelf, string Glass, string Parts, Top Tops = Top.None, float Pour = 1, float Froth = 0, string Foam = "EFDDBE", Art Art = Art.None, string Slice = "", string Drizzle = "", string Straw = "", bool Hot = false, float Full = 1) {
         internal IEnumerable<(string Thing, float Ml)> In() => Read(Parts);
+        /// <summary>It can be made in that: its own glass; what's drunk out of a beer glass or a mug out of a tankard too; a pot holds any soup.</summary>
+        internal bool Fits(string glass) => glass == Glass || glass switch {
+            "rp_tankard" or "rp_woodmug" => Id is "lager" or "stoutglass" or "ciderglass" or "mulled" or "limsangrog" or "mead" or "darkale",
+            "rp_pot" => Shelf == Shelf.Soup && !Parts.StartsWith("milk", StringComparison.Ordinal),
+            _ => false,
+        };
     }
     /// <summary>"vodka 45, cola 150": what's in it, in ml.</summary>
     internal static IEnumerable<(string Thing, float Ml)> Read(string parts) {
@@ -93,7 +101,7 @@ internal static class RpRecipes {
         new("herbalshot", "草本利口酒", Shelf.Shots, "rp_shot", "herbal 23"), new("layered", "B-52 轰炸机", Shelf.Shots, "rp_shot", "coffeeliqueur 8, irishcream 8, orangeliqueur 7", Pour: 0), new("mintshot", "餐后薄荷", Shelf.Shots, "rp_shot", "mintliqueur 10, irishcream 12", Pour: 0), new("greenfairy", "苦艾酒", Shelf.Shots, "rp_shot", "absinthe 23"),
         // ---- wine and beer
         new("red", "红葡萄酒", Shelf.WineAndBeer, "rp_wine", "redwine 150", Full: .80f), new("white", "白葡萄酒", Shelf.WineAndBeer, "rp_wine", "whitewine 150", Full: .80f), new("roseglass", "桃红葡萄酒", Shelf.WineAndBeer, "rp_wine", "rose 150", Full: .80f), new("bubbly", "香槟", Shelf.WineAndBeer, "rp_coupe", "champagne 140"), new("sakecup", "清酒", Shelf.WineAndBeer, "rp_shot", "sake 23"),
-        new("mulled", "热红酒", Shelf.WineAndBeer, "rp_mug", "redwine 220, orange 30, honey 12", Top.Stick, Hot: true), new("lager", "啤酒", Shelf.WineAndBeer, "rp_soda", "beer 330", Froth: 17, Foam: "FBF4E2"), new("stoutglass", "世涛黑啤", Shelf.WineAndBeer, "rp_soda", "stout 330", Froth: 15, Foam: "E2C79C"), new("ciderglass", "苹果酒", Shelf.WineAndBeer, "rp_soda", "cider 330", Top.Ice),
+        new("mulled", "热红酒", Shelf.WineAndBeer, "rp_mug", "redwine 220, orange 30, honey 12", Top.Stick, Hot: true), new("lager", "啤酒", Shelf.WineAndBeer, "rp_soda", "beer 330", Froth: 17, Foam: "FBF4E2"), new("stoutglass", "世涛黑啤", Shelf.WineAndBeer, "rp_soda", "stout 330", Froth: 15, Foam: "E2C79C"), new("mead", "蜂蜜酒", Shelf.WineAndBeer, "rp_woodmug", "honey 45, water 170, cider 110"), new("darkale", "黑艾尔", Shelf.WineAndBeer, "rp_tankard", "beer 180, stout 150", Froth: 14, Foam: "E8D2A6"), new("ciderglass", "苹果酒", Shelf.WineAndBeer, "rp_soda", "cider 330", Top.Ice),
         // ---- coffee
         new("espresso", "意式浓缩", Shelf.Coffee, "rp_espresso", "espresso 45", Froth: 2, Foam: "A5662C", Hot: true), new("macchiato", "玛奇朵", Shelf.Coffee, "rp_espresso", "espresso 40, milk 6", Froth: 2, Foam: "B57A40", Art: Art.Heart, Hot: true),
         new("black", "黑咖啡", Shelf.Coffee, "rp_mug", "coffee 280", Hot: true), new("whitecoffee", "牛奶咖啡", Shelf.Coffee, "rp_mug", "coffee 230, milk 45", Hot: true), new("americano", "美式咖啡", Shelf.Coffee, "rp_mug", "espresso 60, hotwater 200", Froth: 1, Foam: "8A5228", Hot: true),
@@ -112,6 +120,9 @@ internal static class RpRecipes {
         // ---- milkshakes
         new("vanillashake", "香草奶昔", Shelf.Milkshakes, "rp_shake", "icecream 220, milk 130, vanilla 15", Top.Straw | Top.Cream | Top.Cherry), new("chocshake", "巧克力奶昔", Shelf.Milkshakes, "rp_shake", "icecream 180, milk 110, chocsyrup 60", Top.Straw | Top.Cream | Top.Cherry, Drizzle: "3A170A"), new("strawshake", "草莓奶昔", Shelf.Milkshakes, "rp_shake", "icecream 180, milk 110, strawberry 80", Top.Straw | Top.Cream | Top.Cherry, Drizzle: "C81E3C"), new("bananashake", "香蕉奶昔", Shelf.Milkshakes, "rp_shake", "icecream 150, milk 120, banana 110", Top.Straw | Top.Cream, Straw: "F2C81C", Drizzle: "A9560F"),
         new("caramelshake", "海盐焦糖奶昔", Shelf.Milkshakes, "rp_shake", "icecream 200, milk 110, caramel 55", Top.Straw | Top.Cream, Drizzle: "A9560F", Straw: "8A5228"), new("cookieshake", "曲奇奶油奶昔", Shelf.Milkshakes, "rp_shake", "icecream 220, milk 110, cookie 42", Top.Straw | Top.Cream, Drizzle: "2A201C", Straw: "202226"), new("mintshake", "薄荷巧克力奶昔", Shelf.Milkshakes, "rp_shake", "icecream 210, milk 110, mintsyrup 26", Top.Straw | Top.Cream | Top.Mint, Drizzle: "3A170A", Straw: "2F7A3A"), new("blueshake", "蓝莓奶昔", Shelf.Milkshakes, "rp_shake", "icecream 190, milk 110, blueberry 70", Top.Straw | Top.Cream | Top.Cherry, Drizzle: "4A2E8C", Straw: "5A46A8"), new("coffeeshake", "咖啡奶昔", Shelf.Milkshakes, "rp_shake", "icecream 200, milk 90, espresso 60", Top.Straw | Top.Cream, Drizzle: "3A170A", Straw: "3B2418"),
+        // ---- soup, cereal
+        new("tomatobowl", "番茄浓汤", Shelf.Soup, "rp_bowl", "tomatosoup 300, creamy 8", Top.Croutons | Top.Herbs, Hot: true), new("noodlesoup", "鸡肉面条汤", Shelf.Soup, "rp_bowl", "broth 310", Top.Veg | Top.Noodles | Top.Herbs, Hot: true), new("pumpkinbowl", "南瓜浓汤", Shelf.Soup, "rp_bowl", "pumpkin 300, creamy 12", Top.Croutons | Top.Herbs, Hot: true),
+        new("mushroombowl", "奶油蘑菇汤", Shelf.Soup, "rp_bowl", "mushroom 310", Top.Herbs, Hot: true), new("peabowl", "豌豆浓汤", Shelf.Soup, "rp_bowl", "peasoup 310", Top.Veg | Top.Croutons, Hot: true), new("cereal", "牛奶麦片", Shelf.Soup, "rp_bowl", "milk 260", Top.Hoops),
         // ---- sodas
         new("lemonade", "柠檬汽水", Shelf.Sodas, "rp_soda", "lemonade 260, lemon 50", IceStraw | Top.Slices | Top.Mint, Straw: "F2C81C"), new("pinklemonade", "粉红柠檬汽水", Shelf.Sodas, "rp_soda", "lemonade 260, raspberry 14, soda 80", IceStraw | Top.Slices, Straw: "E25A80"), new("cola", "可乐", Shelf.Sodas, "rp_highball", "cola 240", IceStraw | Top.Garnish), new("cherrycola", "樱桃可乐", Shelf.Sodas, "rp_shake", "cola 300, cherry 40", IceStraw | Top.Cherry), new("orangesoda", "橙味汽水", Shelf.Sodas, "rp_soda", "orangesoda 330", IceStraw | Top.Slices, Slice: "F08A1C", Straw: "E8641E"),
         new("creamsoda", "奶油汽水", Shelf.Sodas, "rp_shake", "creamsoda 330", IceStraw, Froth: 8, Foam: "FBF0DA"), new("melonfloat", "蜜瓜冰淇淋汽水", Shelf.Sodas, "rp_shake", "melonsyrup 90, soda 240", IceStraw | Top.Cream | Top.Cherry, Straw: "2F7A3A"), new("rootfloat", "漂浮可乐", Shelf.Sodas, "rp_shake", "cola 300", Top.Straw | Top.Cream | Top.Cherry, Froth: 12, Foam: "E9CFA6"), new("bluerasp", "蓝树莓汽水", Shelf.Sodas, "rp_soda", "bluerasp 130, soda 200", IceStraw, Straw: "1C6AC8"), new("ginger", "姜汁汽水", Shelf.Sodas, "rp_highball", "gingerale 240", IceStraw | Top.Garnish, Slice: "9CCB3B"), new("energydrink", "能量饮料", Shelf.Sodas, "rp_highball", "energy 240", IceStraw, Straw: "202226"),
@@ -131,7 +142,7 @@ internal static class RpRecipes {
     /// <summary>A drink as it stands in a glass: what's in it, how strong, what's on it, how it's painted.</summary>
     internal sealed record Made(RpMix Mix, float Fill, float Strength, Top Tops, DrinkDress Dress);
     /// <summary>What a pot, a jug or a cup that's shut comes with.</summary>
-    internal static readonly Dictionary<string, string> Starts = new() { ["rp_coffeepot"] = "coffee", ["rp_teapot"] = "blacktea", ["rp_milkjug"] = "milk", ["rp_togo"] = "coffee", ["rp_mug"] = "coffee", ["rp_cup"] = "espresso", ["rp_espresso"] = "espresso", ["rp_teacup"] = "blacktea", ["rp_latte"] = "milk", ["rp_iced"] = "coldbrew", ["rp_soda"] = "lemonade", ["rp_shake"] = "icecream", ["rp_syrup"] = "grenadine", ["rp_juice"] = "orange", ["rp_sake"] = "sake" };
+    internal static readonly Dictionary<string, string> Starts = new() { ["rp_coffeepot"] = "coffee", ["rp_teapot"] = "blacktea", ["rp_milkjug"] = "milk", ["rp_togo"] = "coffee", ["rp_mug"] = "coffee", ["rp_cup"] = "espresso", ["rp_espresso"] = "espresso", ["rp_teacup"] = "blacktea", ["rp_latte"] = "milk", ["rp_iced"] = "coldbrew", ["rp_soda"] = "lemonade", ["rp_shake"] = "icecream", ["rp_syrup"] = "grenadine", ["rp_juice"] = "orange", ["rp_sake"] = "sake", ["rp_tankard"] = "beer", ["rp_woodmug"] = "beer", ["rp_pot"] = "tomatosoup", ["rp_bowl"] = "tomatosoup" };
     /// <summary>Its colour half way up (linear): what the rest of the plugin takes for the colour of it.</summary>
     internal static Vector3 Middle(RpMix mix) => L(mix.Colour(.5f));
     /// <summary>Can't be seen through: milky, or as dark as coffee. (Its glass's other set of pictures.)</summary>

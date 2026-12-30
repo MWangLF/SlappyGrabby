@@ -153,7 +153,8 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
             }) + " 未进则换手。母球落袋或先碰错球，对方获得自由球。" + (g.Aims(side) == 2 ? "" : " 提前打进黑八直接判负。");
         GamePanels.Controls(draw, poolHelpView, config, its.Save, view, "台球操作", k, a, tip,
             (aim ? cue ? "右键" : "鼠标" : "", cue ? "拖动瞄准" : Games.Pool.Camera.poolEye == PoolAim.PoolEye.Above ? "在球桌上瞄准" : "在平面图上瞄准"),
-            (aim ? "滚轮" : "", cue ? "旋转视角" : "微调瞄准"),
+            (aim || Games.Pool.Camera.poolEye == PoolAim.PoolEye.Above ? "滚轮" : "", cue ? "旋转视角" : Games.Pool.Camera.poolEye == PoolAim.PoolEye.Above ? "拉近 / 拉远" : "微调瞄准"),
+            (aim && Games.Pool.Camera.poolEye == PoolAim.PoolEye.Above ? "Shift + 滚轮" : "", "微调瞄准"),
             (mine ? "左键" : "", Games.Pool.Aim.poolPlacing ? "摆放母球" : "向后拉杆，松开击球"),
             (Games.Pool.Aim.poolHeld ? "右键" : "", "取消击球"),
             ("左键", "点击计分板切换视角"),

@@ -107,6 +107,8 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
         if(!pack.Ready()) { why = pack.Problem.Length > 0 ? "无法加载道具。" : "正在加载..."; return null; }
         if(LeftOut(who)) { why = "道具系统出现异常，请稍后再试。"; return null; }
         if(!pack.Has(type) || test == 0 && CountOf(who) >= RpMost) { why = $"最多同时持有 {RpMost} 个道具。"; return null; }
+        // (its files aren't here yet: before all the others now. A pair's is asked for again every frame, yours is by PropWishes)
+        if(!pack.Here(type)) { pack.Want(type, Me == who ? PropFetch.For.You : PropFetch.For.Someone); why = "正在下载，请稍候。"; return null; }
         var scene = SceneNow();
         var mine = Me == who;
         if(!others.Hands().RpTrack(who)) { why = "角色尚未就绪。"; return null; }
