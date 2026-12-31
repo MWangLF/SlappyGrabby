@@ -71,7 +71,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     Companions companions, Holds holds, Leading leading, Leashes leashes, Carrying carrying, LedAnimation ledAnimation, LineUps lineUps,
     ActorAnimations actorAnimations, ActorLooks actorLooks, ActorPresets presets, ActorNameCollections nameCollections, Action sparringStillThere, Func<Grabbing> grabbing, Func<nint> puppet,
     Action<Acting, Lips> updateInteraction) {
-    private const int ActorsMost = 6;
+    internal const int ActorsMost = 6;
     // (each with a look of its own needs a name of its own: who it is to Penumbra, Glamourer and Customize+)
     private static readonly string[] ActorNames = { "演员甲", "演员乙", "演员丙", "演员丁", "演员戊", "演员己" };
     private readonly List<ActorOne> actors = actorList;                  // (the UI's)

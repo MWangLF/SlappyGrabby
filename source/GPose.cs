@@ -487,6 +487,7 @@ internal sealed class GposeWindow : PanelWindow {
     }
 
     private bool gposeDrawerOpen, gposeOpenedDps, gposeHeartWas;
+    private float gposeDrawerShown, gposeTabHeat, gposeDrawerContentH;
 
     internal void OpenGposeDrawer() => gposeDrawerOpen = true;
 
@@ -505,57 +506,159 @@ internal sealed class GposeWindow : PanelWindow {
         hearts.Force(gposeHeartWas);
     }
 
-    /// <summary>(The DPS window, GPose) a third tab at its side - a cogwheel, under the actors': GPose's own settings (the
-    /// hand lock, crouching to reach, letting go, exporting a pose) - for the actor you pose as. Out by itself going in.</summary>
-    internal void DrawGposeDrawer(Vector2 windowAt, Vector2 windowSize, bool alignShowing, float actorsBottom) {
-        if(!Client.IsGPosing) return;
-        var scale = ImGuiHelpers.GlobalScale;
-        var style = ImGui.GetStyle();
-        var tab = 16f * scale;
-        var tabHeight = 40f * scale;
-        var wide = 390f * scale;
+    /// <summary>Themed frosted side ear tab + seamless concave-shoulder GPose settings drawer on the DPS window.</summary>
+    internal void DrawGposeDrawer(Vector2 windowAt, Vector2 windowSize, uint hostWindowId, bool noInputs, float upperBottom) {
+        if(!Client.IsGPosing) { gposeDrawerShown = 0f; return; }
+        var dark = UiHost.Dark;
+        var s = UiTheme.Scale;
+        var dt = UiTheme.DeltaTime;
+        gposeDrawerShown = Math.Clamp(gposeDrawerShown + (gposeDrawerOpen ? dt : -dt) / 0.18f, 0f, 1f);
+        var t = gposeDrawerShown * gposeDrawerShown * (3f - 2f * gposeDrawerShown);
+
+        var side = ActorsPanel.DrawerSide(windowAt);
+        var right = side > 0;
+        var edgeX = right ? windowAt.X + windowSize.X : windowAt.X;
+        var pad = MathF.Round(12f * s);
+        var headerH = MathF.Round(28f * s);
+        var panelW = MathF.Round(340f * s);
+        var visibleW = MathF.Round(panelW * t);
         var view = ImGui.GetMainViewport();
-        var right = windowAt.X - (tab + wide) < view.Pos.X;
-        var tabTop = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + (ActorsPanel.ActorTabDown + 44f) * scale;
-        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
-            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
-        using var theme = UiTheme.PushWindow(UiHost.Dark, floating: true);
-        if(gposeDrawerOpen) {
-            // (under whichever of the other two panels is out)
-            var alignBottom = alignShowing ? windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + 8f * scale * 2 + ImGui.GetFrameHeight() * 5 + style.ItemSpacing.Y * 4 : 0f;
-            var top = MathF.Max(tabTop, MathF.Max(alignBottom, actorsBottom) + 4f * scale);
-            ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X + tab : windowAt.X - tab - wide, top), ImGuiCond.Always);
-            ImGui.SetNextWindowSize(new Vector2(wide, 0f), ImGuiCond.Always);
+
+        var baseTop = MathF.Floor(windowAt.Y + MathF.Round(24f * s) + MathF.Round(42f * s));
+        var top = upperBottom > 1f ? MathF.Max(baseTop, MathF.Floor(upperBottom + MathF.Round(10f * s))) : baseTop;
+        var minH = MathF.Round(160f * s);
+        var screenMaxH = MathF.Max(minH, view.Pos.Y + view.Size.Y - top - MathF.Round(16f * s));
+        var desiredH = gposeDrawerContentH > 1f ? MathF.Ceiling(pad + headerH + MathF.Round(8f * s) + gposeDrawerContentH + pad) : MathF.Round(240f * s);
+        var panelH = Math.Clamp(desiredH, minH, screenMaxH);
+
+        const ImGuiWindowFlags baseFlags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav |
+            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoDocking;
+        var drawerFlags = noInputs ? baseFlags | ImGuiWindowFlags.NoInputs : baseFlags;
+
+        using var theme = UiTheme.PushWindow(dark);
+        var panelOn = t > 0.01f;
+        var shown = false;
+        uint drawerWindowId = 0;
+
+        if(panelOn) {
+            var panelX = right ? edgeX : edgeX - visibleW;
             UiTheme.PinToMainViewport();
-            if(ImGui.Begin("##dpsgposedrawer", flags)) {
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "集体动作");
-                // (as the DPS window itself: rounded, the tiles' colours)
-                Look.DpsComboStyle(true);
-                try { GrabKiss(); } finally { Look.DpsComboStyle(false); }
+            ImGui.SetNextWindowPos(UiTheme.Snap(new Vector2(panelX, top)), ImGuiCond.Always);
+            ImGui.SetNextWindowSize(new Vector2(MathF.Max(visibleW, 1f), panelH), ImGuiCond.Always);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+            shown = ImGui.Begin("##dpsgposedrawer", drawerFlags);
+            ImGui.PopStyleVar(3);
+
+            if(shown) {
+                drawerWindowId = ImGuiP.GetCurrentWindow().ID;
+                var ctx = ImGui.GetCurrentContext();
+                if(!noInputs && !ctx.HoveredWindow.IsNull && UiSideTabs.RootIdOf(ctx.HoveredWindow) == drawerWindowId &&
+                   (ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsMouseClicked(ImGuiMouseButton.Middle))) {
+                    UiSideTabs.BringToFrontById(hostWindowId);
+                }
+                ActorsPanel.DrawerKeepAboveId(hostWindowId);
+
+                var draw = ImGui.GetWindowDrawList();
+                var at = ImGui.GetWindowPos();
+                var rounding = MathF.Round(10f * s);
+                var parentR = MathF.Round(10f * s);
+                var shoulderMax = MathF.Round(10f * s);
+                var shoulderTop = Math.Clamp(at.Y - (windowAt.Y + parentR), 0f, shoulderMax);
+                var shoulderBot = Math.Clamp((windowAt.Y + windowSize.Y - parentR) - (at.Y + panelH), 0f, shoulderMax);
+
+                draw.PushClipRectFullScreen();
+                ActorsPanel.DrawDrawerShell(draw, edgeX, at.Y, at.Y + panelH, visibleW, side, shoulderTop, shoulderBot, rounding, 1f, t);
+                draw.PopClipRect();
+
+                var contentAlpha = Math.Clamp((t - 0.12f) / 0.88f, 0f, 1f);
+                var slideX = right ? pad - panelW * (1f - t) : pad;
+                var innerW = MathF.Floor(panelW - pad * 2f);
+                ImGui.PushStyleVar(ImGuiStyleVar.Alpha, contentAlpha);
+                if(noInputs) { ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 1f); ImGui.BeginDisabled(); }
+                try {
+                    var headY = MathF.Floor(pad);
+                    var headMid = MathF.Floor(at.Y + headY + headerH * 0.5f);
+                    var btnSide = MathF.Round(22f * s);
+                    UiTheme.DrawIcon(draw, Dalamud.Interface.FontAwesomeIcon.Camera, new Vector2(at.X + slideX + MathF.Round(8f * s), headMid), UiTheme.Highlight);
+                    var titleX = at.X + slideX + MathF.Round(22f * s);
+                    const string titleText = "集体动作";
+                    var titleSz = ImGui.CalcTextSize(titleText);
+                    draw.AddText(UiTheme.Snap(new Vector2(titleX, headMid - titleSz.Y * 0.5f)), ImGui.GetColorU32(UiTheme.Text), titleText);
+
+                    ImGui.SetCursorPos(new Vector2(slideX + innerW - btnSide, headY + MathF.Floor((headerH - btnSide) * 0.5f)));
+                    if(UiTheme.ToolButton("gpose_collapse", right ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, "收起集体动作设置", btnSide))
+                        gposeDrawerOpen = false;
+
+                    var ruleY = MathF.Floor(at.Y + pad + headerH + MathF.Round(2f * s));
+                    draw.AddLine(new Vector2(at.X + slideX, ruleY), new Vector2(at.X + slideX + innerW, ruleY), ImGui.GetColorU32(UiTheme.Separator), 1f);
+
+                    var bodyTop = pad + headerH + MathF.Round(8f * s);
+                    var bodyH = MathF.Max(24f, panelH - bodyTop - pad);
+                    ImGui.SetCursorPos(new Vector2(slideX, bodyTop));
+                    if(UiTheme.BeginScrollArea("##gpose_drawer_scroll", new Vector2(innerW, bodyH), out _, shadowPad: MathF.Round(6f * s))) {
+                        var yStart = ImGui.GetCursorPosY();
+                        using(UiTheme.Card("gpose_drawer_card", dark, padding: 10f))
+                            GrabKiss();
+                        var measured = ImGui.GetCursorPosY() - yStart + MathF.Round(8f * s);
+                        if(measured > 1f) gposeDrawerContentH = measured;
+                    }
+                    UiTheme.EndScrollArea();
+                } finally {
+                    if(noInputs) { ImGui.EndDisabled(); ImGui.PopStyleVar(); }
+                    ImGui.PopStyleVar();
+                }
             }
             ImGui.End();
         }
-        // the tab: a cogwheel
-        ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X : windowAt.X - tab, tabTop), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(tab, tabHeight), ImGuiCond.Always);
+
+        // Frosted side ear tab (cogwheel, cleanly below Actors ear tab in GPose)
+        var tabW = MathF.Round(30f * s);
+        var earPad = MathF.Round(4f * s);
+        var halfH = MathF.Round(16f * s);
+        var anchorX = edgeX + side * visibleW;
+        var anchorY = MathF.Floor(top + MathF.Round(22f * s));
+        var boxMin = new Vector2(right ? anchorX : anchorX - tabW, anchorY - halfH);
+        var boxMax = boxMin + new Vector2(tabW, halfH * 2f);
+        var winMin = UiTheme.Snap(boxMin - new Vector2(right ? 0f : earPad, earPad));
+        var winMax = new Vector2(MathF.Ceiling(boxMax.X + (right ? earPad : 0f)), MathF.Ceiling(boxMax.Y + earPad));
+
         UiTheme.PinToMainViewport();
+        ImGui.SetNextWindowPos(winMin, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(winMax - winMin, ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0, 0, 0, 0));
-        var shown = ImGui.Begin("##dpsgposetab", flags | ImGuiWindowFlags.NoScrollWithMouse);
-        ImGui.PopStyleColor();
-        ImGui.PopStyleVar(3);
-        if(shown) {
-            var draw = ImGui.GetWindowDrawList();
-            var at = ImGui.GetWindowPos();
-            var size = new Vector2(tab, tabHeight);
-            ImGui.SetCursorScreenPos(at);
-            if(ImGui.InvisibleButton("##gposedrawertab", size)) gposeDrawerOpen = !gposeDrawerOpen;
-            var hovered = ImGui.IsItemHovered();
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), style.WindowRounding, right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft);
-            Look.IconText(draw, at + size / 2, Dalamud.Interface.FontAwesomeIcon.Cog, style.Colors[(int)ImGuiCol.Text], 0.75f);
-            if(hovered) PluginTip.Text(gposeDrawerOpen ? "隐藏集体动作设置" : "集体动作设置：锁定手部、下蹲够物、释放抓取与导出姿势");
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
+        var tabShown = ImGui.Begin("##dpsgposetab", drawerFlags);
+        ImGui.PopStyleVar(4);
+
+        if(tabShown) {
+            ActorsPanel.DrawerKeepAboveId(shown ? drawerWindowId : hostWindowId);
+            var tabDraw = ImGui.GetWindowDrawList();
+            bool hovered = false;
+            if(!noInputs) {
+                var hitId = ImGui.GetID("##gposedrawertab");
+                var hit = new ImRect(winMin, winMax);
+                hovered = ImGuiP.ItemAdd(hit, hitId) && ImGuiP.ItemHoverable(hit, hitId);
+                if(hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) gposeDrawerOpen = !gposeDrawerOpen;
+            }
+            var targetHeat = hovered ? 1f : 0f;
+            gposeTabHeat += (targetHeat - gposeTabHeat) * (1f - MathF.Exp(-15.7f * dt));
+
+            tabDraw.PushClipRectFullScreen();
+            var anchor = new Vector2(anchorX, anchorY);
+            UiSideTabs.DrawEarFace(tabDraw, anchor, side, gposeTabHeat, 1f);
+            var badgeCenter = anchor + new Vector2(side * 15.5f * s, 0f);
+            var badgeR = 11.2f * s * (1f + 0.06f * gposeTabHeat);
+            UiSideTabs.DrawFrostedBadge(tabDraw, badgeCenter, badgeR, gposeTabHeat, 1f);
+            var iconColor = UiTheme.Mix(UiTheme.Highlight, UiTheme.OnAccent, gposeTabHeat);
+            UiSideTabs.DrawBadgeIcon(tabDraw, Dalamud.Interface.FontAwesomeIcon.Cog, badgeCenter, 13.5f, 1f, iconColor);
+            tabDraw.PopClipRect();
+
+            if(hovered) UiTheme.CursorHint(gposeDrawerOpen ? "收起集体动作设置" : "集体动作设置 · 锁定手部、下蹲够物、释放抓取与导出姿势");
         }
         ImGui.End();
     }

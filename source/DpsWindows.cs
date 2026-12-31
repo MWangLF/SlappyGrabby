@@ -65,13 +65,15 @@ internal sealed class DpsWindow : PanelWindow {
     private readonly AnimationSync animationSync;
     private readonly Action save;
     private readonly ActorsPanel actorsPanel;
-    private readonly Action<Vector2, Vector2, bool, float> drawGposeDrawer;
+    private readonly Action<Vector2, Vector2, uint, bool, float> drawGposeDrawer;
     private bool dpsWindowWasIn;
-    private float alignDrawerShown;   // (how far out the drawer is: 0 in - 1 out)
-    private bool AlignShowing => alignDrawerShown > 0.01f;
+    private float alignDrawerShown, alignTabHeat, alignDrawerContentH;   // (how far out the drawer is: 0 in - 1 out)
+    private Vector2 queuedHostPos, queuedHostSize;
+    private uint queuedHostId;
+    private int queuedHostFrame = -1;
 
     internal DpsWindow(Lazy<DpsPanel> panel, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene, AnimationSync animationSync,
-        Action save, ActorsPanel actorsPanel, Action<Vector2, Vector2, bool, float> drawGposeDrawer)
+        Action save, ActorsPanel actorsPanel, Action<Vector2, Vector2, uint, bool, float> drawGposeDrawer)
         : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
         this.panel = panel;
         this.actorSettings = actorSettings;
@@ -86,6 +88,8 @@ internal sealed class DpsWindow : PanelWindow {
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(460, 120), MaximumSize = new Vector2(4000, 4000) };
     }
+
+    protected override bool ManageFrontOrder => true;
 
     // (closed - even mid DPS: the align nudge in again; opened again it starts in)
     public override void OnClose() { lineUps.Drawer(false); alignDrawerShown = 0f; actorsPanel.Close(); }
@@ -105,105 +109,235 @@ internal sealed class DpsWindow : PanelWindow {
         var cap = MathF.Min(780 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, ImGui.GetMainViewport().Size.Y * 0.85f);
         var fit = MathF.Min(MathF.Ceiling(want + ImGui.GetStyle().WindowPadding.Y), cap);
         if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
-        DrawAlignDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        actorsPanel.Draw(ImGui.GetWindowPos(), ImGui.GetWindowSize(), AlignShowing);
-        drawGposeDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize(), AlignShowing, actorsPanel.Bottom);
+        queuedHostPos = ImGui.GetWindowPos();
+        queuedHostSize = ImGui.GetWindowSize();
+        queuedHostId = ImGuiP.GetCurrentWindow().ID;
+        queuedHostFrame = ImGui.GetFrameCount();
     }
 
-    /// <summary>(The DPS window, auto align on) the drawer at its left: an arrow tab just under its title bar that slides
-    /// it out - your nudge on the line-up's offset, moved and turned. Out by itself when a line-up's done; in again by the
-    /// arrow. Drawn in the theme's own colours, as small as what's in it.</summary>
-    private void DrawAlignDrawer(Vector2 windowAt, Vector2 windowSize) {
+    /// <summary>Draw all attached DPS side drawers after windows so panel motion/fade applies in lockstep.</summary>
+    internal void DrawQueuedDrawers() {
+        if(GameGui.GameUiHidden || queuedHostFrame != ImGui.GetFrameCount()) {
+            if(!GameGui.GameUiHidden) actorsPanel.DrawExternalWindows();
+            return;
+        }
+        var animating = Panel.HasMotionThisFrame || Panel.Animating;
+        var first = ImGui.GetCurrentContext().WindowsActiveCount;
+        var alignBottom = DrawAlignDrawer(queuedHostPos, queuedHostSize, queuedHostId, animating);
+        actorsPanel.Draw(queuedHostPos, queuedHostSize, queuedHostId, animating, alignBottom);
+        drawGposeDrawer(queuedHostPos, queuedHostSize, queuedHostId, animating, MathF.Max(alignBottom, actorsPanel.Bottom));
+        if(Panel.HasMotionThisFrame)
+            Panel.ApplyMotionToAttached(first, ImGui.GetCurrentContext().WindowsActiveCount);
+    }
+
+    /// <summary>Themed frosted side ear tab + seamless concave-shoulder align nudge drawer on the DPS window.</summary>
+    private float DrawAlignDrawer(Vector2 windowAt, Vector2 windowSize, uint hostWindowId, bool noInputs) {
         // (GPose: none - actors are placed there with a posing tool)
-        if(Client.IsGPosing) { alignDrawerShown = 0f; return; }
+        if(Client.IsGPosing) { alignDrawerShown = 0f; return 0f; }
         var posing = false;
         var subject = posing ? sceneAligns.NudgeFor(actorSettings.EditedActor, actorSettings.GposeSelfCopy()?.Address ?? 0) : 0;
-        var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
-        var style = ImGui.GetStyle();
-        var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
+        var dark = UiHost.Dark;
+        var s = UiTheme.Scale;
+        var dt = UiTheme.DeltaTime;
         alignDrawerShown = Math.Clamp(alignDrawerShown + (lineUps.DrawerOpen ? dt : -dt) / 0.18f, 0f, 1f);
-        var t = alignDrawerShown * alignDrawerShown * (3f - 2f * alignDrawerShown);   // (eased in and out)
-        // (sized to what's in it: a title row, four sliders - the labels' width and a slider each)
-        var pad = 8f * scale;
-        var row = ImGui.GetFrameHeight();
-        var gap = style.ItemSpacing.Y;
-        var sliderWidth = 110f * scale;
-        var labelWidth = ImGui.CalcTextSize("后 / 前").X;
-        var panel = pad + sliderWidth + style.ItemInnerSpacing.X + labelWidth + pad;
-        var height = pad + row * 5 + gap * 4 + pad;
-        var tab = 16f * scale;
-        var tabHeight = 40f * scale;
-        var width = tab + panel * t;
-        // (just under the title bar - where it is whatever's open below)
-        var top = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale;
-        // (no room for it on the left - the window near the screen's left edge: on the right instead)
+        var t = alignDrawerShown * alignDrawerShown * (3f - 2f * alignDrawerShown);
+
+        var side = ActorsPanel.DrawerSide(windowAt);
+        var right = side > 0;
+        var edgeX = right ? windowAt.X + windowSize.X : windowAt.X;
+        var pad = MathF.Round(12f * s);
+        var headerH = MathF.Round(28f * s);
+        var panelW = MathF.Round(272f * s);
+        var visibleW = MathF.Round(panelW * t);
+        var ready = posing ? subject != 0 : lineUps.NudgeReady;
+        var minH = MathF.Round(176f * s);
+        var desiredH = alignDrawerContentH > 1f ? MathF.Ceiling(pad + headerH + MathF.Round(8f * s) + alignDrawerContentH + pad) : MathF.Round(210f * s);
         var view = ImGui.GetMainViewport();
-        var right = windowAt.X - (tab + panel) < view.Pos.X;
-        ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X : windowAt.X - width, top), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(width, t > 0.01f ? height : tabHeight), ImGuiCond.Always);
+        var top = MathF.Floor(windowAt.Y + MathF.Round(24f * s));
+        var screenMaxH = MathF.Max(minH, view.Pos.Y + view.Size.Y - top - MathF.Round(16f * s));
+        var panelH = Math.Clamp(desiredH, minH, screenMaxH);
+
+        const ImGuiWindowFlags baseFlags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav |
+            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoDocking;
+        var drawerFlags = noInputs ? baseFlags | ImGuiWindowFlags.NoInputs : baseFlags;
+
+        using var theme = UiTheme.PushWindow(dark);
+        var panelOn = t > 0.01f;
+        var shown = false;
+        uint drawerWindowId = 0;
+
+        if(panelOn) {
+            var panelX = right ? edgeX : edgeX - visibleW;
+            UiTheme.PinToMainViewport();
+            ImGui.SetNextWindowPos(UiTheme.Snap(new Vector2(panelX, top)), ImGuiCond.Always);
+            ImGui.SetNextWindowSize(new Vector2(MathF.Max(visibleW, 1f), panelH), ImGuiCond.Always);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+            shown = ImGui.Begin("##dpsaligndrawer", drawerFlags);
+            ImGui.PopStyleVar(3);
+
+            if(shown) {
+                drawerWindowId = ImGuiP.GetCurrentWindow().ID;
+                var ctx = ImGui.GetCurrentContext();
+                if(!noInputs && !ctx.HoveredWindow.IsNull && UiSideTabs.RootIdOf(ctx.HoveredWindow) == drawerWindowId &&
+                   (ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsMouseClicked(ImGuiMouseButton.Middle))) {
+                    UiSideTabs.BringToFrontById(hostWindowId);
+                }
+                ActorsPanel.DrawerKeepAboveId(hostWindowId);
+
+                var draw = ImGui.GetWindowDrawList();
+                var at = ImGui.GetWindowPos();
+                var rounding = MathF.Round(10f * s);
+                var parentR = MathF.Round(10f * s);
+                var shoulderMax = MathF.Round(10f * s);
+                var shoulderTop = Math.Clamp(at.Y - (windowAt.Y + parentR), 0f, shoulderMax);
+                var shoulderBot = Math.Clamp((windowAt.Y + windowSize.Y - parentR) - (at.Y + panelH), 0f, shoulderMax);
+
+                draw.PushClipRectFullScreen();
+                ActorsPanel.DrawDrawerShell(draw, edgeX, at.Y, at.Y + panelH, visibleW, side, shoulderTop, shoulderBot, rounding, 1f, t);
+                draw.PopClipRect();
+
+                var contentAlpha = Math.Clamp((t - 0.12f) / 0.88f, 0f, 1f);
+                var slideX = right ? pad - panelW * (1f - t) : pad;
+                var innerW = MathF.Floor(panelW - pad * 2f);
+                ImGui.PushStyleVar(ImGuiStyleVar.Alpha, contentAlpha);
+                if(noInputs) { ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 1f); ImGui.BeginDisabled(); }
+                try {
+                    var (by, turn) = posing ? sceneAligns.NudgeOf(subject) : (lineUps.Nudge, lineUps.NudgeTurn);
+                    var changed = false;
+
+                    // Header bar
+                    var headY = MathF.Floor(pad);
+                    var headMid = MathF.Floor(at.Y + headY + headerH * 0.5f);
+                    var btnSide = MathF.Round(22f * s);
+                    UiTheme.DrawIcon(draw, Dalamud.Interface.FontAwesomeIcon.ArrowsAlt, new Vector2(at.X + slideX + MathF.Round(8f * s), headMid), ready ? UiTheme.Highlight : UiTheme.TextMuted);
+                    var titleX = at.X + slideX + MathF.Round(22f * s);
+                    const string titleText = "对齐微调";
+                    var titleSz = ImGui.CalcTextSize(titleText);
+                    draw.AddText(UiTheme.Snap(new Vector2(titleX, headMid - titleSz.Y * 0.5f)), ImGui.GetColorU32(UiTheme.Text), titleText);
+                    ImGui.SetCursorPos(new Vector2(slideX, headY));
+                    ImGui.Dummy(new Vector2(titleX - (at.X + slideX) + titleSz.X, headerH));
+                    UiTheme.Hint(posing ? "在自动对齐的基础上微调所选演员的位置与朝向。"
+                        : ready ? "在自动对齐的基础上微调你的位置与朝向。" : "仅在 DPS 进行中可用（需启用 SimpleHeels）。");
+
+                    ImGui.BeginDisabled(!ready);
+                    ImGui.SetCursorPos(new Vector2(slideX + innerW - btnSide * 2f - MathF.Round(4f * s), headY + MathF.Floor((headerH - btnSide) * 0.5f)));
+                    if(UiTheme.ToolButton("alignnudge_reset", Dalamud.Interface.FontAwesomeIcon.Undo, "重置本次微调（保留自动对齐结果）", btnSide)) {
+                        by = Vector3.Zero;
+                        turn = 0f;
+                        changed = true;
+                    }
+                    ImGui.EndDisabled();
+
+                    ImGui.SetCursorPos(new Vector2(slideX + innerW - btnSide, headY + MathF.Floor((headerH - btnSide) * 0.5f)));
+                    if(UiTheme.ToolButton("align_collapse", right ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, "收起对齐微调", btnSide))
+                        lineUps.Drawer(false);
+
+                    var ruleY = MathF.Floor(at.Y + pad + headerH + MathF.Round(2f * s));
+                    draw.AddLine(new Vector2(at.X + slideX, ruleY), new Vector2(at.X + slideX + innerW, ruleY), ImGui.GetColorU32(UiTheme.Separator), 1f);
+
+                    // Controls card inside fixed-width scroll area so slide-out never squishes card width
+                    var bodyTop = pad + headerH + MathF.Round(8f * s);
+                    var bodyH = MathF.Max(24f, panelH - bodyTop - pad);
+                    ImGui.SetCursorPos(new Vector2(slideX, bodyTop));
+                    if(UiTheme.BeginScrollArea("##align_drawer_scroll", new Vector2(innerW, bodyH), out _, shadowPad: MathF.Round(6f * s))) {
+                        var yStart = ImGui.GetCursorPosY();
+                        using(UiTheme.Card("align_drawer_card", dark, padding: 10f)) {
+                            var cardW = UiTheme.InnerAvailWidth;
+                            var labelW = MathF.Round(54f * s);
+                            var ctrlW = MathF.Max(70f * s, cardW - labelW);
+                            ImGui.BeginDisabled(!ready);
+                            void Row(string label, string id, ref float value, float speed, string format) {
+                                var rowX = ImGui.GetCursorPosX();
+                                ImGui.AlignTextToFramePadding();
+                                ImGui.TextColored(UiTheme.TextSoft, label);
+                                ImGui.SameLine(rowX + labelW);
+                                ImGui.SetNextItemWidth(ctrlW);
+                                changed |= ImGui.DragFloat($"##{id}", ref value, speed, 0f, 0f, format);
+                                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { value = 0f; changed = true; }
+                                UiTheme.Hint(ready ? "左右拖动调整，Shift 加速，Alt 精调。\nCtrl + 左键输入数值，右键归零。" : "仅在 DPS 进行中可用（需启用 SimpleHeels）。");
+                            }
+                            Row("下 / 上", "aligny", ref by.Y, 0.05f, "%.2f 厘米");
+                            Row("后 / 前", "alignz", ref by.Z, 0.05f, "%.2f 厘米");
+                            Row("左 / 右", "alignx", ref by.X, 0.05f, "%.2f 厘米");
+                            Row("旋转", "alignturn", ref turn, 0.1f, "%.1f°");
+                            turn = WrapDegrees(turn);
+                            ImGui.EndDisabled();
+                            if(!ready) {
+                                ImGui.Spacing();
+                                ImGui.TextColored(UiTheme.TextMuted, "参与 DPS 后可调节（需 SimpleHeels）");
+                            }
+                        }
+                        var measured = ImGui.GetCursorPosY() - yStart + MathF.Round(8f * s);
+                        if(measured > 1f) alignDrawerContentH = measured;
+                    }
+                    UiTheme.EndScrollArea();
+
+                    if(changed && ready && posing) sceneAligns.Nudge(subject, by, turn);
+                    else if(changed && ready) lineUps.Put(by, turn);
+                } finally {
+                    if(noInputs) { ImGui.EndDisabled(); ImGui.PopStyleVar(); }
+                    ImGui.PopStyleVar();
+                }
+            }
+            ImGui.End();
+        }
+
+        // Frosted side ear tab (top position, above Actors ear tab)
+        var tabW = MathF.Round(30f * s);
+        var earPad = MathF.Round(4f * s);
+        var halfH = MathF.Round(16f * s);
+        var anchorX = edgeX + side * visibleW;
+        var anchorY = MathF.Floor(top + MathF.Round(20f * s));
+        var boxMin = new Vector2(right ? anchorX : anchorX - tabW, anchorY - halfH);
+        var boxMax = boxMin + new Vector2(tabW, halfH * 2f);
+        var winMin = UiTheme.Snap(boxMin - new Vector2(right ? 0f : earPad, earPad));
+        var winMax = new Vector2(MathF.Ceiling(boxMax.X + (right ? earPad : 0f)), MathF.Ceiling(boxMax.Y + earPad));
+
         UiTheme.PinToMainViewport();
-        using var theme = UiTheme.PushWindow(UiHost.Dark, floating: true);
+        ImGui.SetNextWindowPos(winMin, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(winMax - winMin, ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0, 0, 0, 0));
-        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
-            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoDocking;
-        var shown = ImGui.Begin("##dpsaligndrawer", flags);
-        ImGui.PopStyleColor();
-        ImGui.PopStyleVar(2);
-        if(!shown) { ImGui.End(); return; }
-        var draw = ImGui.GetWindowDrawList();
-        var at = ImGui.GetWindowPos();
-        var rounding = style.WindowRounding;
-        // the panel: sliding out from behind the DPS window - the theme's window colour and border
-        var outerCorners = right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft;
-        if(t > 0.01f) {
-            var panelAt = at + new Vector2(right ? tab : 0f, 0f);
-            var panelEnd = panelAt + new Vector2(panel * t, height);
-            draw.AddRectFilled(panelAt, panelEnd, ImGui.GetColorU32(ImGuiCol.WindowBg), rounding, outerCorners);
-            if(style.WindowBorderSize > 0) draw.AddRect(panelAt, panelEnd, ImGui.GetColorU32(ImGuiCol.Border), rounding, outerCorners, style.WindowBorderSize);
-            // (its content slides with it: out from under the DPS window)
-            var x = right ? tab + pad - panel * (1f - t) : pad - panel * (1f - t);
-            var ready = posing ? subject != 0 : lineUps.NudgeReady;
-            ImGui.SetCursorPos(new Vector2(x, pad));
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("对齐微调");
-            if(ImGui.IsItemHovered()) PluginTip.Text(posing ? "在自动对齐的基础上微调所选演员的位置与朝向。"
-                : ready ? "在自动对齐的基础上微调你的位置与朝向。" : "仅在 DPS 进行中可用。");
-            var changed = false;
-            var (by, turn) = posing ? sceneAligns.NudgeOf(subject) : (lineUps.Nudge, lineUps.NudgeTurn);
-            ImGui.BeginDisabled(!ready);
-            var resetWidth = ImGui.CalcTextSize("重置").X + style.FramePadding.X * 2;
-            ImGui.SameLine(x + panel - pad * 2 - resetWidth);
-            if(ImGui.Button("重置##alignnudge")) { by = Vector3.Zero; turn = 0f; changed = true; }
-            // (as SimpleHeels' own temp offset: dragged - fine, no end to it - or Ctrl + click to type a number)
-            void Row(string label, string id, ref float value, float speed, string format) {
-                ImGui.SetCursorPosX(x);
-                ImGui.SetNextItemWidth(sliderWidth);
-                changed |= ImGui.DragFloat($"{label}##{id}", ref value, speed, 0f, 0f, format);
-                if(ImGui.IsItemHovered()) PluginTip.Show(null, "左右拖动以调整。", ("加速", "Shift + 拖动"), ("精调", "Alt + 拖动"), ("输入数值", "Ctrl + 左键"));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
+        var tabShown = ImGui.Begin("##dpsaligntab", drawerFlags);
+        ImGui.PopStyleVar(4);
+
+        if(tabShown) {
+            ActorsPanel.DrawerKeepAboveId(shown ? drawerWindowId : hostWindowId);
+            var tabDraw = ImGui.GetWindowDrawList();
+            bool hovered = false;
+            if(!noInputs) {
+                var hitId = ImGui.GetID("##aligndrawertab");
+                var hit = new ImRect(winMin, winMax);
+                hovered = ImGuiP.ItemAdd(hit, hitId) && ImGuiP.ItemHoverable(hit, hitId);
+                if(hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) lineUps.Drawer(!lineUps.DrawerOpen);
             }
-            Row("下 / 上", "aligny", ref by.Y, 0.05f, "%.2f 厘米");
-            Row("后 / 前", "alignz", ref by.Z, 0.05f, "%.2f 厘米");
-            Row("左 / 右", "alignx", ref by.X, 0.05f, "%.2f 厘米");
-            Row("旋转", "alignturn", ref turn, 0.1f, "%.1f°");
-            turn = WrapDegrees(turn);
-            ImGui.EndDisabled();
-            if(changed && ready && posing) sceneAligns.Nudge(subject, by, turn);
-            else if(changed && ready) lineUps.Put(by, turn);
+            var targetHeat = hovered ? 1f : 0f;
+            alignTabHeat += (targetHeat - alignTabHeat) * (1f - MathF.Exp(-15.7f * dt));
+
+            tabDraw.PushClipRectFullScreen();
+            var anchor = new Vector2(anchorX, anchorY);
+            UiSideTabs.DrawEarFace(tabDraw, anchor, side, alignTabHeat, 1f);
+            var badgeCenter = anchor + new Vector2(side * 15.5f * s, 0f);
+            var badgeR = 11.2f * s * (1f + 0.06f * alignTabHeat);
+            UiSideTabs.DrawFrostedBadge(tabDraw, badgeCenter, badgeR, alignTabHeat, 1f);
+            var pointsLeft = right ? lineUps.DrawerOpen : !lineUps.DrawerOpen;
+            var icon = lineUps.DrawerOpen
+                ? (pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight)
+                : Dalamud.Interface.FontAwesomeIcon.ArrowsAlt;
+            var iconColor = UiTheme.Mix(ready ? UiTheme.Highlight : UiTheme.TextMuted, UiTheme.OnAccent, alignTabHeat);
+            UiSideTabs.DrawBadgeIcon(tabDraw, icon, badgeCenter, 13.0f, 1f, iconColor);
+            tabDraw.PopClipRect();
+
+            if(hovered) UiTheme.CursorHint(lineUps.DrawerOpen ? "收起对齐微调" : "对齐微调 · 在 DPS 期间微调位置与朝向");
         }
-        // the tab: the arrow at the DPS window's edge, at the top - out it points in, in it points out
-        var tabAt = at + new Vector2(right ? 0f : width - tab, 0f);
-        var tabSize = new Vector2(tab, tabHeight);
-        ImGui.SetCursorScreenPos(tabAt);
-        if(ImGui.InvisibleButton("##aligndrawertab", tabSize)) lineUps.Drawer(!lineUps.DrawerOpen);
-        var hovered = ImGui.IsItemHovered();
-        draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), rounding, outerCorners);
-        // (pointing the way it'll go: out, away from the DPS window - in, back toward it)
-        var pointsLeft = right ? lineUps.DrawerOpen : !lineUps.DrawerOpen;
-        Look.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, style.Colors[(int)ImGuiCol.Text], 0.8f);
-        if(hovered) PluginTip.Text(lineUps.DrawerOpen ? "隐藏对齐微调" : "对齐微调：在 DPS 期间微调位置与朝向");
         ImGui.End();
+
+        return shown ? top + panelH : 0f;
     }
 
     /// <summary>Plappy has its own controls while it holds you, including on entry to GPose.</summary>

@@ -63,7 +63,7 @@ internal static class FetchMarks {
         var hovered = ImGui.IsItemHovered();
         var veil = UiTheme.CurrentDark
             ? new Vector4(.05f, .05f, .06f, hovered ? .18f : .42f)
-            : UiTheme.PanelBg with { W = hovered ? .22f : .48f };
+            : UiTheme.WindowBg with { W = hovered ? .22f : .48f };
         draw.AddRectFilled(low, high, ImGui.GetColorU32(veil), round);
         if(share > 0) {
             var thick = MathF.Max(3, MathF.Round(.2f * em));

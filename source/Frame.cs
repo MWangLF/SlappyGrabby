@@ -305,6 +305,7 @@ public sealed partial class Plugin {
                 // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
                 new("game menus", () => { if(!GameGui.GameUiHidden) { settingsWindow.PollTransition(); games.Menus(); } else { UiTheme.CancelAllOverlays(); } }),
                 new("windows", () => { if(!GameGui.GameUiHidden) windows.Draw(); }),
+                new("dps drawers", dpsWindow.DrawQueuedDrawers),
                 new("hole see-through", () => holeSeeThrough.Apply(dpsConfigWindow is PanelWindow pw ? pw.PanelVisible : dpsConfigWindow.IsOpen, mainConfig.Enabled)),
                 new("quick bar", quickBarView.Draw),   // (after the windows: something dragged from one is let go on it)
                 new("dev windows", devWindows.Draw),
