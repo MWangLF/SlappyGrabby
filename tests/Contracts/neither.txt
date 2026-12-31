@@ -16,6 +16,7 @@ SndSquelchFar SndThrobFar Sounds RpSounds SoundLeash SoundSlaps SoundKiss
 SoundDps SoundChainMoving SoundLeashVolume SoundDpsOthers SoundVolume SoundDistance
 
 # The DPS switches, physics and test setup apply outside a preset too.
+FadeFloorFluids FloorDropMinutes FloorRopeMinutes FloorPoolMinutes
 DpsRestHands DangleNpcs DpsOn ClimaxSound CumOn CumSurfaceOffset DripSolid PenisBendMost
 PenisCollides HolesFit DpsPropOffsets DpsToyHole DpsShowSpots
 
@@ -43,7 +44,7 @@ SyncOwner CharacterSyncs CodePins
 
 # Props, signs, idle expressions and the camera have their own settings.
 RpEdits RpDyes RpPoses RpHead RpWears RpBreaks RpShards RpTumble
-RpKick RpPassOut RpSleepFor RpScreenOut RpTipsyBody RpTipsyWalk RpScreenDrunk
+RpKick RpPassOut RpRooms RpWetSkin RpPoolSize RpSaunaWalls RpSizes RpSleepFor RpScreenOut RpTipsyBody RpTipsyWalk RpScreenDrunk
 RpScreenHigh RpScreen RpTab RpSections RpCaffeineBody RpScreenCaffeine RpCaffeineLooks RpScreenCalm
 RpEarsOn RpEarsAll RpEars RpMixes RpFed RpLetIn RpBurnsFor RpTossStays
 RpTossSpent RpRealSmokes RpShare RpBubble RpLoose RpBubbleScale RpBubbleOpacity RpBubbleAt
@@ -99,13 +100,13 @@ HandSlaps HandDistance FingerCurl ThumbCurl PalmTurn ElbowDrop ElbowOut ElbowDow
 ElbowBack ElbowTurn AvoidBody ElbowFlip FlipHeightButt FlipHeightBreasts FlipBlend LetGoPast
 FaceAwayAngle ThumbSpread ThumbLift ThumbTwist ThumbHinge ThumbBaseBend ThumbTipBend ArmClearance
 ElbowEase GrabSqueeze MoveCarriedBones ShoulderHelp PenisRadius TailRadius EarRadius PenisFit
-MoreArmExamples SteadyElbows PenisAdaptiveGrip PenisGripTilt PenisHandDistance SnapToSkin WrapFingers ThumbOpen
+MoreArmExamples ContactArms SteadyElbows PenisAdaptiveGrip PenisGripTilt PenisHandDistance SnapToSkin WrapFingers ThumbOpen
 BreastTune ButtTune FlipPalm HandDebug ClickTime CancelArmChanges NpcsThroughTeleports KeepNpcsInView
 GposeAutoOpen GrabCrouchOn
 
 # The games: how you like to sit, look and be shown them, what a table's opened with, who owes whom.
 RpPoolEye RpPoolHides RpPoolWalks RpPoolLeft RpPoolAt RpCardHosted RpWheelHosted RpCardEye RpCardWalks RpCardMin RpCardMost RpCardBig
-RpCardBank RpCardSecs RpCardPace RpCardPlays RpCardDares RpJackSurrender RpJackInsure RpCardSize RpBoardSize RpCardAt RpCardOwed RpBoardGame RpBoardRules RpBoardMinutes RpBoardPlus RpBoardStake RpBoardFlat RpBoardAbove RpCardAbove RpCardPlayers RpBoardEye RpBoardMustTake RpGameViews RpGameHelp RpKeysHidden RpJackSplit RpJackCharlie
+RpCardBank RpCardSecs RpCardPace RpCardPlays RpCardDares RpJackSurrender RpJackInsure RpCardSize RpBoardSize RpTubSize RpCardAt RpCardOwed RpBoardGame RpBoardRules RpBoardMinutes RpBoardPlus RpBoardStake RpBoardFlat RpBoardAbove RpCardAbove RpCardPlayers RpBoardEye RpBoardMustTake RpGameViews RpGameHelp RpKeysHidden RpJackSplit RpJackCharlie
 RpGameKeyboard
 RpRaceLaps RpRacePace RpRaceKart RpRaceSeen RpRaceThings RpRaceHead RpRaceSize RpRaceLift RpRaceBests RpGameHidesHud
 RpFire RpFireLight RpFireSoft RpFireSets
@@ -113,3 +114,7 @@ RpCuffUp RpCuffOut RpCuffApart RpSitPose
 
 # Actor presets are looks for spawned actors, and the assignments to take back are Penumbra's state: neither is DPS settings.
 ActorPresets ActorAssignments
+DynamicFilling FrontBellyFills FrontFillStrength RearFillStrength
+
+# Which preset and which part somebody had last is about who was there, and whether a new actor becomes the GPose target is a habit of yours.
+DpsPresetLast HolePresetLast DpsPresetLastByActor HolePresetLastByActor SceneRoleByActor AutoTargetNewActors

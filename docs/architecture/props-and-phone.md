@@ -60,7 +60,7 @@ Props and phone steps are wired into `Frame.cs`, `Unload.cs` and `StateTable.cs`
 | `UiOn` | `sign handles` | `ballGame.RpShoutsDrawn`, `propBench.RpCountDrawn`, `propHandles.Draw` | Draws score shouts, the draw counter and prop gizmos. |
 | `UiOn` | `prop bubbles` | `propBubbles.Draw` | Calls `propBubbles.Clear` on error. |
 | `UiOn` | `prop offers` | `propOffers.DrawRpOffers` | Draws the floating offer and feed prompts of pairs. |
-| `UiOn` | `passed out bubble` | `passedOutBubble.Draw` | Draws the recovery bubble while passed out. |
+| `UiOn` | `passed out bubble` | `PassedOutBubble.Draw` | Draws the recovery bubble while passed out. |
 | `UiOn` | `interaction` | `placeByGrab.Place` (through `ownActors`) | Left out while `PassedOut.Me` is true. |
 | `UiLast` | `phone screen` | `phoneToolbar.Draw` | Calls `phone.PutAway` on error. |
 
@@ -356,9 +356,12 @@ What is used without being played is made by `Around`, a part of `GameHub`. Each
 | Class | File | What |
 |---|---|---|
 | `Rides`, `RideBodies` | the file of that name | Who rides what, and their bones on it. `RideMotion` leans, rolls and jumps by speed alone, `RidePose` has the body for it: nothing in either knows the game. |
-| `Seats`, `SeatBodies`, `SitPoses` | the file of that name | Hot tub, got into from in front. The ways of sitting are the game's own, for the card tables and boards too (`Settings.RpSitPose`). |
+| `Seats`, `SeatBodies`, `SitPoses` | the file of that name | A hot tub: who sits on which place of it, in the water, up on its rim or on somebody's lap (`SeatWay`). The ways of sitting are the game's own, for the card tables and boards too (`Settings.RpSitPose`). `SeatSaid` is what pairs are told: an older version reads the first three numbers of it and has them down on that place. |
+| `SeatSpots`, `SeatMotion`, `SeatLaps`, `SeatPanel`, `SeatPoseMenu` | the file of that name | Where somebody of that size goes, with a cushion under them if the water would be over their shoulders (bones 4 to 9 of the tub), their arms along its rim. `SeatMotion` keeps the hips and legs as they sat while the game plays an emote (`SeatFree`: with nothing held, whatever is played goes on as it is, only put on the seat), and has the head follow whom they've picked, on a ride too. `SeatPoseMenu` is all of how you sit in one menu. What a heels plugin moves them by after they've sat down moves all of them; what it had for the shoes doesn't. |
+| `DryHands` | `DryHands.cs` | In a tub nothing that's held goes under water. `Held` is told anew only when it's another by a good bit: worked out every frame it went along with each breath, and the arm was solved over and over in the middle of a puff. `Work` lifts what the scene does with both hands, pouring, cutting. |
 | `Trays` | `source/Trays.cs` | What stands on which tray, on which place. |
-| `Grills`, `Laptops`, `Cuffs` | the file of that name | A grill is kept by whoever put it up, others' clicks go to them. Handcuffs are only ever one's own. |
+| `SeatEmotes`, `EmoteLoop`, `EmoteRun` | the first two in the file of that name | An emote while sat. The game puts their base animation back over anything else once it thinks they've moved, so for as long as it goes on the emote is their base animation (`HeldLoop.Instead`). A wave is over when it would begin again, a dance once the game says they've stopped. |
+| `Grills`, `Laptops`, `Cuffs` | the file of that name | A grill is kept by whoever put it up, others' clicks go to them. Handcuffs are only ever one's own; they go round the wrists as those are drawn (`Wrists`, `LegsDrawn`), are dragged by their chain (`CuffHandle`: the arms' own way, whichever way they're bent), and are gone once taken off. The chain hangs from eye to eye, each link in the next. |
 | `Dining` | `source/Dining.cs` | What takes both hands: eaten with a fork, ladled out of a pot, turned with a spatula. The props know it as `IDining`. |
 | `PartyKinds`, `PartyDyes`, `PartyShapes`, `PartySounds` | the file of that name | How each is held, coloured, thrown and heard. The older lists ask there. |
 | `BallReturns`, `Splats` | the file of that name | The tennis ball that's caught again, and what bursts. |
@@ -371,9 +374,32 @@ What is used without being played is made by `Around`, a part of `GameHub`. Each
 - What pairs are told of all this is `AroundSaid`, read and written by `Around`.
 - Whoever rides or sits is posed as far as what they're on is drawn (`Unseen.SatWithin`).
 - The hands' own movements are `SceneDishes` (eating, the ladle, the spatula), `ScenePeels` and `ScenePhones`. `SceneMoves` says which of them something is. They know the scene as `ISceneHands` and what's being done as `ISceneJob`, never `PropScene` itself. A new movement gets a class like these.
+- A phone lies over to the thumb by `ScenePhones.Tips` while that's at it (`PhoneInUse.HandAt`; flat on the fingers the thumb would go through its edge), its fingers laid for that as the hold's `After`. A page goes with the thumb for as long as that's on it. Where it's been moved to meanwhile is kept by itself (`PhoneInUse`), pairs are told of it in the place of the other.
 - How each is held by itself is in `PartyKinds.Idle`, which way round it's put down in `PartyKinds.Lies`: as it's held, or it spins in the hand on the way.
 - Something lower than an arm gets: `Down` (`SceneDishes`) says each frame where the wrist's to be, and they bend down to that (`StandingBody.Reaches`), on every screen. What `PartyKinds.Bends` names is put down and taken up off the floor that way too (`PutWrist`, `LowWrist`).
 - A prop that's just been taken out is seen only once the hand is nearly up with it (`PropsFrame`), and one that stands upright stays upright on its way to the hand (`PropWay.Upright`).
+
+#### Pools, tubs, the sauna, the campfire and the dinner table
+
+All of it is `Around`'s too. What a model has beyond the usual fields (where the water is, the foam, a room, the fire, a cloth) is `PropRig.Garden` (`GardenRig`), read from the catalog.
+
+| Class | File | What |
+|---|---|---|
+| `Pools`, `Swimmers`, `SwimBodies` | the file of that name | A pool has nothing solid to it: whoever's root is within its outline (`BasinShape`) is in it, on every screen, with nothing said about it. `SwimSaid` only tells how they like to be in there and what they jumped in like. Going over its side is drawn: a moment before the game walks them through it, by how fast they go. |
+| `SwimLoops`, `PoolSide`, `WadeSteps` | the file of that name | What the game has itself is used: its own swimming, held on them (`HeldLoop`) and only put at the height our water has; its way of sitting, and emotes, on a pool's side; its steps in shallow water for whoever wades. |
+| `GameEffects`, `WaterFx` | the file of that name | The game's own splashes and rings on the water, made on its own frame by `OwnObjects`, which also takes them away: a loading screen clears them, so nobody else may. `WaterFx` has ones of ours only for where the game's can't be used. |
+| `WholeStance`, `WaterPoses` | the file of that name | A whole body out of a few numbers (hips, back, where each hand and foot is), measured from its own bones, so it fits any size. `WaterPoses` has the swimming, floating, jumping and lying ones. |
+| `LoungeBodies`, `FloatProps` | `LoungeBodies.cs`, `SwimProps.cs` | Lying on something: a sun lounger, a mattress, in a ring. A float is a seat (`Seats`) that drifts by the clock, the same everywhere. Nobody goes from standing to lying in a straight line: `LoungeSpots` has the edge they sit down on first, `BoneBlend` keeps every bone as long as it is on the way, `LieLife` has them breathe and shift. |
+| `TubLook`, `TubShape` | `TubLook.cs`, `BasinShape.cs` | A tub's table, and how it goes round: a square one's water slides instead of turning, or its corners come out through the sides. |
+| `RoomView`, `PoolLights` | `RoomView.cs` | What's laid over the picture under water, in steam, on water looked down on (its model is clear glass, there is nothing to see of that from above) (`RoomFrame`, `Room.hlsl` in Aftertouch). One room at a time: the one the camera is in, else the nearest water within 20 metres. |
+| `Saunas`, `SaunaProps` | `Saunas.cs` | Dry or full of steam, the stove, the ladle, the door. Its skin is in six pieces: those between your camera and you aren't there while you're sat in it (`RpSaunaWalls`, on your own screen: always, never). `Saunas.Way` is the way in: by the door. |
+| `Campfires`, `CampfireProps`, `RoastSaid` | the file of that name | The fire, logs on it, marshmallows over it. When a roast began is told once, as a time of day, never as "so many seconds ago": that would be another word every tenth of a second. |
+| `GardenActs` | `GardenActs.cs` | What's done once (a log thrown, the ladle), by anybody, told by a count. |
+| `StringLights`, `DinnerProps`, `WetSkin` | the file of that name | Lights on a wire, a table for two to eight, skin that's wet or hot. |
+
+- What's put up can be 100 to 200 % (`TableSizing`): those without a setting of their own are kept by type in `RpSizes`.
+- Whoever holds something that belongs to what stands there (a ladle, a stick) has to be named in `TableGame.Owners`, or nobody asks for their arms.
+- What a pool, a tub or a sauna is set to is in `Prop.Pose`, so it's told like any other pose: `TubLook`, `SaunaLook`, `DinnerLaid` read and write it.
 
 - A game takes the camera with `BorrowedCamera.Take` and gives it back with `Back`. It never keeps the camera's address itself: after a loading screen or a logout that camera is gone.
 - The layer below asks every game at once through an interface that `GameHub` answers: `IEveryGame` (the frame, the bones, the mouse) and `IPlayersStand` (how a player stands, for `StandingBody`).
@@ -392,7 +418,7 @@ What is used without being played is made by `Around`, a part of `GameHub`. Each
 - How a player's body does it is asked of APE: elbows and knees `TwoBone.Toward`, the bend over a shot `BodyReach.PitchForReach`, the fingers on the cloth `HandShapes.Lay`.
 - A new game is a class that inherits `Game`, a field and a place in `Join`, `Step`, `Off`, `Say` and `Hear` of `GameHub`, and a suite of checks in `tests/Games`.
 
-**Test suites:** `Games`, `Camera`, `StopAll`, `Contracts`.
+**Test suites:** `Games`, `Camera`, `StopAll`, `PoolShape`, `Contracts`.
 
 ---
 
@@ -511,7 +537,7 @@ Alcohol, joints and bongs, and caffeine feed a local model of how you are. Its l
 
 | Stage | Behaviour |
 |---|---|
-| `Awake` | Fatigue builds while very drunk; a wave after waking is synced while it lasts. |
+| `Awake` | Fatigue builds while very drunk; a wave after waking is synced while it lasts. Out of breath (`Breath`, [people.md](people.md#choking)) goes straight on to `Going`, for a shorter while. |
 | `Going` | Everything registered in `PassedOut.End` is ended (props, phone, grabs, DPS), the room is checked (`RoundThem`), and the fall plays. |
 | `Out` | The fallen pose with breathing and twitches, movement keys blocked, screen dark and sound muffled. A pair's touches and slaps speed up the recovery. |
 | `Waking` | Begun by a click on the bubble, or at once on combat, duty, GPose or another plugin's animation with you in it; plays the rise. |

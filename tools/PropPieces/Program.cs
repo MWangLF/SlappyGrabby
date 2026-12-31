@@ -30,6 +30,18 @@ internal static class Program {
         } catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException) { Console.Error.WriteLine(ex.Message); return 1; }
     }
 
+    /// <summary>What a prop can't be drawn without: which of its files is which, and that it's one with many bones.</summary>
+    private static void Known(Dictionary<string, byte[]> all) {
+        using var catalog = System.Text.Json.JsonDocument.Parse(all["catalog.json"]); var wrong = new List<string>();
+        foreach(var prop in catalog.RootElement.EnumerateObject()) {
+            if(!prop.Value.TryGetProperty("paths", out var paths) || !paths.EnumerateObject().Any()) { wrong.Add($"{prop.Name} has no paths"); continue; }
+            foreach(var file in paths.EnumerateObject()) if(!all.ContainsKey($"assets/{prop.Name}/{file.Value.GetString()}")) wrong.Add($"{prop.Name} has no {file.Value.GetString()}");
+            var big = prop.Value.TryGetProperty("many", out var many) && many.GetInt32() != 0 || prop.Value.TryGetProperty("kind", out var kind) && kind.GetString() == "drink";
+            if(!big && all.TryGetValue($"assets/{prop.Name}/m8146b0001_{prop.Name}.mdl", out var model) && model.AsSpan().IndexOf("j_leash_16\0"u8) >= 0) wrong.Add($"{prop.Name} has more than sixteen bones and doesn't say so (many)");
+        }
+        if(wrong.Count > 0) throw new InvalidDataException("These wouldn't be seen in the game: " + string.Join("; ", wrong));
+    }
+
     private static void Split(string from, string pieces, string beside, string release) {
         var all = Read(from);
         Directory.CreateDirectory(pieces);
@@ -50,6 +62,7 @@ internal static class Program {
         }
         var text = new PropList(release, list).Text();
         File.WriteAllText(Path.Combine(beside, "props.list"), text);
+        Known(all);
         File.WriteAllBytes(Path.Combine(beside, "catalog.json"), all["catalog.json"]);
         File.WriteAllBytes(Path.Combine(beside, "smoke.r8"), all["smoke/atlas.r8"]);
         Console.WriteLine($"{list.Count} props, {list.Sum(p => p.Size) / 1048576.0:0.0} MB. New or different: {made}, {bytes / 1048576.0:0.0} MB");

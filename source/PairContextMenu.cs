@@ -152,6 +152,7 @@ internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRost
         Option("Kiss", "亲吻", ref draft.Kiss);
         Option("Undress", "脱衣", ref draft.Undress);
         Option("DPS", "DPS", ref draft.Dps);
+        Option("Choke", "掐颈", ref draft.Choke);
         ImGui.Separator();
         Option("Touch", "触碰", ref draft.Touch);
         Option("Thrown items", "投掷物", ref draft.Throws);

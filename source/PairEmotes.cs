@@ -101,7 +101,7 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
         if (self == actor.Address) return "请先在集体动作中选中自己。";
         if (actor.Hands[0] != null || actor.Hands[1] != null || ActorHeld(actor.Address))
             return "请先空出演员的双手。";
-        // Use the rendered positions, including any offsets from the Actors panel.
+        // Use the rendered positions, including any offsets set on your actors.
         if (!Root(self, out var a, out _, out _) || !Root(actor.Address, out var b, out _, out _))
             return "正在等待双方姿势加载。";
         return Vector3.DistanceSquared(a, b) < 4 ? null : "请将演员移动到 2 米以内。";

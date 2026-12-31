@@ -30,6 +30,7 @@ public sealed class AutoPairPref {
     public bool UndressOk;               // they can take your clothes off (the undress key) without you being asked
     public bool DpsOk;                   // DPS with you (their /slappy pussy | butthole | mouth) without you being asked
     public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking)
+    public bool ChokeOk;                 // squeezing your throat, without you being asked
     public int Own = -1;                 // which of those you set for them yourself (the rest go by the Consent tab, as it is) - -1: from before that was kept (ConsentRules.cs)
 }
 
@@ -56,6 +57,7 @@ public sealed class SyncPair {
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)
     public bool LeashOk;                 // whitelisted to put you on their leashes (yours only - not both ways)
     public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking - ConsentRules.cs)
+    public bool ChokeOk;                 // squeezing your throat, without you being asked (ChokeRules.cs)
     public bool KissOk;                  // whitelisted to kiss you (no asking)
     public bool CarryOk;                 // whitelisted to pick you up and carry you (no asking)
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not)
@@ -380,6 +382,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     internal bool Replaying => autoReplaying || directReplaying;
     internal bool SaidHere => hereSaid.Said;
     internal void Send(string json) => sync?.Send(json);
+    internal bool TrySendState(string json) => sync?.TrySend(json) == true;
     /// <summary>The server passes quick little messages on, besides everybody's state (version 2 of it: a race with more than six of you).</summary>
     internal bool Quicker => sync?.Quicker == true;
     /// <summary>One of those, from a pair: their code, and what it says.</summary>
@@ -749,10 +752,13 @@ internal sealed class SyncClient : IDisposable {
 
     public void Start(SyncEndpoint endpoint, string key) => running = Background.Run("sync", _ => Loop(endpoint, key, cancel.Token));   // (ends with StopSync, unloading too: the pairs see you gone)
 
-    public void Send(string json) {
-        if(over || outbox.Count > 256) return;
+    public void Send(string json) => TrySend(json);
+
+    internal bool TrySend(string json) {
+        if(over || outbox.Count > 256) return false;
         outbox.Enqueue(json);
         wake.Release();
+        return true;
     }
 
     /// <summary>(The game's thread, as Start and Send.) What it runs on is let go of once it has said goodbye.</summary>

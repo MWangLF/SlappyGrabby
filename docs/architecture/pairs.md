@@ -72,6 +72,8 @@ Turning the plugin off keeps the connection for a moment, so that pairs hear you
 5. The stamp, which is the time for pair emotes and animations, is added after the comparison. It is not news by itself.
 6. Pages fill the room that is left: props in detail (`propWords.RpTellSome`) and kept fluids (`KeptFluidSync`). They are too long for one message, so each message carries a few.
 
+`FluidEvents` reserves room for pending `fd` and `hd` counters outside the persistent comparison. A successful enqueue consumes them. The optional `fd2` pair contains a release counter and planned total duration in milliseconds (up to 8000). An extension or stop (zero) updates only the same stream without repeating `fd`. A new connection discards pending events. Players on older builds see one ordinary stream and ignore duration changes.
+
 Write numbers with `text.Number(value)` and lists with `StateList` (`StateText.cs`). They write the same text in every language of Windows.
 
 ### Size
@@ -107,6 +109,7 @@ The readers' order has a meaning: consent, refusals and letting go come first, s
 What has been read is only kept. The steps of the frame put it into effect:
 
 - `HandsSync.Receive` and `LeashSync.Receive` read hands and leashes into `Wanted` and `WantedLeashes`.
+- Each hand sends its chosen grip through the existing side and thumb fields. The optional `fc` flag selects the front two-finger curl. Older pairs ignore it. A missing flag or a rear hold uses the captured motion.
 - `RemoteHands.Update` runs in the windows' part of each frame. It finds the characters meant, asks `Consents`, and gives the pair's hands real holds like your own. From there on, `Bones` treats everyone's hands alike ([body.md](body.md)).
 - The other features read their struct in the `RemotePlayer`.
 
@@ -150,7 +153,8 @@ Rules:
 - **A yes to one thing isn't a yes to more.** A leash that needs the 18+ permission is asked about by itself, and a yes to one DPS spot is for that spot.
 - **For somebody who isn't your pair, only their own plugin's word counts.** `LeashTakenBy`, `TouchRefused` and `HairRefused` pass it on, so that what one refuses isn't seen by anyone else either.
 - **With the 18+ options hidden, DPS, undressing, toys, 18+ leashes and being carried upside down are refused**, not asked about (`DeclinesDps`, `DeclinesUndress`), since the question itself would show them. An 18+ leash or carry goes on without a question only where both its own tick and the 18+ one allow it.
-- While you are passed out, kisses and DPS are not accepted, whatever is ticked.
+- While you are passed out, kisses, DPS and choking are not accepted, whatever is ticked.
+- Choking (`ChokeRules`, reached as `consents.Choke`) has no default for everyone and is covered by no other yes. A refusal ends it at once even where it is ticked. With the 18+ options hidden the question is answered with a no (`DeclinesChoke`), and whoever is ticked stays allowed.
 - `KissControls.ReceiveKiss` checks each state for a change of target, including a missing `ks`. Moving the kiss on the same person keeps the answer. STOP ALL replaces the answer with a refusal (`kyn`) for every current kiss on you, including those allowed by a saved tick.
 - `EndOneTimePermissions` belongs to STOP ALL: every yes for once ends, ticks stay.
 - `ConsentsForget` ends everything on logout and when turned off.
@@ -223,6 +227,8 @@ Say a feature `Glow` wants pairs to see its colour.
 | `Gpose.…` | Links, actors and settings of a posed scene, and the event `Gpose.Changed` | `GposeLinks`, `GposeActors`, `ActorSettings` |
 | `Anim.…` | Animations started together with pairs | `AnimationSync` |
 | `Heart.…` | The climax heart | The hearts |
+
+With dynamic filling on, `GrabbySlappy.Heart.Fill(int spot)` returns (float amount, float capacity, bool draining) for 0 (front) or 1 (rear). Amount includes the reserve. Capacity excludes it. An unavailable query returns the default tuple. `GrabbySlappy.Heart.PushOut(int spot, float amount)` accepts either spot or −1 for automatic selection. Positive values queue units, −1 drains the spot and 0 stops. The result describes acceptance. Both calls run on the game thread outside GPose. `Heart.Press(3)` keeps its original full release.
 
 `Heart.Splash` is an optional local event with two floats (cum strength, squirt strength). Each is 0 for absent or up to 1 for a pulse. Only actors held by Animation Sync contribute. The heart forwards both together during the UI step while adult UI is enabled, even with its own HUD hidden. These are display strengths. Without external fluids, normal climax timing can supply them even when world fluids are disabled. No actor identity or relay message is involved.
 

@@ -41,6 +41,8 @@ internal sealed class WholeBody(KissBones bones, StandingBody standing) {
     internal static unsafe RestBones? RestOf(nint who) { var pose = Skeletons.Pose(who, out _); return pose == null || pose->Skeleton == null ? null : RestBones.Of(pose); }
     /// <summary>How they sit: worked out once for each skeleton there is.</summary>
     internal static unsafe SitPose? SitOf(nint who, RestBones rest) { var pose = Skeletons.Pose(who, out _); return pose == null ? null : Skeletons.Of(pose).Sits ??= new(rest.Names, rest.Parents, rest.Rest); }
+    /// <summary>What puts them any way at all: the same, once for each.</summary>
+    internal static unsafe WholeStance? StanceOf(nint who, RestBones rest) { var pose = Skeletons.Pose(who, out _); if(pose == null) return null; var rig = Skeletons.Of(pose); return (WholeStance)(rig.Stands ??= new WholeStance(rest.Names, rest.Parents, rest.Rest)); }
     /// <summary>Their bones as they are now. False: they aren't all there.</summary>
     internal unsafe bool Reads(nint who, RestBones rest, RaceBone[] into) {
         var pose = Skeletons.Pose(who, out _); if(pose == null || BoneAt(pose, 0, hkaPose.PropagateOrNot.DontPropagate) == null || pose->ModelInSync == 0 || pose->ModelPose.Length < rest.Rest.Length) return false;
@@ -67,7 +69,7 @@ internal sealed class WholeBody(KissBones bones, StandingBody standing) {
         Starts(who, pose, n, now);
         touched.Clear();
         for(var i = 0; i < n; i++) {
-            if(own[i]) next[i] = w >= .999f ? to[i] : new(Vector3.Lerp(now[i].At, to[i].At, w), RaceSeat.Mid(now[i].Turn, to[i].Turn, w));
+            if(own[i]) next[i] = w >= .999f ? to[i] : BoneBlend.Holder(body.Parents, own, i) is >= 0 and var on ? BoneBlend.On(next[on], now[on], to[on], now[i], to[i], w) : new(Vector3.Lerp(now[i].At, to[i].At, w), RaceSeat.Mid(now[i].Turn, to[i].Turn, w));
             else if(body.Parents[i] is >= 0 and var up && touched.Contains(up)) {
                 var by = Quaternion.Normalize(next[up].Turn * Quaternion.Inverse(now[up].Turn));
                 next[i] = new(next[up].At + Vector3.Transform(now[i].At - now[up].At, by), Quaternion.Normalize(by * now[i].Turn));

@@ -762,7 +762,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         var top = rowAt.Y + (rowHeight - height) / 2;
         {
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + ActionLead, top));
-            if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), hearts.HeartForced, DpsPink, DpsPinkLit))
+            if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), hearts.HeartForced, DpsPink, DpsPinkLit, coloured: true))
                 hearts.HeartToggle();
             if(ImGui.IsItemHovered()) PluginTip.Action(hearts.HeartForced ? "隐藏高潮心形按钮" : "显示高潮心形按钮");
             changed |= CompactRoleSwitch(new Vector2(rowAt.X + ActionLead + 38 * Scale, top), height, ref config.CompactBottom);
@@ -1348,9 +1348,11 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
                 : "按住：按住期间生效。切换：按一次开启，再按一次关闭。点击切换。");
         }
         ImGui.TableNextColumn();
-        if(binding.Clearable && key != 0 && ImGui.SmallButton($"清除##clear{which}")) { key = 0; changed = true; }
-        // (the ones that can't be unset: back to what they start as)
-        if(!binding.Clearable && binding.Field(SettingsDefaults) is var start and not 0 && key != start && ImGui.SmallButton($"重置##reset{which}")) { key = start; changed = true; }
+        if(binding.Clearable && key != 0) {
+            if(ImGui.SmallButton($"清除##clear{which}")) { key = 0; changed = true; }
+        }
+        // (unset, or one that can't be: back to what it starts as)
+        else if(binding.Field(SettingsDefaults) is var start and not 0 && key != start && ImGui.SmallButton($"重置##reset{which}")) { key = start; changed = true; }
         return changed;
     }
 

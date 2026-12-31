@@ -48,7 +48,7 @@ internal static unsafe partial class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls), ("riding", Riding), ("seen-riding", RidingSeen), ("sitting", Sitting), ("grilling", Grilling), ("typing", Typing), ("cuffed", Cuffed), ("on-trays", OnTrays), ("anywhere-trays", AnywhereOnTrays), ("souped", Souped), ("garbled", Garbled), ("clicks", Clicks.Run), ("long-legs", LongLegs), ("calm-arms", CalmArms) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls), ("riding", Riding), ("seen-riding", RidingSeen), ("looks-riding", LooksRiding), ("swims-tall", () => Swims(1)), ("swims-small", () => Swims(.52f)), ("swims-game", SwimsAsTheGame), ("floaties", Floaties), ("sized-up", Sized), ("sauna-walls", SaunaWalls), ("rim-arms", RimArms), ("lap-in-sauna", SaunaLap), ("hands-laid", HandsLaid), ("dance-on-floats", () => DanceOn("rp_float_mattress", "rp_sun_lounger", "rp_ring")), ("dance-on-seats", () => DanceOn("rp_camp_chair", "rp_hottub", "rp_sauna")), ("shared-place", SharedPlace), ("free-dance", FreeDance), ("free-seat", FreeSeat), ("rings-plain", () => Rings("rp_ring")), ("rings-donut", () => Rings("rp_float_donut")), ("rings-duck", () => Rings("rp_float_duck")), ("rings-flamingo", () => Rings("rp_float_flamingo")), ("hips-and-table", HipsAndTable), ("faces-after", FacesAfter), ("lies-down", () => LiesDown("rp_float_mattress")), ("lies-lounger", () => LiesDown("rp_sun_lounger")), ("lies-ring", () => LiesDown("rp_ring")), ("lies-island", () => LiesDown("rp_float_island")), ("sauna", Sauna), ("campfire", Campfire), ("dinner", Dinner), ("sitting", Sitting), ("grilling", Grilling), ("typing", Typing), ("cuffed", Cuffed), ("on-trays", OnTrays), ("anywhere-trays", AnywhereOnTrays), ("souped", Souped), ("noodled", Noodled), ("thumbs", Thumbs), ("emoted", Emoted), ("garbled", Garbled), ("clicks", Clicks.Run), ("long-legs", LongLegs), ("calm-arms", CalmArms), ("tub", InATub), ("bath-life", TubLife), ("bath-hands", TubHands), ("bath-sleep", TubSleep), ("calls", Calls) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { if(Environment.GetEnvironmentVariable("SEE") == "1") Console.WriteLine(ex); Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -86,6 +86,7 @@ internal static unsafe partial class Program {
         (mine, theirs) = (Headless.Someone("Testa Probe", 0, Stood, () => follows ? stands : Stood), Headless.Someone("Proba Secunda", 2, There));
         (me, pal) = (mine.Address, theirs.Address);
         Headless.Around(mine, theirs);
+        Headless.Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Control.ActionTimelineSequencer), "PlayTimeline", (nint)(delegate* unmanaged<nint, nint, nint, nint, nint>)&Nothing);
         Headless.Answer("IClientState.IsLoggedIn", _ => true);
         Headless.Answer("IGameGui.WorldToScreen", with => { var at = (Vector3)with[0]! - Stood; for(var i = 1; i < with.Length; i++) with[i] = i == 1 ? new Vector2(800 + at.X * 80, 700 - at.Z * 60 - at.Y * 80) : true; return true; });
         Headless.Answer("IGameGui.ScreenToWorld", with => { var on = (Vector2)with[0]!; with[1] = Stood + new Vector3((on.X - 800) / 80, 0, (700 - on.Y) / 60); return true; });
@@ -125,6 +126,7 @@ internal static unsafe partial class Program {
         }
     }
 
+    private static Action? sways;                 // (what they do by themselves: breathe, nod)
     private static double last = Now;
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
     /// <summary>One as the game has it: the tick, the bone update, the UI. (The games go by the time of the day: it's a sixtieth of a second long.)</summary>
@@ -139,6 +141,7 @@ internal static unsafe partial class Program {
         games.Raise();
         Body.Pose = palPose; Body.Stand();
         Body.Pose = myPose; Body.Stand();
+        sways?.Invoke();
         if(myFace != null) Body.HeadStands(myPose, myFace);
         mySkeleton->Transform.Position = stands + Vector3.UnitY * shoes; if(follows) { var its = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me; its->Position = stands; its->DrawObject->Object.Position = stands + Vector3.UnitY * shoes; }
         ((IDictionary)h.Get("handsPosedNow")!).Clear();

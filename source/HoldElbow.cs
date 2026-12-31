@@ -142,10 +142,12 @@ internal sealed partial class Grabbing {
         if(!lit[near] || !handleGhost.HandleSeen(me.Address, near, PosePart.Elbow)) Circle(at2[near], over >= 0 ? 1 : 0);
         if(over < 0) return false;
         if(overIdle) {
-            showTip("手肘", "手部保持不动。", ("摆动", comboLabel(input.PhoneHand != null || over == 0 ? config.LeftHandKey : config.RightHandKey) + " + 拖动"), ("恢复自动", "双击"), ("双臂联动", comboLabel(config.GroupKey)));
+            var swing = comboLabel(input.PhoneHand != null || over == 0 ? config.LeftHandKey : config.RightHandKey) + " + 拖动";
+            if(config.GroupKey != 0) showTip("手肘", "手部保持不动。", ("摆动", swing), ("恢复自动", "双击"), ("双臂联动", comboLabel(config.GroupKey)));
+            else showTip("手肘", "手部保持不动。", ("摆动", swing), ("恢复自动", "双击"));
             return false;   // (the other hand may still take the arm)
         }
-        if(HoldElbowFree(1 - over)) showTip("手肘", "手部保持不动。", ("摆动", "左键拖动"), ("恢复自动", "双击"), ("双臂联动", comboLabel(config.GroupKey)));
+        if(config.GroupKey != 0 && HoldElbowFree(1 - over)) showTip("手肘", "手部保持不动。", ("摆动", "左键拖动"), ("恢复自动", "双击"), ("双臂联动", comboLabel(config.GroupKey)));
         else showTip("手肘", "手部保持不动。", ("摆动", "左键拖动"), ("恢复自动", "双击"));
         return true;
 

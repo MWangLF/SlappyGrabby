@@ -5,7 +5,6 @@ using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
-using static GrabbySlappy.GposeActions;
 using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
@@ -13,12 +12,12 @@ namespace GrabbySlappy;
 /// <summary>One hand's strokes in a hand DPS (HandDps.cs).</summary>
 public sealed class HandStroke {
     public float Speed = 80f;     // strokes a minute
-    public float Amount = 0.6f;   // how much of the shaft each goes along (0.1 - 1)
-    public int From;              // where round it: 0 the side (where the arm comes from), 1 the top, 2 underneath
+    public float Amount = 0.6f;   // share of full length before clearance (0.1 - 1)
+    public int From;              // 0 side, 1 top, 2 underneath
     public float Left, Up;        // moved off the shaft: left / right, up / down of it (metres)
     public float FingerLeft, FingerHigh, FingerForward;   // fingering, moved off her pussy: toward her left / right, up / down her, her front / her back (metres, 5 cm at most)
     public float Thick;           // the shaft taken as this much thicker for the grip (metres, on its radius)
-    public int Thumb;             // the thumb toward: 0 the tip, 1 the base
+    public int Thumb;             // 0 tip, 1 base
     public int Motion;                // on a penis: 0 by itself (tapped if it's the flaccid one), 1 always stroked, 2 always tapped
     public float PatSpeed = 60f;      // a flaccid penis: pats a minute
     public float PatStrength = 0.5f;  // ...how hard (0.1 - 1)
@@ -573,7 +572,7 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
     ];
 
     internal bool DpsSections(Settings config) {
-        var changed = handDpsEdit.HandDpsSettings(config, Scale);
+        var changed = handDpsEdit.HandDpsSettings(config, Scale, actorSettings.SceneMode ? actorSettings.EditedActor : 0);
         changed |= dropdowns.TakeReset();
         var now = new Activity(spots, dps, oral);
         sections ??= MakeSections();
@@ -826,6 +825,36 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         changed |= ResetIcon(config, nameof(Settings.SquirtOnClimax));
         ImGui.TextDisabled(actorSettings.EditingAnActor && !fluidPick.FluidYours(config) ? "仅作用于此演员（仅自己可见）。" : "8 米内的配对玩家可见。");
         fluidPick.DrawFluidSpots(config);
+        ImGui.Separator();
+        ImGui.TextUnformatted("体内液体");
+        changed |= UiToggle("动态填充##liquids", ref mainConfig.DynamicFilling);
+        if(ImGui.IsItemHovered()) PluginTip.Text("分别记录阴部与后庭的填充量。悬停高潮心形上的「排出」可分次或全部排出。切换模式会清空当前填充量。");
+        changed |= ResetIcon(mainConfig, nameof(Settings.DynamicFilling));
+        ImGui.Separator();
+        ImGui.TextUnformatted("地面液体");
+        changed |= UiToggle("地面液体随时间淡化##liquids", ref mainConfig.FadeFloorFluids);
+        if(ImGui.IsItemHovered()) PluginTip.Text("仅在你本机画面上让地面液体逐渐缩小淡化；角色身上的痕迹保持不变。");
+        changed |= ResetIcon(mainConfig, nameof(Settings.FadeFloorFluids));
+        if(mainConfig.FadeFloorFluids) {
+            ImGui.Indent();
+            Duration("液滴##floor", ref mainConfig.FloorDropMinutes, FloorFade.DropMinutes);
+            changed |= ResetIcon(mainConfig, nameof(Settings.FloorDropMinutes));
+            Duration("丝束##floor", ref mainConfig.FloorRopeMinutes, FloorFade.RopeMinutes);
+            changed |= ResetIcon(mainConfig, nameof(Settings.FloorRopeMinutes));
+            Duration("积液##floor", ref mainConfig.FloorPoolMinutes, FloorFade.PoolMinutes);
+            changed |= ResetIcon(mainConfig, nameof(Settings.FloorPoolMinutes));
+            ImGui.Unindent();
+        }
+
+        void Duration(string label, ref int minutes, int defaultMinutes) {
+            var max = defaultMinutes * 2;
+            var value = Math.Clamp(minutes, 1, max);
+            ImGui.SetNextItemWidth(220 * Scale);
+            if(ImGui.SliderInt(label, ref value, 1, max, "%d 分钟", ImGuiSliderFlags.AlwaysClamp)) {
+                (minutes, changed) = (value, true);
+            }
+            if(ImGui.IsItemHovered()) PluginTip.Text("大约持续时间。过半后开始逐渐缩小淡化，较大的液滴持续更久。");
+        }
         return changed;
     }
 
@@ -918,7 +947,7 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         if(ImGui.IsItemHovered()) PluginTip.Text("精液落在眼睛上或附近时自动闭眼。");
         changed |= ResetIcon(config, nameof(Settings.CumEyeClose));
         ImGui.SameLine();
-        ImGui.BeginDisabled(keptFluid.Count == 0);
+        ImGui.BeginDisabled(keptFluid.Count == 0 && !climaxes.Filled(0) && !climaxes.Filled(1));
         if(ImGui.Button("清理##cum")) keptFluid.AskCleanAll();
         ImGui.EndDisabled();
         ImGui.EndDisabled();
@@ -935,7 +964,7 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         var changed = false;
         // (the pussy's: counted as having one whatever's found on the body - and so no penis: "I have a penis" off)
         if(which == 0) {
-            if(UiToggle(actorSettings.EditingAnActor ? "演员拥有阴部##ihavepussy" : "我有阴部##ihavepussy", ref config.IHavePussy)) {
+            if(UiToggle(actorSettings.EditingAnother ? "演员拥有阴部##ihavepussy" : "我有阴部##ihavepussy", ref config.IHavePussy)) {
                 if(config.IHavePussy) config.IHavePenis = false;
                 changed = true;
             }
@@ -956,8 +985,31 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         changed |= ResetIcon(config, which == 1 ? nameof(Settings.ButtholeGapes) : nameof(Settings.PussyGapes));
         if(which == 1) {
             changed |= UiToggle("腹部鼓起##bellyfills", ref config.BellyFills);
-            if(ImGui.IsItemHovered()) PluginTip.Text("每次内射高潮后腹部隆起。点击“排出”可清空。");
+            if(ImGui.IsItemHovered()) PluginTip.Text(actorSettings.EditingAnActor
+                ? "每次内射高潮后腹部隆起。点击「排出」可清空。"
+                : "腹部鼓起随你后庭内的残留量变化。若在「液体」中关闭「动态填充」，则按原有方式随时间消退。");
             changed |= ResetIcon(config, nameof(Settings.BellyFills));
+        } else if(!actorSettings.EditingAnActor) {
+            ImGui.BeginDisabled(!mainConfig.DynamicFilling);
+            changed |= UiToggle("腹部鼓起##frontfill", ref mainConfig.FrontBellyFills);
+            if(ImGui.IsItemHovered()) PluginTip.Text("腹部鼓起随你阴部内的残留量变化，并随液体排出而减小。");
+            changed |= ResetIcon(mainConfig, nameof(Settings.FrontBellyFills));
+            ImGui.EndDisabled();
+            if(!mainConfig.DynamicFilling) ImGui.TextDisabled("需先在「液体」中启用「动态填充」才能使用此项。");
+        }
+        if(mainConfig.DynamicFilling && !actorSettings.EditingAnActor) {
+            ref var strengthScale = ref (which == 0 ? ref mainConfig.FrontFillStrength : ref mainConfig.RearFillStrength);
+            ImGui.BeginDisabled(!(which == 0 ? mainConfig.FrontBellyFills : config.BellyFills));
+            var value = strengthScale * 100;
+            ImGui.SetNextItemWidth(160 * Scale);
+            if(ImGui.SliderFloat($"鼓起强度##fill{which}", ref value, 0, 100, "%.0f%%")) {
+                strengthScale = Math.Clamp(value / 100, 0, 1);
+                changed = true;
+            }
+            if(ImGui.IsItemHovered()) PluginTip.Text("调整该部位对腹部鼓起的贡献程度，容量与排出速度不变。");
+            if(which == 0) changed |= ResetIcon(mainConfig, nameof(Settings.FrontFillStrength));
+            else changed |= ResetIcon(mainConfig, nameof(Settings.RearFillStrength));
+            ImGui.EndDisabled();
         }
         return changed;
     }
@@ -1055,7 +1107,7 @@ internal sealed class DpsShaftPage(Settings mainConfig, ActorSettings actorSetti
     /// <summary>The Penis dropdown - and at its bottom, the cages set up.</summary>
     internal bool PenisSettings(Settings config) {
         var changed = PenisSettingsBody(config);
-        if(!actorSettings.EditingAnActor && ImGui.TreeNode("贞操锁设置##cagesetup")) {
+        if(!actorSettings.EditingAnother && ImGui.TreeNode("贞操锁设置##cagesetup")) {
             if(SelfActor() is { } me && cages.CageOf(me.Address) is { } cage)
                 ImGui.TextDisabled($"当前穿戴贞操锁：{(cage.Item != 0 && clothes.Name(cage.Item) is { } n ? n : "已配置")}——射精与滴落将从锁孔流出。");
             changed |= UiToggle("锁内喷液##cagesquirt", ref config.CageSquirt);
@@ -1078,7 +1130,7 @@ internal sealed class DpsShaftPage(Settings mainConfig, ActorSettings actorSetti
         var changed = false;
         // (the four toggles: two a row)
         var column = 190 * Scale;
-        if(UiToggle(actorSettings.EditingAnActor ? "演员拥有柱体##ihavepenis" : "我有柱体##ihavepenis", ref config.IHavePenis)) {
+        if(UiToggle(actorSettings.EditingAnother ? "演员拥有柱体##ihavepenis" : "我有柱体##ihavepenis", ref config.IHavePenis)) {
             if(config.IHavePenis) config.IHavePussy = false;   // (the two: one or the other)
             changed = true;
         }
@@ -1097,8 +1149,8 @@ internal sealed class DpsShaftPage(Settings mainConfig, ActorSettings actorSetti
         changed |= ResetIcon(config, nameof(Settings.PenisPhysicsOn));
         // (which one you wear - read off your body, looked at again now: only its opening shown)
         // (an actor's settings shown: its body's, not yours)
-        var theirs = actorSettings.EditingAnActor;
-        var whose = theirs ? dpsProfiles.HoleActor : SelfActor()?.Address ?? 0;
+        var theirs = actorSettings.EditingAnother;
+        var whose = actorSettings.EditingAnActor ? dpsProfiles.HoleActor : actorSettings.You;
         var mode = whose != 0 ? penisModes.PenisModeOf(whose) : PenisNone;
         if(whose != 0) RequestSkin(whose);
         ImGui.TextUnformatted(theirs
@@ -1399,107 +1451,29 @@ internal sealed class DpsSpotPage(ActorSettings actorSettings, DpsProfiles dpsPr
     }
 }
 
-/// <summary>Draws the GPose giver, receiver, and action picker for staging posed DPS and pair interactions.</summary>
-internal sealed class DpsPosePage(Settings mainConfig, DpsActors dpsActors, PosedDps posedDps, ClimaxHearts hearts,
-    TestToy testToy, Carrying carrying, Holds holds, Leashes leashes, Action save, Func<float, string, bool> speedSlider) {
-    // (GPose: who's picked as the giver / the receiver, and the spot)
-    private nint poseGiver, poseReceiver;
-    private int poseAction;
-
-    /// <summary>GPose: givers and receivers picked by hand - any number of givers on a receiver, a giver a receiver too.</summary>
+/// <summary>Where posing a scene is found in GPose - the DPS window's actors' table - with the climax heart beside it.</summary>
+internal sealed class DpsPosePage(DpsActors dpsActors, PosedDps posedDps, ClimaxHearts hearts) {
+    /// <summary>(The DPS tab) a line saying where the scene's made.</summary>
     internal void DpsPose() {
         if(!Client.IsGPosing) { ImGui.TextDisabled("在集体动作中可在此指定攻受双方。"); return; }
-        var actors = dpsActors.DpsPoseActors();
-        // (a DPS brought in with someone who has no actor here is listed all the same)
-        if(actors.Count < 2 && posedDps.All.Count == 0) { ImGui.TextDisabled("集体动作中需要两个角色。"); return; }
-        string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
+        var message = dpsActors.DpsPoseActors().Count < 2 && posedDps.All.Count == 0
+            ? "在 DPS 窗口中添加另一位演员即可编排场景。"
+            : "请在 DPS 窗口顶部的演员表中管理角色与场景条目。";
         // (as the rest of the DPS window: rounded, the tiles' colours)
         Look.DpsComboStyle(true);
-        try { DpsPoseBody(actors, NameOfActor); } finally { Look.DpsComboStyle(false); }
-    }
-
-    private void DpsPoseBody(List<(nint Address, string Name)> actors, Func<nint, string> NameOfActor) {
-        // (the room to the right of it: the climax heart, brought up and put away)
-        {
-            var back = ImGui.GetCursorPos();
-            var side = ImGui.GetFrameHeight() * 2 + ImGui.GetStyle().ItemSpacing.Y;
-            var rightEdge = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
-            if(rightEdge - side > back.X + 330 * Scale) {
-                ImGui.SetCursorPos(new Vector2(rightEdge - side, back.Y));
+        try {
+            var row = ImGui.GetCursorPos();
+            var side = ImGui.GetFrameHeight();
+            var rightEdge = row.X + ImGui.GetContentRegionAvail().X;
+            if(rightEdge - side > row.X + ImGui.CalcTextSize(message).X + ImGui.GetStyle().ItemSpacing.X) {
+                ImGui.SetCursorPos(new Vector2(rightEdge - side, row.Y));
                 var up = hearts.HeartForced;
-                var pressed = Look.ActionButton("##dpsposeheart", Dalamud.Interface.FontAwesomeIcon.Heart,
-                    null, new Vector2(side), up, Look.Coral, PanelSelection);
-                if(pressed) hearts.HeartToggle();
+                if(Look.ActionButton("##dpsposeheart", Dalamud.Interface.FontAwesomeIcon.Heart, null, new Vector2(side), up, Look.Coral, PanelSelection)) hearts.HeartToggle();
                 if(ImGui.IsItemHovered()) PluginTip.Text(up ? "隐藏高潮心形按钮" : "显示高潮心形按钮");
-                ImGui.SetCursorPos(back);
+                ImGui.SetCursorPos(row);
             }
-        }
-        void Pick(string label, ref nint picked) {
-            // (the eye: that one targeted in GPose - to see who's who)
-            var known = picked != 0 && NameOfActor(picked) != "...";
-            if(!known) ImGui.BeginDisabled();
-            bool look;
-            try {
-                using var iconFont = SharpFonts.Icon();
-                look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
-            } finally { if(!known) ImGui.EndDisabled(); }
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("在集体动作中选中对方。");
-            if(look && known) dpsActors.DpsPoseTarget(picked);
-            ImGui.SameLine();
-            ImGui.SetNextItemWidth(190 * Scale);
-            if(!ImGui.BeginCombo(label, NameOfActor(picked))) return;
-            foreach(var (address, name) in actors) if(ImGui.Selectable($"{name}##{address}", address == picked)) picked = address;
-            ImGui.EndCombo();
-        }
-        Pick("攻方##dpspose", ref poseGiver);
-        // (Stop all: to the right of who gives and receives)
-        ImGui.SameLine();
-        // (what's posed here - not what you have going with a pair out of GPose: that's kept, and goes on after)
-        if(Look.DpsPill("dpsposestop", "全部停止", new Vector2(ImGui.CalcTextSize("全部停止").X + 20 * Scale, ImGui.GetFrameHeight()), Look.Stop)) { posedDps.Clear(); testToy.Drop(); }
-        if(ImGui.IsItemHovered()) PluginTip.Text("停止集体动作中全部已摆设的互动。");
-        Pick("受方##dpspose", ref poseReceiver);
-        // (what the giver does with the receiver: a DPS - or one of the other things two of them do)
-        poseAction = Math.Clamp(poseAction, 0, PoseActions.Length - 1);
-        ImGui.SetNextItemWidth(190 * Scale);
-        if(ImGui.BeginCombo("动作##dpspose", PoseActions[poseAction].Label)) {
-            ImGui.TextDisabled("DPS");
-            for(var i = 0; i < PoseActions.Length; i++) {
-                if(i > 0 && PoseActions[i].Type is >= 2 and <= 5 && PoseActions[i - 1].Type is < 2 or 6) { ImGui.Separator(); ImGui.TextDisabled("其他"); }
-                if(ImGui.Selectable($"{PoseActions[i].Label}##poseaction{i}", i == poseAction)) poseAction = i;
-            }
-            ImGui.EndCombo();
-        }
-        var action = PoseActions[poseAction];
-        var ok = poseGiver != 0 && poseReceiver != 0 && (poseGiver != poseReceiver || action.Type == 1) && NameOfActor(poseGiver) != "..." && NameOfActor(poseReceiver) != "...";
-        if(!ok) ImGui.BeginDisabled();
-        if(ImGui.Button("添加##dpspose", new Vector2(90 * Scale, 0))) {
-            switch(action.Type) {
-                case 0: posedDps.Add(poseGiver, poseReceiver, action.Hole); break;                      // (the giver's, into the receiver's spot)
-                case 1: posedDps.DpsPoseAddHand(poseGiver, poseReceiver, action.Hole, action.Kind); break;      // (the giver's hand, on the receiver)
-                case 2: carrying.SceneCarryAdd(poseGiver, poseReceiver); break;
-                case 3: holds.GposeHandHold(poseGiver, poseReceiver); break;
-                case 4: leashes.GposeLeashAdd(poseGiver, poseReceiver, false); break;
-                case 5: leashes.GposeLeashAdd(poseGiver, poseReceiver, true); break;
-                case 6: posedDps.DpsPoseAddRim(poseGiver, poseReceiver); break;                                 // (the giver's mouth, on the receiver's anus)
-            }
-        }
-        if(!ok) ImGui.EndDisabled();
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("DPS：将攻方连接到受方所选部位（或将攻方的手放到受方身上）。\n其他：抱起、牵手、牵引绳或气球化受方。\n进行中的互动会显示在顶部列表中，可直接切换姿势或停止。");
-        ImGui.SameLine();
-        if(ImGui.Button("全部清除##dpspose")) posedDps.Clear();
-        // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
-        // (the switch, as out of GPose)
-        ImGui.SameLine();
-        {
-            var auto = mainConfig.AutoAlign;
-            var at = ImGui.GetCursorScreenPos();
-            var wide = ImGui.CalcTextSize("自动对齐").X + 8 * Scale + 36 * Scale;
-            if(Look.DpsSwitch("dpsposeautoalign", "自动对齐", ref auto, new Vector2(at.X + 6 * Scale + wide, at.Y + (ImGui.GetFrameHeight() - 18 * Scale) / 2))) { mainConfig.AutoAlign = auto; save(); }
-        }
-        if(ImGui.IsItemHovered()) PluginTip.Text("添加阴部或后庭互动时自动移动并转向攻方以对齐受方。\n之后还可用对齐微调精细调整位置。");
-        // (every DPS posed here at this speed - under Add, over the list)
-        speedSlider(ImGui.GetContentRegionAvail().X, "全部集体动作 DPS 互动的播放速度");
-        // (each one going: in the rows at the top of the window - ended there)
+            ImGui.TextDisabled(message);
+        } finally { Look.DpsComboStyle(false); }
     }
 }
 
@@ -1639,7 +1613,7 @@ internal sealed class UndressPage(Undressing undressing, UndressControls undress
             return false;
         }
         if(ImGui.IsWindowAppearing()) { itemFind = string.Empty; ImGui.SetKeyboardFocusHere(); }
-        ImGui.SetNextItemWidth(-1);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);   // (not -1: the list is as wide as what's in it, a pixel less each frame)
         ImGui.InputTextWithHint("##finditem", "搜索...", ref itemFind, 64);
         if(ImGui.Selectable("无", current == 0)) { picked = 0; done = true; }
         var count = 0;

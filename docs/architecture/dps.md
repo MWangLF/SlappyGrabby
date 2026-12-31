@@ -68,12 +68,13 @@ This group resolves hole positions on bodies, aligns partners, coordinates share
 | `MeasuredSpots` | `source/MeasuredSpots.cs` | Skin-measured opening and canal fallbacks for spots left at defaults. |
 | `SpotShifts` | `source/SpotShifts.cs` | Offset between rest-measured spots and live posed bones for alignment. |
 | `HolePreset`, `HolePresets` | `source/HolePresets.cs` | Saved three-spot hole sets and their picker UI. |
+| `PresetMemories`, `PresetKeys`, `PresetMemory`, `IOwnedPreset` | `source/PresetMemories.cs`, `source/PresetKeys.cs`, `source/PresetMemory.cs` | Whom a DPS or hole preset is tied to, which one each actor has on, and which each had last. |
 | `DpsPick` | `source/DpsPick.cs` | Interactive mouse picking of hole entry points on `SkinCloud` vertices. |
 | `DpsSpeeds` | `source/DpsSpeed.cs` | Shared group animation speed sync (`dsp`, `dsq`) and playback rate restore. |
 | `DpsRates` | `source/DpsRates.cs` | Hand and oral stroke rate overrides and sync (`rk`, `rw`). |
 | `LineUps` | `source/LineUp.cs` | Pre-DPS partner world alignment through SimpleHeels offsets and animation restart sync. |
 | `SceneAligns` | `source/SceneAlign.cs` | Direct actor placement and alignment for GPose and local actors. |
-| `DpsProfiles`, `DpsWindow`, `DpsConfigWindow`, `HoleSeeThrough` | `source/DpsWindows.cs` | GPose/actor profile switcher, main DPS window, Configure Holes window, and character fade while configuring. |
+| `DpsProfiles`, `DpsWindow`, `DpsConfigWindow`, `HoleSeeThrough` | `source/DpsWindows.cs` | Configure Holes' "Editing" list, main DPS window, Configure Holes window, and character fade while configuring. |
 | `DpsPanel`, `DpsButtons` | `source/DpsPanel.cs` | Right-now controls, depth marks, and DPS action buttons. |
 | `DpsDropdowns`, `DpsPages`, `OptionsWindow` | `source/OptionsWindow.cs`, `source/DpsSearch.cs` | Collapsible DPS setting sections, page routing, and DPS settings search (`DpsSearch.cs` is part of `OptionsWindow`). |
 | `DpsPresets`, `DpsPreset`, `DpsPresetPair` | `source/DpsPresets.cs` | Reflection-based serialization of `DpsPreset.DpsPresetFields`, active `CagesOn` IDs, and GPose pair links. |
@@ -81,7 +82,11 @@ This group resolves hole positions on bodies, aligns partners, coordinates share
 | `DpsDevWindow`, `DpsDevFluids` | `source/DpsDev.cs` | Developer test window for faces, drips, floods, strings, jets, and fluid aim sliders. |
 | `DpsRecording` | `source/DpsRecording.cs` | Frame-by-frame diagnostic recording for DPS bending. |
 
-**Data flow.** `HoleSpots.World` transforms a `DpsHole` from pelvis, chest, or head bone space into world coordinates for `DpsBender`, `Oral`, `ToyPosing`, and fluids. `DpsSpeeds` computes one group speed from synced `dsp`/`dsq` words during `UiOn` and restores the game's rate on `UiTurnOff`. `DpsPresets.Save` serializes `DpsPreset.DpsPresetFields` from `Settings`; loading restores each field (or its default via `DpsReset.ResetPut`) and matches GPose pairs by actor name.
+**Data flow.** `HoleSpots.World` transforms a `DpsHole` from pelvis, chest, or head bone space into world coordinates for `DpsBender`, `Oral`, `ToyPosing`, and fluids. `DpsSpeeds` computes one group speed from synced `dsp`/`dsq` words during `UiOn` and restores the game's rate on `UiTurnOff`. `DpsPresets.Save` serializes `DpsPreset.DpsPresetFields` from `Settings`; loading restores each field (or its default via `DpsReset.ResetPut`), and a preset picked by hand also finds its GPose pairs again, by identity (`PresetKeys`) or else by name.
+
+**Presets and actors.** Loading or saving a preset by hand ties it to whoever is being edited (`PresetMemory.Tie`): each is tied to one preset of each kind, and any number may share one. An identity that is only a memory address (a clone without a name) is never written. The preset lists follow whoever is being edited. When an actor is first edited, `ActorSettings` asks both kinds to load the one it had (`AutoLoad`: settings only, never pairs). For yourself, once your character is there, nothing is loaded over your saved settings: the preset last put into them is only shown as on. A preset is shown as on only while the settings it went into are still theirs. Removing an actor forgets what it had last; a clone made after it takes its name but not its preset. IPC loads and saves tie nothing.
+
+GPose makes no difference to your own presets: you are yourself there, and one picked or saved by hand stays when it ends (`PresetMemory.Keep`), though other changes made there are put back. One loaded over IPC is GPose's only, and is shown as on only until then.
 
 **Lifetime.** Constructed in `Plugin.cs`. Each `Bones` frame, `LineUps.Render` and `SceneAligns.Render` measure unposed alignment before plugin bone writes. Each `UiOn` frame, `DpsPick`, `DpsSpeeds`, `DpsRates`, `LineUps.Update`, and `SceneAligns.Update` run.
 
@@ -150,11 +155,19 @@ This group drives stroking and fingering hand motions, idle resting hands during
 
 **Data flow.** During `UiOn`, `HandDps.UpdateHandDps` creates and updates `HandHold` grips in `Holds` ([people.md](people.md)), publishes `Scene.Strokes`, and feeds `OwnToys.ToyStrokeNote`. `Oral.UpdateOral` publishes `Scene.Mouths`. During `Bones`, `Oral.Apply` runs inside `kiss: pose` before `DpsBender.Apply` so the shaft bends to the moved mouth; `OpenMouths.Apply` runs in `mouth` after faces. `Jiggles.Note` invokes `MouthSounds.Stroke` on mouth stroke reversals, which plays audio via `Sounds` and notifies `Faces.Impact` and `Voices.Impact`.
 
+**Hand strokes.** Amount requests a fraction of the full length (60% requests 58.8%). Base clearance and the second hand cap the travel. Against each other splits that travel in half. Linked hands edit the left speed in either tab, and the left amount when on the same target. Pairs receive the original amount. Automatic grip defaults on for each hand. Turning it off restores that hand's saved Grip from and Thumb toward. The plain and measured fits use the same lateral shift after locating the ring. The measured search weighs the chosen elbow swing and sends the fitted pose for replay.
+
+**Hand contact.** Both the local and paired grasps use APE's sliding tube. The outer fingers keep their wrap over the ends and the last bends stay while the pressure still fits. The table grip keeps its width through small measurement changes and offers the last curl to the contact test. The arm and the hand as a whole still follow the stroke.
+
+**Paired animations.** While another plugin's animation holds both (`AnimationSync.AnimHeld`), it places the bodies and moves the mouth. `Oral` gives up leaning and kneeling as soon as the animation takes both actors, including while a previous contact is easing out. The shaft still bends to the mouth, and a lick keeps its tongue and sounds. Without such a plugin, a lick does the same for two on one spot, and a bob kneels nobody there. A kneel already begun ends once the animation itself has brought the mouth down.
+
+**Mouth contact.** `Oral` gives `Leaning` the configured entry from `HoleSpots.World`. The legs aim at mid-stroke. When a hand has already brought the body down, `Oral` asks APE on approach whether a nearby target fits at kneeling height. A high target can still use a squat. The knees can still change their destination before touchdown. On the knees the face turns far enough for the deeper end, then the back carries the stroke while the head keeps its direction. `OralBobDepth` checks the resulting opening once the legs have settled. The wheel takes over at the player's chosen height, even if that leaves some depth out of reach. In a lick the nod moves the target and the sway goes into the back shape before fitting the lips.
+
 **Lifetime.** Constructed in `Plugin.cs`. Each frame `Oral`, `StrokeFollow`, `OpenMouths`, and `TongueRig` step in `Bones`, while `HandDps`, `RestingHands`, `MouthSounds`, and `HandDpsEdit` step in `UiOn`. Ending a link releases its hand holds through `HandHold.LetGo`.
 
 **Guards and failure modes.** `Oral` defers when `Kissing.InPose` owns the actor or the target is out of kneeling reach. `OpenMouths` and `TongueRig` guard against missing facial bones and Lalafell actors. `MouthSounds` skips `Tally` and giver moans when the penetrating shaft is a stand-in (`ToyPosing.IsStandIn`).
 
-**Test suites.** `HandDps`, `DpsBend`, `Sound`, `Skeleton`.
+**Test suites.** `HandDps`, `DpsBend`, `Replay`, `Leaning`, `KissHands`, `Sound`, `Skeleton`.
 
 ---
 
@@ -204,6 +217,8 @@ This group runs giver, receiver, solo, and shared climaxes, draws the floating h
 
 **Guards and failure modes.** `HeartCumBusy` prevents overlapping climaxes from restarting an in-progress wave. Outside GPose, `HeartGposeActor` redirects heart actions to an Actor Control character (`Actors.Controlled` in `source/Actors.cs`) without syncing personal climax state. `ClimaxHearts.HeartCan` masks queued IPC presses against currently valid actions before running them.
 
+Your manual Cum button emits visible shots while another plugin places your actor. The shared climax sequence still uses the DPS spot to decide whether fluid stays inside.
+
 **Test suites.** `OwnClimax`, `StopAll`, `FrameSteps`.
 
 ---
@@ -223,11 +238,12 @@ All liquids render on stand-in models via `PropModels` and `StandInLooks` ([prop
 | `CumEyes` | `source/CumEyes.cs` | Eyelid closing when fluid lands near an actor's eyes. |
 | `CumGroup` | `source/CumGroup.cs` | Group shot target selection and sync (`cgr`, legacy `cg`). |
 | `KeptFluid` | `source/CumKeep.cs` | Persistent cum lifecycle, cleanup queues, and floor sweeping integration. |
+| `FloorDrops` | `source/FloorDrops.cs` | Merges matching shots across adjacent 4 m cells up to a 20 cm base width. |
 | `KeptStore` | `source/KeptStore.cs` | Bounded storage of kept blobs and strands grouped by body owner or floor cell. |
 | `KeptOwners` | `source/KeptOwners.cs` | Stable owner IDs mapping bodies across redraws and `UpdateKeptOwners` lookups. |
 | `KeptDrawing` | `source/KeptDrawing.cs` | Stand-in allocation, outfit-change re-anchoring, and bone placement for kept cum. |
 | `KeptFluidSync`, `KeptSyncBytes` | `source/CumKeepSync.cs` | Paged binary serialization and sync of kept body cum (`kcv`, `kcp`, `kcr`). |
-| `Flood` | `source/CumFlood.cs` | Push-out flood streams and pool (`fd`). |
+| `Flood` | `source/CumFlood.cs` | Push-out streams and pools (`fd`, optional `fd2`). |
 | `Drips` | `source/DripTest.cs` | Filled-hole dripping (`hd`) and dev drip tests. |
 | `Puddles`, `DripPool` | `source/DripPuddle.cs` | Growing floor puddles under dripping holes and sync (`pdl`). |
 | `PullOutRope` | `source/CumPullOut.cs` | Trailing strand formed when a shaft pulls out of a filled hole. |
@@ -244,6 +260,16 @@ All liquids render on stand-in models via `PropModels` and `StandInLooks` ([prop
 **Tip drips.** The blue marker uses the final pose, while the hanging drip starts before Customize+ runs. Each active tip drip has a `DripAnchor`. It measures how the last bone's scale and rotation change between `Bones` and `Drawn`. On the next frame it applies that change to the offset from the joint to the picked or measured point. The existing tip correction handles translation.
 
 The first frame uses the current pose, as does a frame after a missing or invalid sample or a change of character, skeleton or bone. Each viewer measures the tip locally. The correction sends no pair data, so an older client can still show the gap.
+
+**Dynamic filling.** DPS → Liquids → Dynamic filling controls both spots. `FillLevels` tracks local front and rear amounts separately. `Climaxes.StartOther` adds 50 times the source's synced Amount once per spot. The default multiplier is 2. `PullOutRope` reuses actual insertion for the drip clock and withdrawal delay. A drip cycle costs five units only if it starts. While a spot holds fluid, its timer replaces the original use timer. Changing modes, logging out or choosing Clean up all clears the levels. Changing scenes and cleaning the body leave them intact. GPose actors keep their own original controls.
+
+In `/slappy dps dev`, Dynamic filling edits the live levels. Simulate block affects only the drip clock and overflow delay, never the physical pull-out strand. Closing the panel removes simulated blocks. Added fluid remains and can cause normal synced drips and releases.
+
+Hover Push out at the heart to open `FillPanel`. A tap queues 50 units and holding extends the same release. `Flood` consumes 100 units each second, with one stream active at a time. `Bellies` combines the two curves locally and sends the resulting shape in 5% steps, capped at 105%. The sliders stay local.
+
+**Floor lifetime.** DPS → Liquids → Fade floor fluids is local and on by default. Droplets, ropes and pools have separate nominal lifetimes (15, 20 and 30 minutes, adjustable from 1 minute to twice each default). Size and a stable per-piece offset vary them. After the first half, `FloorFade` samples size once a second and the drawing interpolates between samples. Fading pieces have low priority. A merging drop adds to the remaining area and resets the pool clock. Repeated reports of an unchanged remote puddle do not restart it. Body marks and strangers' existing timeouts are unaffected.
+
+**Local limits.** On overflow the least recently updated piece of the lowest rank goes first, separately for blobs and ropes. Your own marks start high, other bodies and pools in the middle, loose floor pieces and strangers low. Pieces lose a rank at 10 and 20 minutes. The current outgoing selection keeps its high rank unless the shooter was a stranger. Received body snapshots bypass local eviction. Only ordinary floor shots of the same shooter and look can merge. Sum the two ellipse radii along the line between centres and allow a 1 cm gap. Height tolerance is 20/35 of the horizontal centre distance, clamped to 1–4 cm. Their areas add, retaining the older ellipse's aspect and floor height. Drip and push-out pools keep their own growth rules.
 
 **Data flow.** A climax, hand milking (`MilkKey`), push-out button (`Flood.FloodStart`), pull-out (`PullOutRope`), or active face (`Drool.OnFace`) starts a simulation. During `Bones`, each liquid resolves world origins from `ShaftOpening`, `HoleSpots`, `FluidPick.FluidSpotNow`, or `DroolMesh.DroolVertex`, steps its physics, asks `PropModels.StandInFor` for its stand-in, and writes bone transforms via `PutShotBone` and `PutTubeBone`. Settled hits move from `Shots` into `KeptFluid` (`KeptStore`) and sync to pairs via `KeptFluidSync`; remote cleanups arrive through `ClimaxHearts.ReceiveCleanSync` (`cc`).
 
@@ -339,7 +365,7 @@ All eight frame step lists (`Tick`, `Bones`, `Drawn`, `UiFirst`, `UiTurnOff`, `U
 | `jg`, `jgd`, `jgs`, `jgr`, `mo`, `ho`, `hg`, `bf`, `tj` | `JiggleSync`, `Bellies` | `source/Jiggle.cs`, `source/React.cs`, `source/BellyFill.cs` | Jiggle strengths/styles, belly depth/fill, body recoil, mouth/oral/BJ audio, hole open/gape, and titjob tuning. |
 | `mn`, `pl` | `Voices`, `Plaps` | `source/Voices.cs`, `source/Plaps.cs` | Moan voice bank/volume/rate and plap sound family/boost/echo. |
 | `cx`, `cl`, `cla`, `cgr` (`cg`), `ssq`, `rc`, `cc` | `Climaxes`, `ClimaxHearts` | `source/Climax.cs`, `source/ReceiverClimax.cs`, `source/SoloClimax.cs`, `source/ClimaxHeart.cs` | Heart press, climax start/inside, aimed cum, group shots, solo sequence, receiver climax, and clean-up counter. |
-| `cs`, `csp`, `fd`, `hd`, `lq`, `pdl`, `kcv`, `kcp`, `kcr` | `FluidLooks`, `Flood`, `Drips`, `Jets`, `Puddles`, `KeptFluidSync` | `source/CumStyle.cs`, `source/CumFlood.cs`, `source/DripTest.cs`, `source/FluidSync.cs`, `source/DripPuddle.cs`, `source/CumKeepSync.cs` | Cum style/splats, flood push-out, hole drips, squirt/milk starts and look, puddles, and packed kept-cum pieces. |
+| `cs`, `csp`, `fd`, `fd2`, `hd`, `lq`, `pdl`, `kcv`, `kcp`, `kcr` | `FluidLooks`, `Flood`, `Drips`, `Jets`, `Puddles`, `KeptFluidSync` | `source/CumStyle.cs`, `source/CumFlood.cs`, `source/DripTest.cs`, `source/FluidSync.cs`, `source/DripPuddle.cs`, `source/CumKeepSync.cs` | Cum style/splats, flood push-out, hole drips, squirt/milk starts and look, puddles, and packed kept-cum pieces. |
 | `gt`, `mk` | `GrabTits`, `MilkKey` | `source/GrabTits.cs`, `source/MilkKey.cs` | Grab Tits target and climax counter; breasts currently milked by hand. |
 | `rtg`, `rtp`, `rts`, `rtr`, `rtk`, `rtn` | `ToyRemoteSync`, `ToyRemote` | `source/RemoteToy.cs` | Wearable toy gear, position offsets, body shake strength, active remote control, and remote accepts/denies. |
 | `tyb`, `tyw`, `tyk`, `tya` | `Toybox` | `source/ToyBox.cs` | Held Toybox toys per hand, elbow swing, allowed toy targets, and toy consent requests. |

@@ -10,7 +10,7 @@ internal sealed class SlashCommands(SlashCommands.Windows windows, SlashCommands
     SwitchCommands switchCommands, DpsCommands dpsCommands, LeashCommands leashCommands, LeashYanks leashYanks, ClimaxHearts hearts, CumGroup cumGroup, Jets jets, InteractionStop interactionStop,
     StatusNotes statusNotes, CharacterStatus characterStatus, QuickBar quickBar, Phone phone, PhoneSnap phoneSnap, Signs signs, Undressing undressing, UndressControls undressControls,
     OwnToys ownToys, Fight fight, Tumbling tumbling, Throwing throwing, Tipsiness tipsiness, HoldHandsKey holdHandsKey, Carrying carrying, TailDrag tailDrag, KissControls kissControls,
-    LineUps lineUps, Hugging hugging, GrabTits grabTits) {
+    LineUps lineUps, Hugging hugging, GrabTits grabTits, GameHub games) {
     /// <summary>The windows they open.</summary>
     internal sealed record Windows(SettingsWindow Main, Window Options, Window Intro, Window Dangle, Window Faces, Window Signs, Window Props, Window Games, QuickBarWindow QuickBar, Window Dps,
         GposeWindow Gpose, RemoteToyWindow RemoteToy);
@@ -111,7 +111,7 @@ internal sealed class SlashCommands(SlashCommands.Windows windows, SlashCommands
                 case Verb.Unleash: leashCommands.UnleashCommand(); return;
                 case Verb.Leash: leashCommands.LeashCommand(rest.Length == 0 ? null : rest); return;
                 case Verb.Phone: phone.Toggle(); return;
-                case Verb.ChangePose: leashCommands.ChangePose(); return;
+                case Verb.ChangePose: if(!games.Around.SitsOtherwise()) leashCommands.ChangePose(); return;
                 case Verb.Carry: carrying.CarryCommand(); return;
                 case Verb.Tail: tailDrag.Command(); return;
                 case Verb.Kiss: kissControls.Start(); return;
@@ -127,6 +127,6 @@ internal sealed class SlashCommands(SlashCommands.Windows windows, SlashCommands
                 case Verb.Window: windows.Main.Toggle(); return;
             }
         }
-        Chat.Print("[Slappy & Grabby] 常用命令：/slappy 主界面；/slappy settings 打开设置；/slappy games 小游戏（赛车/台球/扑克/象棋等）；/slappy props RP 道具；/slappy bar 快捷栏；/slappy status [名称|off] 名牌状态；/slappy throw [target] / drop 投掷或丢下道具；/slappy caffeine [毫克|off] 咖啡因；/slappy face [名称] 待机表情；/slappy signs [off] / sign <名称> 手势；/slappy leash [材质] 牵引绳；/slappy leashes 牵引列表；/slappy phone 手机；/slappy photo 拍照；/slappy cpose 切换姿势；/slappy carry / carries 抱起；/slappy tail 牵尾拖动；/slappy kiss [target] 亲吻；/slappy hug 拥抱；/slappy balloon 气球；/slappy hold 牵手；/slappy yank 猛拉牵引绳；/slappy unleash 脱离牵引绳；/slappy move 拖动状态提示；/slappy dangle 布娃娃；/slappy gpose 集体动作；/slappy dps / top / bot / animsync DPS 互动；/slappy remote [stop] 玩具遥控；/slappy fight [leave] 打斗；/slappy redress / dress target 穿回衣物；/slappy toys on|off|stop 开关或急停设备；/slappy on|off|toggle 插件开关；/slappy stop 松开一切；/slappy intro 首次引导；/slappy debug 调试日志；/slappy mark 标记支持日志（在设置 > 诊断信息中保存）。");
+        Chat.Print("[Slappy & Grabby] 常用命令：/slappy 主界面；/slappy settings 打开设置；/slappy games 小游戏（赛车/台球/扑克/象棋等）；/slappy props RP 道具；/slappy bar 快捷栏；/slappy status [名称|off] 名牌状态；/slappy throw [target] / drop 投掷或丢下道具；/slappy caffeine [毫克|off] 咖啡因；/slappy face [名称] 待机表情；/slappy signs [off] / sign <名称> 手势；/slappy leash [材质] 牵引绳；/slappy leashes 牵引列表；/slappy phone 手机；/slappy photo 拍照；/slappy cpose 切换坐姿/牵引/牵手/抱姿；/slappy carry / carries 抱起；/slappy tail 牵尾拖动；/slappy kiss [target] 亲吻；/slappy hug 拥抱；/slappy balloon 气球；/slappy hold 牵手；/slappy yank 猛拉牵引绳；/slappy unleash 脱离牵引绳；/slappy move 拖动状态提示；/slappy dangle 布娃娃；/slappy gpose 集体动作；/slappy dps / top / bot / animsync DPS 互动；/slappy remote [stop] 玩具遥控；/slappy fight [leave] 打斗；/slappy redress / dress target 穿回衣物；/slappy toys on|off|stop 开关或急停设备；/slappy on|off|toggle 插件开关；/slappy stop 松开一切；/slappy intro 首次引导；/slappy debug 调试日志；/slappy mark 标记支持日志（在设置 > 诊断信息中保存）。");
     }
 }

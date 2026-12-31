@@ -18,8 +18,9 @@ public sealed class Settings : IPluginConfiguration {
     public List<string>? Migrated;               // (what was done once to these by a newer version, by name: Migrations.cs)
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
-    public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
-    public int GroupKey = (int)VirtualKey.CONTROL; // hold this instead to grab / slap both cheeks or both breasts at once
+    public bool AutoTargetNewActors = false;      // GPose: make a newly spawned clone or MCDF actor the camera target
+    public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start). 0 = not set
+    public int GroupKey = (int)VirtualKey.CONTROL; // hold this instead to grab / slap both cheeks or both breasts at once. 0 = not set
     public int HandLockKey = (int)VirtualKey.L;                     // press: your hands stay where they hold (again: let go). 0 = not set
     public bool ChatMuted;                      // the plugin's own chat lines off (General tab: Turn off Slappy chat messages)
     public bool DebugLog;                       // logging on (/slappy debug, or the dev window) - off by default: nothing logged but errors
@@ -93,6 +94,12 @@ public sealed class Settings : IPluginConfiguration {
     public bool RpPoolWalks = true, RpPoolLeft;   // (...round the table to your shot by itself; left-handed)
     public System.Numerics.Vector2 RpPoolAt = new(-1, -1);
     public bool RpCardHosted, RpWheelHosted, RpCardEye, RpCardAbove, RpCardWalks = true, RpCardPlayers = true;   // (card tables: you deal at poker; through your own eyes; to your seat by itself)
+    public float RpPoolSize = 1;                // (...a pool)
+    public bool RpRooms = true;                 // (under water, in steam: seen on your own screen)
+    public bool RpWetSkin = true;               // (wet skin out of the water, sweat in a sauna)
+    public Dictionary<string, float>? RpSizes;  // (what else there is to put up, by its type: 1 to 2)
+    public int RpSaunaWalls;                    // (a sauna's walls, on your own screen: 0 out of the way while you're sat in it, 1 always, 2 never)
+    public float RpTubSize = 1;                 // (how big a hot tub of yours comes: 1 to 2)
     public float RpCardSize = 1, RpBoardSize = 1;   // (how big a card table or a wheel, a board of yours comes: 1 to 2, TableSizing.cs)
     public long RpCardMin = 1_000_000, RpCardMost, RpCardBig, RpCardBank;
     public int RpCardSecs;                        // (how long a turn or the betting may take; 0: as long as that game usually gives, over 45: no limit)
@@ -116,7 +123,7 @@ public sealed class Settings : IPluginConfiguration {
     public float RpLipAt, RpLollyAt;              // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right. The other: a lollipop)
     public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: PropSmoke.cs)
     public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
-    public float RpPuffs = 1;                   // (RP props: how often one that's puffed on by itself is: 1 as it is, 2 twice as often)
+    public float RpPuffs = .5f;                 // (RP props: how often one that's puffed on by itself is: 1 as it was, .5 as people really do)
     public float RpLife = 1;                    // (RP props: how much a hand that only holds one moves by itself, 0 to 2)
     public bool ShowPosePreview = true;         // (a sign's or a toy's hand lit itself, to move it by - HandleGhost.cs; off: a circle)
     public bool DrawInPicture = true;           // (all of ours that's drawn in the game's picture: previews, smoke, pours, the drunk screen - OverlayGate.cs)
@@ -164,6 +171,7 @@ public sealed class Settings : IPluginConfiguration {
     public float EarRadius = 0.01f;
     public float PenisFit = 1f;
     public bool MoreArmExamples = true;         // the elbow: the worked-out example arms used too, where no posed one is near (hips, thighs, shoulders from the side...)
+    public bool ContactArms = false;           // (read by nothing any more: there is one arm solver)
     public bool SteadyElbows = false;           // a held arm's elbow kept where it was (turned with your upper body), not wherever the animation swings it
     public bool PenisAdaptiveGrip = true;      // the penis grip made for where the arm comes from (else the one grip from the animation)
     public float PenisGripTilt = 15f;           // (degrees) the hand slanted along the shaft, the thumb's way
@@ -314,12 +322,19 @@ public sealed class Settings : IPluginConfiguration {
     public float MoanVolume = 1f;               // ...this loud (up to 2)
     public bool IntroSeen;                      // the introduction (IntroWindow.cs) skipped or done: never shown again
     public HandStroke[] HandStrokes = { new(), new() };
+    public bool[] HandAutoGrip = [true, true];   // left, right: choose the side and thumb without changing saved choices
+    public bool[] HandFingerCurl = [false, false];   // left, right: curl two fingers from the front
     public int HandTiming;                      // ...two hands stroking: 0 each on its own, 1 in sync, 2 against each other
     public List<CageSetup> Cages = new();       // gear pieces set up as chastity cages (Cages.cs)
     public bool CageSquirt;                     // ...coming in one: it squirts out of the hole instead of cum
     public int CageSquirtStyle;                 // ...as a stream (0) or a splash (1)
     public List<HolePreset>? HolePresets = new();   // hole presets: the three spots by name (HolePresets.cs)
     public List<DpsPreset>? DpsPresets = new();   // DPS presets, by name (DpsPresets.cs)   // a hand DPS (HandDps.cs): each hand's own strokes - left, right
+    public Dictionary<string, string> DpsPresetLastByActor = new();   // who someone is (PresetKeys.cs) - the DPS preset last loaded or saved for them
+    public Dictionary<string, string> HolePresetLastByActor = new();   // ...the hole preset last loaded or saved for them
+    public string DpsPresetLast = string.Empty;     // ...and the one last put into your own saved settings
+    public string HolePresetLast = string.Empty;
+    public Dictionary<string, string> SceneRoleByActor = new();   // ...giver or receiver in the actors' table, as they last had it (SceneRoles.cs)
     public bool AutoAlign = true;              // Give / Receive: lined up first (SimpleHeels) and the animations started over together - off: neither
     public bool FacesOn = true;                 // reactive faces in a DPS (Faces.cs)...
     public float FaceStrength = 1f;             // ...this strong (0 to 1.5)
@@ -397,6 +412,11 @@ public sealed class Settings : IPluginConfiguration {
     public bool CumSplats = true;                     // (...how it looks: smooth blobs and ropes - or gobs with fingers, thrown-off droplets, uneven ropes)
     public bool CumDroplets = true;              // (...droplets with the ropes - off: ropes only)
     public bool CumOn = true;                    // (off: no cum at all on your screen - yours or anyone's: no shots, gush, drips, puddles, leftovers)
+    public bool DynamicFilling = true;          // local reservoirs, measured releases and drips
+    public bool FrontBellyFills;
+    public float FrontFillStrength = .5f, RearFillStrength = 1f; // local fractions of full swell
+    public bool FadeFloorFluids = true;           // local only, nominal lifetimes below in minutes
+    public int FloorDropMinutes = FloorFade.DropMinutes, FloorRopeMinutes = FloorFade.RopeMinutes, FloorPoolMinutes = FloorFade.PoolMinutes;
     public float CumSurfaceOffset = -2f;          // (...what someone's lying on, taken as a floor: this much higher / lower - cm)            // (...the drip puddle's widest - cm across)                 // (...settled cum kept till a zone change - drawn near the camera only)
     public float CumAmount = 2f;                 // (...how much: blobs, strands and thickness - 1 as it was)
     public float CumSpread = 0.75f;               // (...how scattered: 0 straight, 1 all over)

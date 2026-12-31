@@ -65,7 +65,7 @@ internal static unsafe partial class Program {
         foreach(var (upper, lower, high) in new[] { (1f, 1f, 0f), (1f, 1f, .11f), (1.18f, 1.18f, 0f), (1.30f, 1.22f, .11f) }) {
             shoes = high; stands = Stood; var item = Up("rp_bike", Stood + new Vector3(0, 0, 1)); Frames(3); Party.Rides.Click(item); Till(6, () => (bool)Party.Rides.Rides_(me));
             var legs = Headless.Field(h.Call("BodyFor", me)!.GetType(), "Legs")!.GetValue(h.Call("BodyFor", me))!; var up = new Vector3(0, (upper + lower - 2) * .42f, 0);
-            Vector3[] seen = new Vector3[6]; string[] names = ["j_asi_a_l", "j_asi_b_l", "j_asi_d_l", "j_asi_a_r", "j_asi_b_r", "j_asi_d_r"]; float knee = -9, foot = 0, reach = 0; var n = 0;
+            Vector3[] seen = new Vector3[6]; string[] names = ["j_asi_a_l", "j_asi_b_l", "j_asi_d_l", "j_asi_a_r", "j_asi_b_r", "j_asi_d_r"]; float knee = -9, foot = 0, reach = 0, wheels = 0; var n = 0;
             for(var i = 0; i < 200; i++) {
                 stands += new Vector3(0, 0, .05f); Frame();
                 // (as it's left, and as it'd be drawn)
@@ -76,16 +76,33 @@ internal static unsafe partial class Program {
                 }
                 legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left, (int)h.Get("renderFrame")!]); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]);
                 if(i < 120) continue; n++;
+                // (whatever their legs are and their shoes: its wheels on the ground, they come down to it)
+                foreach(var one in new[] { 0, 1 }) { float[] w = item.P.Rig.Wheels[one]; var under = (Vector3)item.P.Grip.At + Vector3.Transform((new Vector3(w[0], w[1], w[2] - w[3]) - (Vector3)item.P.Rig.Anchor) * (float)item.P.Size, (Quaternion)item.P.Grip.Turn); wheels = MathF.Max(wheels, MathF.Abs(under.Y - stands.Y)); }
                 // (how far over the hips the higher knee gets, by the thigh; how far the foot's joint is from its pedal, by what it is with legs as made)
                 float thigh = Vector3.Distance(seen[0], seen[1]); knee = MathF.Max(knee, MathF.Max(seen[1].Y - seen[0].Y, seen[4].Y - seen[3].Y) / thigh);
                 dynamic r = Party.Rides.Riders[me]; Vector3 barAt = r.Shape.Bars; reach = MathF.Max(reach, Vector3.Distance(Made(item, At("j_naka_a_l")), (Vector3)r.Shape.HeadFoot + Vector3.Transform(barAt - (Vector3)r.Shape.HeadFoot, Quaternion.CreateFromAxisAngle((Vector3)r.Shape.HeadWay, (float)r.Motion.Steer))) * (float)item.P.Size); float[] crank = item.P.Rig.Crank; float turns = r.Motion.Cranks; var (sn, cs) = MathF.SinCos(turns); float size = item.P.Size;
                 for(var s = 0; s < 2; s++) { var way = s == 0 ? -1f : 1; var pedal = new Vector3(crank[0] + way * crank[3] * cs, s == 0 ? crank[4] : -crank[4], crank[2] - way * crank[3] * sn); var at = Made(item, World(seen[s * 3 + 2])); foot = MathF.Max(foot, MathF.Abs(Vector3.Distance(at, pedal) * size - high - .125f)); }
             }
             heights.Add(($"legs {upper:0.00} {lower:0.00}, shoes {high}", knee, foot)); if(looks) Console.WriteLine($"     {heights[^1].What}: knee {knee * 100:0} % of the thigh over the hip, foot off by {foot * 1000:0} mm, ride {(float)item.P.Size:0.00}, hands off the bars {(reach - up.Y) * 1000:0} mm, post {(float)((dynamic)Party.Rides.Riders[me]).Pose.Post:0.000}");
+            if(looks) Console.WriteLine($"     its wheels {wheels * 1000:0} mm off the ground"); Check(wheels < .02f, $"bicycle, legs {upper:0.00} {lower:0.00}, shoes {high}: it's off the ground", wheels);
             Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
         }
         foreach(var (what, knee, foot) in heights) { Check(knee < heights[0].Knee + .16f, "bicycle, " + what + ": the knees come up too high", $"{knee:0.00}, as made {heights[0].Knee:0.00}"); Check(foot < heights[0].Foot + .03f, "bicycle, " + what + ": the feet aren't on the pedals", $"{foot * 1000:0} mm, as made {heights[0].Foot * 1000:0}"); }
         shoes = 0; stands = Stood; Frames(3);
+    }
+
+    /// <summary>Whom they've picked: their head goes there while they ride, and back to the road after.</summary>
+    private static void LooksRiding() {
+        _ = Party; foreach(var type in new[] { "rp_bike", "rp_scooter", "rp_skateboard" }) {
+            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, 1)); Frames(3); Party.Rides.Click(item); Till(6, () => (bool)Party.Rides.Rides_(me)); Frames(40); var road = Ahead("j_kao"); var worst = 0f; var face = 0f; var jerk = 0f; var had = road;
+            foreach(var round in new[] { -1f, -.5f, .5f, 1f }) {
+                Vector3 to = default; for(var i = 0; i < 100; i++) { stands += new Vector3(0, 0, .04f); to = Drawn("j_kao") + Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, round)) * 4; Sights(to); Frame(); var now = Ahead("j_kao"); jerk = MathF.Max(jerk, MathF.Acos(Math.Clamp(Vector3.Dot(had, now), -1, 1))); had = now; face = MathF.Max(face, FaceOff()); }
+                var off = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(to - Drawn("j_kao")), Ahead("j_kao")), -1, 1)); worst = MathF.Max(worst, off); if(looks) Console.WriteLine($"     {type}, {round * 57.3f:0} deg round: off by {off * 57.3f:0} deg");
+            }
+            Check(worst < .6f, type + ": the head isn't turned to whom they've picked", worst * 57.3f); Check(face < .003f, type + ": the face isn't on the head", face); Check(jerk < .12f, type + ": the head jerks round", jerk * 57.3f); Sights(null); for(var i = 0; i < 120; i++) { stands += new Vector3(0, 0, .04f); Frame(); } Check(Vector3.Dot(road, Ahead("j_kao")) > .95f, type + ": it doesn't look at the road again", Ahead("j_kao"));
+            Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
+        }
+        stands = Stood; Frames(3); void Sights(Vector3? at) => Party.Rides.Riders[me].Looks = at;
     }
 
     private static void RidingSeen() {
@@ -147,11 +164,47 @@ internal static unsafe partial class Program {
 
     private static void Cuffed() { _ = Party;
         var item = props.Equip(me, 1, "rp_handcuffs", 1f); item.Key = "ABCDEF0199"; item.Shown = true; Frames(30); Party.Cuffs.PutOn(item, true); Frames(90); Check((bool)Party.Cuffs.Has(me), "on"); Check(Finite(), "a body that's nowhere"); Check(Told("cuff", d => d[0].GetString() == "ABCDEF0199" && d[1].GetInt32() == 1), "told of", Said());
-        Party.Cuffs.TakeOff(); Frames(5); Check(!(bool)Party.Cuffs.Any && !Said().TryGetProperty("cuff", out _), "off again"); Gone(item); Frames(5);
+        // (an arm that Customize+ turns once it's posed: the cuffs go round it where it's drawn, and the hands still come together)
+        foreach(var behind in new[] { false, true }) {
+            if((bool)Party.Cuffs.Behind != behind) Party.Cuffs.Turn(); Frames(120); var straight = Vector3.Distance(Seen("j_te_l", 0), Seen("j_te_r", 0)); for(var i = 0; i < 150; i++) { Frame(); Seen("j_te_l", 14); }
+            Vector3 left = Seen("j_te_l", 14), right = Seen("j_te_r", 14); var apart = Vector3.Distance(left, right); if(looks) Console.WriteLine($"     cuffed, {(behind ? "behind" : "in front")}: the wrists {straight * 100:0.0} cm apart, with a turned arm {apart * 100:0.0}, posed {Vector3.Distance(At("j_te_l"), At("j_te_r")) * 100:0.0}");
+            Check(straight > .10f, "the hands go through each other", straight); Check(MathF.Abs(apart - straight) < .03f, "a turned arm: the wrists aren't together", $"{apart} {straight}"); Vector3 ring = Ring(item, 0); Check(Vector3.Distance(ring, left) < .05f, "a turned arm: the cuff isn't round it", Vector3.Distance(ring, left)); Frames(3);
+        }
+        // moved by its handle
+        h.Setting("RpCuffUp", 0f); Frames(60); var low = At("j_te_l").Y; h.Setting("RpCuffUp", 1f); Frames(90); Check(At("j_te_l").Y > low + .06f, "not higher", At("j_te_l").Y - low); h.Setting("RpCuffUp", 0f);
+        // the chain: from eye to eye, each link in the next, however near or far the wrists are
+        foreach(var far in new[] { 0f, .5f, 1f }) foreach(var behind in new[] { false, true }) { h.Setting("RpCuffApart", far); if((bool)Party.Cuffs.Behind != behind) Party.Cuffs.Turn(); Frames(100); float[] c = Chain(item); var off = Enumerable.Range(0, 4).Max(i => c[i]); if(looks) Console.WriteLine($"     chain, {far:0.0} apart{(behind ? " behind" : "")}: {string.Join(" ", c.Select(x => $"{x * 1000:0.0}"))} mm"); Check(off < .0155f * (float)item.P.Size * (c[4] > 1.01f ? c[4] : 1), "the chain's in pieces", off); }
+        h.Setting("RpCuffApart", 0f);
+        // bent over: dragged down in the world they go down, and in to their back; and all of it back again
+        if(!(bool)Party.Cuffs.Behind) Party.Cuffs.Turn(); sways = () => Bent(1.45f); Frames(120); var high = At("j_te_l").Y; for(var i = 0; i < 40; i++) { Party.Cuffs.Drag(new Vector3(0, -.01f, 0)); Frame(); } Frames(60); var lower = At("j_te_l").Y; if(looks) Console.WriteLine($"     bent over: the hands {high:0.00} up, dragged down {lower:0.00}"); Check(lower < high - .08f, "bent over: not to be dragged down", $"{high} {lower}");
+        Check((bool)Party.Cuffs.Moved, "moved"); Party.Cuffs.Reset(); Frames(90); Check(!(bool)Party.Cuffs.Moved && MathF.Abs(At("j_te_l").Y - high) < .02f, "put back", At("j_te_l").Y - high); sways = null; Frames(20);
+        Party.Cuffs.TakeOff(); Frames(5); Check(!(bool)Party.Cuffs.Any && !Said().TryGetProperty("cuff", out _), "off again", $"mine {Party.Cuffs.Mine} any {Party.Cuffs.Any} me {Party.Cuffs.Has(me)} pal {Party.Cuffs.Has(pal)} said {Said()} errors {string.Join(";", h.Errors.TakeLast(2))}"); Check(!((IDictionary)h.Get("props.items")!).Contains((long)item.P.Id), "taken off: still about"); Frames(5);
         // (nobody puts them on somebody else: a pair who has yours on, has them on themselves, never you)
         var theirs = Up("rp_handcuffs", There, ours: false); Party.Cuffs.PutOn(theirs, false); Frames(5); Check(!(bool)Party.Cuffs.Has(me), "a pair's aren't put on you"); string key = theirs.Key; for(var i = 0; i < 20; i++) { Tells($",\"cuff\":[\"{key}\",0,0,0,0.5]"); Frame(); }
         Check((bool)Party.Cuffs.Has(pal) && !(bool)Party.Cuffs.Has(me), "theirs, on them alone"); Quiet(); Frames(5); Check(!(bool)Party.Cuffs.Has(pal), "a pair's: off again"); Gone(theirs); Frames(5);
     }
+
+    /// <summary>Told as it's drawn with the left arm turned by so much, as Customize+ would: where that has a bone, the world's.</summary>
+    private static Vector3 Seen(string bone, float degrees) {
+        var body = Headless.Dll.GetTypes().Select(t => t.GetMethod("BodyFor", Headless.Any)).First(m => m != null)!.Invoke(null, [me])!; var legs = Headless.Field(body.GetType(), "Legs")?.GetValue(body) ?? body.GetType().GetProperty("Legs", Headless.Any)!.GetValue(body)!; var n = myPose->ModelPose.Length; var left = new Matrix4x4[n]; int arm = -1, at = -1;
+        for(var i = 0; i < n; i++) { var name = myPose->Skeleton->Bones[i].Name.String; if(name == "j_ude_a_l") arm = i; if(name == bone) at = i; var t = myPose->ModelPose[i].Translation; left[i] = Matrix4x4.CreateTranslation(t.X, t.Y, t.Z); }
+        var drawn = (Matrix4x4[])left.Clone(); var under = new bool[n]; var pin = left[arm].Translation; var by = Quaternion.CreateFromAxisAngle(Vector3.Normalize(new(1, .4f, .2f)), degrees * MathF.PI / 180);
+        for(var i = 0; i < n; i++) { under[i] = i == arm || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(under[i]) drawn[i] = Matrix4x4.CreateTranslation(pin + Vector3.Transform(left[i].Translation - pin, by)); }
+        legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left, frame]); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]); return World(drawn[at].Translation);
+    }
+    /// <summary>All of them bent forward at the hips by so much.</summary>
+    private static void Bent(float by) {
+        int hips = -1; for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == "j_sebo_a") hips = i; if(hips < 0) return; var q = Quaternion.CreateFromAxisAngle(Vector3.UnitX, by); var pin = myPose->ModelPose[hips].Translation; var p0 = new Vector3(pin.X, pin.Y, pin.Z); var under = new bool[myPose->Skeleton->Bones.Length];
+        for(var i = 0; i < under.Length; i++) { under[i] = i == hips || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(!under[i]) continue; var b = myPose->ModelPose.Data + i; var p = p0 + Vector3.Transform(new Vector3(b->Translation.X, b->Translation.Y, b->Translation.Z) - p0, q); var r = Quaternion.Normalize(q * new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W)); (b->Translation.X, b->Translation.Y, b->Translation.Z) = (p.X, p.Y, p.Z); (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (r.X, r.Y, r.Z, r.W); }
+    }
+    /// <summary>How far the ends of the chain are off what they hang in - eye to link, link to link twice, link to eye (metres) - and how far it's drawn out.</summary>
+    private static float[] Chain(dynamic item) {
+        var parts = (Array)(item.DrinkParts is Open o ? o.It! : item.DrinkParts); T Of<T>(int i, string n) => (T)Headless.Field(parts.GetValue(i)!.GetType(), n)!.GetValue(parts.GetValue(i)!)!; var anchor = (Vector3)item.P.Rig.Anchor; float size = item.P.Size; Vector3 grip = item.P.Grip.At;
+        Vector3 On(int i, Vector3 own) => grip + (Of<Vector3>(i, "Offset") + Vector3.Transform(own * Of<Vector3>(i, "Scale"), Of<Quaternion>(i, "Turn")) - anchor) * size; Vector3 End(int i, float s) => On(5 + i, new((i - 1) * .015f + s * .012f, 0, 0));
+        return [Vector3.Distance(On(1, new(-.030f, 0, 0)), End(0, -1)), Vector3.Distance(End(0, 1), End(1, -1)), Vector3.Distance(End(1, 1), End(2, -1)), Vector3.Distance(End(2, 1), On(3, new(.030f, 0, 0))), Of<Vector3>(5, "Scale").X];
+    }
+    /// <summary>Where the middle of that one of a pair of cuffs is, the world's.</summary>
+    private static Vector3 Ring(dynamic item, int side) { float[] hoop = item.P.Rig.Hoops[side]; object part = ((Array)(item.DrinkParts is Open o ? o.It! : item.DrinkParts)).GetValue(1 + 2 * side)!; Vector3 P(string n) => (Vector3)Headless.Field(part.GetType(), n)!.GetValue(part)!; var turn = (Quaternion)Headless.Field(part.GetType(), "Turn")!.GetValue(part)!; var own = P("Offset") + Vector3.Transform(new Vector3(hoop[0], hoop[1], hoop[2]) * P("Scale"), turn); return (Vector3)item.P.Grip.At + (own - (Vector3)item.P.Rig.Anchor) * (float)item.P.Size; }
 
     private static void OnTrays() { _ = Party;
         var tray = Up("rp_tray_wood", Stood + new Vector3(0, .8f, 1)); Frames(10); int seats = tray.P.Rig.Seats.Length; Vector3 at = Open.Kind("Trays").SeatAt(tray, 0);
@@ -187,6 +240,20 @@ internal static unsafe partial class Program {
         Check(Till(40, () => !(bool)doings.Drinks.RpMakingDrink), "ladled"); Check((float)bowl.P.Fill > .8f, "the bowl's full", (float)bowl.P.Fill); Check((float)pot.P.Fill < 1, "out of the pot", (float)pot.P.Fill); Gone(bowl); Gone(pot); Frames(60);
         foreach(var left in Mine("cutlery")) Gone(left); Frames(5);
         var box = props.Equip(me, 1, "rp_nuggets", 1f); box.Key = "ABCDEF0122"; box.Shown = true; Frames(50); int had = box.P.Count; doings.RpUseIt(box, Enum.Parse(Headless.Dll.GetType("SlappyProps.Use")!, "Eat"), 1); Check(Till(30, () => (int)box.P.Count <= had - 2), "two of them eaten without another click", $"{box.P.Count} of {had}"); Gone(box); Frames(3); foreach(var left in Mine("food")) Gone(left); Frames(5);
+    }
+    /// <summary>A cup of noodles eaten: what's lifted out of it never hangs through its bottom, and it lasts a while.</summary>
+    private static void Noodled() {
+        _ = Party; scene = props.Scene; var doings = Open.Of(h.Get("propDoings")!); var cup = props.Equip(me, 1, "rp_noodles", 1f); cup.Key = "ABCDEF0155"; cup.Shown = true; Frames(60); var rig = cup.P.Rig; float[] lifts = rig.Lifts; float bottom = ((float[])rig.Heap)[2], lowest = 9, step = 0; var hung = 0; var anchor = (Vector3)rig.Anchor;
+        doings.RpUseIt(cup, Enum.Parse(Headless.Dll.GetType("SlappyProps.Use")!, "Dine"), 1); var was = new float[(int)lifts[1]];
+        for(var i = 0; i < 60 * 14; i++) {
+            Frame(); var parts = (Array)cup.P.Parts; if((float)cup.P.Works.BiteShown < .5f) { Array.Clear(was); continue; }
+            for(var n = 0; n < (int)lifts[1]; n++) {
+                var part = parts.GetValue((int)lifts[0] + n)!; T Of<T>(string name) => (T)Headless.Field(part.GetType(), name)!.GetValue(part)!; var at = Of<Vector3>("Offset") + Vector3.Transform(new Vector3(0, 0, -n * lifts[2]) * Of<Vector3>("Scale"), Of<Quaternion>("Turn")); if(!float.IsFinite(at.Z)) { Check(false, "a strand that's nowhere"); return; }
+                if(was[n] != 0) step = MathF.Max(step, MathF.Abs(at.Z - was[n])); was[n] = at.Z; if(new Vector2(at.X, at.Y).Length() < .045f) { hung++; lowest = MathF.Min(lowest, at.Z); }
+            }
+        }
+        if(looks) Console.WriteLine($"     noodles: lowest {lowest * 1000:0} mm, the bottom's at {bottom * 1000:0}; at most {step * 1000:0} mm a frame; {(1 - (float)cup.P.Fill) * 100:0} % eaten in 14 s; {hung} looks");
+        Check(hung > 60, "nothing lifted out", hung); Check(lowest > bottom - .003f, "through the bottom", lowest); Check((float)cup.P.Fill is < .95f and > .75f, "eaten too fast, or not at all", (float)cup.P.Fill); Gone(cup); Frames(5); foreach(var left in Mine("cutlery")) Gone(left); Frames(5);
     }
     private static dynamic? Held(string type) { foreach(var one in ((IDictionary)h.Get("props.items")!).Values) { var item = Open.Of(one!); if((string)item.P.Type == type) return item; } return null; }
 

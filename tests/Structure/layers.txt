@@ -8,6 +8,7 @@
   ActorAssignment
   ActorLink
   ActorPreset
+  ActSaid
   AdultOptions
   Always
   AroundSaid
@@ -91,11 +92,14 @@
   FireSound
   FireStyle
   FirstRuns
+  FloorFade
   FrameSteps
   FrameTime
   GameHook
   GameHooks
   GamesSide
+  GardenAct
+  GardenDyes
   GatedLog
   HandSpares
   HandStroke
@@ -106,6 +110,7 @@
   IdleFacePreset
   ILogGate
   Instead
+  IOwnedPreset
   IpcGates
   IpcObjects
   JsonNumbers
@@ -195,9 +200,14 @@
   RetiredModels
   Retries
   Retry
+  RoastSaid
   RouletteRules
+  RoundSquare
   RpOutShown
   ScreenProjection
+  SeatNudge
+  SeatSaid
+  SeatWay
   Services
   Settings
   SettingsStore
@@ -207,6 +217,9 @@
   Someone
   Spare
   SupportLog
+  SwimDoes
+  SwimSaid
+  SwimWay
   SyncCodes
   SyncEndpoint
   SyncPair
@@ -263,6 +276,7 @@
   ArmJoints
   ArmNeeds
   Arms
+  ArmDemand
   ArmsHeldBack
   AudioSessions
   Body
@@ -348,8 +362,10 @@
   RestPrint
   ReverbSet
   Rig
+  RoomSight
   RpArmView
   RpHandForm
+  HandAxes
   ScreenMood
   ShaftBones
   ShaftCurve
@@ -360,6 +376,8 @@
   SitHand
   SitPose
   Skeletons
+  SkinCandidate
+  SkinCandidates
   SkinCloud
   SkinKeeper
   SkinLibrary
@@ -397,6 +415,7 @@
   TripMenus
   TripSheets
   TripTexts
+  TrunkWay
   Unseen
   WornLooks
   Written
@@ -441,13 +460,16 @@
   BallShapes
   BarSips
   Bartending
+  BasinShape
   Bellies
+  BlobSlot
   BodyAims
   BodyProjection
   BodyRoom
   BorrowedCamera
   BoxedGlass
   BreastShape
+  Breath
   Cages
   CameraHold
   CameraWay
@@ -456,6 +478,7 @@
   CardModel
   Carrying
   CarryPoser
+  ChokeSaid
   CleanOf
   ClimaxCapture
   Climaxes
@@ -477,6 +500,7 @@
   CumStyle
   Dangles
   Dining
+  DinnerLaid
   Doings
   DpsActors
   DpsBender
@@ -506,6 +530,7 @@
   Drips
   Drool
   DroolPicking
+  DryHands
   DuoGoal
   DuoKind
   DuoPose
@@ -547,11 +572,15 @@
   FightData
   FightRules
   FightSparring
+  FillLevels
   FireState
   FlameDrag
+  FloatsApart
   Flood
   FloorDebug
+  FloorDrops
   FloorWords
+  WadeSteps
   FluidClean
   FluidLooks
   FluidPick
@@ -559,9 +588,11 @@
   Following
   FxKey
   GameKeyboard
+  GameLids
   GameList
   GameRoom
   GameScreen
+  GardenRig
   GhostRun
   GlassIce
   GlassTops
@@ -792,6 +823,9 @@
   PotBail
   PourState
   PovHead
+  PresetKeys
+  PresetMemories
+  PresetMemory
   Press
   Prop
   PropArms
@@ -810,6 +844,7 @@
   PropFlights
   PropGhost
   PropGround
+  PhoneInUse
   PropHands
   PropHeads
   PropKeys
@@ -833,6 +868,7 @@
   PropScene
   ISceneHands
   ISceneJob
+  SaunaLook
   SceneDishes
   SceneMoves
   ScenePeels
@@ -866,6 +902,7 @@
   Reactions
   RecordedSounds
   RefusedBy
+  ReleasePlan
   RemotePlayer
   CarrySide
   RemoteToyModels
@@ -908,7 +945,13 @@
   SceneArm
   SceneFront
   SceneMath
+  SceneRoles
   SceneSays
+  SeatMotion
+  SeatFree
+  SeatPlace
+  SeatSpots
+  LoungeSpots
   Sequence
   ShaftAfter
   ShaftGrip
@@ -967,6 +1010,7 @@
   StringPhysics
   Strings
   StrokeFollow
+  StrokePose
   StrokeSettings
   StrokeSums
   SupportSessions
@@ -1017,6 +1061,7 @@
   ToySource
   ToyStroke
   Tube
+  TubShape
   Tumble
   TumbleMap
   TumbleRun
@@ -1035,10 +1080,17 @@
   WantedLeash
   WatchPeople
   WatchPoses
+  WaterPoses
   WeaponFollow
   Wearables
   HeldLoop
+  EmoteLoop
+  EmoteRun
+  SeatEmotes
   WholeBody
+  WholeStance
+  LieLife
+  BoneBlend
   Wrists
   WhoseProp
   WornFace
@@ -1047,10 +1099,13 @@
 4 Features, not yet:
 5 Edges:
   ActorPresetsWindow
-  ActorsPanel
+  ActorRowControls
+  ActorSpawnMenu
+  ActorStrip
   ArmSync
   Around
   AroundHud
+  CuffHandle
   BallKeys
   BalloonProps
   BoardBodies
@@ -1064,6 +1119,8 @@
   BubbleButton
   BubbleOut
   CageWindow
+  CampfireProps
+  Campfires
   CardBodies
   CardBones
   CardButtons
@@ -1082,6 +1139,9 @@
   CardWire
   CharacterListWindow
   CharacterStatus
+  ChokeDial
+  ChokeRules
+  Chokes
   ClimaxHearts
   CommandTable
   CommandWords
@@ -1094,6 +1154,7 @@
   DevPanel
   DevRows
   DevWindow
+  DinnerProps
   DpsButtons
   DpsCommands
   DpsConfigWindow
@@ -1118,11 +1179,14 @@
   FetchBubble
   FetchMarks
   FightWindow
+  FillPanel
   FireMenuWindow
   FireProps
   Fireworks
   FitWindow
   Flames
+  FloatProps
+  FluidEvents
   FrameStart
   Game
   GameHub
@@ -1131,6 +1195,7 @@
   GameSpot
   GamesWindow
   GameView
+  GardenActs
   GposeActors
   GposeStyles
   GposeWindow
@@ -1160,6 +1225,7 @@
   LaptopProps
   Laptops
   LeashSync
+  LoungeBodies
   NamedCommands
   NearbyPairs
   NoteStyle
@@ -1188,9 +1254,12 @@
   PoolCamera
   PoolHide
   PoolHud
+  PoolLights
+  PoolLook
   PoolNear
   PoolPlace
   PoolProps
+  Pools
   PoolStance
   PoolTables
   PoolWalk
@@ -1244,8 +1313,15 @@
   Rides
   RideSounds
   RightNow
+  RoomView
+  SaunaProps
+  Saunas
   SeatBodies
+  SeatLaps
+  SeatPanel
+  SeatPoseMenu
   SeatProps
+  SeatShare
   Seats
   ServerInfoBar
   ServerLink
@@ -1268,7 +1344,15 @@
   StatusLine
   StatusNotes
   StatusWindow
+  StringLights
+  StringProps
   SupportSettings
+  SwimBodies
+  GameEffects
+  PoolSide
+  SwimLoops
+  Swimmers
+  SwimProps
   SwitchCommands
   SyncClient
   SyncMessages
@@ -1292,6 +1376,7 @@
   TripLead
   Trips
   TripTies
+  TubLook
   TuningRows
   TuningWindow
   UiTidy
@@ -1299,6 +1384,8 @@
   UndressPage
   WalkSync
   WareProps
+  WaterFx
+  WetSkin
   WindowScale
   Zoom
   ZoomDrag
@@ -1343,12 +1430,15 @@ plain data, saved: every field is a part of the settings file:
   UndressPiece
 plain data, read once from a file or a model and then only asked:
   CarryData.Pose
+  GardenRig
   HairFile
   HoldPoseData.HoldHand
   HoldPoseData.HoldKind
   McdfLook
   PoseFile
   PropRig
+  SkinCandidate
+  SkinCandidates
   SkinVertex
   ZoneDef
 plain data, what is known of a skeleton, a body or a skin (docs/ARCHITECTURE.md, rule 11):
@@ -1447,6 +1537,7 @@ plain data, handed from one to another:
   SkinCloud.SurfacePick
   StrandPoint
   StrapWay
+  Swimmers.Swimmer
   ToyHeld
   ToyRun
   ToySent
