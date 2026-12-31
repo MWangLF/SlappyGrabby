@@ -142,7 +142,15 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     private double soloAt;
     private readonly bool[] holeFilled = new bool[2];   // (someone came inside your pussy / anus: push out)
 
-    internal bool Filled(int hole) => holeFilled[hole];
+    internal void ResetFills() {
+        Array.Clear(holeFilled);
+        flood.ResetFills();
+        bellies.BellyFillEmpty();
+        var me = SelfActor()?.Address ?? 0;
+        drips.ForgetObservedFills(me);
+    }
+
+    internal bool Filled(int hole) => holeFilled[hole] || (config.DynamicFilling && bellies.Levels.Amount(hole) > 0);
     internal void SetHoleFilled(int hole, bool filled) => holeFilled[hole] = filled;
     internal bool ReceiverPending => receiverClimaxAsked;
 
@@ -191,7 +199,6 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside, int Serial, long Epoch)> remoteClimaxes = new();
 
     internal void ClimaxSyncState(StringBuilder text) {
-        text.Append(flood.FloodSyncState()).Append(drips.HoleDripState());
         jets.FluidSyncState(text);
         text.Append(others.GrabTitsState()).Append(milkKey.MilkKeyState());
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
@@ -318,10 +325,20 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - DripTest.cs)
             var filledMe = false;
+            var marked = 0;
             foreach(var (from, on, which, _) in scene.Dps) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
-                if(which is 0 or 1) { SetHoleFilled(which, true); drips.FillDripStart(me.Address, which, source); if(which == 1) bellies.BellyFillAdd(config); }   // (and it drips out a while)
+                if(which > 1 || (marked & (1 << which)) != 0) continue;
+                marked |= 1 << which;
+                if(config.DynamicFilling) {
+                    flood.FillFrom(which, actor);
+                    drips.ObserveDynamicFill(me.Address, which, source);
+                } else {
+                    SetHoleFilled(which, true);
+                    drips.FillDripStart(me.Address, which, source);
+                    if(which == 1) bellies.BellyFillAdd(config);
+                }
             }
             if(filledMe) others.StatCounts.Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }
@@ -388,20 +405,20 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     internal void AimSolo(nint me, double now) => HeartCumFor(me, me, now);
 
-    internal void HeartCumFor(nint actor, nint me, double now) {
+    internal void HeartCumFor(nint actor, nint me, double now, bool shootOutside = false) {
         fromHeartButton = true;   // (no milk with it - that's Shoot milk)
         try {
-            if(actor == 0 || actor == me) SoloClimax(me, now);
+            if(actor == 0 || actor == me) SoloClimax(me, now, shootOutside);
             else GposeActorClimax(actor);
         } finally { fromHeartButton = false; }
     }
 
     /// <summary>You come - just you, the DPS going on as it was: in a hole, it throbs in there; taking it, your body goes;
     /// your face and voice, harder, on each throb.</summary>
-    private void SoloClimax(nint me, double now) {
+    private void SoloClimax(nint me, double now, bool shootOutside) {
         if(ClimaxOn || SoloSeqOn) return;   // (your own climax building already: it comes when it's built)
         // (between someone's breasts: they go quicker first - then this, again)
-        if(tits.TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds))) return;
+        if(tits.TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds, shootOutside))) return;
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
@@ -412,7 +429,8 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         ReceiverObservation? receiver = null;
         if(taking || FingeredNow(me)) receiver = RequestObservedReceiver(me, false);   // (fingered: your body comes - nothing shot)
         else if(!penisModes.MeHasPenis) receiver = RequestObservedReceiver(me, false);   // (a pussy, nothing in it: your body comes - and squirts)
-        if(giving && PenisZone >= 0) Start(inside: givingInHole);
+        // With the animation placed by another plugin, let the manual button emit even in a DPS marked as inside.
+        if(giving && PenisZone >= 0) Start(inside: givingInHole && !shootOutside);
         else if((taking && penisModes.MeHasPenis) || (!giving && !taking)) Start();
         NoteLocalClimaxStart(me, before, receiver, false);
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
@@ -517,6 +535,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     /// <summary>Emit and simulate from the finished pose.</summary>
     internal void ApplyClimax() {
+        if(bellies.ModeChanged()) ResetFills();
         var (now, dt) = shots.BeginFrame();
         if(climaxRestart || now <= shots.Until) ForgetGoneFluid();
         if(climaxRestart) {

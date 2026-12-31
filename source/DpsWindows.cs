@@ -1,43 +1,49 @@
 using System;
-using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
-/// <summary>Lets the DPS window switch between editing your own settings and an individual GPose or local actor's.</summary>
-internal sealed class DpsProfiles(ActorSettings actorSettings, DpsActors dpsActors, Pairs pairs, Action<nint> rebuildStyle) {
-    /// <summary>Whose spots Configure Holes shows: in GPose the actor picked (or you there) - else yours.</summary>
-    internal nint HoleActor => actorSettings.EditedActor != 0 && actorSettings.SceneMode ? actorSettings.EditedActor : Client.IsGPosing ? SelfActor()?.Address ?? 0 : Objects.LocalPlayer?.Address ?? 0;
+/// <summary>Configure Holes' "Editing" list: whose DPS settings and spots are shown, yours or an actor's.</summary>
+internal sealed class DpsProfiles(ActorSettings actorSettings, DpsActors dpsActors, Action<nint> rebuildStyle,
+    PresetMemory dpsPresets, PresetMemory holePresets) {
+    /// <summary>Whose spots Configure Holes shows: the actor picked - else yours, on you.</summary>
+    internal nint HoleActor => actorSettings.EditedActor != 0 && actorSettings.SceneMode ? actorSettings.EditedActor : actorSettings.You;
 
     internal void Refresh(Settings target) {
         if(target != actorSettings.Yours() && actorSettings.EditedActor != 0) rebuildStyle(actorSettings.EditedActor);
     }
 
-    /// <summary>(The DPS settings window, in GPose) whose settings it shows: yours, or one of the actors' here.</summary>
+    /// <summary>(Configure Holes, in GPose or with actors of your own) whose settings it shows: one of the actors' here -
+    /// in GPose yourself among them.</summary>
     internal void DrawGposeProfilePicker(float scale) {
         if(!actorSettings.SceneMode) return;
-        var me = SelfActor()?.Address ?? 0;
-        var actors = dpsActors.DpsPoseActors();
-        string NameHere(nint who) { foreach(var (address, name) in actors) if(address == who) return name; return pairs.NameOf(who); }
-        if(actorSettings.EditedActor != 0 && !actors.Any(a => a.Address == actorSettings.EditedActor)) actorSettings.Edit(0);
+        var me = actorSettings.You;
+        var editing = actorSettings.EditedActor;
         // (an actor's, not yours: said so, in the theme's rose accent)
-        var theirs = actorSettings.EditedActor != 0;
+        var theirs = editing != 0 && editing != me;
         if(theirs) ImGui.TextColored(UiTheme.Rose, "正在编辑演员："); else ImGui.TextUnformatted("当前编辑：");
         ImGui.SameLine();
         ImGui.SetNextItemWidth(220 * scale);
         if(theirs) { ImGui.PushStyleColor(ImGuiCol.FrameBg, UiTheme.AccentSoft); ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, UiTheme.TileHover); }
-        var open = ImGui.BeginCombo("##gposeediting", actorSettings.EditedActor == 0 ? "你" : NameHere(actorSettings.EditedActor) + (actorSettings.HasOwn(actorSettings.EditedActor) ? "" : "（沿用你的设置）"));
+        var open = ImGui.BeginCombo("##gposeediting", editing != 0 ? dpsActors.GposeActorName(editing) + (actorSettings.HasOwn(editing) ? "" : "（沿用你的设置）") : dpsActors.GposeActorName(me));
         if(theirs) ImGui.PopStyleColor(2);
         if(open) {
-            if(ImGui.Selectable("你", actorSettings.EditedActor == 0)) actorSettings.Edit(0);
-            foreach(var (address, name) in actors)
-                if(ImGui.Selectable($"{name}{(actorSettings.HasOwn(address) ? " *" : "")}##gposeactor{address}", actorSettings.EditedActor == address)) actorSettings.Edit(address);
+            void Entry(nint who, string name) {
+                var its = actorSettings.EditedAs(who);
+                var dps = dpsPresets.Active(its);
+                var holes = holePresets.Active(its);
+                var label = $"{name}{(actorSettings.HasOwn(its) ? " *" : "")}  [DPS: {(dps.Length > 0 ? dps : "无")}；穴预设: {(holes.Length > 0 ? holes : "无")}]##gposeactor{who}";
+                if(ImGui.Selectable(label, editing == its)) actorSettings.Edit(its);
+            }
+            // (out of GPose you're not among them: yourself first, under your name)
+            if(!Client.IsGPosing) Entry(0, dpsActors.GposeActorName(me));
+            foreach(var (address, name) in dpsActors.DpsPoseActors()) Entry(address, name);
             ImGui.EndCombo();
         }
-        if(ImGui.IsItemHovered()) PluginTip.Text(Client.IsGPosing ? "仅限集体动作：退出集体动作后，对你或演员的 DPS 设置修改将会恢复。\n如需保留，请在选中状态下保存为预设。"
-            : "选择编辑你自己的还是某位演员的 DPS 设置。\n演员设置不会自动保存——如需保留，请在选中该演员时保存为预设。");
+        if(ImGui.IsItemHovered()) PluginTip.Text(Client.IsGPosing ? "集体动作中的修改会在退出时恢复。\n为你自己载入或保存的预设会保留；演员的设置请在选中时通过预设栏保存。"
+            : "当前显示的是谁的 DPS 设置：你自己或某位演员。\n演员的设置不会自动保留——请在选中该演员时通过预设栏保存。");
         ImGui.Spacing();
     }
 
@@ -64,7 +70,7 @@ internal sealed class DpsWindow : PanelWindow {
     private readonly Scene scene;
     private readonly AnimationSync animationSync;
     private readonly Action save;
-    private readonly ActorsPanel actorsPanel;
+    private readonly ActorStrip strip;
     private readonly Action<Vector2, Vector2, uint, bool, float> drawGposeDrawer;
     private bool dpsWindowWasIn;
     private float alignDrawerShown, alignTabHeat, alignDrawerContentH;   // (how far out the drawer is: 0 in - 1 out)
@@ -73,7 +79,7 @@ internal sealed class DpsWindow : PanelWindow {
     private int queuedHostFrame = -1;
 
     internal DpsWindow(Lazy<DpsPanel> panel, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene, AnimationSync animationSync,
-        Action save, ActorsPanel actorsPanel, Action<Vector2, Vector2, uint, bool, float> drawGposeDrawer)
+        Action save, ActorStrip strip, Action<Vector2, Vector2, uint, bool, float> drawGposeDrawer)
         : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
         this.panel = panel;
         this.actorSettings = actorSettings;
@@ -82,7 +88,7 @@ internal sealed class DpsWindow : PanelWindow {
         this.scene = scene;
         this.animationSync = animationSync;
         this.save = save;
-        this.actorsPanel = actorsPanel;
+        this.strip = strip;
         this.drawGposeDrawer = drawGposeDrawer;
         Size = new Vector2(540, 640);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -92,7 +98,7 @@ internal sealed class DpsWindow : PanelWindow {
     protected override bool ManageFrontOrder => true;
 
     // (closed - even mid DPS: the align nudge in again; opened again it starts in)
-    public override void OnClose() { lineUps.Drawer(false); alignDrawerShown = 0f; actorsPanel.Close(); }
+    public override void OnClose() { lineUps.Drawer(false); alignDrawerShown = 0f; }
 
     protected override void DrawPanel() {
         PanelHeader("DPS", Dalamud.Interface.FontAwesomeIcon.Fire);
@@ -101,6 +107,7 @@ internal sealed class DpsWindow : PanelWindow {
         var was = SetZoom(1f);
         var size = ImGui.GetWindowSize();
         try {
+            strip.Draw(ImGui.GetContentRegionAvail().X);
             if(body.Draw(ImGui.GetContentRegionAvail().X)) save();
         } finally {
             SetZoom(was);
@@ -118,14 +125,13 @@ internal sealed class DpsWindow : PanelWindow {
     /// <summary>Draw all attached DPS side drawers after windows so panel motion/fade applies in lockstep.</summary>
     internal void DrawQueuedDrawers() {
         if(GameGui.GameUiHidden || queuedHostFrame != ImGui.GetFrameCount()) {
-            if(!GameGui.GameUiHidden) actorsPanel.DrawExternalWindows();
+            if(!GameGui.GameUiHidden) strip.DrawDialogs();
             return;
         }
         var animating = Panel.HasMotionThisFrame || Panel.Animating;
         var first = ImGui.GetCurrentContext().WindowsActiveCount;
         var alignBottom = DrawAlignDrawer(queuedHostPos, queuedHostSize, queuedHostId, animating);
-        actorsPanel.Draw(queuedHostPos, queuedHostSize, queuedHostId, animating, alignBottom);
-        drawGposeDrawer(queuedHostPos, queuedHostSize, queuedHostId, animating, MathF.Max(alignBottom, actorsPanel.Bottom));
+        drawGposeDrawer(queuedHostPos, queuedHostSize, queuedHostId, animating, alignBottom);
         if(Panel.HasMotionThisFrame)
             Panel.ApplyMotionToAttached(first, ImGui.GetCurrentContext().WindowsActiveCount);
     }
@@ -142,7 +148,7 @@ internal sealed class DpsWindow : PanelWindow {
         alignDrawerShown = Math.Clamp(alignDrawerShown + (lineUps.DrawerOpen ? dt : -dt) / 0.18f, 0f, 1f);
         var t = alignDrawerShown * alignDrawerShown * (3f - 2f * alignDrawerShown);
 
-        var side = ActorsPanel.DrawerSide(windowAt);
+        var side = UiDrawerShell.DrawerSide(windowAt);
         var right = side > 0;
         var edgeX = right ? windowAt.X + windowSize.X : windowAt.X;
         var pad = MathF.Round(12f * s);
@@ -185,7 +191,7 @@ internal sealed class DpsWindow : PanelWindow {
                    (ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsMouseClicked(ImGuiMouseButton.Middle))) {
                     UiSideTabs.BringToFrontById(hostWindowId);
                 }
-                ActorsPanel.DrawerKeepAboveId(hostWindowId);
+                UiDrawerShell.DrawerKeepAboveId(hostWindowId);
 
                 var draw = ImGui.GetWindowDrawList();
                 var at = ImGui.GetWindowPos();
@@ -196,7 +202,7 @@ internal sealed class DpsWindow : PanelWindow {
                 var shoulderBot = Math.Clamp((windowAt.Y + windowSize.Y - parentR) - (at.Y + panelH), 0f, shoulderMax);
 
                 draw.PushClipRectFullScreen();
-                ActorsPanel.DrawDrawerShell(draw, edgeX, at.Y, at.Y + panelH, visibleW, side, shoulderTop, shoulderBot, rounding, 1f, t);
+                UiDrawerShell.DrawDrawerShell(draw, edgeX, at.Y, at.Y + panelH, visibleW, side, shoulderTop, shoulderBot, rounding, 1f, t);
                 draw.PopClipRect();
 
                 var contentAlpha = Math.Clamp((t - 0.12f) / 0.88f, 0f, 1f);
@@ -307,7 +313,7 @@ internal sealed class DpsWindow : PanelWindow {
         ImGui.PopStyleVar(4);
 
         if(tabShown) {
-            ActorsPanel.DrawerKeepAboveId(shown ? drawerWindowId : hostWindowId);
+            UiDrawerShell.DrawerKeepAboveId(shown ? drawerWindowId : hostWindowId);
             var tabDraw = ImGui.GetWindowDrawList();
             bool hovered = false;
             if(!noInputs) {
@@ -464,7 +470,7 @@ internal sealed class HoleSeeThrough(ActorSettings actorSettings) {
     internal unsafe void Apply(bool panelVisible, bool enabled) {
         if(!WorldSteady()) { holeSeeThroughOn = 0; return; }
         var who = panelVisible && !GameGui.GameUiHidden && enabled && (!SelfLalafell || Client.IsGPosing) && holeSeeThrough < 0.999f
-            ? (actorSettings.SceneMode && actorSettings.EditedActor != 0 ? actorSettings.EditedActor : SelfActor()?.Address ?? 0) : 0;
+            ? (actorSettings.SceneMode && actorSettings.EditedActor != 0 ? actorSettings.EditedActor : actorSettings.You) : 0;
         if(holeSeeThroughOn != 0 && holeSeeThroughOn != who) Off();
         if(who == 0 || !ObjectAlive(who)) { holeSeeThroughOn = 0; return; }
         // (the character's own fade - the game draws its model from it every frame, so the model's own was put straight back)

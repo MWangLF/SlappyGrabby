@@ -157,6 +157,7 @@ def extract():
     # DripPuddle.cs
     take('DripPuddle.cs', '    private readonly Dictionary<int, DripPool> dripPools')
     take('DripPuddle.cs', '    private const float PuddleFullAfter')
+    take('DripPuddle.cs', '    private static bool SameSpot(', '    /// <summary>A drop landed here')
     method('DripPuddle.cs', 'internal void DripIntoPool')
     take('DripPuddle.cs', '    private bool KeptStillHas(')
 
@@ -164,15 +165,20 @@ def extract():
     take('DripTest.cs', '    private const double FillDripFor', '    /// <summary>A hole just filled')
     method('DripTest.cs', 'internal void FillDripStart')
     method('DripTest.cs', 'internal void FillDripStop')
+    method('DripTest.cs', 'internal void ObserveDynamicFill')
+    method('DripTest.cs', 'internal void EndDynamicFill')
+    method('DripTest.cs', 'internal void ForgetObservedFills')
 
     # CumKeep.cs
     take('CumKeep.cs', '    internal const float ForeignSeen')
     take('CumKeep.cs', '    private readonly HashSet<nint> foreignShooters')
     take('CumKeep.cs', '    private volatile bool keptClearAsked;')
     take('CumKeep.cs', '    private volatile bool keptCleanSelfAsked;')
+    take('CumKeep.cs', '    internal event Action? CleanInside;')
     method('CumKeep.cs', 'internal void AskCleanAll')
+    take('CumKeep.cs', '    internal void ClearScene() =>')
     method('CumKeep.cs', 'internal void AskCleanSelf')
-    take('CumKeep.cs', '    private bool cumWasOn', '    internal static string FloorKey(')
+    take('CumKeep.cs', '    private bool cumWasOn', '    private void Keep(')
     take('CumKeep.cs', '    internal void ComesWithYou(')
     method('CumKeep.cs', 'internal void ComesApart')
 
@@ -221,7 +227,7 @@ def run(work):
     (work / 'refs.rsp').write_text(''.join(f'/reference:"{p}"\n' for p in sorted(refs.glob('*.dll'))), encoding='utf-8')
     subprocess.run([dotnet, compiler, '/noconfig', '/nologo', '/nostdlib+', '/nullable:enable',
                     '/unsafe+', '/warnaserror+', '/nowarn:0169,0414,0649', '@refs.rsp', '/out:Skin.dll', 'Extracted.cs',
-                    HERE / 'Fixture.cs', HERE / 'Program.cs', SOURCE / 'ClimaxTimes.cs', SOURCE / 'JsonNumbers.cs',
+                    HERE / 'Fixture.cs', HERE / 'Program.cs', SOURCE / 'BlobSlot.cs', SOURCE / 'FloorFade.cs', SOURCE / 'ClimaxTimes.cs', SOURCE / 'JsonNumbers.cs',
                     SOURCE / 'ExposureSkin.cs', SOURCE / 'Exposure.cs', SOURCE / 'CorruptionEvents.cs'],
                    cwd=work, env=env, check=True)
     (work / 'Skin.runtimeconfig.json').write_text(

@@ -166,6 +166,7 @@ internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRost
             if(AdultOptions.AdultShown(config)) {
                 Option("Undress", "脱衣", ref draft.Undress);
                 Option("DPS", "DPS", ref draft.Dps);
+                Option("Choke", "掐颈", ref draft.Choke);
             }
             UiTheme.PanelRule();
             Option("Touch", "触碰", ref draft.Touch);

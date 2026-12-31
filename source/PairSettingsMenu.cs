@@ -13,6 +13,7 @@ internal static partial class Look {
         "Kiss" or "亲吻" => FontAwesomeIcon.Kiss,
         "Undress" or "脱衣" => FontAwesomeIcon.Tshirt,
         "DPS" => FontAwesomeIcon.Fire,
+        "Choke" or "掐颈" => FontAwesomeIcon.HandRock,
         "双人动作" => FontAwesomeIcon.UserFriends,
         "动画同步" => FontAwesomeIcon.Film,
         "Touch" or "触碰" => FontAwesomeIcon.HandPointer,
@@ -99,6 +100,7 @@ internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairS
         changed |= Toggle("Kiss", "亲吻", ref choices.Kiss);
         changed |= Toggle("Undress", "脱衣", ref choices.Undress);
         changed |= Toggle("DPS", "DPS", ref choices.Dps);
+        changed |= Toggle("Choke", "掐颈", ref choices.Choke);
         ImGui.Separator();
         changed |= Toggle("Touch", "触碰", ref choices.Touch);
         changed |= Toggle("Thrown items", "投掷物", ref choices.Throws);

@@ -22,14 +22,19 @@ internal sealed class BodyCommands(Settings config, PenisModes penisModes, Shaft
         if(SelfLalafell) Chat.Print("[Slappy & Grabby] 当前无法执行此操作。");
         else if(!config.BellyFills) Chat.Print("[Slappy & Grabby] “腹部鼓起”尚未开启（DPS 窗口 → 后庭）。");
         else {
-            bellies.BellyFillAdd(config); bellies.BellyFillAdd(config); bellies.BellyFillAdd(config);   // (full)
-            climaxes.SetHoleFilled(1, true);   // (the heart's Push out)
-            Chat.Print("[Slappy & Grabby] 腹部已鼓满——输入 /slappy test pushout（或点击高潮按钮上的“排出”）即可排出。");
+            if(config.DynamicFilling) {
+                for(var i = 0; i < 5 && flood.Levels.Amount(1) < 500; i++) flood.Levels.Add(1, 2);
+            } else {
+                bellies.BellyFillAdd(config); bellies.BellyFillAdd(config); bellies.BellyFillAdd(config);
+                climaxes.SetHoleFilled(1, true);
+            }
+            Chat.Print("[Slappy & Grabby] 腹部已鼓满——输入 /slappy test pushout（或点击高潮按钮上的「排出」）即可排出。");
         }
     }
 
     internal void PushOut() {
-        if(!flood.FloodStart(1)) Chat.Print("[Slappy & Grabby] 当前无法排出——请确认已在部位设置中配置后庭位置。");
+        var started = config.DynamicFilling && flood.Levels.Amount(1) > 0 ? flood.PushOut(1, -1) : flood.FloodStart(1);
+        if(!started) Chat.Print("[Slappy & Grabby] 当前无法排出——请确认已在「配置穴」中配置后庭位置。");
         else climaxes.SetHoleFilled(1, false);
     }
 

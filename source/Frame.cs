@@ -248,7 +248,7 @@ public sealed partial class Plugin {
                 new("hold pose", holdPoses.Tick),
                 new("hold hands window", holdHandsWindow.Tick),
                 new("parked hands", () => holds.ParkedHandsTick(hands)),
-                new("hands waiting", handAsking.WaitForYes),
+                new("hands waiting", handAsking.WaitForYes), new("chokes", chokes.Update, chokes.Clear),   // (before "passed out": no breath left, and down they go)
                 new("slap back", slapBack.SlapBackTick),
                 new("gpose", gposeSession.GposeTick),
                 new("late hands", following.LateHandsTick),
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
                 new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", drawnDeltas.Update),
                 new("refresh hands", () => { holds.DropGoneHolds(); liveHands.RefreshHands(); gposeHandPoser.RefreshGposeHands(); }),
-                new("arm body", armsAhead.UpdateArmBody),
+                new("arm body", () => armsAhead.UpdateArmBody(interaction.OverlayUp)),
                 new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
                 new("rope grounds", leashRopes.UpdateRopeGrounds),
@@ -290,7 +290,7 @@ public sealed partial class Plugin {
                 new("prop bubbles", propBubbles.Draw, propBubbles.Clear),
                 new("prop offers", propOffers.DrawRpOffers),
                 new("games", games.Draw),
-                new("passed out bubble", passedOutBubble.Draw),
+                new("passed out bubble", new PassedOutBubble(passedOut, mainConfig, Image).Draw), new("choke dial", new ChokeDial(chokes, mainConfig).Draw),
                 new("face pose export", facePose.Update),
                 new("interaction", () => {
                     handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null);

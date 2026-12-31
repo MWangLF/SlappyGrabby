@@ -59,7 +59,7 @@ def network_surface(rev, hands, modern):
         # Modular 0.2.13+: StateTable.cs owns MakeStateOut/MakeStateIn and StateOut.cs owns the envelope.
         table = source(None, 'StateTable')
         state_out = source(None, 'StateOut')
-        one(state_out, r'send\("\{\\"t\\":\\"state\\",\\"d\\":[^\n]+\);')
+        one(state_out, r'if\(!send\("\{\\"t\\":\\"state\\",\\"d\\":[^\n]+\)\)\s*return false;')
         out_block = one(table, r'MakeStateOut\(\) => new\(\[.*?\]')[0]
         in_block = one(table, r'MakeStateIn\(\) => new\(\[.*?\]\);')[0]
         for writer in ('carrying.CarryState', 'leading.HoldNudgeState', 'handAsking.State', 'dpsSync.State',
@@ -120,12 +120,12 @@ def extract_new_ui(work):
     hands = source(None, 'RemoteHands')
     state_out = source(None, 'StateOut')
 
-    # Verify cl/cx/fd/hd/cla/cgr fragment fields remain strictly aligned with wire contract.
+    # Verify cl/cx/fd/fd2/hd/cla/cgr fragment fields remain strictly aligned with wire contract.
     climax_state = one(climax, r'^    internal void ClimaxSyncState\(StringBuilder text\) \{.*?^    \}')[0]
-    flood_state = one(flood, r'^    internal string FloodSyncState\(\) => [^;]+;')[0]
+    flood_state = one(flood, r'^    internal string FloodSyncState\(bool start, int count, int duration\) \{.*?^    \}')[0]
     drip_state = one(drip, r'^    internal string HoleDripState\(\) => [^;]+;')[0]
     fragment_fields = (re.findall(r'\\"(\w+)\\"\s*:', climax_state) +
-                       re.findall(r'\\"(\w+)\\"\s*:', flood_state) +
+                       [f for f in re.findall(r'\\"(\w+)\\"\s*:', flood_state) if f != 'fd2'] +
                        re.findall(r'\\"(\w+)\\"\s*:', drip_state))
     receive_climax = one(climax, r'^    internal void ReceiveClimaxSync\(.*?^    \}')[0]
     one(receive_climax, r'CumAim\.ReceiveCumAim\(remote, d\);\s+CumGroup\.Receive\(remote, d\);')
@@ -198,7 +198,7 @@ def extract_new_ui(work):
         internal JigglesSide Jiggles = new();
     ''')
 
-    envelope = one(state_out, r'(send\("\{\\"t\\":\\"state\\",\\"d\\":[^\n]+\));')[1]
+    envelope = one(state_out, r'(send\("\{\\"t\\":\\"state\\",\\"d\\":[^\n]+\))\)\s*return false;')[1]
     template = (HERE / 'FixtureNewUI.cs').read_text('utf-8-sig')
     generated = (template
                  .replace('// REMOTE_SIDES', '\n'.join(sides))
@@ -325,6 +325,7 @@ def run(work):
     subprocess.run([dotnet, compiler, '/noconfig', '/nologo', '/nostdlib+', '/nullable:enable',
                     '/warnaserror+', '@refs.rsp', '/out:Wire.dll', HERE / 'Program.cs',
                     ROOT / 'source/JsonNumbers.cs', ROOT / 'source/StateText.cs',
+                    ROOT / 'source/ChokeSaid.cs', ROOT / 'source/ReleasePlan.cs',
                     *(name + '.cs' for name, _ in VERSIONS)], cwd=work, check=True)
     (work / 'Wire.runtimeconfig.json').write_text(
         '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}',

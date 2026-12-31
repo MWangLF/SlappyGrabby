@@ -79,18 +79,19 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         return runs[who] = new Run();
     }
 
-    private void DripStartFor(nint actor, int spot) {
-        if(SelfActor() is not { } self) return;
+    internal bool DripStartFor(nint actor, int spot) {
+        if(SelfActor() is not { } self) return false;
         var me = self.Address;
         var who = actor == 0 ? me : actor;
-        if(actor != 0 && (Busy(who) || (who == me && dripLoop))) return;
-        if(RunFor(who, me) is not { } run) return;
+        if(actor != 0 && (Busy(who) || (who == me && dripLoop))) return false;
+        if(RunFor(who, me) is not { } run) return false;
         run.Yours = actor == 0;
         run.Spot = Math.Clamp(spot, 0, 1);
         if(run.Yours) dripSpot = run.Spot;
         run.Starts = 3;
         run.NextStart = clock.Elapsed.TotalSeconds;
         run.Until = run.NextStart + 15;
+        return true;
     }
 
     /// <summary>(The bone update, after the DPS) the drips moved on a frame and put on each stand-in's bones.</summary>
@@ -255,6 +256,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
 
     internal void HoleDripSent(int hole, bool stringy) { holeDripCount++; holeDripHole = hole; holeDripStringy = stringy; }
 
+    internal int Outgoing => holeDripCount;
     internal string HoleDripState() => holeDripCount == 0 || SelfLalafell ? string.Empty :
         $",\"hd\":[{holeDripCount},{holeDripHole},{(holeDripStringy ? 1 : 0)}]";
 
@@ -291,6 +293,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
     internal void ForgetFills() {
         gposeFilled.Clear();
         fillDrips.Clear();
+        Array.Clear(observedFill);
     }
 
     /// <summary>Whoever this one's in now - their pussy or anus filled, and dripping from it a while (yours: done where
@@ -332,6 +335,29 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
            observedFill[hole] != (actor, drip.Until, Link?.Epoch ?? 0)) return;
         observedFill[hole] = default;
         if(drip.Until > clock.Elapsed.TotalSeconds) Link?.ObserveExposureState(LinkKind.DripEnd, hole);
+    }
+
+    internal void ObserveDynamicFill(nint actor, int hole, LinkEvent? source) {
+        if(actor == 0 || (uint)hole >= observedFill.Length) return;
+        var now = clock.Elapsed.TotalSeconds;
+        if(source is { Kind: LinkKind.Remote } e && e.Which == hole && e.On == actor)
+            observedFill[hole] = (actor, now + FillDripFor, e.Epoch);
+        else if(observedFill[hole].Actor == actor) observedFill[hole] = default;
+    }
+
+    internal void EndDynamicFill(nint actor, int hole) {
+        if(actor == 0 || (uint)hole >= observedFill.Length) return;
+        var fill = observedFill[hole];
+        if(fill.Actor != actor || fill.Epoch != (Link?.Epoch ?? 0)) return;
+        observedFill[hole] = default;
+        if(fill.Until > clock.Elapsed.TotalSeconds) Link?.ObserveExposureState(LinkKind.DripEnd, hole);
+    }
+
+    internal void ForgetObservedFills(nint actor) {
+        fillDrips.TryRemove((actor, 0), out _);
+        fillDrips.TryRemove((actor, 1), out _);
+        for(var h = 0; h < observedFill.Length; h++)
+            if(actor == 0 || observedFill[h].Actor == actor) observedFill[h] = default;
     }
 
     /// <summary>(The bone update) the filled holes dripping, one at a time per person.</summary>

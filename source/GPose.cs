@@ -169,7 +169,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         if(posing != actorSettings.WasPosing) {
             if(posing) actorSettings.Enter();
             // (going in: the stand-ins showed up as nameless actors. Coming out: the fluid isn't where it was)
-            keptFluid.AskCleanAll(gposeTransition: true);
+            keptFluid.ClearScene();
             drips.ForgetFills();
         }
         actorSettings.Update(posing);
@@ -492,12 +492,11 @@ internal sealed class GposeWindow : PanelWindow {
     internal void OpenGposeDrawer() => gposeDrawerOpen = true;
 
     // (up before: still up coming out. Brought up for GPose: away again)
-    internal void GposeWindowsEnter(DpsWindow dpsWindow, ClimaxHearts hearts, ActorsPanel actorsPanel) {
+    internal void GposeWindowsEnter(DpsWindow dpsWindow, ClimaxHearts hearts) {
         gposeOpenedDps = !dpsWindow.IsOpen;
         gposeHeartWas = hearts.HeartForced;
         if(config.GposeAutoOpen) dpsWindow.AutoOpen();
         OpenGposeDrawer();
-        actorsPanel.Open();
     }
 
     internal void GposeWindowsLeave(Window dpsWindow, ClimaxHearts hearts) {
@@ -515,7 +514,7 @@ internal sealed class GposeWindow : PanelWindow {
         gposeDrawerShown = Math.Clamp(gposeDrawerShown + (gposeDrawerOpen ? dt : -dt) / 0.18f, 0f, 1f);
         var t = gposeDrawerShown * gposeDrawerShown * (3f - 2f * gposeDrawerShown);
 
-        var side = ActorsPanel.DrawerSide(windowAt);
+        var side = UiDrawerShell.DrawerSide(windowAt);
         var right = side > 0;
         var edgeX = right ? windowAt.X + windowSize.X : windowAt.X;
         var pad = MathF.Round(12f * s);
@@ -524,7 +523,7 @@ internal sealed class GposeWindow : PanelWindow {
         var visibleW = MathF.Round(panelW * t);
         var view = ImGui.GetMainViewport();
 
-        var baseTop = MathF.Floor(windowAt.Y + MathF.Round(24f * s) + MathF.Round(42f * s));
+        var baseTop = MathF.Floor(windowAt.Y + MathF.Round(24f * s));
         var top = upperBottom > 1f ? MathF.Max(baseTop, MathF.Floor(upperBottom + MathF.Round(10f * s))) : baseTop;
         var minH = MathF.Round(160f * s);
         var screenMaxH = MathF.Max(minH, view.Pos.Y + view.Size.Y - top - MathF.Round(16f * s));
@@ -559,7 +558,7 @@ internal sealed class GposeWindow : PanelWindow {
                    (ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsMouseClicked(ImGuiMouseButton.Middle))) {
                     UiSideTabs.BringToFrontById(hostWindowId);
                 }
-                ActorsPanel.DrawerKeepAboveId(hostWindowId);
+                UiDrawerShell.DrawerKeepAboveId(hostWindowId);
 
                 var draw = ImGui.GetWindowDrawList();
                 var at = ImGui.GetWindowPos();
@@ -570,7 +569,7 @@ internal sealed class GposeWindow : PanelWindow {
                 var shoulderBot = Math.Clamp((windowAt.Y + windowSize.Y - parentR) - (at.Y + panelH), 0f, shoulderMax);
 
                 draw.PushClipRectFullScreen();
-                ActorsPanel.DrawDrawerShell(draw, edgeX, at.Y, at.Y + panelH, visibleW, side, shoulderTop, shoulderBot, rounding, 1f, t);
+                UiDrawerShell.DrawDrawerShell(draw, edgeX, at.Y, at.Y + panelH, visibleW, side, shoulderTop, shoulderBot, rounding, 1f, t);
                 draw.PopClipRect();
 
                 var contentAlpha = Math.Clamp((t - 0.12f) / 0.88f, 0f, 1f);
@@ -636,7 +635,7 @@ internal sealed class GposeWindow : PanelWindow {
         ImGui.PopStyleVar(4);
 
         if(tabShown) {
-            ActorsPanel.DrawerKeepAboveId(shown ? drawerWindowId : hostWindowId);
+            UiDrawerShell.DrawerKeepAboveId(shown ? drawerWindowId : hostWindowId);
             var tabDraw = ImGui.GetWindowDrawList();
             bool hovered = false;
             if(!noInputs) {

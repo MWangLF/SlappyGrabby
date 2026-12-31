@@ -54,7 +54,7 @@ internal sealed class ActorPresetsWindow(ActorPresets presets, Actors ownActors)
             }
         }
         if(presets.Mine.Count > 0 || ofOthers.Count > 0) ImGui.Dummy(new Vector2(0f, MathF.Round(3f * s)));
-        if(ActorsPanel.DrawPickOption("edit_presets", FontAwesomeIcon.SlidersH, "编辑预设…", "管理本地、Plappy 与 Instant Edit 预设", width, s)) {
+        if(UiDrawerShell.DrawPickOption("edit_presets", FontAwesomeIcon.SlidersH, "编辑预设…", "管理本地、Plappy 与 Instant Edit 预设", width, s)) {
             open = true;
             edited = null;
             ReadChoices();

@@ -209,6 +209,21 @@ public sealed partial class Plugin {
             p.FillDripStop(Me,0);
             Check(p.linkEvents.Take(p.clock.TickCount64,false,out var e) && e.Kind==LinkKind.DripEnd,"lost explicit end"); p.Drain(0);
         });
+        Run("dynamic filling drain emits drip-end and reset suppresses it", p => {
+            p.mainConfig.DynamicFilling = true;
+            p.dpsNow.Add((Sender, Me, 1, 0));
+            p.StartOther(Sender, true, new LinkEvent(p.LinkEpoch, p.clock.TickCount64, LinkKind.Remote, Sender, Me, Which: 1));
+            Check(p.dynamicFilled[1] == 1 && p.fillDrips.Count == 0, "dynamic fill did not take dynamic path");
+            p.EndDynamicFill(Me, 1);
+            Check(p.linkEvents.Take(p.clock.TickCount64, false, out var e) && e.Kind == LinkKind.DripEnd && e.Which == 1, "missing dynamic drip-end");
+            p.Drain(0);
+            p.dpsNow.Clear();
+            p.dpsNow.Add((Sender, Me, 0, 0));
+            p.StartOther(Sender, true, new LinkEvent(p.LinkEpoch, p.clock.TickCount64, LinkKind.Remote, Sender, Me, Which: 0));
+            p.ForgetObservedFills(Me);
+            p.EndDynamicFill(Me, 0);
+            p.Drain(0);
+        });
         Run("pool residue", p => {
             p.Vertex(Origin); var old = new ExposureBurst(p.Start());
             foreach(var slot in p.shotPieces) { slot.Exposure = old; slot.From = Sender; slot.Stage = 2; slot.Since = 10; }

@@ -12,7 +12,7 @@ internal enum ObjectKind { Pc }
 internal enum ConditionFlag { InCombat }
 internal readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen, bool Sent = false);
 internal sealed class OwnPoint { public int Read => 0; public Vector3 RestNormal { get; set; } }
-internal sealed class KeptBlob { public Vector3 Centre, Stretch, Where; public Quaternion Turn; public string Look = string.Empty; public nint Shooter; }
+internal sealed class KeptBlob { public bool Pool; public Vector3 Centre, Stretch, Where; public Quaternion Turn; public string Look = string.Empty; public nint Shooter; public FloorFade Fade; public double Updated; }
 internal static class DpsLink {
     internal const int Tits = 5, LeftHand = 3, RightHand = 4;
     internal static bool Hand(int which) => which is LeftHand or RightHand;
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
     internal readonly ClientStub Client = new();
 
     internal sealed class Config {
-        public bool Enabled = true, InDuty = false, CorruptionExposure = true, CumOn = true;
+        public bool Enabled = true, InDuty = false, CorruptionExposure = true, CumOn = true, DynamicFilling = false;
         public float CumDistance = 1, CumThickness = 1;
         public int StatFilled;
     }
@@ -171,6 +171,11 @@ public sealed partial class Plugin {
 
     private readonly bool[] holeFilled = new bool[2];
     private void SetHoleFilled(int hole, bool filled) => holeFilled[hole] = filled;
+    private readonly int[] dynamicFilled = new int[2];
+    private void FillFrom(int hole, nint source) => dynamicFilled[hole]++;
+    private bool ModeChanged() => false;
+    private void ResetFills() { Array.Clear(holeFilled); Array.Clear(dynamicFilled); ForgetObservedFills(Me); }
+    private void PuddleLaid(int hole, DripPool pool) { }
     private readonly Queue<nint> holeCameIn = new();
     private bool gposeProfilesWas;
     private void CameIn(nint actor) => holeCameIn.Enqueue(actor);
@@ -300,6 +305,7 @@ public sealed partial class Plugin {
     private Plugin dpsSpeeds => this;
     private Plugin bellies => this;
     private Plugin drips => this;
+    private Plugin flood => this;
     private Plugin openHoles => this;
     private Plugin strings => this;
     private Plugin shafts => this;

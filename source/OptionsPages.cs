@@ -40,12 +40,12 @@ internal sealed partial class OptionsWindow : PanelWindow {
         new(5, "口交 blowjob oral jaw mouth throat 头部起伏 喉部"),
         new(16, "乳交 titjob chest breasts 胸部"),
         new(15, "舔穴 licking rimjob pussy anus 阴部 后庭 舌头"),
-        new(6, "后庭 butthole anus opening gape 张开"),
-        new(7, "阴部 pussy opening gape 张开"),
+        new(6, "后庭 butthole anus opening gape belly filling strength 张开 腹部 填充 强度"),
+        new(7, "阴部 pussy opening gape belly filling strength 张开 腹部 填充 强度"),
         new(8, "面部表情 facial expressions face reactions tongue drool 吐舌 口水"),
         new(10, "卡点位置 knot lock 卡点"),
         new(14, "高潮 climax heart sequence 心形"),
-        new(18, "液体 liquids milk squirt 喷液 乳汁 滴奶"),
+        new(18, "液体 liquids milk squirt floor fade droplets ropes puddles dynamic filling internal 喷液 乳汁 滴奶 地面 淡化 液滴 丝束 积液 动态填充 体内"),
         new(12, "射精 cum drip test 颜色 丝束 液滴"),
         new(13, "柱体 shaft cage chastity soft customize+ spacing resting bend curve 弯曲 贞操锁"),
         new(11, "布娃娃 dangling limbs dangle 松垂"),
@@ -384,6 +384,11 @@ internal sealed partial class OptionsWindow : PanelWindow {
         using(UiTheme.Card("opt_general_core", dark, 12f)) {
             changed |= UiTheme.SwitchRow("集体动作中启用", ref config.InGpose);
             Tip("在集体动作中也可以抓取和拍打。");
+            if(config.InGpose) {
+                ImGui.Indent(18f * s);
+                changed |= UiTheme.SwitchRow("自动选中新生成的演员", ref config.AutoTargetNewActors, "在集体动作中，将新生成的复制体或 MCDF 演员自动设为相机目标。");
+                ImGui.Unindent(18f * s);
+            }
             Rule();
             changed |= UiTheme.SwitchRow("副本中启用", ref config.InDuty);
             Tip("允许在副本的非战斗状态下抓取和拍打。副本或 PvP 中无法被牵着走或拴着走。");
@@ -468,6 +473,10 @@ internal sealed partial class OptionsWindow : PanelWindow {
             changed |= UiTheme.SwitchRow("提前下载道具模型", ref config.FetchPropsAhead, "关闭后，仅在你或附近玩家首次使用某个道具时才下载。");
             Rule();
             changed |= UiTheme.SwitchRow("下载进度气泡", ref config.FetchBubble, "下载道具时在屏幕上显示进度气泡，可拖动移动位置。");
+            Rule();
+            changed |= UiTheme.SwitchRow("水下与蒸汽镜头效果", ref config.RpRooms, "镜头浸入泳池、浴桶或桑拿房时的画面效果，仅对你本机生效。");
+            Rule();
+            changed |= UiTheme.SwitchRow("湿润皮肤", ref config.RpWetSkin, "出水后与身处桑拿房时的皮肤水润效果。");
         }
 
         var corr = extras.Corruption();

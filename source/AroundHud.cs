@@ -8,16 +8,23 @@ namespace GrabbySlappy;
 /// <summary>What there's to do about what has all of you, at the top of the screen for as long as it does: off a ride, up from a seat, out of handcuffs.</summary>
 internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, games) {
     private float shown;
+    private readonly SeatPanel seat = new();
+    private readonly SeatPoseMenu poses = new();
+    private readonly CuffHandle cuffs = new(parts, games);
 
     /// <summary>(The UI, every frame)</summary>
     internal void Draw() {
-        var around = Games.Around; var any = around.Cuffs.Mine.Length + around.Rides.Mine.Length + around.Seats.Mine.Length > 0;
-        if(!config.Enabled || !any && shown < .02f || GameGui.GameUiHidden || phone.IsOut || Client.IsGPosing || SelfActor() is null) { shown = 0; return; }
+        var around = Games.Around; var any = around.Cuffs.Mine.Length + around.Rides.Mine.Length + around.Seats.Mine.Length + around.Campfires.Mine.Length > 0 || around.Swimmers.You != null;
+        if(!config.Enabled || !any && shown < .02f || GameGui.GameUiHidden || phone.IsOut || Client.IsGPosing || SelfActor() is null) { shown = 0; seat.Close(); return; }
+        if(around.Seats.Mine.Length > 0) seat.Draw(around.Seats); else seat.Close();
         shown += ((any ? 1 : 0) - shown) * (1 - MathF.Exp(-Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f) * 10)); if(!any) return;
-        var does = new List<(string Name, Action Does)>(6);
-        if(around.Cuffs.Mine.Length > 0) { does.Add(("解开手铐", around.Cuffs.TakeOff)); does.Add((around.Cuffs.Behind ? "双手铐在身前" : "双手铐在身后", around.Cuffs.Turn)); }
+        cuffs.Draw();
+        var does = new List<(string Name, Action Does)>(9);
+        if(around.Cuffs.Mine.Length > 0) { does.Add(("解开手铐", around.Cuffs.TakeOff)); does.Add((around.Cuffs.Behind ? "双手铐在身前" : "双手铐在身后", around.Cuffs.Turn)); if(around.Cuffs.Moved) does.Add(("重置手部", around.Cuffs.Reset)); }
         if(around.Rides.Mine.Length > 0) does.Add(("下来", around.Rides.GetOff));
-        if(around.Seats.Mine.Length > 0) { does.Add(("起身", around.Seats.GetUp)); if(around.Poses.Several) does.Add(("换个坐姿", SitsOtherwise)); if(around.Seats.Shared) does.Add(("换个位置", around.Seats.MoveOver)); }
+        if(around.Seats.Mine.Length > 0) { Sat(does, around.Seats); }
+        if(around.Swimmers.You is { } you) Swims(does, around.Swimmers, you);
+        if(around.Campfires.Mine.Length > 0) { if(around.Campfires.How is { Length: > 0 } how) does.Add(($"吃掉：{how}", around.Campfires.Eat)); does.Add(("收起烤签", around.Campfires.Leave)); }
         var view = GameRoom.Now; var k = UiScale * BubbleUsual; Games.Cards.Buttons.OverNone();
         ImGui.SetNextWindowPos(view.From); ImGui.SetNextWindowSize(view.Whole); UiTheme.PinToMainViewport(); ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero); ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoDocking;
@@ -25,11 +32,28 @@ internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, ga
             var draw = ImGui.GetWindowDrawList(); var all = -8 * k; foreach(var (name, _) in does) all += Wide(name, k) + 8 * k;
             // (under a game's own bar, if there's a game on as well)
             var at = new Vector2(view.Pos.X + (view.Size.X - all) / 2, view.Pos.Y + (Games.Cards.cardMine.Length + Games.Boards.boardMine.Length + Games.Pool.poolMine.Length > 0 ? 130 : 46) * k);
-            foreach(var (name, act) in does) { var wide = Wide(name, k); if(Games.Cards.Buttons.CardPill(draw, name, at + new Vector2(wide / 2, 0), wide, k, shown, true, CardHud.CardWhite, 13, 27)) { act(); break; } at.X += wide + 8 * k; }
+            foreach(var (name, act) in does) { var wide = Wide(name, k); if(name == Pose) poses.Under(at + new Vector2(0, 19 * k)); if(Games.Cards.Buttons.CardPill(draw, name, at + new Vector2(wide / 2, 0), wide, k, shown, true, CardHud.CardWhite, 13, 27)) { act(); break; } at.X += wide + 8 * k; }
+            if(around.Seats.Mine.Length > 0) poses.Draw(around.Seats, around.Poses); else if(around.Swimmers is { You: not null, Mine: SwimWay.Edge } swims) poses.Draw(around.Seats, around.Poses, swims.Side);
         } } finally { ImGui.End(); ImGui.PopStyleVar(2); }
         if(Games.Cards.Buttons.cardOver) ImGui.SetNextFrameWantCaptureMouse(true);
     }
-    // (not a lambda in there: it would leave something behind every frame, with nothing on the screen)
-    private void SitsOtherwise() => Games.Around.Poses.Next();
+    private void Sat(List<(string Name, Action Does)> does, Seats seats) {
+        var on = seats.Yours; var wet = on is { P.Rig.Wet: > 0 }; does.Add((wet ? "出来" : on is { P.Rig.Kind: "float" } ? "下来" : "起身", seats.GetUp)); if(on is { P.Rig.Garden.Lounges: true }) does.Add(("换个躺姿", LiesOtherwise)); else does.Add((Pose, poses.Toggle));
+        if(on is { P.Rig.Kind: "sauna" } && Saunas.Ladled(its)) does.Add(("往石头浇水", Ladles));
+        if(seats.Shared) does.Add(("换个位置", seats.MoveOver)); if(seats.Laps.Any) does.Add(("坐到大腿上", seats.Laps.Next));
+        does.Add(("调整位置", seat.Toggle)); if(wet || on is { P.Rig.Kind: "sauna" or "dining" }) does.Add(("选项", Options));
+    }
+    private void Swims(List<(string Name, Action Does)> does, Swimmers swims, Swimmers.Swimmer you) {
+        does.Add(("上岸", swims.GetOut)); if(swims.Mine != SwimWay.Edge) { does.Add((swims.Mine == SwimWay.Float ? "继续游泳" : "仰泳漂浮", Floats)); if(you.Tall) does.Add((swims.Mine == SwimWay.Stand ? "移动时游泳" : "保持站立", Stands)); does.Add(("泼水", swims.Splash)); }
+        if(swims.Mine == SwimWay.Edge) does.Add((Pose, poses.Toggle)); does.Add((swims.Mine == SwimWay.Edge ? "下水" : "坐在池边", Edges)); does.Add(("选项", PoolOptions));
+    }
+    private void Be(SwimWay way) { var swims = Games.Around.Swimmers; swims.Mine = swims.Mine == way ? SwimWay.Swim : way; }
+    private void Floats() => Be(SwimWay.Float); private void Stands() => Be(SwimWay.Stand); private void Edges() => Be(SwimWay.Edge);
+    private void PoolOptions() { if(Games.Around.Swimmers.You is { } you) its.Handles.OpenFor(you.Pool); }
+    private void Ladles() { if(Games.Around.Seats.Yours is { } on) Games.Around.Acts.Do(on, GardenAct.Ladle); }
+    private void LiesOtherwise() => Games.Around.Poses.Next();
+    private const string Pose = "姿势";
+    /// <summary>What a right-click on it brings up: there's no clicking on it while you're in it.</summary>
+    private void Options() { if(Games.Around.Seats.Yours is { } on) its.Handles.OpenFor(on.P.Id); }
     private static float Wide(string name, float k) => GamePanels.Wide(name, 13 * k) + 30 * k;
 }

@@ -64,6 +64,7 @@ namespace GrabbySlappy {
     internal sealed class ActorSettings {
         internal bool SceneMode;
         internal nint EditedActor;
+        internal nint You => TestGlobals.SelfActor()?.Address ?? 0;
     }
     internal sealed class DpsSession {
         internal readonly List<(nint Partner, int Which, bool Bottom)> Active = new();

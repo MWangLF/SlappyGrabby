@@ -53,7 +53,9 @@ public interface IPluginConfiguration {{ int Version {{ get; set; }} }}
 internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 }}''',
                     one(r'^public enum ZoneKind \{[^\n]+\}', 'Physics.cs'),
                     one(r'^public enum MainSection \{[^\n]+\}', 'MainLayout.cs'),
-                    one(r'^internal static class MainLayout \{.*?^\}', 'MainLayout.cs')]
+                    one(r'^internal static class MainLayout \{.*?^\}', 'MainLayout.cs'),
+                    one(r'^internal interface IOwnedPreset \{.*?^\}', 'PresetMemory.cs'),
+                    one(r'^internal readonly record struct FloorFade\([^)]+\) \{.*?^\}', 'FloorFade.cs')]
     settings = model('Settings', 'Settings')
     if simulate_normal:
         # Compile a separate ordinary Settings type with no UI-only members.
@@ -95,9 +97,11 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
         internal void AddFromPreset(nint from, nint to, int spot, int kind) { owner.dpsPose.Add((from, to, spot)); if(kind != 0) owner.dpsPoseKinds[(from, to, spot)] = kind; }
     }
     private sealed class StoreStub { internal void Flush() { } }
+    private sealed class KeysStub { internal string Of(nint actor) => ""; internal string Legacy(nint actor) => ""; }
     private readonly ProfilesStub profiles = new();
     private readonly ActorsStub dpsActors = new();
     private readonly StoreStub store = new();
+    private readonly KeysStub keys = new();
     private PosedStub posedDps => new(this);
     private static class Log {
         public static void Warning(string text) => throw new InvalidOperationException();
@@ -112,7 +116,7 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
     private static void save() { }
     private static void clearSounds() { }
     public string Preset() => DpsPresetSave(mainConfig);
-    public void Apply(DpsPreset preset) => DpsPresetLoad(preset, mainConfig);
+    public void Apply(DpsPreset preset) { DpsPresetLoad(preset, mainConfig); LoadPairs(preset); }
     public void Migrate() {
         Settings.CodesApart = false;
         var config = mainConfig;''',
@@ -124,7 +128,8 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
         one(r'^    internal static bool ResetRead\(.*?^    \}', 'DpsReset.cs'),
         one(r'^    internal static void ResetPut\(.*?^    \}', 'DpsReset.cs'),
         one(r'^    private static string DpsPresetSave\(Settings source\) \{.*?^    \}', 'DpsPresets.cs'),
-        one(r'^    private void DpsPresetLoad\(DpsPreset preset, Settings target\) \{.*?^    \}', 'DpsPresets.cs')])
+        one(r'^    private void DpsPresetLoad\(DpsPreset preset, Settings target\) \{.*?^    \}', 'DpsPresets.cs'),
+        one(r'^    private void LoadPairs\(DpsPreset preset\) \{.*?^    \}', 'DpsPresets.cs')])
     if src == UI and not simulate_normal:
         declarations.extend(['''    private string? gposeMineBefore;
     internal void Enter() => gposeMineBefore = GposeMineSnapshot();

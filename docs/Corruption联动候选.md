@@ -25,6 +25,7 @@
 | C-11 | **过量醉酒自动晕倒（Pass Out）** | `0.1.1933` (`UI-0.1.1934`) | `RpPassOut.cs`、`RpSleepy.cs`、`RpOutPose.cs`、`RpOutBubble.cs`、`Bodies.cs` (`out` / `outCold` / `outColdMe` / `RpPassOut` / `RpScreenOut`) | 饮酒过量触发倒地晕倒 1 分钟（同步晕倒姿态，需玩家主动点击气泡起身），晕倒期间已由 `LalaGuard` 强制屏蔽全部 18+ 互动并拒绝请求，当前不上报 Corr | 若未来 Corruption 侧考虑引入「醉酒昏迷 / 失能」状态联动，可作为独立默认关闭开关的候选评估；**严禁削弱晕倒期间屏蔽 18+ 互动与拒绝请求的保护屏障**，绝不放宽授权门槛或复用 `layer` / `creampie` |
 | C-12 | **RP 亲手喂酒/喂烟与咖啡因过量状态** | `0.1.1933` (`UI-0.1.1934`) | `RpFeed.cs`、`RpFeeding.cs`、`RpCaffeine.cs`、`RpJittery.cs` (`rph` / `RpFed` / `RpScreenCaffeine` / `RpCaffeineBody`) | 配对玩家经对方允许后举杯/举烟亲手喂喝或喂抽，酒精度/咖啡因作用于被喂方自身（咖啡因另带手抖、抖腿与画面效果）；当前纯角色扮演与视觉表现，不上报 Corr | 可与 C-10 一并评估为角色扮演生理/迷离状态扩展；须使用独立默认关闭开关并区分本人自饮与配对亲手喂食来源，绝不复用精液 `layer` / `creampie` |
 | C-13 | **RP 手铐束缚（Handcuffs，预览门控中）** | `0.2.36.0` (`UI-0.2.37.0`) | `Cuffs.cs`、`Around.cs`、`AroundHud.cs`、`Settings.RpCuffUp/Out/Apart` (`cuff`) | 玩家可将手铐戴在自己身前或身后并占满双手（拉拉菲尔不可用），当前仍受 `PropNames.RpNotReady` (`RpDevOnly`) 门控且仅限本人自戴、纯角色扮演束缚表现，不上报 Corr | 待上游正式开放后，若未来 Corruption 侧新增「被束缚 / 戴手铐」情绪或易受影响度状态，可作为独立默认关闭开关候选评估；须明确区分本人自戴与未来可能出现的他人施戴，绝不复用 `layer` / `creampie` / `Breed` |
+| C-14 | **掐颈互动与呼吸值（Choke / Breath）** | `0.2.49.0` (`UI-0.2.50.0`) | `Chokes.cs`、`ChokeRules.cs`、`ChokeSaid.cs`、`ChokeDial.cs`、`Breath.cs`、`SyncPair.ChokeOk` / `AutoPairPref.ChokeOk` (`sq` / `chk` / `chn` / `brt`) | 18+ 互动，按单配对显式授权（无全局默认允许，受 `ShowNsfwOptions` 门控与晕倒/拉拉菲尔保护），随收紧力度降低呼吸值并显示心形气息转盘、可随时点击挣脱；当前仅姿势/语音/画面表现与配对同步，不上报 Corr | 高价值候选：具备明确的合法单配对显式授权（`ChokeRules.Accepted`）与连续呼吸/收紧强度信号；未来若接入兴奋度或窒息/迷离状态，须使用**独立默认关闭开关**、严格校验已授权真实配对来源与非 GPose/非克隆体边界，并严禁复用 `layer` / `creampie` / `Breed` |
 
 ---
 
@@ -39,6 +40,7 @@
 | F-05 | **贞操锁高潮与锁内喷液（Chastity Cage & Cage Squirt）** | `0.1.1606` (`UI-0.1.1607`) | `Cages.cs`、`Climax.cs` (`CageSquirt` / `CageSquirtMode` / `cg`)、`FluidTest.cs` | 穿戴配置为贞操锁的装备时从锁孔射精/滴落；开启「锁内喷液」后 `EmitPulse` 跳过精液发射改喷透明液体，不产生精液 `layer`/`creampie`；普通锁孔射精仍走既有真实皮肤命中 | 既有 Exposure v1 边界天然保持一致；若未来 Corruption 扩展贞操锁约束状态或非精液液体 kind，可按新 kind + 独立开关评估，绝不复用精液 `layer`/`creampie` |
 | F-06 | **反应表情、吐舌与口水丝（Faces / Tongue / Drool）** | `0.1.1606` (`UI-0.1.1607`)；`0.1.1716` 补充 `fmts` 舌头左右摆动 | `Faces.cs`、`FaceDynamics.cs`、`TongueRig.cs`、`Drool.cs` (`fm` / `fmtl` / `fmts`) | 8 种攻受表情风格、吐舌（含上下/左右摆动）与嘴唇/舌尖口水丝，当前纯视觉与同步，不产生 Exposure 事件 | 若未来 Corruption 新增唾液/口水类痕迹或表情驱动状态，可作为独立新 kind 评估，不复用精液 `layer` |
 | F-07 | **待机表情、吐舌与口水（Idle Face，`/slappy face`）** | `0.1.1660` (`UI-0.1.1661`)；`0.1.1716` 补充眼/嘴组合、收藏、分部位强度、情感动作中保持与舌头左右摆动 | `IdleFace.cs`、`IdleExpressions.cs`、`IdleFacePoses.cs`、`Faces.cs` (`idf` / `idfe` / `idts` / `fmtl`) | 非 DPS 状态下可长期保持的 26+ 新表情与眼/嘴组合、强度 5%–500%、吐舌/上下与左右倾角及口水丝（附近配对可见），纯视觉与同步，不产生 Exposure 事件 | 与 F-06 合并评估；若未来 Corruption 新增非精液口水或持续表情状态，须使用新 kind 与独立开关，绝不复用精液 `layer` |
+| F-08 | **阴部 / 后庭分部位动态填充与分次排出（Dynamic Filling）** | `0.2.49.0` (`UI-0.2.50.0`) | `FillLevels.cs`、`FillPanel.cs`、`ReleasePlan.cs`、`FluidEvents.cs`、`CumFlood.cs` (`DynamicFilling` / `FrontBellyFills` / `fd2` / `Heart.Fill`) | `UI-0.2.50.0` 已在既有 Exposure v1 内修复兼容：动态填充开启时，授权内射仍发 `creampie` 并登记动态观测，排空该部位时照常发 `drip-end`，`ResetFills`/清理不误发；但具体填充容量、溢出与分次局部排出量目前仅限 Slappy 本地表现与 `fd2` 视觉同步 | 未来若 Corruption 扩展 Exposure v2 支持「体内残留容积 / 局部排出进度 / 满溢状态」，可直接复用 `FillLevels` 的分部位精确容量与溢出事件；须沿用显式授权与真实来源追踪，不得破坏 Exposure v1 9 字段冻结契约 |
 
 ---
 
@@ -124,6 +126,10 @@
   - **新派对/餐饮/户外/办公/浪漫道具、4 区染色、坐姿切换与家具替换台球桌/悬墙摆放（`Party*.cs`、`Dining.cs`、`PotBail.cs`、`SoupKitchen.cs`、`Trays.cs`、`Grills.cs`、`Flames.cs`、`Splats.cs`、`Laptops.cs`、`Seats.cs`、`Rides.cs`、`SitPoses.cs`、`Around*.cs`、`HouseTables.cs`、`PoolPlace.cs`、`OnWalls.cs`、`PlacedProps.cs`）**：均为纯 SFW 角色扮演道具、桌椅骑乘姿态与场景摆放交互，不涉及高潮、精液、受孕或 Exposure 事件。
   - **跟随穿门与跨区（`Trip*.cs`、`OnceAlong.cs`、`HereSaid.cs`、`FollowThroughDoors`）与小游戏键盘布局（`GameKeyboard.cs`、`RpGameKeyboard`）**：纯牵手/牵引绳跟随路线辅助与键位映射设置。
   - **Plappy 高潮飞溅 IPC 与接管避让（`HeartSplashes.cs`、`Heart.Splash`、`AnimSync.HoldsYou`）、DPS 软态自然弯曲度（`PenisSoftBend` / `psb`）、YAS 腹部骨骼隆起（`BellyBone.cs` / `Jiggle.cs`）、滴落拉丝锚点（`DripAnchor.cs`）与全部停止结束他人亲吻（`StopIncomingKisses`）**：`Heart.Splash` 仅在 Plappy 接管且允许成人项时对外发出 `(cum, squirt)` 视觉动效强度通知；其余属骨骼形态、视觉拉丝与 UI 避让优化。经源码审计与 `ExposureContract` / `WireExposure` / `SkinExposure` / `Link` 回归验证，未触碰 Exposure v1 冻结契约与 `cl`/`cx` 真实命中边界。
+- `0.2.49.0`（`UI-0.2.50.0`）：除上方 C-14（掐颈互动与呼吸值）与 F-08（动态填充容量与分次排出）外，其余新增内容经审计均归档如下：
+  - **泳池、桑拿、篝火与餐桌道具及水上/落座互动（`Pool*.cs`、`Swimmers.cs`、`Swim*.cs`、`RoomView.cs`、`WetSkin.cs`、`Saunas.cs`、`Campfires.cs`、`StringLights.cs`、`SeatPanel.cs`、`SeatPoseMenu.cs`、`SeatLaps.cs`、`SeatEmotes.cs`、`Aftertouch` `32b12bf0`、`RpRooms` / `RpWetSkin`）**：椭圆泳池、按摩浴缸、桑拿房、泳圈/浮床/躺椅/遮阳伞、篝火、灯串、可调人数餐桌，以及游泳/仰泳/跳水/泼水、水下与蒸汽镜头滤镜、湿润皮肤、座位微调、坐大腿与落座完整情感动作，均为纯 SFW 角色扮演场景与视觉表现，不涉及高潮、精液、受孕或 Exposure 事件。
+  - **DPS 顶部演员表与按角色自动记忆预设（`ActorStrip.cs`、`ActorRowControls.cs`、`ActorSpawnMenu.cs`、`SceneRoles.cs`、`PresetKeys.cs`、`PresetMemory.cs`、`PresetMemories.cs`、`AutoTargetNewActors`）**：延续 A-01 本地演员与 GPose 隔离边界，仅优化 DPS 面板布局与预设绑定体验，不包含真实玩家身份或 Exposure 上报。
+  - **地面液体随时间淡化、手部 DPS 自动握姿/前方双指弯曲与修饰键解绑（`FloorDrops.cs`、`FloorFade.cs`、`BlobSlot.cs`、`HandAutoGrip`、`HandFingerCurl`、`StrokePose.cs`、`Ape` `ac84d5a8`、`KeyCombos.cs`）**：地面淡化仅作用于地面残留（`FloorDrops`），角色身上保留痕迹与既有 `layer` / `clean` 边界完全不变；手部自动握姿、Ape 曲面贴合/碰撞缓存与修饰键清除/重置均属骨骼求解或按键便利优化。经源码审计与 `ExposureContract` / `WireExposure` / `SkinExposure` / `Link` 回归验证，未新增任何网络 Exposure 字段，完整守住 Exposure v1 冻结契约。
 
 ---
 

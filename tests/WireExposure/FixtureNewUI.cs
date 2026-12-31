@@ -1,3 +1,4 @@
+global using static GrabbySlappy.JsonNumbers;
 #pragma warning disable 0649
 using System;
 using System.Collections.Concurrent;
@@ -58,7 +59,7 @@ sealed class NewUI : IWire {
     private readonly ConcurrentQueue<(nint Who, bool Milk)> remoteFluidStarts = new();
     private readonly System.Diagnostics.Stopwatch clock = new();
     private static readonly string page = "", with = "";
-    private static string sent = "";
+    private static string packet = "";
     private static string F(float v) => JsonNumbers.F(v);
     private static float? Finite(JsonElement v) => JsonNumbers.Finite(v);
     private static Vector3? Vec(JsonElement a, int at, int length) => JsonNumbers.Vec(a, at, length);
@@ -198,11 +199,17 @@ sealed class NewUI : IWire {
 // MEMBERS
 
     private static string Envelope(string stateText) {
-        sent = stateText;
+        packet = stateText;
         string? outJson = null;
-        void send(string s) => outJson = s;
+        bool send(string s) { outJson = s; return true; }
         /* ENVELOPE */;
         return outJson!;
+    }
+
+    private void AppendLiquidEvents(StringBuilder sb) {
+        if(SelfLalafell) return;
+        if(floodSentCount > 0) sb.Append(FloodSyncState(true, floodSentCount, -1));
+        if(holeDripCount > 0) sb.Append(HoleDripState());
     }
 
     public string SendDps(Frame frame, float speed, int seqNum, bool active, string[] group) {
@@ -245,6 +252,7 @@ sealed class NewUI : IWire {
         (floodSentCount, holeDripCount) = frame.Neighbors ? (4, 5) : (0, 0);
         var sb = new StringBuilder("{\"v\":1,\"h\":[]");
         if(profile == Profile.Minimal) {
+            AppendLiquidEvents(sb);
             ClimaxSyncState(sb);
         } else {
             var active = profile == Profile.Both;
@@ -260,6 +268,7 @@ sealed class NewUI : IWire {
             if(profile != Profile.Offsets) handsDenied.Add("mine", DateTime.MaxValue);
             sb.Append(CarryState()).Append(HoldNudgeState());
             HandConsentStateWrite(sb, 0);
+            AppendLiquidEvents(sb);
             ClimaxSyncState(sb);
             PenisSoftState(sb, config);
             config.LipsOffsetSet = profile != Profile.Denial;

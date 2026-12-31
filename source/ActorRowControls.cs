@@ -1,0 +1,109 @@
+using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+
+namespace GrabbySlappy;
+
+/// <summary>What's in the card under an opened row of the actors' table, for an actor of your own: what it does, where it stands, its removal.</summary>
+internal sealed class ActorRowControls(Actors ownActors, Crouching crouching, HandModes handModes) {
+    /// <summary>How tall it comes out: a row of buttons over three of fields.</summary>
+    internal static float Height => ImGui.GetFrameHeight() * 4 + 20f * Look.Scale;
+
+    /// <summary>(Where the cursor is, that wide) true: asked to be removed.</summary>
+    internal bool Draw(ActorOne actor, float width) {
+        var at = ImGui.GetCursorScreenPos();
+        // (as the DPS window itself: rounded, the tiles' colours)
+        Look.DpsComboStyle(true);
+        try {
+            var removed = DrawButtons(actor, at, width);
+            DrawFields(actor, at + new Vector2(0, ImGui.GetFrameHeight() + 10f * Look.Scale), width);
+            return removed;
+        } finally { Look.DpsComboStyle(false); }
+    }
+
+    private static float ButtonWidth(string text) => MathF.Round(ImGui.CalcTextSize(text).X + 34f * Look.Scale);
+
+    private static bool Button(string id, FontAwesomeIcon icon, string text, bool lit, bool danger = false) =>
+        UiTheme.SoftButton(id, text, icon, ButtonWidth(text), ImGui.GetFrameHeight(), primary: lit, danger: danger);
+
+    private bool DrawButtons(ActorOne actor, Vector2 at, float width) {
+        var gap = 6f * Look.Scale;
+        ImGui.SetCursorScreenPos(at);
+        // (your animation, as you are now - kept till it's let go; you targeted - its head on you)
+        var copying = actor.Anim != 0;
+        if(Button("actoranim", FontAwesomeIcon.Running, copying ? "释放动画" : "设置动画", copying)) ownActors.SetAnimation(actor, !copying);
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Action(copying ? "恢复原本的动画" : "让演员保持你当前的动画");
+        ImGui.SameLine(0, gap);
+        var looking = actor.TargetsYou;
+        if(Button("actorlook", FontAwesomeIcon.Eye, looking ? "取消注视你" : "注视你", looking)) ownActors.TargetYou(actor, !looking);
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Action(looking ? "停止注视你" : "头部与视线跟随你");
+        // (a clone of you stays as you were when it was made - made you again, as you are now, only when asked)
+        if(actor.Look is { FromYou: true } look) {
+            ImGui.SameLine(0, gap);
+            ImGui.BeginDisabled(look.Stage != 3);
+            if(Button("actorupdate", FontAwesomeIcon.SyncAlt, "更新外观", false)) ownActors.RenewLook(actor);
+            ImGui.EndDisabled();
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("将你当前的外观复制到这个复制体上。\n否则它会保持召唤时的外观。");
+        }
+        // (at the far end, away from the rest)
+        ImGui.SetCursorScreenPos(at + new Vector2(width - ButtonWidth("移除"), 0));
+        return Button("actorremove", FontAwesomeIcon.TrashAlt, "移除", false, danger: true);
+    }
+
+    // (two columns of a name and its field - the names as wide as their column's longest, so the fields line up.
+    // Where it stands: moved a little from there, not while it's led - that puts it back)
+    private void DrawFields(ActorOne actor, Vector2 at, float width) {
+        var scale = Look.Scale;
+        var between = 18f * scale;
+        var column = (width - between) / 2;
+        var second = column + between;
+        var leftName = ImGui.CalcTextSize("左 / 右").X + 10f * scale;
+        var rightName = ImGui.CalcTextSize("控制演员").X + 10f * scale;
+        var step = ImGui.GetFrameHeight() + 5f * scale;
+        // (the name written, the cursor left where its field goes, as wide as the rest of the column)
+        void Cell(string name, bool right, int row) {
+            var (x, named) = right ? (second, rightName) : (0f, leftName);
+            ImGui.SetCursorScreenPos(at + new Vector2(x, row * step));
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(UiTheme.TextSoft, name);
+            ImGui.SetCursorScreenPos(at + new Vector2(x + named, row * step));
+            ImGui.SetNextItemWidth(column - named);
+        }
+        void Drag(string name, string id, ref float value, float speed, string format, bool right, int row) {
+            Cell(name, right, row);
+            ImGui.DragFloat($"##{id}", ref value, speed, 0f, 0f, format);
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) value = 0f;
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Show(null, "在原地微调演员位置。\n牵手、拴绳或抱起时会自动重置。", ("重置", "右键"));
+        }
+        var ledNow = ownActors.Led(actor.Address);
+        var by = actor.Offset;
+        var turn = actor.Turn;
+        ImGui.BeginDisabled(ledNow);
+        Drag("下 / 上", "actory", ref by.Y, 0.1f, "%.1f 厘米", false, 0);
+        Drag("后 / 前", "actorz", ref by.Z, 0.1f, "%.1f 厘米", true, 0);
+        Drag("左 / 右", "actorx", ref by.X, 0.1f, "%.1f 厘米", false, 1);
+        Drag("朝向", "actorturn", ref turn, 0.2f, "%.1f°", true, 1);
+        // (how far down - as the crouch key and wheel take you: knees bent, on the knees, sat back on the heels)
+        var down = crouching.LevelOf(actor) / Crouching.Most * 100f;
+        Cell("下蹲", false, 2);
+        // (only when moved here: risen on the knees - the wheel's - is past the slider's end, and stays as it is)
+        var crouchMoved = ImGui.SliderFloat("##actorcrouch", ref down, 0f, 100f, "%.0f%%");
+        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { down = 0f; crouchMoved = true; }
+        if(ImGui.IsItemHovered()) PluginTip.Action("恢复站立", "右键");
+        if(!ledNow) {
+            if(crouchMoved) crouching.Set(actor.Address, Math.Clamp(down, 0f, 100f) / 100f * Crouching.Most);
+            ownActors.SetOffset(actor, by, turn);
+        }
+        ImGui.EndDisabled();
+        if(Client.IsGPosing) return;   // (GPose: the one posed as is the one controlled - nothing to tick)
+        // (the mouse's grabs, slaps and kisses: this actor's, while it's picked - off unless ticked)
+        Cell("控制演员", true, 2);
+        var theirHands = actor.HandsOn;
+        if(UiToggle("##actorcontrols", ref theirHands)) {
+            ownActors.SetControls(actor, theirHands, handModes.Locked);
+            if(theirHands) ownActors.Select(actor.Address);
+        }
+        if(ImGui.IsItemHovered()) PluginTip.Text("选中期间，鼠标抓取、拍打、亲吻与高潮心形操作\n（射精、瞄准射精、清理、排出）将改为控制该演员而非你自己。\n你自己的手保持不变，仅本机画面可见。");
+    }
+}

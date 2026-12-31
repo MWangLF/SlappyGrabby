@@ -174,8 +174,10 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
             ImGui.TextUnformatted(label);
             UiTheme.Hint(tip);
 
-            var reset = binding.Clearable ? 0 : binding.Field(SettingsDefaults);
-            var showAction = key != reset && (binding.Clearable || reset != 0);
+            var defaultKey = binding.Field(SettingsDefaults);
+            var clearAction = binding.Clearable && key != 0;
+            var resetAction = !clearAction && defaultKey != 0 && key != defaultKey;
+            var showAction = clearAction || resetAction;
             var hasMode = binding.Toggle != null;
             var hasOption = hasMode || hideTick;
             At(labelW + gap);
@@ -199,9 +201,9 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
             }
             if(showAction) {
                 At(width - actionW);
-                if(KeyAction(which, binding.Clearable, actionW)) {
+                if(KeyAction(which, clearAction, actionW)) {
                     if(keys.Capturing == which) keys.Capture(0);
-                    key = reset;
+                    key = clearAction ? 0 : defaultKey;
                     edited = true;
                 }
             }
@@ -363,8 +365,10 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
                 : "按住：按住期间生效。切换：按一次开启，再按一次关闭。点击切换。");
         }
         ImGui.TableNextColumn();
-        if(binding.Clearable && key != 0 && ImGui.SmallButton($"清除##clear{which}")) { key = 0; changed = true; }
-        if(!binding.Clearable && binding.Field(SettingsDefaults) is var start and not 0 && key != start && ImGui.SmallButton($"重置##reset{which}")) { key = start; changed = true; }
+        if(binding.Clearable && key != 0) {
+            if(ImGui.SmallButton($"清除##clear{which}")) { key = 0; changed = true; }
+        }
+        else if(binding.Field(SettingsDefaults) is var start and not 0 && key != start && ImGui.SmallButton($"重置##reset{which}")) { key = start; changed = true; }
         return changed;
     }
 }

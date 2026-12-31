@@ -34,7 +34,9 @@ internal static partial class PropNames {
         (RpTab.Bar, "大酒杯", FontAwesomeIcon.Beer, [("rp_tankard", "锡制大酒杯"), ("rp_woodmug", "木制大酒杯")]),
         (RpTab.Snacks, "餐桌与厨具", FontAwesomeIcon.Utensils, [("rp_pot", "汤锅"), ("rp_ladle", "汤勺"), ("rp_bowl", "碗"), ("rp_noodles", "杯面"), ("rp_cake_choc", "巧克力蛋糕"), ("rp_cake_berry", "莓果蛋糕"), ("rp_cake_lemon", "柠檬蛋糕"), ("rp_fork", "叉子"), ("rp_soupspoon", "勺子"), ("rp_chopsticks", "筷子"), ("rp_plate", "餐盘"), ("rp_tray_round", "银托盘"), ("rp_tray_wood", "木托盘")]),
         (RpTab.Snacks, "果蔬与炸物", FontAwesomeIcon.Carrot, [("rp_tomato", "番茄"), ("rp_carrot", "胡萝卜"), ("rp_nuggets", "鸡块")]),
-        (RpTab.More, "户外", FontAwesomeIcon.Bicycle, [("rp_bike", "自行车"), ("rp_skateboard", "滑板"), ("rp_scooter", "电动滑板车"), ("rp_hottub", "温泉浴桶"), ("rp_grill", "烧烤架"), ("rp_spatula", "锅铲")]),
+        (RpTab.More, "户外", FontAwesomeIcon.Bicycle, [("rp_bike", "自行车"), ("rp_skateboard", "滑板"), ("rp_scooter", "电动滑板车"), ("rp_grill", "烧烤架"), ("rp_spatula", "锅铲")]),
+        (RpTab.More, "泳池与桑拿", FontAwesomeIcon.SwimmingPool, [("rp_pool_oval", "椭圆泳池"), ("rp_hottub", "温泉浴桶"), ("rp_jacuzzi", "按摩浴缸"), ("rp_sauna", "桑拿房"), ("rp_ring", "游泳圈"), ("rp_float_donut", "甜甜圈泳圈"), ("rp_float_duck", "小黄鸭泳圈"), ("rp_float_flamingo", "火烈鸟泳圈"), ("rp_float_mattress", "充气浮床"), ("rp_float_lounger", "水上躺椅"), ("rp_float_island", "双人浮岛"), ("rp_float_tray", "水上浮盘"), ("rp_sun_lounger", "日光躺椅"), ("rp_parasol", "遮阳伞")]),
+        (RpTab.More, "露营与餐桌", FontAwesomeIcon.Fire, [("rp_campfire", "篝火"), ("rp_log_seat", "原木座"), ("rp_camp_chair", "露营椅"), ("rp_string_lights", "灯串"), ("rp_dining_table", "餐桌"), ("rp_dining_cloth", "桌布餐桌")]),
         (RpTab.More, "投掷玩物", FontAwesomeIcon.Snowflake, [("rp_snowball", "雪球"), ("rp_tennisball", "网球")]),
         (RpTab.More, "浪漫氛围", FontAwesomeIcon.Heart, [("rp_candle", "蜡烛"), ("rp_candles", "三支蜡烛"), ("rp_partyballoon", "派对气球"), ("rp_heartballoon", "爱心气球")]),
         (RpTab.More, "办公与拍摄", FontAwesomeIcon.Laptop, [("rp_laptop", "笔记本电脑"), ("rp_phone", "智能手机"), ("rp_flipphone", "翻盖手机"), ("rp_handcuffs", "手铐"), ("rp_greenscreen", "绿幕")]),
@@ -50,8 +52,8 @@ internal static partial class PropNames {
     internal static (string Type, int Pose) RpOfMenu(string id) => id == RpJack ? ("rp_cardtable", 1) : id == RpCheckers ? ("rp_chess", 0) : (id, 0);
 
     // (what only the dev sees till it's ready)
-    private static readonly HashSet<string> RpNotReady = ["rp_bike", "rp_skateboard", "rp_scooter", "rp_flipphone", "rp_phone", "rp_laptop", "rp_handcuffs", "rp_partyballoon", "rp_heartballoon", "rp_grill", "rp_spatula", "rp_hottub",
-        "rp_pot", "rp_ladle", "rp_bowl", "rp_noodles", "rp_cake_choc", "rp_cake_berry", "rp_cake_lemon", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate"];
+    private static readonly HashSet<string> RpNotReady = ["rp_grill", "rp_spatula", "rp_pot", "rp_ladle", "rp_bowl", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate",
+        "rp_campfire", "rp_log_seat", "rp_camp_chair", "rp_string_lights", "rp_dining_table", "rp_dining_cloth"];
     internal static bool RpDevOnly(string type) => RpNotReady.Contains(type);
     internal const bool RpPutsDown = true;                  // (putting things down)
 
@@ -299,6 +301,8 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
 
     /// <summary>What caffeine does to your own screen (Drunk and high, its effects).</summary>
     private static void CaffeineSettings(Settings config, float wide, float em, ref bool save) {
+        save |= UiToggle("水下与蒸汽镜头效果", ref config.RpRooms); if(ImGui.IsItemHovered()) PluginTip.Text("镜头浸入泳池、浴桶或桑拿房时的画面效果，仅对你本机生效。");
+        save |= UiToggle("湿润皮肤", ref config.RpWetSkin); if(ImGui.IsItemHovered()) PluginTip.Text("出水后与身处桑拿房时的皮肤水润效果。");
         var seen = config.RpScreenCaffeine * 100;
         if(PanelSlider("咖啡因画面效果", ref seen, 0, 100, 100, seen < .5f ? "关闭" : "%.0f%%", "仅影响你自己的屏幕（喝了太多咖啡）。同时醉酒时会略微减轻醉酒画面效果。", wide, ref save)) config.RpScreenCaffeine = seen / 100;
         ImGui.BeginDisabled(config.RpScreenCaffeine <= 0);
@@ -545,7 +549,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
         // ---- (its line's room kept, said or not)
         ImGui.TextDisabled(propDoings.Drinks.RpMakingDrink ? propDoings.Drinks.RpMakingSays : propDoings.Said.Length > 0 ? propDoings.Said : placedProps.IsPlacing ? "点击摆放，滚轮旋转，右键取消。" : " ");
         ImGui.BeginDisabled(!allProps.All.Any(i => i.P.Owner == me.Address));
-        if(Look.ToolButton("重置位置", FontAwesomeIcon.Redo, half, Look.PanelAccent, hint: "将这只手重置为道具默认握持位置。") && item != null && config.RpEdits?.Remove($"{RpHoldType(item.P)}:{hand}") == true) Save();
+        if(Look.ToolButton("重置位置", FontAwesomeIcon.Redo, half, Look.PanelAccent, hint: "将这只手重置为道具默认握持位置。") && item != null && config.RpEdits?.Remove($"{PhoneInUse.NameOf(item.P, allProps.Scene)}:{hand}") == true) Save();
         Look.PanelOutline(false);
         ImGui.SameLine();
         if(Look.ToolButton("全部收起", FontAwesomeIcon.HandPaper, half, Look.Coral)) allProps.PutAway(me.Address);
@@ -865,7 +869,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
                     Gap();
                     var often = config.RpPuffs * 100;
                     var done = false;
-                    if(PanelSlider("抽吸频率", ref often, 40, 250, 100, "%.0f%%", "自动抽吸频率。真实吸烟节奏大约在 50% 左右。", width, ref done)) config.RpPuffs = often / 100;
+                    if(PanelSlider("抽吸频率", ref often, 10, 250, 50, "%.0f%%", "自动抽吸频率。真实吸烟节奏大约在 50% 左右。", width, ref done)) config.RpPuffs = often / 100;
                     if(done) Save();
                     n = 0;
                 }
@@ -974,9 +978,9 @@ internal sealed partial class PropHandles {
 
     private bool rpEditDirty;
 
-    private void SetRpEdit(RpItem item, int side, SignEditData edit) {
+    private void SetRpEdit(string name, int side, SignEditData edit) {
         if(SignEditClamp(edit) is not { } e) return;
-        (config.RpEdits ??= new())[$"{RpHoldType(item.P)}:{side}"] = SignEditKept(e);
+        (config.RpEdits ??= new())[$"{name}:{side}"] = SignEditKept(e);
         rpEditDirty = true;
     }
 
@@ -996,12 +1000,12 @@ internal sealed partial class PropHandles {
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
             var handle = new MouseOwner.Handle(MouseOwner.Kind.PropHand, me.Address, side);
-            if(props.Has(me.Address, side) is not { } item || propHands.RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || !mouseOwner.Allows(handle, item.P.Busy)) continue;
+            if(props.Has(me.Address, side) is not { } item || propHands.RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || !mouseOwner.Allows(handle, item.P.Busy && !PhoneInUse.Is(item.P, props.Scene))) continue;
             var world = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
             if(PoseHandle(handle, world, out var move, out var turn, out var held)) {
                 var frame = Quaternion.Normalize(rootTurn * arm.Heading);
-                var edit = propHands.RpEditOf(item);
-                SetRpEdit(item, side, edit with {
+                var edit = propHands.PhoneInUse.Told(item, propHands.RpEditOf(item));
+                SetRpEdit(PhoneInUse.NameOf(item.P, props.Scene), side, edit with {
                     Move = edit.Move + Vector3.Transform(move, Quaternion.Inverse(frame)) / rootScale / MathF.Max(arm.Length, .01f),
                     Turn = Quaternion.Normalize(Quaternion.Inverse(frame) * turn * frame * edit.Turn),
                 });
@@ -1012,7 +1016,7 @@ internal sealed partial class PropHandles {
         for(var side = 0; side < 2; side++)
             if(props.Held(me.Address, side) is { } item && propHands.RpArmOf(me.Address, side) is { } arm) {
                 var edit = propHands.RpEditOf(item);
-                if(grabbing.ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
+                if(grabbing.ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(RpHoldType(item.P), side, edit with { Swing = swing });
             }
     }
 
