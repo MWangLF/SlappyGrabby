@@ -37,8 +37,8 @@
     "Name": "Slappy & Grabby（中文版 · UI重做版）",
     "InternalName": "GrabbySlappyUI",
     "IconUrl": "https://raw.githubusercontent.com/MWangLF/SlappyGrabby/refs/heads/ui-purple/images/peach-cat.png",
-    "AssemblyVersion": "0.2.50.0",
-    "Description": "【UI 重做版 · 仅限 18+】立体扁平化圆角双主题（点击左上角小猫切换雾紫/白桃粉），支持主窗与迷你条平滑过渡、侧边标签与顶部图标分组设置。完整同步中文版全部功能（基于上游 0.2.49.0，含抓取拍打、手搭物体、牵手抱起、牵引绳与跟随穿门跨区、掐颈与气息转盘、DPS 顶部演员表与预设记忆/动态填充与地面液体淡化/手部自动握姿与软态自然弯曲/YAS 腹部骨骼隆起、液体与 Plappy 高潮飞溅联动、悬浮快捷栏、Plappy 动画同步、手机拍照与群像、手势表情、RP 道具按需下载与泳池桑拿/游泳跳水/水下蒸汽镜头/湿润皮肤/篝火餐桌/座位微调与坐大腿/统一坐姿菜单与 4 区染色、小游戏中心、名牌状态、Honorific 统计称号、手持与遥控玩具、18+ 显隐开关、诊断日志及 GPose/Brio 兼容等）。与普通版共用存档，请只启用一版；支持可选 Corruption 联动（默认关闭）。输入 /slappy 打开。",
+    "AssemblyVersion": "0.2.57.0",
+    "Description": "【UI 重做版 · 仅限 18+】立体扁平化圆角双主题（点击左上角小猫切换雾紫/白桃粉），支持主窗与迷你条平滑过渡、侧边标签与顶部图标分组设置。完整同步中文版全部功能（基于上游 0.2.56.0，含抓取拍打、手搭物体、牵手抱起、牵引绳与跟随穿门跨区、掐颈与气息转盘、DPS 顶部演员表与预设记忆/动态填充与地面液体淡化/手部自动握姿与软态自然弯曲/YAS 腹部骨骼隆起、液体与 Plappy 高潮飞溅联动、悬浮快捷栏、Plappy 动画同步、手机拍照与群像、手势表情、RP 道具按需下载与泳池桑拿/游泳跳水/水下蒸汽镜头/湿润皮肤/篝火餐桌/座位与泳池顶部栏拖拽缩放/原生头部视线转向与裁切修复/座位微调与坐大腿/统一坐姿菜单与 4 区染色、小游戏中心、名牌状态、Honorific 统计称号、手持与遥控玩具、18+ 显隐开关、诊断日志及 GPose/Brio 兼容等）。与普通版共用存档，请只启用一版。输入 /slappy 打开。",
     "ApplicableVersion": "any",
     "Tags": [
       "physics",
@@ -58,12 +58,12 @@
     "Punchline": "立体扁平化圆角双主题、丝滑迷你条与分组设置（18+）",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/MWangLF/SlappyGrabby/tree/ui-purple",
-    "TestingAssemblyVersion": "0.2.50.0",
+    "TestingAssemblyVersion": "0.2.57.0",
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.50.0",
-    "DownloadLinkTesting": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.50.0",
-    "DownloadLinkUpdate": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.50.0",
-    "LastUpdate": 1798716677,
-    "DownloadCount": 175
+    "DownloadLinkInstall": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.57.0",
+    "DownloadLinkTesting": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.57.0",
+    "DownloadLinkUpdate": "https://github.com/MWangLF/SlappyGrabby/releases/download/ui-purple/latest.zip?v=0.2.57.0",
+    "LastUpdate": 1798805934,
+    "DownloadCount": 187
   }
 ]
