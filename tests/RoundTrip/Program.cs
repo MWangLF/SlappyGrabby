@@ -13,7 +13,7 @@ using STJ = System.Text.Json;
 internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemblyFormatHandling format) {
     private const ulong Owner = 9007199254740993UL;
     private const string Other = "9007199254740994";
-    private static readonly string[] Extras = ["PurpleTheme", "CorruptionClimax", "CorruptionBreed", "CorruptionArousal", "CorruptionExposure"];
+    private static readonly string[] Extras = ["PurpleTheme"];
     private static readonly string[] Added1297 = [
         nameof(Settings.LipsOffset), nameof(Settings.LipsOffsetSet), nameof(Settings.PermaDangle), nameof(Settings.CarryTurns),
         nameof(Settings.PenisSoftOut), nameof(Settings.PenisSoftUp), nameof(Settings.PenisSwingSides), nameof(Settings.StatsOn)
@@ -164,10 +164,9 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
     ];
     private static readonly string[] Added0236 = [.. Added0236Bool, .. Added0236Int, .. Added0236Float,
         nameof(Settings.FetchBubbleAt)];
-    private static bool[] Flags(Settings s) => [s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure];
+    private static bool[] Flags(Settings s) => [s.PurpleTheme];
     private static void SetFlags(Settings s, bool[] flags) {
-        (s.PurpleTheme, s.CorruptionClimax, s.CorruptionBreed, s.CorruptionArousal, s.CorruptionExposure) =
-            (flags[0], flags[1], flags[2], flags[3], flags[4]);
+        s.PurpleTheme = flags[0];
     }
     private static readonly STJ.JsonSerializerOptions SyncJson = new() { IncludeFields = true };
     private readonly JsonSerializerSettings json = new() {
@@ -454,7 +453,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         var store = new SharedConfigStore(root);
         var ui = store.Load<Settings>();
         Same(expected, ui);
-        bool[] flags = [!legacy, false, false, false, false];
+        bool[] flags = [!legacy];
         Check(Flags(ui).SequenceEqual(flags));
         store.Save(ui);
         CheckExtension(ui, flags, legacy, oldType);
@@ -494,7 +493,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         var store = new SharedConfigStore(root);
         var ui = FirstLoad(store);
         Same(original, ui);
-        bool[] defaults = [true, false, false, false, false];
+        bool[] defaults = [true];
         Check(Flags(new Settings()).SequenceEqual(defaults) && Flags(ui).SequenceEqual(defaults));
         if(withSide) Same(Current(original), store.ReadSync<CharacterSync>(Owner)!);
         else Check(store.ReadSync<CharacterSync>(Owner) == null);
@@ -511,7 +510,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         ui.DefTouchOk = false;
         ui.AutoDenyHands = true;
         ui.Enabled = false;
-        bool[] flags = combination ?? [false, !nested, withSide || nested, !withSide, !withSide && !nested];
+        bool[] flags = combination ?? [false];
         SetFlags(ui, flags);
         (ui.CumOn, ui.PenisPermaSoft) = (!cumOn, !permaSoft);
         ui.LipsOffset = new(-0.003f, 0.03125f, -0.017f);
@@ -755,7 +754,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         ui.StatsOn = true;
         ui.CarryTurns = [-11f, 22f, 33f];
         ui.SyncPairs[0].HandsOk = false;
-        ui.CorruptionArousal = ui.CorruptionExposure = true;
+        ui.PurpleTheme = false;
         store.Save(fixture.Saving());
         var normal = ReadNormal();
         Check(normal.HeartScale == sample.HeartScale && normal.DpsSpeed == sample.DpsSpeed);
@@ -777,7 +776,7 @@ internal sealed class Program(string root, TypeNameHandling mode, TypeNameAssemb
         store.Save(fixture.Saving());
         var next = new SharedConfigStore(root).Load<Settings>();
         Check(next.SyncKey == sample.SyncKey && next.SyncOwner == Owner && !next.SyncPairs[0].HandsOk);
-        Check(!next.CharacterSyncs[Other].Pairs.Single().CarryOk && next.CorruptionArousal && next.CorruptionExposure && !next.CorruptionBreed);
+        Check(!next.CharacterSyncs[Other].Pairs.Single().CarryOk && !next.PurpleTheme);
         Same(next, ReadNormal());
     }
 

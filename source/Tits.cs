@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // same shaft: from the other side, the shaft bent into the first one's.
 internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsBender dpsBender, HoleSpots holeSpots, DpsSpeeds dpsSpeeds,
     Crouching crouching, Leaning leaning, Kissing kissing, Oral oral, HandPoser handPoser, Holds holds, HandGrips grips, Springs springs, OwnToys ownToys,
-    Pairs pairs, Func<nint, double, bool> TitsComingFor, TestCopy copyForTests, TestToy testToy) {
+    Pairs pairs, Func<nint, double, bool> TitsComingFor) {
     // (bobs a minute at 100% DPS speed; how far up the shaft the cleavage's bottom goes - from, to, of its length;
     // s to ease in and out, knelt: longer; the breasts' own push with each stroke, degrees)
     private const float TitsBobPerMinute = 40f, TitsFrom = 0.12f, TitsTo = 0.55f, TitsEase = 0.5f, TitsKneelEase = 1.0f;
@@ -374,7 +374,7 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
     // ---------------------------------------------------------------- the shaft's owner coming
 
     internal const double TitsBuildFor = 1.6;   // (s: the Cum button to the first shot - the breasts quicker and quicker)
-    private readonly List<(double At, nint From, Func<bool> Valid, Action Fire)> titsComeDue = new();
+    private readonly Dictionary<nint, (double At, Action Fire)> titsComeDue = ByAddress.Map<(double, Action)>();
     private bool titsComeFiring;
 
     /// <summary>(The Cum button, UI) this one's between someone's breasts: not yet - the breasts go quicker first, then it
@@ -382,48 +382,22 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
     internal bool TitsComeLater(nint from, Action fire) {
         if(titsComeFiring || from == 0) return false;
         var now = clock.Elapsed.TotalSeconds;
-        if(titsComeDue.Exists(d => d.From == from)) return true;
-        var matched = false;
-        foreach(var d in scene.Dps)
-            if(d.From == from && d.Which == DpsTits && titsRuns.TryGetValue(d.On, out var run) && run.From == from && run.Weight > 0.5f) { matched = true; break; }
-        if(!matched) return false;
+        var until = titsComeDue.TryGetValue(from, out var due) ? due.At : now + TitsBuildFor;
+        var any = false;
         foreach(var run in titsRuns.Values)
-            if(run.From == from && run.Weight > 0.5f) run.BuildUntil = now + TitsBuildFor;
-        // The delayed callback recomputes the role. Cancel it as soon as its original scene changes.
-        var snapshot = new List<(nint From, nint On, int Which)>();
-        foreach(var d in scene.Dps) if(d.From == from || d.On == from) snapshot.Add((d.From, d.On, d.Which));
-        var self = SelfActor()?.Address;
-        var territory = Client.TerritoryType;
-        var posing = Client.IsGPosing;
-        var clone = copyForTests.Address;
-        var prop = testToy.On;
-        bool Valid() {
-            if(!WorldSteady() || !config.Enabled || SelfLalafell || self == null || self != SelfActor()?.Address ||
-               territory != Client.TerritoryType || posing != Client.IsGPosing || clone != copyForTests.Address || prop != testToy.On) return false;
-            var n = 0;
-            foreach(var d in scene.Dps) {
-                if(d.From != from && d.On != from) continue;
-                if(n >= snapshot.Count || snapshot[n++] != (d.From, d.On, d.Which) || !ObjectAlive(d.From) || !ObjectAlive(d.On)) return false;
-            }
-            return n == snapshot.Count;
-        }
-        titsComeDue.Add((now + TitsBuildFor, from, Valid, fire));
+            if(run.From == from && run.Weight > 0.5f) { any = true; if(run.BuildUntil < now) run.BuildUntil = until; }
+        if(!any) return false;
+        titsComeDue.TryAdd(from, (until, fire));
         return true;
     }
 
     /// <summary>(Every frame, UI) the ones waiting on the breasts: their time's come.</summary>
-    internal void UpdateTitsCome() {
+    private void UpdateTitsCome() {
         if(titsComeDue.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
-        for(var i = titsComeDue.Count - 1; i >= 0; i--) {
-            if(!titsComeDue[i].Valid()) {
-                foreach(var run in titsRuns.Values) if(run.From == titsComeDue[i].From) run.BuildUntil = 0;
-                titsComeDue.RemoveAt(i);
-                continue;
-            }
-            if(now < titsComeDue[i].At) continue;
-            var fire = titsComeDue[i].Fire;
-            titsComeDue.RemoveAt(i);
+        foreach(var (from, (at, fire)) in titsComeDue) {
+            if(now < at) continue;
+            titsComeDue.Remove(from);
             titsComeFiring = true;
             try { fire(); } finally { titsComeFiring = false; }
         }

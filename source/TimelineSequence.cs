@@ -12,7 +12,6 @@ namespace GrabbySlappy;
 // Everything you and the partner play goes by it together, so the two stay in step. On your screen only.
 internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder timeline, SharedClimax sharedClimax, Climaxes climaxes,
     DpsSpeeds dpsSpeeds, DpsSounds dpsSounds, Faces faces, Voices voices, PenisModes penisModes, AnimationSync animationSync, DpsFingers dpsFingers, StatCounts statCounts, DevKey devKey, Func<nint, bool> localOne, Action<double> captureStart) {
-    internal CorruptionLink? Link { get; set; }
     private sealed class SeqPart {
         public required string Name { get; init; }
         public required double Length { get; init; }
@@ -331,18 +330,15 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         }
         // (yours in a hole: it throbs, and it stays in there - nothing shot out; in a hand: it shoots; taking
         // it with one of your own: you shoot, from the moment you come)
-        var before = climaxes.StartCount;
-        Climaxes.ReceiverObservation? receiver = null;
         if(giving && PenisZone >= 0) climaxes.Start(inside: givingInHole);
-        if(taking || climaxes.FingeredNow(me)) receiver = climaxes.RequestObservedReceiver(me, true);   // (fingered: your body comes - nothing shot)
+        if(taking || climaxes.FingeredNow(me)) climaxes.StartReceiver();   // (fingered: your body comes - nothing shot)
         if(taking && !giving && penisModes.MeHasPenis) climaxes.Start();
         if(!Client.IsGPosing) {
             // (your hand, mouth or breasts on them - nothing of yours in it: your heart's still yours - as its Cum, SoloClimax)
             if(!taking && !climaxes.FingeredNow(me) && scene.Dps.Has(me)) {
-                if(!penisModes.MeHasPenis) receiver = climaxes.RequestObservedReceiver(me, true);
+                if(!penisModes.MeHasPenis) climaxes.StartReceiver();
                 else if(!giving) climaxes.Start();
             }
-            if(Link?.LiveSequenceAt(me) == true) climaxes.NoteLocalClimaxStart(me, before, receiver, true);
             return;
         }
         // (GPose: the whole scene's yours, and nobody else's plugin sees it - the big heart is everyone's posed in it)

@@ -212,7 +212,7 @@ static class Program {
             Check("\"dsp\":1e100,\"cs\":[1.5,2.25,0.25,1,0.5,1,1,0.75],\"csp\":1", empty with {
                 Style = BaselineStyle with { Color = new(.93f, .93f, .9f), Solid = .5f, Splats = Current(peer) } });
             Check("\"csp\":1", empty);
-            Check("\"dp\":[\"mine\",0,2]", empty with { Links = peer is NewUI ? "" : "mine/0/False" });
+            Check("\"dp\":[\"mine\",0,2]", empty with { Links = "mine/0/False" });
             if (!Current(peer)) continue;
             const string prefix = "\"jg\":[1,2,1,0.5],\"tj\":";
             Check(prefix + "[3,-1]", empty with { Motion = (2, 0, 0, false) });
@@ -278,20 +278,6 @@ static class Program {
             }
         }
         int edges = EdgeCases() + DpsEdges();
-        var observer = new NewUI();
-        void Observe(string json, bool fresh, bool? inside) {
-            using var doc = JsonDocument.Parse(json);
-            var seen = observer.Receive(doc.RootElement);
-            if(seen.Inside != inside || observer.Fresh != fresh) throw new Exception($"Wrong visual/observer boundary {json}");
-            edges++;
-        }
-        Observe("{}", false, null);
-        Observe("""{"cl":[1,2]}""", false, null);
-        Observe("""{"cl":[1,1]}""", false, null);
-        Observe("""{"cl":[2,1],"cla":[2,0,0,0,0,0,0,0]}""", false, true);
-        Observe("""{"cl":[2,1]}""", false, null);
-        Observe("""{"cl":[3,1],"cla":[2,0,0,0,0,0,0,0]}""", true, true);
-        Observe("""{"cl":[4,0],"cla":[4,0,0,0,0,0,0,0]}""", true, false);
         Console.WriteLine($"PASS {Versions.Length} versions, {pairs} ordered pairs, {totalPackets} packets + {edges} edge cases");
     }
 }

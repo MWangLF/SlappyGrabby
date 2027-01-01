@@ -5,19 +5,14 @@ namespace GrabbySlappy;
 
 /// <summary>Pairs come with their first state and go again: whoever keeps something of theirs lets go of it here.</summary>
 internal sealed class RemoteStates(Pairs pairs, StateIn stateIn, Consents consents, KeptFluidSync keptFluidSync, Following following, Props props, PropWords propWords, Holds holds) {
-    private readonly Dictionary<RemotePlayer, bool> replayOrigin = new();
-
-    internal bool IsReplay(RemotePlayer remote) => !replayOrigin.TryGetValue(remote, out var replay) || replay;
-
     /// <summary>What a pair says of themselves (<paramref name="d"/>: the state in their message).</summary>
-    internal void Take(string uid, nint owner, JsonElement d, bool replaying = false) {
+    internal void Take(string uid, nint owner, JsonElement d) {
         if(pairs.ByCode.TryGetValue(uid, out var previous) && previous.BoundActor != 0 && previous.BoundActor != owner)
             Drop(uid);
         var back = !pairs.ByCode.TryGetValue(uid, out var remote);
         if(back) pairs.ByCode[uid] = remote = new RemotePlayer { Uid = uid };
         remote!.BoundActor = owner;
         remote.Ident = pairs.IdentOf(owner);
-        replayOrigin[remote] = replaying;
         if(back) consents.OnceAgain(uid, remote);   // (gone for a moment only: ConsentRules.cs)
         stateIn.Read(remote, d);
     }
@@ -32,7 +27,6 @@ internal sealed class RemoteStates(Pairs pairs, StateIn stateIn, Consents consen
     internal void Drop(string uid) {
         if(!pairs.ByCode.Remove(uid, out var remote)) return;
         Log.Event("sync", $"{APair(uid)} dropped: their holds let go");
-        replayOrigin.Remove(remote);
         consents.DropConsent(uid, remote);
         remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
         remote.Soft.PenisSoftBend = 0;

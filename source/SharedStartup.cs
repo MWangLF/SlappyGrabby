@@ -46,7 +46,6 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void PluginsChanged(IActivePluginsChangedEventArgs args) {
         if(args.Kind == PluginListInvalidationKind.Loaded && args.AffectedInternalNames.Contains("GrabbySlappy")) blocked = DualLoad;
-        runtime?.OnPluginsChanged();
         nextExclusiveCheck = 0;
     }
 
@@ -73,7 +72,6 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void BlockStorage() {
         blocked ??= "共享存档无法安全读写，UI 版已停止。请检查文件、备份和其他客户端，再重新加载。";
-        runtime?.ResetCorruption();
     }
 
     private void StopRuntime() {

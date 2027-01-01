@@ -219,20 +219,6 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
     internal int Count => myDps.Count;
     internal bool With(nint who) => myDps.Exists(m => m.Target == who);
     internal bool Has(nint who, int hole, bool bottom) => myDps.Any(m => m.Target == who && m.Hole == hole && m.Bottom == bottom);
-
-    internal bool MatchMineForCapture(string ident, nint real, nint owner, Func<int, bool, bool> match, out bool anyMatched) {
-        anyMatched = false;
-        foreach(var m in myDps) {
-            if(m.To != ident || (m.Target != real && m.Target != owner)) continue;
-            if(m.FarSince >= 0 || m.LostSince >= 0 || m.GoneSince >= 0 || !match(m.Hole, !m.Bottom)) return false;
-            anyMatched = true;
-        }
-        return true;
-    }
-
-    internal bool MatchesConsented(nint real, nint owner, string ident, int which, bool receiving) =>
-        myDps.Any(m => (m.Target == real || m.Target == owner) && m.To == ident && m.Hole == which &&
-            m.Bottom == receiving && m.FarSince < 0 && m.GoneSince < 0 && m.LostSince < 0);
     internal int FirstSent => myDps.FindIndex(static m => m.To.Length > 0);
     internal (string To, int Hole, bool Bottom, bool Anal) RequestAt(int index) {
         var m = myDps[index];

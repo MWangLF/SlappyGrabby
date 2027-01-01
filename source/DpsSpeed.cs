@@ -80,7 +80,6 @@ internal sealed class DpsSpeeds(Scene scene, Pairs pairs, Func<nint, RemotePlaye
     /// <param name="lostOne">Someone in a DPS of yours is out of sight a moment.</param>
     /// <returns>The speed set was put back to 100%: to be saved.</returns>
     internal unsafe bool Update(Settings mine, HashSet<nint>? sequenced, IReadOnlyCollection<nint> controlled, bool lostOne) {
-        if(!WorldSteady()) { NothingPaced(); return false; }
         var reset = false;
         var group = mine.Enabled ? Group() : new List<nint>();
         // (a DPS started or over: 100% again. Someone in it out of sight a moment: not over - they go on at the speed set)

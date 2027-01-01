@@ -21,7 +21,6 @@ internal sealed class Services {
     [PluginService] public static IGameInteropProvider Interop { get; private set; } = null!;
     [PluginService] public static ISigScanner Scanner { get; private set; } = null!;
     [PluginService] public static IClientState Client { get; private set; } = null!;
-    [PluginService] public static IPlayerState PlayerState { get; private set; } = null!;
     [PluginService] public static ICondition Conditions { get; private set; } = null!;
     [PluginService] public static IDataManager Data { get; private set; } = null!;
     [PluginService] public static ITargetManager Targets { get; private set; } = null!;

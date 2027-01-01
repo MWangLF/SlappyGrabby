@@ -17,7 +17,6 @@ public sealed class Settings : IPluginConfiguration {
     public int Version { get; set; } = 51;
     public List<string>? Migrated;               // (what was done once to these by a newer version, by name: Migrations.cs)
     public bool PurpleTheme = true;
-    public bool CorruptionClimax, CorruptionBreed, CorruptionArousal, CorruptionExposure;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public bool AutoTargetNewActors = false;      // GPose: make a newly spawned clone or MCDF actor the camera target

@@ -152,8 +152,6 @@ namespace GrabbySlappy {
                 foreach(var name in SlashCommands.CommandNames) registerCommand(name, new CommandInfo());
             }
 
-            internal void OnPluginsChanged() { }
-            internal void ResetCorruption() { }
             internal void OnFrameworkUpdate(IFramework _) { if(!isBlocked()) owner.Ticks++; }
 
             public void Dispose() {

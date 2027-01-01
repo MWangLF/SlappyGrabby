@@ -59,8 +59,7 @@ internal enum VirtualKey {{ MENU=18, CONTROL=17, SHIFT=16, L=76, OEM_PERIOD=190 
     settings = model('Settings', 'Settings')
     if simulate_normal:
         # Compile a separate ordinary Settings type with no UI-only members.
-        for field in ('    public bool PurpleTheme = true;',
-                      '    public bool CorruptionClimax, CorruptionBreed, CorruptionArousal, CorruptionExposure;'):
+        for field in ('    public bool PurpleTheme = true;',):
             if settings.splitlines().count(field) != 1:
                 raise ValueError('Unexpected UI-only Settings declaration')
             settings = settings.replace(field, '')

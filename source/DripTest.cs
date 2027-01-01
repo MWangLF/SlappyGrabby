@@ -293,7 +293,6 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
     internal void ForgetFills() {
         gposeFilled.Clear();
         fillDrips.Clear();
-        Array.Clear(observedFill);
     }
 
     /// <summary>Whoever this one's in now - their pussy or anus filled, and dripping from it a while (yours: done where
@@ -312,53 +311,18 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
 
     // ---------------------------------------------------------------- filled: it drips out a while after
 
-    internal CorruptionLink? Link { get; set; }
-
     private const double FillDripFor = 60;
     private readonly ConcurrentDictionary<(nint Actor, int Hole), (double Until, double Next)> fillDrips = ByAddress.Shared<(nint Actor, int Hole), (double Until, double Next)>(k => k.Actor);
     private readonly Random fillRandom = new();
-    private readonly (nint Actor, double Until, long Epoch)[] observedFill = new (nint, double, long)[2];
 
     /// <summary>A hole just filled: it drips - now, and every few seconds for a minute (till it's pushed out).</summary>
-    internal void FillDripStart(nint actor, int hole, LinkEvent? source = null) {
+    internal void FillDripStart(nint actor, int hole) {
         if(actor == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         fillDrips[(actor, hole)] = (now + FillDripFor, now + 1.5);
-        if((uint)hole >= observedFill.Length) return;
-        if(source is { Kind: LinkKind.Remote } e && e.Which == hole && e.On == actor)
-            observedFill[hole] = (actor, now + FillDripFor, e.Epoch);
-        else if(observedFill[hole].Actor == actor) observedFill[hole] = default;
     }
 
-    internal void FillDripStop(nint actor, int hole) {
-        if(!fillDrips.TryRemove((actor, hole), out var drip) || (uint)hole >= observedFill.Length ||
-           observedFill[hole] != (actor, drip.Until, Link?.Epoch ?? 0)) return;
-        observedFill[hole] = default;
-        if(drip.Until > clock.Elapsed.TotalSeconds) Link?.ObserveExposureState(LinkKind.DripEnd, hole);
-    }
-
-    internal void ObserveDynamicFill(nint actor, int hole, LinkEvent? source) {
-        if(actor == 0 || (uint)hole >= observedFill.Length) return;
-        var now = clock.Elapsed.TotalSeconds;
-        if(source is { Kind: LinkKind.Remote } e && e.Which == hole && e.On == actor)
-            observedFill[hole] = (actor, now + FillDripFor, e.Epoch);
-        else if(observedFill[hole].Actor == actor) observedFill[hole] = default;
-    }
-
-    internal void EndDynamicFill(nint actor, int hole) {
-        if(actor == 0 || (uint)hole >= observedFill.Length) return;
-        var fill = observedFill[hole];
-        if(fill.Actor != actor || fill.Epoch != (Link?.Epoch ?? 0)) return;
-        observedFill[hole] = default;
-        if(fill.Until > clock.Elapsed.TotalSeconds) Link?.ObserveExposureState(LinkKind.DripEnd, hole);
-    }
-
-    internal void ForgetObservedFills(nint actor) {
-        fillDrips.TryRemove((actor, 0), out _);
-        fillDrips.TryRemove((actor, 1), out _);
-        for(var h = 0; h < observedFill.Length; h++)
-            if(actor == 0 || observedFill[h].Actor == actor) observedFill[h] = default;
-    }
+    internal void FillDripStop(nint actor, int hole) => fillDrips.TryRemove((actor, hole), out _);
 
     /// <summary>(The bone update) the filled holes dripping, one at a time per person.</summary>
     internal void StepFillDrips(double now, bool flooding, int ropeHole) {

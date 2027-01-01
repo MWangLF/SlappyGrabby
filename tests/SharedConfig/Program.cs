@@ -8,8 +8,6 @@ internal static class Program {
     private sealed class Model {
         public int Version { get; set; } = 35;
         public bool Enabled = true, PurpleTheme = true;
-        // Deliberately permissive to verify the store forces missing authorizations off.
-        public bool CorruptionClimax = true, CorruptionBreed = true, CorruptionArousal = true, CorruptionExposure = true;
         public int StatCame = 0;
         public string SyncServer = "";
         public bool DefHandsOk = false, AutoDenyHands = false;
@@ -70,22 +68,22 @@ internal static class Program {
         throw new Failure(line);
     }
 
-    private static readonly string[] LinkFields = [nameof(Model.CorruptionClimax), nameof(Model.CorruptionBreed),
-        nameof(Model.CorruptionArousal), nameof(Model.CorruptionExposure)];
+    private static readonly string[] RetiredFields = ["CorruptionClimax", "CorruptionBreed",
+        "CorruptionArousal", "CorruptionExposure"];
 
     private static void PreviousUiSettings() {
         var main = MainData(12, Data());
-        foreach(var field in LinkFields) main[field] = true;
+        foreach(var field in RetiredFields) main[field] = true;
         Write(Common, main);
         Write(Extra, new JObject { ["PurpleTheme"] = false, ["CorruptionClimax"] = false,
-            ["CorruptionBreed"] = true, ["CorruptionArousal"] = false });
+            ["CorruptionBreed"] = true, ["CorruptionArousal"] = false, ["CorruptionExposure"] = "legacy-ignored" });
         var store = new SharedConfigStore(root);
         var model = store.Load<Model>();
-        Assert(!model.PurpleTheme && !model.CorruptionClimax && model.CorruptionBreed && !model.CorruptionArousal && !model.CorruptionExposure);
+        Assert(!model.PurpleTheme);
         store.Save(model);
-        Assert((bool?)Read(Extra)["CorruptionExposure"] == false);
+        Assert((bool?)Read(Extra)["PurpleTheme"] == false);
         var saved = Read(Common);
-        Assert(!LinkFields.Any(saved.ContainsKey));
+        Assert(!RetiredFields.Any(saved.ContainsKey) && !saved.ContainsKey("PurpleTheme"));
     }
 
     private static void RoundTrip() {
@@ -97,18 +95,15 @@ internal static class Program {
         var value = store.Load<Model>();
         Assert(value.StatCame == 5 && value.PurpleTheme);
         value.StatCame++;
-        Assert(!value.CorruptionClimax && !value.CorruptionBreed && !value.CorruptionArousal && !value.CorruptionExposure);
         value.PurpleTheme = false;
-        value.CorruptionClimax = value.CorruptionBreed = value.CorruptionArousal = value.CorruptionExposure = true;
         store.Save(value);
         var ordinary = Read(Common);
         Assert((string?)ordinary.Properties().First().Value == "GrabbySlappy.Settings, GrabbySlappy");
         Assert((int?)ordinary["StatCame"] == 6 && !ordinary.ContainsKey("PurpleTheme"));
         Assert((bool?)Read(Extra)["PurpleTheme"] == false && (string?)Read(Side(11))["Key"] == value.SyncKey);
-        var extra = Read(Extra);
         var sync = Read(Side(11));
-        foreach(var field in LinkFields)
-            Assert(!ordinary.ContainsKey(field) && !sync.ContainsKey(field) && (bool?)extra[field] == true);
+        foreach(var field in RetiredFields)
+            Assert(!ordinary.ContainsKey(field) && !sync.ContainsKey(field));
         ordinary["StatCame"] = 12;
         ordinary["Enabled"] = false;
         ordinary.Remove("PurpleTheme");
@@ -118,7 +113,7 @@ internal static class Program {
         Write(Extra, extension);
         var again = new SharedConfigStore(root);
         var loaded = again.Load<Model>();
-        Assert(!loaded.PurpleTheme && loaded.CorruptionBreed && loaded.CorruptionArousal && loaded.CorruptionClimax && loaded.CorruptionExposure);
+        Assert(!loaded.PurpleTheme);
         Assert(!loaded.Enabled && loaded.StatCame == 12 && loaded.SyncKey == value.SyncKey);
         loaded.PurpleTheme = true;
         again.Save(loaded);
@@ -130,7 +125,7 @@ internal static class Program {
         var store = new SharedConfigStore(root);
         var settings = store.Load<Model>();
         Assert(store.ReadSync<Sync>(7) == null && settings.SyncKey.Length == 0);
-        Assert(!settings.CorruptionClimax && !settings.CorruptionBreed && !settings.CorruptionArousal && !settings.CorruptionExposure);
+        Assert(settings.PurpleTheme);
         settings.SyncOwner = ulong.MaxValue;
         settings.SyncKey = Secret();
         store.Save(settings);
@@ -355,16 +350,16 @@ internal static class Program {
         source["$type"] = type;
         var legacy = MainData(2, Data());
         legacy["$type"] = "GrabbySlappyUI.Settings, GrabbySlappyUI";
-        foreach(var field in LinkFields) source[field] = legacy[field] = true;
+        foreach(var field in RetiredFields) source[field] = legacy[field] = true;
         legacy["SyncPairs"]![0]!["$type"] = "GrabbySlappyUI.SyncPair, GrabbySlappyUI";
         legacy["PurpleTheme"] = false;
         Write(Common, source);
         Write(Legacy, legacy);
         var store = new SharedConfigStore(root);
         var model = store.Load<Model>();
-        Assert(!model.CorruptionClimax && !model.CorruptionBreed && !model.CorruptionArousal && !model.CorruptionExposure && !model.PurpleTheme);
+        Assert(!model.PurpleTheme);
         var result = Read(Common);
-        Assert(!LinkFields.Any(result.ContainsKey));
+        Assert(!RetiredFields.Any(result.ContainsKey));
         Assert((string?)result["CharacterSyncs"]!["2"]!["Pairs"]![0]!["$type"] == "GrabbySlappy.SyncPair, GrabbySlappy");
         store.Save(model);
         Assert((string?)Read(Common)["$type"] == type);
@@ -595,7 +590,7 @@ internal static class Program {
             ("invalid per-pair anim sync", () => Corrupt(Side(4, true), "{\"Key\":\"x\",\"Pairs\":[{\"Uid\":\"a\",\"AnimSync\":3}]}")),
             ("types", TypesAndFlags), ("guard", WriteGuard), ("revoke", RevokeMidBatch),
             ("previous UI settings", PreviousUiSettings),
-            ("non-boolean exposure", () => Corrupt(Extra, "{\"CorruptionExposure\":\"true\"}")),
+            ("non-boolean theme", () => Corrupt(Extra, "{\"PurpleTheme\":\"true\"}")),
             ("first identity", NewIdentity), ("priority", SameEdition), ("side metadata", MetadataAndSide),
             ("unfinished batch", () => Corrupt(Path.Combine(root, "GrabbySlappyUI", "shared-save.pending"), "interrupted-batch")),
             ("empty main", () => Corrupt(Common, "{}")), ("wrong schema", () => Corrupt(Common, "{\"Unrecognized\":1}")),

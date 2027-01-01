@@ -215,10 +215,8 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
             if(floodActor == 0 && floodDripped == 0) {
                 if(!mainConfig.DynamicFilling || Client.IsGPosing) Levels.Stop();
                 if(Levels.Active == floodHole) Levels.Advance(plan.Step(now));
-                if(Levels.Active < 0) {
-                    floodLength = Math.Min(floodLength, t);
-                    if(Levels.Amount(floodHole) <= 0) drips.EndDynamicFill(me, floodHole);
-                } else floodLength = t + Levels.Left / 100;
+                if(Levels.Active < 0) floodLength = Math.Min(floodLength, t);
+                else floodLength = t + Levels.Left / 100;
             }
         }
         var flow = floodDripped == 0 ? FloodFlow(t) : 0;

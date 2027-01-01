@@ -20,7 +20,6 @@ namespace GrabbySlappy;
 // going in, held while inside, down coming out - with a wobble on each impact. The giver's doesn't.
 internal sealed partial class Jiggles(ActorSettings whose, Reactions reactions, Plaps plaps, Voices voices, Tally tally, MouthSounds mouthSounds,
     Jiggles.ToyNotes toys, Func<nint, bool> standIn, Func<nint, string[]?> bulgeBones, float looseWithin) {
-    internal CorruptionLink? Link { get; set; }
     internal sealed record ToyNotes(Action<nint, nint, float> Depth, Action<nint, nint, int, float> Stroke, Action<ToyHit, nint, nint, float> Hit);
     private enum JiggleKind { Thigh, Breast, Butt }
     internal const int JiggleBreasts = 0, JiggleButt = 1, JiggleThighs = 2, JiggleBelly = 3;
@@ -261,7 +260,7 @@ internal sealed partial class Jiggles {
                 toys.Hit(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
                 var depth = Math.Clamp(1 - deepest / length, 0, 1);
                 voices.Impact(on, from, t.Fastest, depth);
-                if(!prop) { tally.Impact(from, on); voices.Impact(from, on, t.Fastest, depth); Link?.ObserveCorruptionImpact(from, on, which); }
+                if(!prop) { tally.Impact(from, on); voices.Impact(from, on, t.Fastest, depth); }
                 if(LoggingOn) Log.Debug($"[jiggle] impact {t.Fastest:0.00} m/s at {deepest:0.000} of {length:0.000}");
             }
             // (the mouth: each stroke back out - the sounds of it, and the one giving's moans)

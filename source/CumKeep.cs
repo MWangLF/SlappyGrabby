@@ -53,24 +53,16 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
     internal bool OnMe => keptOnMe;
     private volatile bool keptOnMe;
 
-    internal CorruptionLink? Link { get; set; }
-
     // (a clean-up: asked for from anywhere - a window, a command, IPC - and done by the next bone update)
     /// <summary>All of it, everywhere.</summary>
     internal event Action? CleanInside;
-    internal void AskCleanAll(bool gposeTransition = false) {
-        var requested = !keptClearAsked && !keptCleanSelfAsked;
-        if(!gposeTransition) CleanInside?.Invoke();
+    internal void AskCleanAll() {
+        CleanInside?.Invoke();
         ClearScene();
-        if(requested && !gposeTransition) Link?.ObserveExposureState(LinkKind.Clean);
     }
     internal void ClearScene() => keptClearAsked = true;
     /// <summary>What's on your own body, and your holes.</summary>
-    internal void AskCleanSelf() {
-        var requested = !keptClearAsked && !keptCleanSelfAsked;
-        keptCleanSelfAsked = true;
-        if(requested) Link?.ObserveExposureState(LinkKind.Clean);
-    }
+    internal void AskCleanSelf() => keptCleanSelfAsked = true;
     /// <summary>What's on an actor of yours: the heart's Clean up while it's controlled, GPose's over IPC.</summary>
     internal void AskClean(nint actor) => keptCleanActorsAsked.Enqueue(actor);
     /// <summary>A pair cleaned themselves: off them here too.</summary>
@@ -89,13 +81,6 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
 
     private bool cumWasOn = true;
     private bool CumOn => mainConfig.CumOn;
-
-    // Hiding effects only clears local visuals, never a user-requested Corruption clean.
-    internal bool CumJustHidden() {
-        var was = cumWasOn;
-        cumWasOn = CumOn;
-        return was && !cumWasOn;
-    }
 
     private void Keep(string key, uint owner, Vector3 at, KeptPiece piece) {
         // (whose: theirs not in your group - lasts five minutes)
@@ -264,8 +249,9 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
     /// <summary>Everybody's gone, if it's asked for, it's another area, or it's turned off (what's flying too).</summary>
     private void CleanAll() {
         var territory = Client.TerritoryType;
-        var hidden = CumJustHidden();
-        if(!hidden && !keptClearAsked && territory == keptTerritory && config.Enabled) return;
+        if(cumWasOn && !CumOn) keptClearAsked = true;
+        cumWasOn = CumOn;
+        if(!keptClearAsked && territory == keptTerritory && config.Enabled) return;
         Clearing?.Invoke(keptClearAsked);   // (yours going out done with; a pair's sent set put on again after - not after a Clean up: CumKeepSync.cs)
         keptClearAsked = false;
         needs.CleanFluids(0, CleanOf.All);

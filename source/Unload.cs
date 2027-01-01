@@ -53,6 +53,7 @@ public sealed partial class Plugin {
         new("toys in hand", toybox.TurnOff, TurnedOff),
         new("games", games.Off, Unloaded, TurnedOff, LoggedOut),   // (before the props go: everybody up, the cameras and the game's bars back - GameHub.cs)
         new("seat emotes", games.Around.Seats.Emotes.Dispose, Unloaded),
+        new("seat gazes", games.Around.Seats.Gaze.Dispose, Unloaded),
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("chokes", chokes.Clear, Unloaded, TurnedOff, LoggedOut),
@@ -78,8 +79,6 @@ public sealed partial class Plugin {
         new("phone mouse", phoneMouse.Off, Unloaded),
         new("drawing", () => Interface.UiBuilder.Draw -= frames.OnDraw, Unloaded),
         new("fonts", SharpFonts.Stop, Unloaded),
-        new("corruption listener", () => { Client.TerritoryChanged -= corruptionLink.TerritoryChanged; serverLink.SessionReset -= corruptionLink.Reset; }, Unloaded),
-        new("corruption", corruptionLink.Reset, Unloaded, TurnedOff, LoggedOut),
         new("measured bodies", MeasuredDrop, Unloaded),   // (APE measures them on a thread of its own, that waits 2 s for the next one: told to end. After the windows, which would begin another)
         new("pair menu", () => ContextMenu.OnMenuOpened -= pairPermissions.OnPairMenuOpened, Unloaded),
         new("logout listener", () => Client.Logout -= endings.OnLogout, Unloaded),

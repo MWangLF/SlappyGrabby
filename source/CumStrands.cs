@@ -16,7 +16,6 @@ internal sealed class StrandPoint {
     public KeptAnchor Anchor;      // (...and where it landed on the body at rest - CumKeep.cs)
     public int[] Around = Array.Empty<int>();
     public OwnPoint? Own;          // (measured: right where it landed - ShotPiece's OnOwn)
-    public bool TouchedFloor;
 }
 
 /// <summary>One five-point rope of flying and skin-pinning cum fluid emitted from a shaft tip.</summary>
@@ -26,7 +25,6 @@ internal sealed class CumStrand {
     public int Count;
     public float Spacing, Floor, Strength;
     public nint From;              // (whose tip it comes out of)
-    public ExposureBurst? Exposure;
     public Vector3 Aim, Wiggle;    // (its own aim off the tip's way - and which way it snakes as it comes out)
     public float WigglePhase;
     public readonly StrandPoint[] P = { new(), new(), new(), new(), new() };
@@ -50,7 +48,7 @@ internal sealed partial class Shots {
 
     /// <summary>A strand out of the tip: its points one after another, the first fastest - each a little slower, so it
     /// draws out as it flies - thicker and thinner along it.</summary>
-    private void StartStrand(int points, float speed, float strength, double now, Vector3 aim, nint from = 0, ExposureBurst? exposure = null) {
+    private void StartStrand(int points, float speed, float strength, double now, Vector3 aim, nint from = 0) {
         // (a free one - or the oldest)
         CumStrand? strand = null;
         var used = StrandsUsed;
@@ -60,7 +58,6 @@ internal sealed partial class Shots {
         var thick = style.Thickness * (0.85f + 0.15f * style.Amount) * RopeThickness(style);
         strand.On = true;
         strand.From = from;
-        strand.Exposure = exposure;
         strand.Born = now;
         strand.Count = Math.Clamp(points, 2, StrandPoints);
         strand.Strength = strength;
@@ -74,7 +71,6 @@ internal sealed partial class Shots {
         for(var i = 0; i < StrandPoints; i++) {
             var p = strand.P[i];
             p.State = 0;
-            p.TouchedFloor = false;
             p.OutAt = now + i * 0.022;
             p.Speed = new Vector3(speed * (1f - 0.07f * i) * (0.97f + 0.06f * (float)climaxRandom.NextDouble()), 0, 0);   // (its speed - the way's set as it comes out)
             var middle = 1f - MathF.Abs(i - (strand.Count - 1) * 0.35f) / strand.Count;
@@ -92,7 +88,7 @@ internal sealed partial class Shots {
 
     /// <summary>The strands with a point on them gone. 0: every one.</summary>
     internal void CleanStrands(nint who) {
-        foreach(var s in cumStrands) if(s.On && (who == 0 || On(s, who))) { s.On = false; s.Exposure = null; }
+        foreach(var s in cumStrands) if(s.On && (who == 0 || On(s, who))) s.On = false;
         static bool On(CumStrand s, nint who) { foreach(var p in s.P) if(p.State == 2 && p.Actor == who) return true; return false; }
     }
 
@@ -201,13 +197,11 @@ internal sealed partial class Shots {
                     p.Normal = hit.Normal;
                     p.At = hit.At + hit.Normal * (StrandModelRadius * p.Width * 0.36f + 0.001f);
                     p.Speed = Vector3.Zero;
-                    if(!p.TouchedFloor) Link?.NoteSkinContact(s.Exposure, s.From, hit.Actor, hit.Vertex, hit.Own?.RestNormal);
                     continue;
                 }
                 // (the floor)
                 if(!float.IsNaN(s.Floor) && p.At.Y <= s.Floor + StrandModelRadius * p.Width) {
                     p.State = 3;
-                    p.TouchedFloor = true;
                     p.At = new Vector3(p.At.X, s.Floor + StrandModelRadius * p.Width * 0.38f, p.At.Z);
                     floorDebug.Landed("rope", p.At, s.Floor);
                     p.Normal = Vector3.UnitY;

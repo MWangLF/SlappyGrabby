@@ -9,7 +9,6 @@ namespace GrabbySlappy;
 /// <summary>Applies slap impulses, flesh and head jiggles, impact rings, toy triggers, and sounds for local and remote slaps.</summary>
 internal sealed class SlapImpacts(Settings config, Holds holds, Jiggles jiggles, System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt,
     OwnToys ownToys, SoundClips clips, Sounds soundPlayer, Springs springs, HandGrips handGrips, StatCounts statCounts) {
-    internal CorruptionLink? Link { get; set; }
     private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();
 
     internal void DrawRings(ImDrawListPtr draw, double now) {
@@ -97,10 +96,7 @@ internal sealed class SlapImpacts(Settings config, Holds holds, Jiggles jiggles,
     /// each its own part, one sound. Their slap sounds: a few a second at most, however many come.</summary>
     internal void RemoteSlapHit(RemotePlayer remote, HandHold hold) {
         if(!ObjectAlive(hold.Actor)) return;
-        if(Objects.LocalPlayer is { } slapped && slapped.Address == hold.Actor) {
-            statCounts.Count(ref config.StatSlapsTaken);
-            Link?.ObserveCorruptionSlap(remote, hold.Strike.Slapper, hold.Actor, hold.Strike.SlapId, hold.Zone);
-        }
+        if(Objects.LocalPlayer is { } slapped && slapped.Address == hold.Actor) statCounts.Count(ref config.StatSlapsTaken);
         ownToys.ToyHitNote(ToyHit.Slap, hold.Strike.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
         // (anywhere on the skin, or a part that isn't to be found just now: no part to jolt - but it's heard, where the hand is)
         if(!handGrips.TargetFor(hold.Actor, hold.Zone, out var t)) {

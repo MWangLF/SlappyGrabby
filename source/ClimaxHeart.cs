@@ -57,7 +57,6 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
     }
 
     internal void RegisterSplashes() => controls.Splashes.Register(shots, jets, climaxes, config);
-    internal CorruptionLink? Link { get; set; }
 
     private bool heartDragged;
 
@@ -110,12 +109,11 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
     /// <summary>The heart pressed by pairs in a DPS since the last frame: it's their climax. In one with you, its sequence
     /// plays here as there, so the two stay in step - you come by your own heart only, whichever version they have.</summary>
     private void TakeHeartsPressed() {
-        while(climaxes.TakeHeart(out var asker, out var epoch))
+        while(climaxes.TakeHeart(out var asker))
             if(asker.Owner != 0 && dpsSpeeds.Group().Contains(asker.Owner) && !sequence.SequenceOn) {
                 Log.Event("climax", "someone in the chain pressed the heart - the sequence");
                 sequence.SequenceStart(asker.Owner, false);
                 climaxes.SendHeart();   // (passed on: for whoever's in the chain with you but not paired with them it plays too - already going, it's not taken again)
-                Link?.NoteLiveSequence(epoch, asker);
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
             else if(asker.Owner != 0 && !sequence.SequenceOn && !Client.IsGPosing && dpsSpeeds.Group().Count == 0 && DpsSpeeds.ChainOf(scene, asker.Owner, withSelf: false).Count > 0
@@ -130,9 +128,8 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
 
     /// <summary>Your big heart pressed in a DPS.</summary>
     private void HeartInDps() {
-        var epoch = Link?.Epoch ?? 0;
-        if(sequence.SequenceOn) { sharedClimax.Join(); statCounts.CountClimax(); Link?.NoteLiveSequence(epoch); }   // (a pair's plays already, there too: nothing to send)
-        else { sequence.SequenceStart(0, false); climaxes.SendHeart(); Link?.NoteLiveSequence(epoch); }
+        if(sequence.SequenceOn) { sharedClimax.Join(); statCounts.CountClimax(); }   // (a pair's plays already, there too: nothing to send)
+        else { sequence.SequenceStart(0, false); climaxes.SendHeart(); }
     }
 
     private float heartOpen;                // (the little buttons: 0 in, 1 out)
@@ -422,14 +419,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
         // (your hands on someone else's breasts: they come - GrabTits.cs; theirs already coming: nothing - never yours instead)
         else if(grabTits.GrabbingAnother) grabTits.GrabTitsClimax();
         else if(climaxes.SoloSeqOn || climaxes.OnYourself()) climaxes.StartSolo(sequence.SequenceOn);
-        else if(!climaxes.ClimaxOn) {
-            var before = climaxes.StartCount;
-            climaxes.Start();
-            if(climaxes.ClimaxOn) {
-                statCounts.CountClimax();
-                if(SelfActor() is { } self) climaxes.NoteLocalClimaxStart(self.Address, before, null, false);
-            }
-        }   // (the big heart: a climax for the stats)
+        else if(!climaxes.ClimaxOn) { climaxes.Start(); if(climaxes.ClimaxOn) statCounts.CountClimax(); }   // (the big heart: a climax for the stats)
     }
 
     /// <summary>The big heart pressed now would start something - HeartClimax, one way after another.</summary>

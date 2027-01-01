@@ -64,20 +64,6 @@ sealed class NewUI : IWire {
     private static float? Finite(JsonElement v) => JsonNumbers.Finite(v);
     private static Vector3? Vec(JsonElement a, int at, int length) => JsonNumbers.Vec(a, at, length);
 
-    // Observer & exposure harness
-    public bool Fresh { get; private set; }
-    private readonly List<(RemotePlayer Peer, int Serial, bool Inside)> observations = new();
-    private sealed class LinkStub(NewUI owner) {
-        public bool IsReplaying => false;
-        public long Epoch => 7;
-        public void ObserveRemoteClimax(RemotePlayer remote, int started, bool inside, JsonElement packet, bool fresh) {
-            if(packet.TryGetProperty("cl", out var row) && row[0].GetInt32() != started) throw new Exception("event packet mismatch");
-            owner.Fresh = fresh;
-            owner.observations.Add((remote, started, inside));
-        }
-    }
-    private readonly LinkStub Link;
-
     // Lightweight adapters so extracted modular methods compile unchanged inside NewUI
     private NewUI flood => this;
     private NewUI drips => this;
@@ -194,7 +180,7 @@ sealed class NewUI : IWire {
     private static readonly int[] BjSuckNames = [0], BjGagNames = [0];
     private const float ThroatDeepest = .4f, BellyDeepest = .6f;
 
-    public NewUI() { Link = new(this); }
+    public NewUI() { }
 
 // MEMBERS
 
@@ -280,8 +266,6 @@ sealed class NewUI : IWire {
     }
 
     public Outcome Receive(JsonElement d) {
-        observations.Clear();
-        var initial = peer.Climax.ClimaxStarts < 0;
         ReceiveJiggle(peer, d);
         DpsSpeedReceive(peer, d);
         ReceiveClimaxSync(peer, d);
@@ -294,16 +278,10 @@ sealed class NewUI : IWire {
         HandConsentReceive(peer, d);
         var asked = climaxAsked.TryDequeue(out var asker);
         var started = remoteClimaxes.TryDequeue(out var item);
-        if((asked && asker.Remote != peer) || (started && item.Remote != peer))
+        if((asked && asker != peer) || (started && item.Remote != peer))
             throw new Exception("Queued a different remote");
         if(!climaxAsked.IsEmpty || !remoteClimaxes.IsEmpty)
             throw new Exception("More than one queue entry per counter in one packet");
-        if(started && (item.Serial != peer.Climax.ClimaxStarts || item.Epoch != Link.Epoch))
-            throw new Exception("Wrong Exposure queue serial or epoch");
-        var hasCl = d.TryGetProperty("cl", out var cl);
-        if(observations.Count != (initial || hasCl ? 1 : 0) ||
-            (observations.Count == 1 && observations[0] != (peer, peer.Climax.ClimaxStarts, hasCl && cl[1].GetInt32() == 1)))
-            throw new Exception("Wrong Exposure observer baseline or packet");
         return new(peer.Climax.ClimaxCount, peer.Climax.ClimaxStarts, asked, started ? item.Inside : null);
     }
 

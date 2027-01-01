@@ -103,10 +103,8 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
                 return true;
             }
             cumAims[me] = new CumAimed { At = hit, Local = local, Actor = onActor, From = now, Until = now + needs.BuildFor + ClimaxLength + 1.5 };
-            if(!Client.IsGPosing) {
-                climaxAimSentAt = hit; climaxAimSentLocal = local;
-                climaxAimSentOn = onActor != 0 ? keptOwners.KeptOwnerOf(onActor) : 0;
-            }
+            climaxAimSentAt = hit; climaxAimSentLocal = local;
+            climaxAimSentOn = onActor != 0 ? keptOwners.KeptOwnerOf(onActor) : 0;
             cumAiming = false;
             needs.Solo(me, now);
         }
@@ -116,10 +114,7 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
     /// <summary>Which climax of yours the aim's for - sent with it.</summary>
     internal void CumAimStarted(nint me, int climaxStartCount) {
         var now = clock.Elapsed.TotalSeconds;
-        if(cumAims.TryGetValue(me, out var aim) && now < aim.Until) {
-            if(!Client.IsGPosing) climaxAimCount = climaxStartCount;
-            aim.Until = now + ClimaxLength + 1.2;
-        }
+        if(cumAims.TryGetValue(me, out var aim) && now < aim.Until) { climaxAimCount = climaxStartCount; aim.Until = now + ClimaxLength + 1.2; }
     }
 
     internal string CumAimState(int climaxStartCount) => climaxAimCount != climaxStartCount || climaxStartCount == 0 ? string.Empty : FormattableString.Invariant(
@@ -139,8 +134,7 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
 
     /// <summary>(UI) a pair came, aimed: theirs taken on - whose skin it's for found by their game id (not around: the spot as sent).</summary>
     internal void CumAimFor(RemotePlayer remote) {
-        if(remote.Owner != 0) cumAims.TryRemove(remote.Owner, out _);
-        if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || remote.Climax.ClimaxAim is not { } sent || sent.Count != remote.Climax.ClimaxStarts) return;
+        if(remote.Owner == 0 || remote.Climax.ClimaxAim is not { } sent || sent.Count != remote.Climax.ClimaxStarts) return;
         if(!Root(remote.Owner, out var theirAt, out _, out _) || Vector3.Distance(theirAt, sent.At) > 15f) return;   // (nowhere near them: not taken)
         nint on = 0;
         if(sent.On != 0 && sent.On != 0xE0000000)
@@ -153,7 +147,6 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
         if(on != 0) RequestSkin(on);
     }
 
-    internal void Forget(nint actor) => cumAims.TryRemove(actor, out _);
     internal bool AimedAt(nint shooter, nint actor) => cumAims.TryGetValue(shooter, out var aim) && aim.Actor == actor;
     internal bool Aiming(nint actor) => cumAims.TryGetValue(actor, out var aim) && aim.Until > clock.Elapsed.TotalSeconds;
 

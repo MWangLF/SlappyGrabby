@@ -8,9 +8,9 @@ using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
-/// <summary>Top-icon themed settings window preserving ui-purple styling with all 0.2.13.0 options and Corruption controls.</summary>
+/// <summary>Top-icon themed settings window preserving ui-purple styling with all options.</summary>
 internal sealed partial class OptionsWindow : PanelWindow {
-    internal sealed record UiExtras(Func<CorruptionLink> Corruption, Func<PerfWindowView> PerfWindow,
+    internal sealed record UiExtras(Func<PerfWindowView> PerfWindow,
         Func<IntroWindow> IntroWindow, Func<DpsWindow> DpsWindow, Func<StatsWindow> StatsWindow,
         Func<KeyBindings> Bindings, Func<bool> IsBlocked);
 
@@ -477,24 +477,6 @@ internal sealed partial class OptionsWindow : PanelWindow {
             changed |= UiTheme.SwitchRow("水下与蒸汽镜头效果", ref config.RpRooms, "镜头浸入泳池、浴桶或桑拿房时的画面效果，仅对你本机生效。");
             Rule();
             changed |= UiTheme.SwitchRow("湿润皮肤", ref config.RpWetSkin, "出水后与身处桑拿房时的皮肤水润效果。");
-        }
-
-        var corr = extras.Corruption();
-        Title("Corruption 联动", corr.Status);
-        using(UiTheme.Card("opt_general_corruption", dark, 12f)) {
-            changed |= UiTheme.SwitchRow("同步本人高潮", ref config.CorruptionClimax);
-            Rule();
-            changed |= UiTheme.SwitchRow("允许 Slappy 触发受孕判定", ref config.CorruptionBreed);
-            Tip("仅限已授权的对应互动。Cummy 运行或状态不明时跳过。手动停用 Cummy 后可重新加载 UI 版。完成判定不代表已怀孕。");
-            Rule();
-            changed |= UiTheme.SwitchRow("互动增加兴奋度", ref config.CorruptionArousal);
-            Tip("拍打和撞击合计每 5 秒最多增加 1 点。");
-            Rule();
-            changed |= UiTheme.SwitchRow("向兼容版同步痕迹和滴落", ref config.CorruptionExposure);
-            Tip("痕迹和滴落同步需独立授权，仅对 Corruption 兼容版生效。受孕判定仍由「允许 Slappy 触发受孕判定」单独控制。使用原版时，其他联动保持不变。");
-            Rule();
-            ImGui.TextWrapped("角色级授权  /corr → 设置 → 其他插件 → 允许其他插件控制 Corruption");
-            ImGui.TextWrapped("最近结果  " + corr.LastResult);
         }
         return changed;
     }

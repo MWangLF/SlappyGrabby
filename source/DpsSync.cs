@@ -120,9 +120,7 @@ internal sealed class DpsSync(Pairs pairs, Consents consents, DpsSession dps) {
             link = default;
             if(dp.ValueKind != JsonValueKind.Array || dp.GetArrayLength() is not (2 or 3) || dp[0].ValueKind != JsonValueKind.String ||
                dp[1].ValueKind != JsonValueKind.Number || !dp[1].TryGetInt32(out var which) || which is < 0 or > 5 || dp[0].GetString() is not { Length: > 0 and <= 96 } to) return false;
-            var role = 0;
-            if(dp.GetArrayLength() == 3 && (dp[2].ValueKind != JsonValueKind.Number || !dp[2].TryGetInt32(out role) || role is not (0 or 1))) return false;
-            link = (to, which, role == 1);
+            link = (to, which, dp.GetArrayLength() == 3 && dp[2].ValueKind == JsonValueKind.Number && dp[2].TryGetInt32(out var role) && role == 1);
             return true;
         }
         if(d.TryGetProperty("dpm", out var many) && many.ValueKind == JsonValueKind.Array) {

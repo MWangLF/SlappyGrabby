@@ -21,7 +21,8 @@ internal sealed class SharedConfigConflictException(int characterCount, bool glo
 
 /// <summary>One instance per loaded configuration. Only Load can reopen a failed session.</summary>
 internal sealed partial class SharedConfigStore {
-    private static readonly string[] UiFields = ["PurpleTheme", "CorruptionClimax", "CorruptionBreed", "CorruptionArousal", "CorruptionExposure"];
+    private static readonly string[] UiFields = ["PurpleTheme"];
+    private static readonly string[] RetiredUiFields = ["CorruptionClimax", "CorruptionBreed", "CorruptionArousal", "CorruptionExposure"];
     private readonly Func<bool>? canWrite;
 
     private void EnsureAllowed() {
@@ -199,6 +200,7 @@ internal sealed partial class SharedConfigStore {
         var loaded = ValidateMain<T>(view);
         projection = Encode(loaded);
         foreach(var field in UiFields) raw.Remove(field);
+        foreach(var field in RetiredUiFields) raw.Remove(field);
         if(import) StageMain(raw);
         if(!JToken.DeepEquals(extension, before)) Stage(extensionPath, extension);
         Commit(import);
@@ -298,6 +300,7 @@ internal sealed partial class SharedConfigStore {
             if(next[field] != null) updated[field] = next[field]!.DeepClone();
             merged.Remove(field);
         }
+        foreach(var field in RetiredUiFields) merged.Remove(field);
         ValidateMain<T>(merged);
         StageMain(merged);
         if(!JToken.DeepEquals(updated, extension)) Stage(extensionPath, updated);

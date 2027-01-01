@@ -147,7 +147,8 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         flood.ResetFills();
         bellies.BellyFillEmpty();
         var me = SelfActor()?.Address ?? 0;
-        drips.ForgetObservedFills(me);
+        drips.FillDripStop(me, 0);
+        drips.FillDripStop(me, 1);
     }
 
     internal bool Filled(int hole) => holeFilled[hole] || (config.DynamicFilling && bellies.Levels.Amount(hole) > 0);
@@ -191,12 +192,9 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     internal bool HasSoloPace(nint who) => soloPace.ContainsKey(who);
     internal void SoloBeat() => dpsSounds.Beat(clock.Elapsed.TotalSeconds - soloMine.At, SoloBuild, SoloCome, SoloRest);
 
-    internal CorruptionLink? Link { get; set; }
-    internal int StartCount => climaxStartCount;
-
     private int climaxSyncCount;   // (the heart pressed in a DPS: counted - the pair's plugins play the sequence too, the climax is yours)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, long Epoch)> climaxAsked = new();
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside, int Serial, long Epoch)> remoteClimaxes = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
     internal void ClimaxSyncState(StringBuilder text) {
         jets.FluidSyncState(text);
@@ -216,29 +214,15 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         CumGroup.Receive(remote, d);
         ReceiveSoloSeq(remote, d);
         ReceiveReceiver(remote, d);   // (after theirs fingering themselves: that one has its own coming in it)
-        var replaying = Link?.IsReplaying == true;
-        var epoch = replaying ? 0 : (Link?.Epoch ?? 0);
         var count = d.TryGetProperty("cx", out var cx) && cx.NumInt32(out var n) ? n : 0;
-        if(remote.Climax.ClimaxCount >= 0 && count > remote.Climax.ClimaxCount && climaxAsked.Count < 32) climaxAsked.Enqueue((remote, epoch));
+        if(remote.Climax.ClimaxCount >= 0 && count > remote.Climax.ClimaxCount && climaxAsked.Count < 32) climaxAsked.Enqueue(remote);
         remote.Climax.ClimaxCount = count;
         // (they came - their shots shown here too: out of their tip, or, in a hole, its throbs)
-        var hasCl = d.TryGetProperty("cl", out var cl);
-        if(hasCl && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
-           cl[0].ValueKind == System.Text.Json.JsonValueKind.Number && cl[0].NumInt32(out var started) && started >= 0) {
-            var inside = -1;
-            var valid = cl[1].ValueKind == System.Text.Json.JsonValueKind.Number && cl[1].NumInt32(out inside) && inside is 0 or 1;
-            var fresh = valid && remote.Climax.ClimaxStarts >= 0 && started > remote.Climax.ClimaxStarts;
-            if(fresh && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0, started, epoch));
+        if(d.TryGetProperty("cl", out var cl) && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
+           cl[0].NumInt32(out var started) && cl[1].NumInt32(out var inside)) {
+            if(remote.Climax.ClimaxStarts >= 0 && started > remote.Climax.ClimaxStarts && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0));
             remote.Climax.ClimaxStarts = started;
-            // An aim is only sent for an outside shot. Conflicts and invalid flags consume the serial without credit.
-            if(inside == 1 && remote.Climax.ClimaxAim?.Count == started) fresh = false;
-            try { Link?.ObserveRemoteClimax(remote, started, inside == 1, d, fresh); } catch(Exception) { }
-        } else if(remote.Climax.ClimaxStarts < 0) {
-            remote.Climax.ClimaxStarts = 0;
-            if(!hasCl) {   // a zero counter is omitted by the sender
-                try { Link?.ObserveRemoteClimax(remote, 0, false, d, false); } catch(Exception) { }
-            }
-        }
+        } else if(remote.Climax.ClimaxStarts < 0) remote.Climax.ClimaxStarts = 0;
     }
 
     /// <summary>Your own hand on your own shaft now.</summary>
@@ -265,21 +249,12 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         foreach(var a in dpsSpeeds.Group()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
         flood.UpdateRemoteFloods();   // (a pair's push-out: shown here too)
-        while(remoteClimaxes.TryDequeue(out var came)) {
-            if(came.Remote.Owner == 0 || !ObjectAlive(came.Remote.Owner)) continue;
-            if(!came.Inside && came.Serial == came.Remote.Climax.ClimaxStarts) cumAim.CumAimFor(came.Remote);
-            else cumAim.Forget(came.Remote.Owner);
-            var source = Link?.TakeExposureStart(came.Remote, came.Serial, came.Epoch, came.Inside);
-            StartOther(came.Remote.Owner, came.Inside, source);
-        }
+        while(remoteClimaxes.TryDequeue(out var came))
+            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) cumAim.CumAimFor(came.Remote); StartOther(came.Remote.Owner, came.Inside); }
     }
 
-    internal bool TakeHeart([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePlayer? asker, out long epoch) {
-        if(climaxAsked.TryDequeue(out var item)) { (asker, epoch) = item; return true; }
-        (asker, epoch) = (null, 0);
-        return false;
-    }
-    internal void SendHeart() { if(!Client.IsGPosing) climaxSyncCount++; }
+    internal bool TakeHeart([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePlayer? asker) => climaxAsked.TryDequeue(out asker);
+    internal void SendHeart() => climaxSyncCount++;
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
     internal void Start(bool inside = false) {
@@ -290,10 +265,8 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         if(caged && !inside) jets.CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
         others.StatCounts.Count(ref config.StatCame);
         climaxInside = inside;
-        if(!Client.IsGPosing) {
-            climaxStartCount++;
-            climaxStartInside = inside;
-        }
+        climaxStartCount++;
+        climaxStartInside = inside;
         if(SelfActor() is { } aimer && !inside) cumAim.CumAimStarted(aimer.Address, climaxStartCount);
         if(SelfActor() is { } self) { shafts.PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); drips.MarkGposeFilled(self.Address); } }
         if(!inside && !caged) strings.TipDripAfter(0, clock.Elapsed.TotalSeconds + ClimaxLength);   // (after: the tip drips stringy, 30 to 60 seconds)
@@ -308,9 +281,9 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     // ---------------------------------------------------------------- everyone else's (a pair's, your copy's)
 
-    private sealed class OtherClimax { public nint Actor; public double At; public int PulseNext; public bool Inside; public ExposureBurst? Exposure; }
+    private sealed class OtherClimax { public nint Actor; public double At; public int PulseNext; public bool Inside; }
     private readonly List<OtherClimax> otherClimaxes = new();   // (the bone update's)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, bool Inside, ExposureBurst? Exposure)> otherClimaxAsked = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, bool Inside)> otherClimaxAsked = new();
     private int climaxStartCount;     // (your climaxes - sent: the others' plugins show yours)
     private bool climaxStartInside;
 
@@ -318,7 +291,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     internal void OtherClimaxesForget() { otherClimaxAsked.Clear(); otherClimaxes.Clear(); }
 
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
-    internal void StartOther(nint actor, bool inside, LinkEvent? source = null) {
+    internal void StartOther(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
         Log.Act("climax", $"{others.Names.Who(actor)} came{(inside ? ", inside" : "")}");
         jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids - FluidActors.cs)
@@ -331,12 +304,10 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
                 filledMe = true;
                 if(which > 1 || (marked & (1 << which)) != 0) continue;
                 marked |= 1 << which;
-                if(config.DynamicFilling) {
-                    flood.FillFrom(which, actor);
-                    drips.ObserveDynamicFill(me.Address, which, source);
-                } else {
+                if(config.DynamicFilling) flood.FillFrom(which, actor);
+                else {
                     SetHoleFilled(which, true);
-                    drips.FillDripStart(me.Address, which, source);
+                    drips.FillDripStart(me.Address, which);
                     if(which == 1) bellies.BellyFillAdd(config);
                 }
             }
@@ -348,8 +319,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         shafts.PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);
-        var exposure = !inside && source is { Kind: LinkKind.Burst } burst ? new ExposureBurst(burst) : null;
-        otherClimaxAsked.Enqueue((actor, inside, exposure));
+        otherClimaxAsked.Enqueue((actor, inside));
     }
 
     private bool climaxInside;
@@ -382,7 +352,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
                 keptFluid.ComesApart(asked.Actor, now);
             }
             otherClimaxes.RemoveAll(o => o.Actor == asked.Actor);
-            otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside, Exposure = asked.Exposure });
+            otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside });
             shots.ClimaxStarted(now, mine: false);
         }
         if(now > shots.Until) return;
@@ -425,27 +395,14 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
             if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsLink.Tits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
             if(on == me && !DpsLink.Hand(which) && which != DpsLink.Tits) taking = true;
         }
-        var before = climaxStartCount;
-        ReceiverObservation? receiver = null;
-        if(taking || FingeredNow(me)) receiver = RequestObservedReceiver(me, false);   // (fingered: your body comes - nothing shot)
-        else if(!penisModes.MeHasPenis) receiver = RequestObservedReceiver(me, false);   // (a pussy, nothing in it: your body comes - and squirts)
+        if(taking || FingeredNow(me)) StartReceiver();   // (fingered: your body comes - nothing shot)
+        else if(!penisModes.MeHasPenis) StartReceiver();   // (a pussy, nothing in it: your body comes - and squirts)
         // With the animation placed by another plugin, let the manual button emit even in a DPS marked as inside.
         if(giving && PenisZone >= 0) Start(inside: givingInHole && !shootOutside);
         else if((taking && penisModes.MeHasPenis) || (!giving && !taking)) Start();
-        NoteLocalClimaxStart(me, before, receiver, false);
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
         soloAt = now;
         soloBeatNext = 0;
-    }
-
-    internal void NoteLocalClimaxStart(nint me, int before, ReceiverObservation? receiver, bool sequence) {
-        var active = climaxStartCount != before;
-        if(!active && receiver == null) return;
-        try {
-            if(Link == null || Link.Epoch == 0 || (sequence && !Link.LiveSequenceAt(me)) || !Link.ValidClimaxParticipants(me, sequence)) return;
-            if(active) Link.ObserveLocalClimax(me, true, receiver != null, climaxStartInside, sequence);
-            else if(receiver != null) ReceiverStartReady(receiver);
-        } catch(Exception) { }
     }
 
     /// <summary>A mouth on her pussy (Oral.cs): she's the one taking it - the licker gives, with no shaft in anything.</summary>
@@ -558,11 +515,9 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         foreach(var o in otherClimaxes) {
             var ot = now - o.At;
             if(o.Inside) o.PulseNext = ClimaxPulses.Length;
-            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { shots.Emit(o.Actor, o.PulseNext, now, o.Exposure); o.PulseNext++; }
+            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { shots.Emit(o.Actor, o.PulseNext, now); o.PulseNext++; }
         }
         for(var i = otherClimaxes.Count - 1; i >= 0; i--) if(now - otherClimaxes[i].At > ClimaxLength + 1) otherClimaxes.RemoveAt(i);
-        // ApplyKeptCum clears the pools later this frame. Don't resolve an old contact first.
-        if(!shots.CumOn) return;
         shots.ReleaseDrops(me, now);
         // the strands a frame on (their points out of the tip as they're due - where the tip is now)
         opening.PenisTipWorld(me, true, out _, out _);   // (from the climax's start on, not only once something's shot: it notes where the end is posed, for TipDrawn.cs)

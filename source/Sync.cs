@@ -497,8 +497,6 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         ResetSyncSession();
     }
 
-    internal event Action? SessionReset;
-
     private void ResetSyncSession() {
         roster.SetUid(string.Empty);
         hereSaid.Anew();
@@ -508,7 +506,6 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         directWaiting.Clear();
         remoteStates.DropAll();
         SayAutoOff();
-        SessionReset?.Invoke();
     }
 
     internal static int NewSyncSession() => Random.Shared.Next(1, int.MaxValue);
@@ -686,7 +683,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         if(uid.Length == 0 || !root.TryGetProperty("d", out var d) || d.ValueKind != JsonValueKind.Object) return;
         if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return;
         if(NotePairSession(uid, Int(d, "ses", 0))) remoteStates.Restarted(uid);
-        remoteStates.Take(uid, owner, d, Replaying);
+        remoteStates.Take(uid, owner, d);
     }
 
     private void SendPairs() {

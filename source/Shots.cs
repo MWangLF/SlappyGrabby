@@ -20,7 +20,6 @@ internal sealed class ShotPiece {
     public float Size, Stretch, Floor, Streak;
     public double Since;
     public nint From;              // (whose it is - shot out of whose tip)
-    public ExposureBurst? Exposure;
 }
 
 /// <summary>Simulates and renders cum shot projectiles and multi-point strands emitted during climaxes for you and nearby pairs.</summary>
@@ -35,9 +34,6 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         internal required Func<nint, int> CageSquirtMode { get; init; }
         internal required Func<nint, bool> Caged { get; init; }
     }
-
-    internal CorruptionLink? Link { get; set; }
-    internal bool CumOn => needs.CumOn();
 
     private const int CumShotPieces = ShotPerStandIn * 2;
     private const double SettleFor = 12;   // (seconds after the last emission)
@@ -96,7 +92,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
     private const float CumPairsWithin = 4f;   // (m from you: pairs this near get cum on them)
 
     // (the loose drops still to come out this throb, each at its moment)
-    private readonly List<(double At, float Speed, float Size, float Stretch, float Strength, nint From, Vector3 Aim, ExposureBurst? Exposure)> shotsDue = new();
+    private readonly List<(double At, float Speed, float Size, float Stretch, float Strength, nint From, Vector3 Aim)> shotsDue = new();
     // (each throb: the strand's length in pieces - 0 none - and the loose drops with it)
     private static readonly int[] ClimaxPulseStrand = { 6, 5, 4, 3, 0, 0 };
     private static readonly int[] ClimaxPulseDrops = { 2, 2, 1, 1, 2, 1 };
@@ -127,7 +123,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         foreach(var p in shotPieces) {
             if(who == 0) p.OnAround = Array.Empty<int>();
             else if(p.OnActor != who || p.Stage is not (4 or 5 or 6)) continue;
-            p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Exposure = null;
+            p.Stage = 0; p.OnActor = 0; p.OnVertex = -1;
         }
     }
 
@@ -203,7 +199,6 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
                 piece.Stretch = due.Stretch;
                 piece.Floor = floorHere;
                 piece.From = due.From;
-                piece.Exposure = due.Exposure;
                 piece.Since = now;
                 piece.Streak = 1.1f + 0.5f * (float)climaxRandom.NextDouble();
             }
@@ -234,7 +229,6 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
                         p.OnAround = SkinAround(hit.Actor, hit.Vertex);
                         p.OnOwn = hit.Own;
                         p.At = hit.At;
-                        Link?.NoteSkinContact(p.Exposure, p.From, hit.Actor, hit.Vertex, hit.Own?.RestNormal);
                         // (which way it lies: along the way it was going, flat to the skin - kept in their own space)
                         var slide = p.Speed - hit.Normal * Vector3.Dot(p.Speed, hit.Normal);
                         var lay = SafeNormal(slide, Vector3.Cross(hit.Normal, Vector3.UnitX));
@@ -394,7 +388,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
     internal event Action<nint, float>? Pulse;
 
     /// <summary>One throb's shots (a strand, a few drops) out of <paramref name="from"/>'s tip - its own aim.</summary>
-    internal void Emit(nint from, int pulse, double now, ExposureBurst? exposure = null) {
+    internal void Emit(nint from, int pulse, double now) {
         if(!needs.CumOn()) return;   // (cum off: the throbs, nothing out)
         if(needs.CageSquirtMode(ShotHits.ShooterOf(from)) != 0) return;   // (in a cage set to squirt: no cum - it squirts instead, FluidTest.cs)
         var style = fluidLooks.StyleOf(from);
@@ -411,14 +405,14 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         // (ropes only - no droplets: every throb a rope, the weak ones short)
         if(!style.Droplets && strandLength == 0) strandLength = strength > 0.2f ? 3 : 2;
         if(amount < 0.6f && strength < 0.7f) strandLength = 0;
-        if(strandLength > 0) StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed, strength, now, aim, from, exposure);
+        if(strandLength > 0) StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed, strength, now, aim, from);
         if(strandLength > 0 && amount >= 1.8f && strength >= 0.6f)
-            StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed * 0.9f, strength * 0.85f, now + 0.05, aim + RandomUnit() * 0.08f, from, exposure);
+            StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed * 0.9f, strength * 0.85f, now + 0.05, aim + RandomUnit() * 0.08f, from);
         var drops = !style.Droplets ? 0 : (int)MathF.Floor(ClimaxPulseDrops[pulse] * amount + (float)climaxRandom.NextDouble());
         if(strandLength > 0 || drops > 0) Pulse?.Invoke(from, strength);
         for(var d = 0; d < drops; d++)
             shotsDue.Add((now + 0.03 + climaxRandom.NextDouble() * 0.12, baseSpeed * (0.55f + 0.35f * (float)climaxRandom.NextDouble()),
-                0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim, exposure));
+                0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim));
     }
 
     /// <summary>The most anyone coming now wants.</summary>
@@ -436,7 +430,6 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         p.Slot = null;
         p.Stage = 1;
         p.From = pullGiver;   // (whose it is - a slot used before still had the last one's)
-        p.Exposure = null;
         p.At = at;
         p.Speed = speed;
         p.Size = thick * (0.45f + 0.35f * (float)pullRandom.NextDouble());
@@ -454,13 +447,12 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         var limit = ShotPiecesUsed;
         for(var i = 0; i < limit; i++) {
             var p = shotPieces[i];
-            if(p.Stage == 0) { p.OnActor = 0; p.Exposure = null; return p; }
+            if(p.Stage == 0) { p.OnActor = 0; return p; }
             if(p.Stage == 6) { if(kept < 0 || p.Since < shotPieces[kept].Since) kept = i; continue; }   // (kept already)
             if(p.Stage >= 2 && (oldest < 0 || p.Since < shotPieces[oldest].Since)) oldest = i;   // (on the floor or on skin the longest)
         }
         var pick = kept >= 0 ? kept : oldest >= 0 ? oldest : climaxRandom.Next(limit);
         shotPieces[pick].OnActor = 0;   // (not on whoever it was on any more)
-        shotPieces[pick].Exposure = null;
         return shotPieces[pick];
     }
 }

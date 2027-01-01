@@ -18,7 +18,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal sealed partial class Runtime : IDisposable {
     private readonly SettingsStore store;
-    private readonly CorruptionLink corruptionLink;
     private readonly DevKey devKey;
     private readonly Keys keys;
     private readonly Holds holds;
@@ -423,7 +422,7 @@ public sealed partial class Plugin {
         faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver), (who, face) => drool!.OnFace(who, face));
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => ownActors!.Shown, who => pairs.For(who)?.Crouching.Crouch ?? 0f),
             (who, level, first) => stances!.LegsByHand(who, level, first), () => clock.Elapsed.TotalSeconds);
-        phoneBodies = new PhoneBodies(scene, crouching, who => kissing!.InPose(who));
+        phoneBodies = new PhoneBodies(scene, crouching, who => kissing!.InPose(who), who => kissBones!.Whole(who));
         MouthHands? mouthHands = null;   // (the lean asks them: made further down)
         unsafe {
             cages = new Cages(() => mainConfig.Cages, pairs, who => actorSettings.SceneMode && actorSettings.Own(who) is { } own ? own : null, actorSettings.Of, HipFrame);
@@ -691,7 +690,7 @@ public sealed partial class Plugin {
         handGrabs = new HandGrabs(mainConfig, holds, handPlans, handGrips, handPreview, scene, testToy, springs,
             (from, on, which) => dpsCommands!.DpsEnd(from, on, which));
         tits = new Tits(mainConfig, scene, breastShape, dpsBender, holeSpots, dpsSpeeds, crouching, leaning, kissing, oral, handPoser, holds, handGrips, springs, ownToys,
-            pairs, (from, now) => climaxes!.Of(from).Shot(now, after: 0.5) != null, copyForTests, testToy);
+            pairs, (from, now) => climaxes!.Of(from).Shot(now, after: 0.5) != null);
         leashArms = new LeashArms(mainConfig, leashes, holds, scene, handPoser, leashPoints, pairs, handFrame);
         leashYanks = new LeashYanks(mainConfig, leashes, leading, ledAnimation, soundPlayer, names, leashArms.FistPoint);
         leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, leashPoints, leashArms, who => leashCommands.AttachLeash(who));
@@ -949,7 +948,7 @@ public sealed partial class Plugin {
         optionsWindow = new OptionsWindow(mainConfig, keys, keyConditions, Ghosts, ownToys, pluginLinks, connection, statsPage,
             new UndressPage(undressing, undressControls, clothes), spotPage, dropdowns, dpsPages, setup, actorSettings,
             dpsProfiles, testToy, Save, c => { if(keys.UpdateKeyCapture(c)) Save(); }, bindings.BindingButton,
-            new OptionsWindow.UiExtras(() => corruptionLink!, () => perfWindow!, () => introWindow!, () => dpsWindow!, () => statsWindow!, () => bindings, () => isBlocked()));
+            new OptionsWindow.UiExtras(() => perfWindow!, () => introWindow!, () => dpsWindow!, () => statsWindow!, () => bindings, () => isBlocked()));
         windows.AddWindow(optionsWindow);
         tuningWindow = new TuningWindow(devKey, new HandTuning(mainConfig, handGrabs, skinDots, oral, handOverlay, Save));
         windows.AddWindow(tuningWindow);
@@ -1090,10 +1089,6 @@ public sealed partial class Plugin {
         serverLink = new ServerLink(mainConfig, pairRoster, autoPairs, knownCodes, pairList, pairSounds, consents, pairs, remoteStates,
             stateIn, stateOut, endpoint, remoteHands, pairEmotes, holds);
         onlineCount = new OnlineCount(serverLink);
-        corruptionLink = new CorruptionLink(mainConfig, isBlocked, pairs, pairRoster, scene, dps, dpsSpeeds, testToy, copyForTests,
-            sequence, timeline, companions, consents, serverLink, remoteStates);
-        climaxes.Link = shots.Link = keptFluid.Link = drips.Link = jiggles.Link = slapImpacts.Link = sequence.Link = hearts.Link = corruptionLink;
-        serverLink.SessionReset += corruptionLink.Reset;
 
         // ---- through a door after whoever leads you
         var tripSheets = new TripSheets();
@@ -1113,7 +1108,7 @@ public sealed partial class Plugin {
         var propWishes = new PropWishes(propPack, propDoings, side => props.Held(props.Me, side)?.P.Id ?? 0);   // (picked before it was here)
         games = new GameHub(new(mainConfig, Save, props, propPack, propWishes, propModels, propDoings, propWaits, propOwners, propKeys, placedProps, propHandles, propSharing, propHands, propFaces, propEffects, looseModels, grips,
             ballGame, pairs, pairRoster, pairSounds, serverLink, soundPlayer, sounds, phone, phoneCamera, phoneFlipCamera, walker, standing, leanView, tipsiness, crouching, kissBones, scene, leashes, fight, ledAnimation,
-            overlay, Ghosts, quickBar, keys, ownObjects, devKey));
+            overlay, Ghosts, quickBar, keys, ownObjects, devKey, new(holds, pairs)));
         games.Join();
         povHead.Also(games.InHead);
         following.Also(games.Walks, games.Faces);
@@ -1187,7 +1182,6 @@ public sealed partial class Plugin {
         actorAnimations.Listen();   // (your animation mods, as they're loaded - for an actor copying your animation)
         PluginStarts.Listen();
         Client.Logout += endings.OnLogout;
-        Client.TerritoryChanged += corruptionLink.TerritoryChanged;
         ContextMenu.OnMenuOpened += pairPermissions.OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += settingsWindow.OpenMain;
         Interface.UiBuilder.OpenConfigUi += optionsWindow.OpenConfig;
@@ -1301,7 +1295,5 @@ public sealed partial class Plugin {
     }
 
     internal void OnFrameworkUpdate(IFramework framework) => frames.OnFrameworkUpdate(framework);
-    internal void OnPluginsChanged() { corruptionLink.ForgetAbsence(); corruptionLink.Reset(); }
-    internal void ResetCorruption() => corruptionLink.Reset();
     }
 }

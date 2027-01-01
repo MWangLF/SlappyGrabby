@@ -30,7 +30,6 @@ public sealed partial class Plugin {
                 new("ipc changes", ipc.IpcGposeTick),
                 new("skin paths", () => { if(WorldSteady()) { ResolveSkinPaths(); CheckShaftCollection(); } }),
                 new("ask sync plugins", () => autoPairs.AskSyncPlugins(serverLink.Active), autoPairs.ForgetSyncPlugins),
-                new("corruption", () => { try { corruptionLink.Update(); } catch(Exception) { corruptionLink.Unavailable(); } }),
                 new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
             // (the bone update, before the game's own part. "trace: ..." only do something while one's written to the log)
             Bones: List(CrashNote.Phase.Bones, true,
@@ -192,7 +191,6 @@ public sealed partial class Plugin {
                 new("statuses", characterStatus.Tick),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
                 new("honorific title", honorificTitle.UpdateHonorificTitle, honorificTitle.TakeTitleOff)),   // (so too - HonorificTitle.cs)
             UiTurnOff: List(CrashNote.Phase.Ui, false,
-                new("corruption off", corruptionLink.Reset),
                 new("reset character effects", () => interactionStop.ResetCharacterEffects(false)),
                 new("turn off", endings.TurnOffEverything),
                 new("restore DPS speed", () => dpsSpeeds.Restore(mainConfig))),
@@ -201,7 +199,7 @@ public sealed partial class Plugin {
                 new("gpose settings over", () => { if(!Client.IsGPosing) gposeSession.UpdateGposeProfiles(); }),   // (turned off in GPose: yours back coming out of it all the same)
                 new("legacy movement back", walker.GameSettingsOff)),   // (turned off between areas: put back once you're there)
             UiOn: List(CrashNote.Phase.Ui, false,
-                new("trip ahead", trips.Ahead, trips.Forget), new("sync", serverLink.UpdateSync, corruptionLink.Reset),   // (in that order: whoever you lead is told which door, then the server that you're somewhere else)
+                new("trip ahead", trips.Ahead, trips.Forget), new("sync", serverLink.UpdateSync),   // (in that order: whoever you lead is told which door, then the server that you're somewhere else)
                 new("hand consent", handAsking.Update),
                 new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", animationSync.UpdateAnimSync),
@@ -217,8 +215,7 @@ public sealed partial class Plugin {
                 new("undress", () => { undressControls.UpdateUndressKey(); partialUndressing.UpdatePartialUndress(); undressControls.UpdateUndressConsent(); }),
                 new("fight", fightWindow.UpdateFight),
                 new("lineup", () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), !NoFollowHere)),
-                new("dps", dpsFrame.UpdateDps, corruptionLink.Reset),
-                new("link validation", corruptionLink.ValidatePendingClimaxes, corruptionLink.Reset),
+                new("dps", dpsFrame.UpdateDps),
                 new("remote toys", remoteToyWindow.UpdateRemoteToys, toyRemote.Forget),
                 new("oral", () => oral.UpdateOral(SelfActor()?.Address ?? 0)),
                 new("tits hands", () => { tits.UpdateTitsHands(); grabTits.UpdateGrabTitsEveryone(); milkKey.UpdateMilkKey(); }),

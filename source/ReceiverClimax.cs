@@ -25,34 +25,10 @@ internal sealed partial class Climaxes {
 
     internal bool ReceiverClimaxOn => clock.Elapsed.TotalSeconds - receiverClimaxAt < ReceiverBuild + ReceiverPeak + ReceiverAfter;
 
-    // Solo requests can precede the active start. Report a receiver-only start once both
-    // the UI has ruled out a simultaneous active start and the bone update has applied it.
-    internal sealed class ReceiverObservation(nint me, bool sequence, long epoch) {
-        internal readonly long Epoch = epoch;
-        internal readonly nint Me = me;
-        internal readonly bool Sequence = sequence;
-        internal int Signals;
-    }
-    private ReceiverObservation? pendingReceiverObservation;
-
-    internal void ReceiverStartReady(ReceiverObservation observation) {
-        if(System.Threading.Interlocked.Increment(ref observation.Signals) == 2 && observation.Epoch == (Link?.Epoch ?? 0))
-            Link?.ObserveLocalClimax(observation.Me, false, true, false, observation.Sequence);
-    }
-
-    internal ReceiverObservation? RequestObservedReceiver(nint me, bool sequence) {
-        var epoch = Link?.Epoch ?? 0;
-        var observation = epoch != 0 && (!sequence || Link?.LiveSequenceAt(me) == true) ? new ReceiverObservation(me, sequence, epoch) : null;
-        return StartReceiver(observation) ? observation : null;
-    }
-
-    internal bool StartReceiver() => StartReceiver(null);
-
-    private bool StartReceiver(ReceiverObservation? observation) {
+    internal bool StartReceiver() {
         if(SelfLalafell || SelfActor() is null) return false;
-        pendingReceiverObservation = observation;
         receiverClimaxAsked = true;
-        if(!Client.IsGPosing) receiverStartCount++;
+        receiverStartCount++;
         jets.FluidsOnClimax(ReceiverBuild, fromHeartButton);   // (at its peak: squirting, milk - FluidTest.cs)
         return true;
     }
@@ -73,12 +49,7 @@ internal sealed partial class Climaxes {
         var now = clock.Elapsed.TotalSeconds;
         others.ClearCaptureTargets();
         climaxMoved.Clear();
-        if(receiverClimaxAsked) {
-            receiverClimaxAsked = false;
-            receiverClimaxAt = now;
-            if(System.Threading.Interlocked.Exchange(ref pendingReceiverObservation, null) is { } observation)
-                ReceiverStartReady(observation);
-        }
+        if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; }
         // (fingering yourself, the heart pressed: the build-up's own moving first - SoloClimax.cs; pairs' too)
         ApplySoloBodies(now);
         var t = now - receiverClimaxAt;
